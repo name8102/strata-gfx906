@@ -1,6 +1,7 @@
 // src/kernels/qsa_select_long_parity.cpp - STRATA_SELECT_LONG's decode select (PR #3820): qsa_block_scores_long
 // (block_scores_dx_kernel) and qsa_block_topk_long (the multi-CTA top-k) against qsa_block_scores and qsa_block_topk,
-// bit for bit (GPU, synthetic data, no model).
+// (GPU, synthetic data, no model). gfx906 defaults to FP16 inputs with FP32 accumulation; set
+// STRATA_SCORES_DX_FDOT2=0 for the bitwise scorer. The tail and standalone top-k are always bitwise.
 //
 // Needs the CUDA build with STRATA_EXPERIMENTAL_SM60 (elsewhere the _long calls forward to the plain ones and there is
 // nothing to compare; the test skips with 77) and STRATA_SCORES_DX=1 STRATA_TOPK_MULTI=1 in the environment, which make
@@ -9,7 +10,7 @@
 //
 //   scores: random pooled keys, queries and a dead key; nq 1..8 queries with their own n_bid (a decode window's
 //           consecutive positions, so tail blocks of 0..3 cells), n_bid 0 / 1 / 31 / 32 / 33 / 1000 / 70001 ...; the
-//           scores of every block 0..n_bid of every query are compared by memcmp (the tail block n_bid included).
+//           scores of every block 0..n_bid are compared, with exact comparison for the tail (and all FP32 scores).
 //   top-k:  scores that are random, all equal, 7 distinct values (many ties across CTAs, so the "first eq_budget cells
 //           at the threshold" rule is exercised) and random with a boosted tail block; contexts 1,000 (width equals
 //           n_kv: the identity) up to 524,288 cells; nq 1, 2, 5, 8, 16; capacity max_blocks = the largest context / 4 + 2.
@@ -19,6 +20,7 @@
 //
 //   qsa_select_long_parity [--device N]     exit 0: all cases identical; 77: no GPU or a build without the kernels
 #include "strata/kernels/qsa.hpp"
+#include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/qsa_select.hpp"
 
 #include <cuda_runtime.h>
@@ -69,7 +71,7 @@ std::vector<int32_t> make_steps(int nq, int64_t pos0, const k::QsaShapes& s) {
 
 long long g_cases = 0, g_failed = 0;
 
-void check_scores(const k::QsaShapes& s, int nq, int64_t n_bid0, std::mt19937& rng) {
+void check_scores(const k::QsaShapes& s, int nq, int64_t n_bid0, std::mt19937& rng, bool fdot2) {
     const int64_t D = s.idx_dim, H = s.idx_n_head;
     const int64_t max_blocks = n_bid0 + nq + 8;
     std::normal_distribution<float> nd(0.0f, 1.0f);
@@ -92,16 +94,27 @@ void check_scores(const k::QsaShapes& s, int nq, int64_t n_bid0, std::mt19937& r
     ck(cudaMemcpy(ha.data(), a, ha.size() * 4, cudaMemcpyDeviceToHost), "read a");
     ck(cudaMemcpy(hb.data(), b, hb.size() * 4, cudaMemcpyDeviceToHost), "read b");
     bool ok = true;
+    double worst = 0.0, peak = 0.0;
     for (int i = 0; i < nq && ok; ++i) {
         const int64_t nb = steps[(size_t) i * k::kStepCount + k::kStepNBid];
         for (int64_t j = 0; j <= nb; ++j) {   // block n_bid is the tail
-            if (std::memcmp(&ha[(size_t) (i * max_blocks + j)], &hb[(size_t) (i * max_blocks + j)], 4) != 0) {
+            const size_t at = (size_t) (i * max_blocks + j);
+            if (fdot2 && j < nb && std::isfinite(hb[at])) {
+                worst = std::max(worst, std::fabs((double) ha[at] - hb[at]));
+                peak = std::max(peak, std::fabs((double) ha[at]));
+                continue;
+            }
+            if (std::memcmp(&ha[at], &hb[at], 4) != 0 || !std::isfinite(hb[at])) {
                 std::printf("FAIL scores nq %d n_bid0 %lld: query %d block %lld: %.9g vs %.9g\n", nq, (long long) n_bid0, i,
                             (long long) j, ha[(size_t) (i * max_blocks + j)], hb[(size_t) (i * max_blocks + j)]);
                 ok = false;
                 break;
             }
         }
+    }
+    if (fdot2 && worst > 8e-4 * peak) {
+        std::printf("FAIL scores nq %d n_bid0 %lld: normalized max error %.3g\n", nq, (long long) n_bid0, worst / peak);
+        ok = false;
     }
     ++g_cases;
     if (!ok) ++g_failed;
@@ -192,9 +205,15 @@ int main(int argc, char** argv) {
 
     const k::QsaShapes s = k::qsa_real_shapes();
     std::mt19937 rng(20261026u);
-    for (int nq : {1, 2, 3, 5, 8})
+    bool fdot2 = false;
+#if defined(STRATA_HIP_GFX906)
+    const char* math = std::getenv("STRATA_SCORES_DX_FDOT2");
+    if (math == nullptr || *math == '\0') math = std::getenv("STRATA_SCORES_DX_HFMA2");
+    fdot2 = k::gfx_arch_is_gfx906(prop.gcnArchName) && (math == nullptr || std::atoi(math) > 0);
+#endif
+    for (int nq : {1, 2, 3, 4, 5, 6, 7, 8})
         for (int64_t nb : {(int64_t) 8, (int64_t) 31, (int64_t) 32, (int64_t) 33, (int64_t) 1000, (int64_t) 70001, (int64_t) 131072})
-            check_scores(s, nq, nb, rng);
+            check_scores(s, nq, nb, rng, fdot2);
 
     bool multi_ran = false;
     const int64_t max_ctx = 524288, max_blocks = max_ctx / s.idx_block + 2;

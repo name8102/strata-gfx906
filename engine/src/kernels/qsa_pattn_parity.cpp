@@ -1,5 +1,5 @@
 // src/kernels/qsa_pattn_parity.cpp - STRATA_PATTN_SM60's score and value kernels (qsa_pattn.cu, PR #3943) against the
-// decode kernels' output, bitwise (GPU, synthetic data, no model).
+// decode kernels' output (GPU, synthetic data, no model). gfx906's optional packed paths are checked numerically.
 //
 // The reference is what the prompt path reads on sm_6x today: the chunk pass of attn_chunk_kernel_pre75 (the Daily's
 // chunk kernel, qsa_decode_attn_chunks_only with daily_chunk 1, which runs on any card) and attn_merge_kernel
@@ -16,7 +16,8 @@
 // decode layout (so qsa_pattn_batch runs several batches).  The pattn scratch and the output are filled with
 // junk before each call, so a read of a block that was not written shows up as a difference.
 //
-//   qsa_pattn_parity [--device N]     exit 0: every case is bit-identical; 77: no GPU or a build without the kernels
+//   qsa_pattn_parity [--device N] [--decode] [--bench] [--queries N]
+//   --decode checks production qsa_decode_attn_batch instead; exit 77 on builds without the prompt kernels.
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/qsa.hpp"
 #include "strata/kernels/qsa_decode_attn.hpp"
@@ -56,6 +57,43 @@ template <typename T> T* upload(const std::vector<T>& h) {
 // positive fp16 scale in [1/64, 1/32): codes up to 127 give |x| < 4
 uint16_t f16_scale_q8(uint32_t r) { return (uint16_t) ((9u << 10) | (r & 0x3FFu)); }
 
+bool decode_test = false;
+
+bool allow_fp16_error() {
+#if defined(STRATA_HIP_GFX906)
+    const char* fdot2 = std::getenv(decode_test ? "STRATA_GFX906_ATTN_FDOT2" : "STRATA_PATTN_GFX906_FDOT2");
+    return fdot2 && std::atoi(fdot2) != 0;
+#else
+    return false;
+#endif
+}
+
+struct Error {
+    double delta2 = 0.0, ref2 = 0.0, max_abs = 0.0, max_ref = 0.0;
+    bool finite = true;
+    bool equal(const std::vector<float>& a, const std::vector<float>& b) {
+        if (!allow_fp16_error()) return std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
+        double peak = 0.0, ref = 0.0, d2 = 0.0, r2 = 0.0;
+        for (size_t i = 0; i < a.size(); ++i) {
+            finite &= std::isfinite(b[i]);
+            const double d = (double) b[i] - a[i];
+            d2 += d * d;
+            r2 += (double) a[i] * a[i];
+            peak = std::max(peak, std::fabs(d));
+            ref = std::max(ref, std::fabs((double) a[i]));
+        }
+        delta2 += d2; ref2 += r2;
+        max_abs = std::max(max_abs, peak); max_ref = std::max(max_ref, ref);
+        constexpr double rms_limit = 0.0025;
+        return finite && d2 <= rms_limit * rms_limit * r2 && peak <= 4 * rms_limit * ref;
+    }
+    void print() const {
+        if (allow_fp16_error())
+            std::printf("pattn error: normalized RMS %.6g, peak abs %.6g (reference peak %.6g)\n",
+                        ref2 > 0.0 ? std::sqrt(delta2 / ref2) : 0.0, max_abs, max_ref);
+    }
+};
+
 constexpr int64_t kCells = 40960;   // the cells this harness can address
 constexpr int64_t kHole = 8192;     // 64 unresident pages in a row: cells [kHole, kHole + 256)
 
@@ -85,6 +123,16 @@ struct Harness {
     int32_t *ids = nullptr, *steps = nullptr;
     int64_t max_q = 0, max_cap = 0;
     std::vector<void*> to_free;
+    Error error;
+
+    bool candidate(int64_t cap, int n_q, uint64_t scratch_floats) {
+        if (decode_test) {
+            k::qsa_decode_attn_batch(q, pools, ids, steps, cap, s, scratch_new, attn_new, n_q, nullptr);
+            return true;
+        }
+        return k::qsa_pattn_batch_any_arch(q, pools, ids, steps, cap, s, scratch_new, scratch_floats, attn_new,
+                                           n_q, nullptr);
+    }
 
     template <typename T> T* keep(T* p) { to_free.push_back(p); return p; }
 
@@ -161,12 +209,11 @@ struct Harness {
         ck(cudaMemset(scratch_new, 0xFF, sbytes), "scratch_new fill");
         ck(cudaMemset(attn_new, 0x7F, n * 4), "attn_new fill");
         const uint64_t scratch_floats = (uint64_t) scr_q * k::qsa_decode_attn_scratch_floats(cap, s);
-        const bool took = k::qsa_pattn_batch_any_arch(q, pools, ids, steps, cap, s, scratch_new, scratch_floats, attn_new,
-                                                      n_q, nullptr);
-        if (!took) return -1;
+        if (!candidate(cap, n_q, scratch_floats)) return -1;
         ck(cudaDeviceSynchronize(), "candidate");
         ck(cudaMemcpy(b.data(), attn_new, n * 4, cudaMemcpyDeviceToHost), "read candidate");
-        bool same = std::memcmp(a.data(), b.data(), n * 4) == 0;
+        bool same = error.equal(a, b);
+        if (!same) error.print();
         if (!same) {
             size_t first = 0;
             while (first < n && std::memcmp(&a[first], &b[first], 4) == 0) ++first;
@@ -176,7 +223,7 @@ struct Harness {
                         (long long) (first / (NH * D)), (long long) (first / D % NH), (long long) (first % D), a[first],
                         b[first]);
         }
-        if (on_pascal) {   // the checked entry takes the shapes, and the production path is the reference
+        if (on_pascal && !decode_test) {   // the checked entry takes the shapes, and the production path is the reference
             ck(cudaMemset(scratch_new, 0xFF, sbytes), "scratch_new refill");
             ck(cudaMemset(attn_new, 0x7F, n * 4), "attn_new refill");
             if (!k::qsa_pattn_batch(q, pools, ids, steps, cap, s, scratch_new, scratch_floats, attn_new, n_q, nullptr)) {
@@ -186,7 +233,7 @@ struct Harness {
             } else {
                 ck(cudaDeviceSynchronize(), "checked entry");
                 ck(cudaMemcpy(b.data(), attn_new, n * 4, cudaMemcpyDeviceToHost), "read checked entry");
-                if (std::memcmp(a.data(), b.data(), n * 4) != 0) {
+                if (!error.equal(a, b)) {
                     std::printf("FAIL: qsa_pattn_batch differs from the reference (cap %lld n_q %d)\n", (long long) cap, n_q);
                     same = false;
                 }
@@ -208,10 +255,15 @@ struct Harness {
 
 int main(int argc, char** argv) {
     int device = 0;
+    bool bench = false;
+    int bench_queries = 0;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--device") == 0 && i + 1 < argc) device = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--bench") == 0) bench = true;
+        else if (std::strcmp(argv[i], "--decode") == 0) decode_test = true;
+        else if (std::strcmp(argv[i], "--queries") == 0 && i + 1 < argc) bench_queries = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: qsa_pattn_parity [--device N]\n");
+            std::fprintf(stderr, "usage: qsa_pattn_parity [--device N] [--decode] [--bench] [--queries N]\n");
             return 2;
         }
     }
@@ -235,7 +287,35 @@ int main(int argc, char** argv) {
 
     std::mt19937 rng(20261026u);
     Harness hx;
-    hx.init(rng, 40, 2112);
+    const int nq_bench = bench_queries > 0 ? bench_queries : (decode_test ? 8 : 512);
+    hx.init(rng, bench ? nq_bench : 40, 2112);
+    if (bench) {
+        const int nq = nq_bench, cap = 2048;
+        std::vector<int32_t> resident(kCells / hx.s.page_size);
+        for (size_t i = 0; i < resident.size(); ++i) resident[i] = (int32_t) i;
+        std::shuffle(resident.begin(), resident.end(), rng);
+        ck(cudaMemcpy(hx.table, resident.data(), resident.size() * sizeof(int32_t), cudaMemcpyHostToDevice), "resident pages");
+        long long nz = 0;
+        if (hx.run(cap, nq, nq, std::vector<int32_t>(nq, cap), rng, on_pascal, nz) != 0) return 1;
+        hx.error.print();
+        // Keep the production scratch budget: 32 queries of the decode partial layout.
+        const uint64_t scratch = (decode_test ? nq : 32) * k::qsa_decode_attn_scratch_floats(cap, hx.s);
+        cudaEvent_t a, b;
+        ck(cudaEventCreate(&a), "event"); ck(cudaEventCreate(&b), "event");
+        std::vector<float> times;
+        for (int r = -2; r < 9; ++r) {
+            ck(cudaEventRecord(a), "begin");
+            if (!hx.candidate(cap, nq, scratch)) return 1;
+            ck(cudaEventRecord(b), "end"); ck(cudaEventSynchronize(b), "wait");
+            float ms = 0; ck(cudaEventElapsedTime(&ms, a, b), "time");
+            if (r >= 0) times.push_back(ms);
+        }
+        std::sort(times.begin(), times.end());
+        std::printf("%s %d queries cap %d scratch %llu bytes: median %.3f ms min %.3f ms\n",
+                    decode_test ? "decode" : "pattn", nq, cap, (unsigned long long) (scratch * 4), times[times.size() / 2], times[0]);
+        ck(cudaEventDestroy(a), "destroy"); ck(cudaEventDestroy(b), "destroy");
+        return 0;
+    }
 
     const int32_t base_widths[] = {0, 1, 63, 64, 65, 1023, 1024, 1025, 2051, 2112};
     const int n_base = (int) (sizeof(base_widths) / sizeof(base_widths[0]));
@@ -263,5 +343,6 @@ int main(int argc, char** argv) {
     }
     std::printf("qsa_pattn_parity: %lld cases, %lld differ, %lld nonzero output values in all -> %s\n", cases, failed,
                 nonzero_total, failed == 0 && nonzero_total > 0 ? "PASS" : "FAIL");
+    hx.error.print();
     return failed == 0 && nonzero_total > 0 ? 0 : 1;
 }

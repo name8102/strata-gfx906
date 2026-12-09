@@ -8,6 +8,7 @@
 // sums, so the two outputs agree to a small relative RMS (checked below 5e-3 per call; the error of either against FP32 is about 1.5e-2,
 // bench: tests/cuda/prefill_expert_paths_bench.cpp).  Per call: every output row of an active entry is finite and written, rows no entry
 // maps to are untouched (the NaN pattern is still there), and three runs of the same call give the same bits (the tile order never changes a sum).
+// gfx906 IQ-down cases use an independent double reference for H15; Q8-H differences are diagnostic only.
 // Every gate/up format of the kernel with both down formats; groups of 0, 1, 31..33, 47..49, 63..65 and 130 entries (zero-entry groups too),
 // the three tile sizes (STRATA_I8_TM = 2, 3, 4), scattered destinations, random tokens, stale scratch.
 #include "strata/kernels/iq_kernels.hpp"
@@ -188,14 +189,8 @@ void set_env(const char* name, const char* value) {
 #endif
 }
 
-uint64_t hash_bits(const std::vector<float>& v) {
-    uint64_t h = 1469598103934665603ull;
-    for (float f : v) {
-        uint32_t u;
-        std::memcpy(&u, &f, 4);
-        h = (h ^ u) * 1099511628211ull;
-    }
-    return h;
+bool same_bits(const std::vector<float>& a, const std::vector<float>& b) {
+    return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
 }
 
 // The prompt path's call for a layer the CPU share took experts of (include/strata/prefill/share_own_rule.hpp): the GPU's experts sit in the first `rows_local` rows of the layer's
@@ -261,7 +256,7 @@ void check_carved(const Setup& S, int64_t H, int64_t FF, cudaStream_t s, std::mt
     }
     ++calls;
     bool fail = false;
-    if (hash_bits(got[0]) != hash_bits(got[1])) { std::printf("  carved tm %d: the bits changed between runs  FAIL\n", tm); fail = true; }
+    if (!same_bits(got[0], got[1])) { std::printf("  carved tm %d: the bits changed between runs  FAIL\n", tm); fail = true; }
     double e2 = 0, r2 = 0;
     for (int r = 0; r < S.cap && !fail; ++r)
         for (int64_t col = 0; col < H; ++col) {
@@ -281,9 +276,62 @@ void check_carved(const Setup& S, int64_t H, int64_t FF, cudaStream_t s, std::mt
     const double rel = r2 > 0 ? std::sqrt(e2 / r2) : 0;
     worst = std::max(worst, rel);
     if (!fail && r2 == 0) { std::printf("  carved tm %d: nothing was written  FAIL\n", tm); fail = true; }
-    if (!fail && rel > 5e-3) { std::printf("  carved tm %d: relative RMS against grouped %.3e > 5e-3  FAIL\n", tm, rel); fail = true; }
+    if (!fail && !k::native_expert_i8_high_h(S.L) && rel > 5e-3) { std::printf("  carved tm %d: relative RMS against grouped %.3e > 5e-3  FAIL\n", tm, rel); fail = true; }
     bad += fail;
     cudaFree(scr_i8); cudaFree(scr_ref); cudaFree(out_i8); cudaFree(out_ref); cudaFree(d_ident); cudaFree(d_tok);
+}
+
+// The new H15 path is not a parity implementation of Q8 H. Check its decoded arithmetic
+// against double accumulation on the exact Q8 X it consumes, without copying the H15 encoder.
+void check_high_h_reference(Setup& S, int64_t H, int64_t FF, cudaStream_t stream, std::mt19937& rng) {
+    // Sample both sides of the 64-entry tile boundary, plus the group after an empty one.
+    constexpr int base = 17;
+    S.plan_sizes({65, 0, 1}, base, rng);
+    const auto got = S.result(true, 0x7f, stream);
+    std::vector<uint8_t> xq((size_t) S.T * (H / 32) * 36);
+    ck(cudaMemcpy(xq.data(), S.xq8, xq.size(), cudaMemcpyDeviceToHost), "reference Q8 X");
+    std::vector<int32_t> tokens(S.active_hi);
+    ck(cudaMemcpy(tokens.data(), S.tok, tokens.size() * sizeof(int32_t), cudaMemcpyDeviceToHost), "reference tokens");
+    float* dw = dalloc<float>((size_t) 3 * FF * H);
+    std::vector<float> w((size_t) 3 * FF * H), x((size_t) H), h((size_t) FF);
+    double e2 = 0, r2 = 0;
+    int loaded_group = -1;
+    for (const int e : {base, base + 63, base + 64, base + 65}) {
+        const int group = e == base + 65 ? 2 : 0;
+        if (group != loaded_group) {
+            const auto* blob = S.blobs + S.slot * group;
+            k::iq_dequant_f32(S.L.gu_type, blob, 2 * FF * H, dw, stream);
+            k::iq_dequant_f32(S.L.d_type, blob + S.L.down_off, H * FF, dw + 2 * FF * H, stream);
+            ck(cudaStreamSynchronize(stream), "reference dequant");
+            ck(cudaMemcpy(w.data(), dw, w.size() * sizeof(float), cudaMemcpyDeviceToHost), "reference weights");
+            loaded_group = group;
+        }
+        for (int64_t j = 0; j < H; ++j) {
+            const uint8_t* q = xq.data() + ((size_t) tokens[e] * (H / 32) + j / 32) * 36;
+            float scale;
+            std::memcpy(&scale, q, 4);
+            x[j] = scale * (float) (int8_t) q[4 + j % 32];
+        }
+        for (int64_t f = 0; f < FF; ++f) {
+            double g = 0, u = 0;
+            for (int64_t j = 0; j < H; ++j) {
+                g += (double) w[f * H + j] * x[j];
+                u += (double) w[(FF + f) * H + j] * x[j];
+            }
+            h[f] = (float) ((g / (1.0 + std::exp(-g))) * u);
+        }
+        for (int64_t j = 0; j < H; ++j) {
+            double ref = 0;
+            for (int64_t f = 0; f < FF; ++f) ref += (double) w[2 * FF * H + j * FF + f] * h[f];
+            const double actual = got[(size_t) S.dst_h[e] * H + j];
+            e2 += (actual - ref) * (actual - ref);
+            r2 += ref * ref;
+        }
+    }
+    cudaFree(dw);
+    const double rel = std::sqrt(e2 / r2);
+    std::printf("H15 double reference relative RMS %.3e\n", rel);
+    if (!std::isfinite(rel) || rel > 5e-4) ++g_fail;
 }
 
 void check(int gu, int dt, int64_t H, int64_t FF, cudaStream_t s, std::mt19937& rng) {
@@ -302,6 +350,7 @@ void check(int gu, int dt, int64_t H, int64_t FF, cudaStream_t s, std::mt19937& 
     }
     ++g_run;
     Setup S(gu, dt, H, FF, tokens, kpt, 12, rng, s);
+    if (k::native_expert_i8_high_h(S.L)) check_high_h_reference(S, H, FF, s, rng);
     const std::vector<std::vector<int>> plans = {
         {},                                                // no groups at all
         {1, 0, 31, 32, 33},                                // zero-entry group in the middle
@@ -338,12 +387,12 @@ void check(int gu, int dt, int64_t H, int64_t FF, cudaStream_t s, std::mt19937& 
                 const auto c = S.result(true, 0x00, s);
                 ++calls;
                 bool fail = false;
-                if (hash_bits(a) != hash_bits(b) || hash_bits(a) != hash_bits(c)) { std::printf("  tm %d base %d: the bits changed between runs  FAIL\n", tm, base); fail = true; }
+                if (!same_bits(a, b) || !same_bits(a, c)) { std::printf("  tm %d base %d: the bits changed between runs  FAIL\n", tm, base); fail = true; }
                 if (tm <= 4) {   // tile codes 2-4 also run as 8-entry slices (STRATA_I8_N8=1): the same terms in the same order, so the same bits
                     set_env("STRATA_I8_N8", "1");
                     const auto d8 = S.result(true, 0x7F, s);
                     set_env("STRATA_I8_N8", "0");
-                    if (hash_bits(a) != hash_bits(d8)) { std::printf("  tm %d base %d: 8-entry slices (N8) changed the bits  FAIL\n", tm, base); fail = true; }
+                    if (!same_bits(a, d8)) { std::printf("  tm %d base %d: 8-entry slices (N8) changed the bits  FAIL\n", tm, base); fail = true; }
                 }
                 std::vector<char> active((size_t) S.cap, 0);
                 for (int e = S.active_lo; e < S.active_hi; ++e) active[(size_t) S.dst_h[(size_t) e]] = 1;
@@ -377,7 +426,7 @@ void check(int gu, int dt, int64_t H, int64_t FF, cudaStream_t s, std::mt19937& 
                                 total, (int) std::count(active.begin(), active.end(), (char) 1), mr, ma, nzr);
                     fail = true;
                 }
-                if (!fail && rel > 5e-3) { std::printf("  tm %d base %d: relative RMS against grouped %.3e > 5e-3  FAIL\n", tm, base, rel); fail = true; }
+                if (!fail && !k::native_expert_i8_high_h(S.L) && rel > 5e-3) { std::printf("  tm %d base %d: relative RMS against grouped %.3e > 5e-3  FAIL\n", tm, base, rel); fail = true; }
                 bad += fail;
             }
         }
@@ -394,7 +443,7 @@ void check(int gu, int dt, int64_t H, int64_t FF, cudaStream_t s, std::mt19937& 
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
     int n = 0;
     if (cudaGetDeviceCount(&n) != cudaSuccess || n == 0) { std::printf("no GPU device: skipped\n"); return 77; }
     {   // for the log: what the device reports (the call's own limit is one of its own to find: i8_smem_limit)
@@ -421,6 +470,25 @@ int main() {
     cudaStream_t s;
     ck(cudaStreamCreateWithFlags(&s, cudaStreamNonBlocking), "stream");
     std::mt19937 rng(20261112);
+#if defined(STRATA_HIP_GFX906)
+    if (argc == 2 && std::strcmp(argv[1], "--gfx906-iq-down") == 0) {
+        set_env("STRATA_I8_GFX906_IQ_TILED", "1");
+        for (const int dt : {16, 17, 18, 21, 22}) {
+            if (k::native_expert_i8_supported(k::native_expert_layout(21, dt, 512, 128))) {
+                std::fprintf(stderr, "IQ down accepted a partial 256-value super-block\n");
+                return 1;
+            }
+        }
+        for (const auto& pr : std::vector<std::pair<int, int>>{{16,21},{29,16},{16,17},{22,22},{17,21},{22,21},{21,21},
+                                                              {22,18},{17,22},{18,21},{17,18},{21,22},{18,18}}) {
+            check(pr.first, pr.second, 512, 256, s, rng);
+            check(pr.first, pr.second, 2048, 512, s, rng);
+        }
+        return g_run == 0 ? 77 : g_fail ? 1 : 0;
+    }
+#else
+    (void) argc; (void) argv;
+#endif
     for (const int gu : {16, 17, 18, 21, 22})
         for (const int dt : {20, 42}) {
             check(gu, dt, 512, 256, s, rng);

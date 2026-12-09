@@ -133,8 +133,9 @@ public:
     bool run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool, void* user, int32_t* out, std::string& err);
     /// --lookup-max-t: capture the T-token window graph now instead of on first use.  false with `no_vram` set: the
     /// graph found no VRAM - nothing else changed, and a smaller window can run instead.  A layer split's stages
-    /// keep the capture on first use (true, nothing done).
-    bool prepare(int T, bool& no_vram, std::string& err);
+    /// keep the capture on first use (true, nothing done). Startup may also prepare the
+    /// resident long-select variant on gfx906 (STRATA_SELECT_LONG_WARM=1).
+    bool prepare(int T, bool& no_vram, std::string& err, bool startup_warm = false);
     /// Diagnostics: row `t` of the last window's head logits (n_vocab floats) to the host. Valid after run().
     bool copy_logits(int t, float* host) const;
     int64_t vocab() const { return next_ ? next_->vocab() : n_vocab_; }
@@ -515,6 +516,7 @@ public:
 
 private:
     RemoteExpertOpt* remote_opt_ = nullptr;
+    const int32_t* pool_ids(uint32_t ring, int token_base = 0) const;
     bool capture(int T, std::string& err);
     // batch windows (see init_slots)
     std::vector<SessionState*> slots_;
@@ -814,6 +816,7 @@ private:
     void note_nonfinite(int T, const int64_t* pos_b);   ///< the window's flags (+ STRATA_NAN_INJECT) -> nf_row_
     float* h_x_ = nullptr;       float* m_x_ = nullptr;         // doorbell payload: T * n_embd
     int32_t* h_ids_ = nullptr;   int32_t* m_ids_ = nullptr;     // T * k
+    int32_t* h_plan_ids_ = nullptr; int32_t* m_plan_ids_ = nullptr; // per-doorbell snapshots, stable while the host catches up
     float* h_w_ = nullptr;       float* m_w_ = nullptr;         // T * k
     uint32_t* h_seq_ = nullptr;  uint32_t* m_seq_ = nullptr;
     uint32_t* h_flag_ = nullptr; uint32_t* m_flag_ = nullptr;

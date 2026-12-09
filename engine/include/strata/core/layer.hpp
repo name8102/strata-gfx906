@@ -175,6 +175,11 @@ bool moe_route(const WeightTable& tables, const ModelGeometry& g, int64_t layer,
 /// The verify window's n tokens routed at once (see layer.cpp); bitwise per token what `moe_route` gives.
 bool moe_route_window(const WeightTable& tables, const ModelGeometry& g, int64_t layer, int64_t k, const MoEBuffers& b,
                       const float* x, float* logits, int32_t* ids, float* weights, int n, void* stream, std::string& err);
+#if defined(STRATA_HIP_GFX906)
+/// Project the same router logits without top-k so gfx906 can fuse it with the resident plan.
+bool moe_route_window_project(const WeightTable& tables, const ModelGeometry& g, int64_t layer, int64_t k,
+                              const MoEBuffers& b, const float* x, float* logits, int n, void* stream, std::string& err);
+#endif
 
 /// The finishing half: the shared expert and the combination.
 ///

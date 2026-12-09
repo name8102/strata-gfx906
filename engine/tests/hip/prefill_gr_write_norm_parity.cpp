@@ -6,6 +6,7 @@
 // image, and T from 1 to a few thousand tokens so that a rare last-bit difference shows.
 //   gr_write_norm_parity [--bench]    exit 0 pass, 1 mismatch, 77 no GPU
 #include "strata/prefill/kernels.hpp"
+#include "strata/core/geometry.hpp"
 
 #include <cuda_runtime.h>
 
@@ -17,7 +18,7 @@
 #include <vector>
 
 namespace {
-constexpr int N = 2560, HC = 4, D = N * HC;
+constexpr int N = strata::core::kCompiledGeometry.n_embd, HC = 4, D = N * HC;
 
 template <class T> struct Dev {
     T* p = nullptr;

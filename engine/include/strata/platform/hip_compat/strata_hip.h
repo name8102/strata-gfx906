@@ -22,6 +22,10 @@
 #define __HIP_PLATFORM_AMD__ 1
 #endif
 
+#pragma push_macro("__noinline__")
+#undef __noinline__
+#include <format>
+#pragma pop_macro("__noinline__")
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 

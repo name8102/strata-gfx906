@@ -7,6 +7,7 @@
 #include "strata/core/bw_dense_defaults.hpp"
 #include "strata/core/geometry.hpp"
 #include "strata/core/q4_opt.hpp"
+#include "strata/core/per_device_flag.hpp"
 #include "strata/core/emulate.hpp"
 #include "strata/core/sm120_series.hpp"
 #define STRATA_Q81_FASTMATH_DIV 1   // #3948: the q8_1 stores divide as native_mmvq.cu (--use_fast_math) does, see q8_1_finite.hpp
@@ -1636,8 +1637,7 @@ __global__ void __launch_bounds__(NT) resident_plan_kernel(const int32_t* __rest
     }
 }
 
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
-// ---- qwen4-opt (alesha-pro/Strata 0d42d69f1a): the 256 x 8 router fused with the all-resident expert plan.  q4_lite only; CUDA only (the match-any kernels need sm_70+).
+#if defined(STRATA_Q4_OPT) && (!defined(__HIPCC__) || defined(STRATA_HIP_GFX906))
 __device__ __forceinline__ int32_t topk_256x8_warp(const float* __restrict__ logits,
                                                     int32_t* __restrict__ ids,
                                                     float* __restrict__ weights) {
@@ -1686,6 +1686,161 @@ __device__ __forceinline__ int32_t topk_256x8_warp(const float* __restrict__ log
     return sel_eid;
 }
 
+#endif
+
+#if defined(STRATA_HIP_GFX906)
+// Form match masks on physical wave64, keeping groups and entries in first-occurrence order.
+__device__ __forceinline__ void route_and_plan_256x8_wave_plan(
+    const int32_t* routed, int n_tok, const int32_t* res, const uint8_t* cache_base,
+    const unsigned long long* slot_off, long long blob, int32_t* pl, long long capx,
+    volatile uint32_t* plan_err) {
+    const int lane = __lane_id();
+    const int n = n_tok * 8;
+    const int eid = lane < n ? routed[lane] : -1;
+    const int slot = (unsigned) eid < 256u ? res[eid] : -1;
+    if (__ballot(lane < n && slot < 0)) {
+        if (lane == 0) {
+            pl[0] = 0; pl[1] = 0; pl[2] = 0;
+            if (plan_err != nullptr) { *plan_err = 1; __threadfence_system(); }
+        }
+        return;
+    }
+    // Intersect bit-plane ballots to form each lane's match mask (the active experts are 8-bit IDs).
+    unsigned long long match = __ballot(lane < n);
+#pragma unroll
+    for (int b = 0; b < 8; ++b) {
+        const bool one = (eid >> b) & 1;
+        const auto bits = __ballot(one);
+        match &= one ? bits : ~bits;
+    }
+    const int first = lane < n ? __ffsll(match) - 1 : lane;
+    const bool lead = lane < n && first == lane;
+    const int packed = lead ? (__popcll(match) << 16) | 1 : 0;
+    int pref = packed;
+#pragma unroll
+    for (int d = 1; d < 64; d <<= 1) {
+        const int up = __shfl_up(pref, d, 64);
+        if (lane >= d) pref += up;
+    }
+    const int excl = pref - packed;
+    const int start_entry = __shfl(excl, first, 64) >> 16;
+    int32_t* start = pl + 4;
+    int32_t* dst = start + capx + 1;
+    int32_t* tok = dst + capx;
+    const long long ptr_off = ((5 + 3 * capx) + 1) & ~1ll;
+    auto* ptr = reinterpret_cast<unsigned long long*>(pl + ptr_off);
+    int32_t* start2 = pl + ptr_off + 4 * capx;
+    if (lead) {
+        const int grp = excl & 0xffff;
+        start[grp] = excl >> 16;
+        ptr[grp] = (unsigned long long) (cache_base + (slot_off ? (size_t) slot_off[slot] : (size_t) slot * (size_t) blob));
+    }
+    if (lane < n) {
+        const int i = start_entry + __popcll(match & ((1ull << lane) - 1));
+        dst[i] = lane;
+        tok[i] = lane / 8;
+    }
+    if (lane == 63) {
+        const int groups = pref & 0xffff;
+        start[groups] = n;
+        start2[0] = n;
+        pl[0] = groups; pl[1] = n; pl[2] = 0;
+    }
+}
+
+// The HIP path keeps the full-softmax probabilities and FP64 renormalization of router_top10,
+// not CUDA q4-opt's top-k-on-logits math. One physical wave per token, one wave for the plan.
+__global__ void __launch_bounds__(512) route_and_plan_256x8_gfx906_kernel(
+    const float* __restrict__ logits, int32_t* __restrict__ ids, float* __restrict__ weights, int n_tok,
+    const int32_t* __restrict__ res, const uint8_t* cache_base,
+    const unsigned long long* slot_off, long long blob,
+    int32_t* __restrict__ pl, long long capx, volatile uint32_t* plan_err) {
+    __shared__ int32_t routed[64];
+    const int tk = threadIdx.x / 64, lane = threadIdx.x % 64;
+    logits += tk * 256;
+    ids += tk * 8;
+    weights += tk * 8;
+    float lv[4], mx = -INFINITY;
+#pragma unroll
+    for (int j = 0; j < 4; ++j) { lv[j] = logits[lane + j * 64]; mx = fmaxf(mx, lv[j]); }
+#pragma unroll
+    for (int d = 32; d > 0; d >>= 1) mx = fmaxf(mx, __shfl_xor(mx, d, 64));
+    double prob[4], tot = 0.0;
+#pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        prob[j] = exp((double) lv[j] - (double) mx);
+        tot += prob[j];
+    }
+#pragma unroll
+    for (int d = 32; d > 0; d >>= 1) tot += __shfl_xor(tot, d, 64);
+    // Like router_top10_fast_kernel: use the wave sum only when both ends of an error
+    // bracket round to the same FP32 reciprocal as any FP64 summation order.
+    const double hi = tot * (1.0 + 0x1p-40);
+    const float inv_lo = (float) (1.0 / hi), inv_hi = (float) (1.0 / (tot * (1.0 - 0x1p-40)));
+    float inv = inv_lo;
+    if (!(tot >= 1.0 && hi < 1e300 && inv_lo == inv_hi)) {
+        double sum = 0.0;
+        for (int j = 0; j < 4; ++j)
+            for (int i = 0; i < 64; ++i) sum += __shfl(prob[j], i, 64);
+        inv = (float) (1.0 / sum);
+    }
+    float p[4];
+#pragma unroll
+    for (int j = 0; j < 4; ++j) p[j] = (float) (prob[j] * inv);
+    int my_id = 0, nh = 0;
+    float my_w = 0;
+    for (int rank = 0; rank < 8; ++rank) {
+        float bv = -INFINITY;
+        int bi = 256;
+#pragma unroll
+        for (int j = 0; j < 4; ++j) if (p[j] > bv) { bv = p[j]; bi = lane + j * 64; }
+#pragma unroll
+        for (int d = 32; d > 0; d >>= 1) {
+            const float ov = __shfl_xor(bv, d, 64);
+            const int oi = __shfl_xor(bi, d, 64);
+            if (ov > bv || (ov == bv && oi < bi)) { bv = ov; bi = oi; }
+        }
+        if (bi >= 256) break;
+#pragma unroll
+        for (int j = 0; j < 4; ++j) if (bi == lane + j * 64) p[j] = -INFINITY;
+        if (lane == rank) { my_id = bi; my_w = bv; }
+        nh = rank + 1;
+    }
+    // On non-finite rows the unfused router leaves unselected ranks in place.
+    if (lane >= nh && lane < 8) { my_id = ids[lane]; my_w = weights[lane]; }
+    double sum = 0.0;
+#pragma unroll
+    for (int i = 0; i < 8; ++i) sum += (double) __shfl(my_w, i, 64);
+    if (lane < 8) {
+        if (lane < nh) ids[lane] = my_id;
+        weights[lane] = (float) ((double) my_w / fmax(sum, 6.103515625e-05));
+        routed[tk * 8 + lane] = my_id;
+    }
+    __syncthreads();
+    if (tk != 0) return;
+
+    route_and_plan_256x8_wave_plan(routed, n_tok, res, cache_base, slot_off, blob, pl, capx, plan_err);
+}
+#if defined(STRATA_Q4_OPT)
+__global__ void __launch_bounds__(256) route_and_plan_256x8_logits_gfx906_kernel(
+    const float* __restrict__ logits, int32_t* __restrict__ ids, float* __restrict__ weights, int n_tok,
+    const int32_t* __restrict__ res, const uint8_t* cache_base,
+    const unsigned long long* slot_off, long long blob,
+    int32_t* __restrict__ pl, long long capx, volatile uint32_t* plan_err) {
+    __shared__ int32_t routed[64];
+    const int lane = threadIdx.x, tk = threadIdx.y;
+    if (tk < n_tok) {
+        const int eid = topk_256x8_warp(logits + tk * 256, ids + tk * 8, weights + tk * 8);
+        if (lane < 8) routed[tk * 8 + lane] = eid;
+    }
+    __syncthreads();
+    if (tk < 2) route_and_plan_256x8_wave_plan(routed, n_tok, res, cache_base, slot_off, blob, pl, capx, plan_err);
+}
+#endif
+#endif
+
+#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+// ---- qwen4-opt (alesha-pro/Strata 0d42d69f1a): the 256 x 8 router fused with the all-resident expert plan.  q4_lite only; CUDA only (the match-any kernels need sm_70+).
 __global__ void __launch_bounds__(32) route_and_plan_256x8_t1_kernel(
     const float* __restrict__ logits, int32_t* __restrict__ ids, float* __restrict__ weights,
     const int32_t* __restrict__ res, const uint8_t* cache_base,
@@ -2271,7 +2426,7 @@ bool route_and_plan_256x8_supported() {
 void route_and_plan_256x8(const float* logits, int32_t* ids, float* weights, int n_tok,
                           const int32_t* res_layer, const uint8_t* cache_base,
                           const unsigned long long* slot_off, long long blob, int32_t* plan,
-                          long long capx, void* stream, uint32_t* plan_err) {
+                          long long capx, void* stream, uint32_t* plan_err, [[maybe_unused]] bool from_logits) {
     if (n_tok == 1) {
         route_and_plan_256x8_t1_kernel<<<1, 32, 0, (cudaStream_t) stream>>>(
             logits, ids, weights, res_layer, cache_base, slot_off, blob, plan, capx, plan_err);
@@ -2284,10 +2439,38 @@ void route_and_plan_256x8(const float* logits, int32_t* ids, float* weights, int
     }
     check("route_and_plan_256x8");
 }
-#elif defined(STRATA_Q4_OPT)   // HIP: the fused kernels are CUDA-only
+#elif defined(STRATA_HIP_GFX906)
+bool route_and_plan_256x8_supported() {
+    static const bool enabled = [] { const char* v = std::getenv("STRATA_HIP_ROUTE_PLAN"); return v == nullptr || v[0] != '0'; }();
+    if (!enabled) return false;
+    static strata::core::PerDeviceFlag<> gfx906_dev;
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess) return false;
+    return gfx906_dev.get(dev, [](int d) {
+        cudaDeviceProp p;
+        return cudaGetDeviceProperties(&p, d) == cudaSuccess && gfx_arch_is_gfx906(p.gcnArchName);
+    });
+}
+void route_and_plan_256x8(const float* logits, int32_t* ids, float* weights, int n_tok,
+                          const int32_t* res_layer, const uint8_t* cache_base,
+                          const unsigned long long* slot_off, long long blob, int32_t* plan,
+                          long long capx, void* stream, uint32_t* plan_err, [[maybe_unused]] bool from_logits) {
+#if defined(STRATA_Q4_OPT)
+    if (from_logits) {
+        route_and_plan_256x8_logits_gfx906_kernel<<<1, dim3(32, (n_tok + 1) & ~1), 0, (cudaStream_t) stream>>>(
+            logits, ids, weights, n_tok, res_layer, cache_base, slot_off, blob, plan, capx, plan_err);
+        check("route_and_plan_256x8_logits_gfx906");
+        return;
+    }
+#endif
+    route_and_plan_256x8_gfx906_kernel<<<1, 64 * n_tok, 0, (cudaStream_t) stream>>>(
+        logits, ids, weights, n_tok, res_layer, cache_base, slot_off, blob, plan, capx, plan_err);
+    check("route_and_plan_256x8_gfx906");
+}
+#elif defined(STRATA_Q4_OPT)
 bool route_and_plan_256x8_supported() { return false; }
 void route_and_plan_256x8(const float*, int32_t*, float*, int, const int32_t*, const uint8_t*, const unsigned long long*, long long,
-                          int32_t*, long long, void*, uint32_t*) {}
+                          int32_t*, long long, void*, uint32_t*, bool) {}
 #endif
 void resident_hits_plan(const int32_t* ids, int n_entries, int k, const int32_t* res_layer, int n_expert,
                         const uint8_t* cache_base, const unsigned long long* slot_off, long long blob, int32_t* plan,

@@ -6357,7 +6357,7 @@ __global__ void __launch_bounds__(256) native_gu_lds_kernel(const unsigned long 
 
 // ---- 7 (down): the group's q8_1 h rows in LDS, the tokens inside the k loop, the R2 row pairs of mode 2 -
 // the same per-(row, entry) sums in the same order: bitwise the mode-2 output.
-template<int TD, int NT = 256>   // NT = 512 (STRATA_GU_NT512, n_embd 2048 K-quant / Q8_0 down only): the same rows over 16 warps, bit-identical
+template<int TD, int NT = 256, bool Dpp = false>   // NT = 512 (STRATA_GU_NT512, n_embd 2048 K-quant / Q8_0 down only): the same rows over 16 warps, bit-identical
 __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long long* __restrict__ grp_ptr,
                                                               const int32_t* __restrict__ grp_start,
                                                               const int32_t* __restrict__ n_groups,
@@ -6513,7 +6513,7 @@ __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long
                         }
 #pragma unroll
                         for (int j = 0; j < NTC; ++j) s[j] = 0.0f;
-                        for (int k = t16; k < n_items; k += 16) {
+                        for (int k = t16; k < (Dpp ? 16 : n_items); k += 16) {
                             const int kbx = k / F::ipb, iqs = F::step * (k % F::ipb);
                             const auto rw = Split<TD>::template load<kStageSplit>(w, kbx, iqs, sgrid);
 #pragma unroll
@@ -6525,8 +6525,20 @@ __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long
 #pragma unroll
                         for (int j = 0; j < NTC; ++j) {
                             float v = s[j];
+#if defined(__HIP_DEVICE_COMPILE__) && defined(__gfx906__)
+                            if constexpr (Dpp) {
+                                // Only lane zero stores. Lanes that will feed it
+                                // later always need the right-hand XOR partner.
+                                v += __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(v), 0x108, 0xf, 0xf, true));
+                                v += __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(v), 0x104, 0xf, 0xf, true));
+                                v += __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(v), 0x4e, 0xf, 0xf, true));
+                                v += __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(v), 0xb1, 0xf, 0xf, true));
+                            } else
+#endif
+                            {
 #pragma unroll
-                            for (int o = 8; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o);
+                                for (int o = 8; o > 0; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o);
+                            }
                             if (t16 == 0) {
                                 if constexpr (TD == 40) v *= sd;
                                 out[(size_t) ent_dst[c0 + j] * L.n_embd + r] = v;
@@ -6619,7 +6631,25 @@ bool gu_nt512() {
     return per_dev[dev] == 2;
 }
 
-template<int TG, int NT = 256>   // NT = 512 (STRATA_GU_NT512, n_embd 2048 K-quant / Q8_0 gate-up only): the same rows over 16 warps, bit-identical
+template<bool PairGU>
+__device__ __forceinline__ float gu_reduce(float x, int lane) {
+#if defined(__HIP_DEVICE_COMPILE__) && defined(__gfx906__)
+    if constexpr (PairGU) {
+        x += __shfl_xor(x, 16, 32);
+        x += __shfl_xor(x, 8, 32);
+        const int bits = __float_as_int(x);
+        const int left  = __builtin_amdgcn_mov_dpp(bits, 0x104, 0xf, 0xf, true);
+        const int right = __builtin_amdgcn_mov_dpp(bits, 0x114, 0xf, 0xf, true);
+        x += __int_as_float((lane & 4) ? right : left);
+        x += __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(x), 0x4e, 0xf, 0xf, true));
+        x += __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(x), 0xb1, 0xf, 0xf, true));
+        return x;
+    }
+#endif
+    return warp_sum(x);
+}
+
+template<int TG, int NT = 256, bool PairGU = false>   // NT = 512 (STRATA_GU_NT512, n_embd 2048 K-quant / Q8_0 gate-up only): the same rows over 16 warps, bit-identical
 __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long long* __restrict__ grp_ptr,
                                                               const int32_t* __restrict__ grp_start,
                                                               const int32_t* __restrict__ n_groups,
@@ -6672,7 +6702,7 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
             for (int i = tid; i < xb * 9; i += NT) sx_raw[j * xb * 9 + i] = src[i];
         }
         __syncthreads();
-        if (NT == 256 && kSplit<TG> && (nb * F::ipb == 80)) {
+        if (!PairGU && NT == 256 && kSplit<TG> && (nb * F::ipb == 80)) {
             // 16-lane sub-warp dual-row (gate+up pair): 16 pairs/pass x 2 passes = 64 rows, 100% active lanes (0 idle
             // lanes on k=64..79), halves shared activation reads, bitwise identical addition tree to warp_sum!
             const int sub = tid >> 4;
@@ -6706,7 +6736,8 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
             }
         } else {
             for (int p = 0; p < kPasses; ++p) {
-                const int i0 = p * (2 * kWarps) + warp, i1 = i0 + kWarps;
+                const int i0 = p * (PairGU ? kWarps : 2 * kWarps) + warp;
+                const int i1 = i0 + (PairGU ? 32 : kWarps);
                 const uint8_t* w0 = wrow(i0);
                 const uint8_t* w1 = wrow(i1);
                 auto pass = [&](auto ntc) {
@@ -6722,8 +6753,18 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
 #pragma unroll
                             for (int j = 0; j < NTC; ++j) {
                                 const block_q8_1* xk = sx + (size_t) j * xb + kbx * (F::qk / 32);
-                                s0[j] += Split<TG>::apply(rw0, xk, iqs);
-                                s1[j] += Split<TG>::apply(rw1, xk, iqs);
+                                if constexpr (PairGU) {
+                                    const block_q8_1& act = xk[iqs / 2];
+                                    int u[8];
+#pragma unroll
+                                    for (int v = 0; v < 8; ++v) u[v] = get_int_b4(act.qs, v);
+                                    const float d8 = __low2float(act.ds);
+                                    s0[j] += Split<TG>::apply_u(rw0, u, d8);
+                                    s1[j] += Split<TG>::apply_u(rw1, u, d8);
+                                } else {
+                                    s0[j] += Split<TG>::apply(rw0, xk, iqs);
+                                    s1[j] += Split<TG>::apply(rw1, xk, iqs);
+                                }
                             }
                         } else {
 #pragma unroll
@@ -6738,7 +6779,7 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
                     }
 #pragma unroll
                     for (int j = 0; j < NTC; ++j) {
-                        const float a = warp_sum(s0[j]), b = warp_sum(s1[j]);
+                        const float a = gu_reduce<PairGU>(s0[j], lane), b = gu_reduce<PairGU>(s1[j], lane);
                         if (lane == 0) { res[j][i0] = a; res[j][i1] = b; }
                     }
                 };
@@ -6789,7 +6830,7 @@ bool gfx1151_exp8(int dev) {
 int g_exp_mode = -1;   // native_expert_set_mode (the bench); -1 = STRATA_EXP_MODE, else the card's default
 int exp_mode() {
     static const int m = [] { const char* v = std::getenv("STRATA_EXP_MODE"); return v ? std::atoi(v) : -1; }();
-    if (g_exp_mode >= 0) return g_exp_mode;
+    if (g_exp_mode >= 0) return g_exp_mode == 9 || g_exp_mode == 10 ? 7 : g_exp_mode;
     if (m >= 0) return m;
 #if defined(STRATA_HIP_GFX906)
     return kExpModeDefault;
@@ -6857,6 +6898,7 @@ void native_expert_set_mode(int mode, int phase) {
 namespace {
 bool g_grouped_v1 = env_on("STRATA_GROUPED_V1");
 #include "i8_expert.cuh"   // OWN-I8: our own int8 dot-product kernels (native_expert_i8 below)
+
 // OWN-I8: STRATA_EXPERT_I8, read once: 1 = on, 0 = off, -1 = not set (then the card class decides: i8_expert_rule.hpp)
 std::atomic<bool> g_i8_mmq_free{false};   // set before main by a build without MMQ (native_expert_i8_set_mmq_free)
 int i8_switch_raw() {
@@ -6937,6 +6979,10 @@ int native_expert_i8_probe_launch(size_t bytes) noexcept {
 }
 
 bool native_expert_i8_prompt(const NativeExpertLayout& L, int64_t group_entries) noexcept {
+#if defined(STRATA_HIP_GFX906)
+    // Newly covered IQ down formats change the activation precision: require explicit opt-in.
+    if (i8_iq_down(L.d_type) && i8_switch_raw() != 1) return false;
+#endif
     const int st = i8_switch_state();
     if (st == 0 || group_entries < kI8MinGroupEntries) return false;   // before any device query
     return i8_expert_takes(st, i8_device_gcn(), group_entries, native_expert_i8_supported(L));
@@ -6982,14 +7028,17 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
 }
 
 bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
+#if defined(STRATA_HIP_GFX906)
+    if (i8_iq_down(L.d_type) && !(i8_sign_type(L.gu_type) || L.gu_type == 29)) return false;
+#endif
 #ifdef STRATA_Q4_OPT   // qwen4-opt: Q4_K (type 12) as the down type, needs a whole number of 256-value super-blocks like Q5_K / Q6_K, and STRATA_Q4_OPT != 0
     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && (L.d_type != 12 || strata::core::q4_opt_enabled()) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
-           L.n_ff % 128 == 0 && ((L.d_type != 12 && L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
+           L.n_ff % 128 == 0 && (!i8_iq_down(L.d_type) || L.n_ff % 256 == 0) && ((L.d_type != 12 && L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
 #else
     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
-           L.n_ff % 128 == 0 && ((L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
+           L.n_ff % 128 == 0 && (!i8_iq_down(L.d_type) || L.n_ff % 256 == 0) && ((L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
 #endif
-           i8_smem_bytes(L.gu_type, L.d_type, 2) <= i8_smem_limit();                  // the smallest tile fits the device's shared memory per block
+           i8_smem_bytes(L.gu_type, L.d_type, native_expert_i8_high_h(L) ? 8 : 2) <= i8_smem_limit();                  // the smallest tile fits the device's shared memory per block
 }
 
 void native_expert_i8_quantize(const float* x, int64_t n_rows, int64_t n_cols, void* y, void* stream) {
@@ -7033,9 +7082,9 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
         std::exit(1);
     }
     cudaStream_t s = (cudaStream_t) stream;
-    // scratch: the H blocks (q8_1, one per 32 features and entry), then the tile table (cap_groups + 1 ints)
+    // Scratch: one H block per 32 features/entry (Q8 or H15), then cap_groups + 1 tile offsets.
     block_q8_1* hq = (block_q8_1*) scratch;
-    const size_t hqb = ((size_t) cap_entries * (size_t) (L.n_ff / 32) * sizeof(block_q8_1) + 255) & ~(size_t) 255;
+    const size_t hqb = ((size_t) cap_entries * (size_t) (L.n_ff / 32) * (native_expert_i8_high_h(L) ? 68 : sizeof(block_q8_1)) + 255) & ~(size_t) 255;
     int32_t* tile_off = (int32_t*) ((uint8_t*) scratch + hqb);
     int tm = i8_env_int("STRATA_I8_TM", 0);   // research: the tile code (2, 3 or 4 rows of 16 entries per thread -> 32, 48 or 64 entries; 8 = variant B, 128 entries)
     const int64_t avg = cap_entries / cap_groups;
@@ -7079,7 +7128,14 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
     } else {
         tm = stock_tile;
     }
-    const int bm = tm == 8 ? 128 : tm == 5 ? 64 : 16 * tm;
+    if (native_expert_i8_high_h(L)) {
+        tm = 8;
+#if defined(STRATA_HIP_GFX906)
+        static const bool tiled = i8_env_int("STRATA_I8_GFX906_IQ_TILED", 1) != 0;
+        if (tiled && std::strncmp(i8_device_gcn(), "gfx906", 6) == 0) tm = 9;
+#endif
+    }
+    const int bm = tm == 8 ? 128 : tm == 5 || tm == 9 ? 64 : 16 * tm;
     i8_tiles_kernel<<<1, 256, 0, s>>>(grp_start, n_groups, bm, tile_off);
     I8Args a{grp_ptr, grp_start, n_groups, tile_off, ent_tok, ent_dst, (const block_q8_1*) x_q8_1, hq, out, L,
              cap_entries / bm + cap_groups, i8_env_int("STRATA_I8_BISECT", 0), i8_n8_takes(i8_switch_parse(std::getenv("STRATA_I8_N8")), tm), gg};   // 8-entry slices: tile 2 by default, 2-4 with STRATA_I8_N8=1, none with 0
@@ -7098,6 +7154,14 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
         default: i8_launch<22, true>(tm, a, s); break;
     }
     check("native_expert_i8/gu");
+#if defined(STRATA_HIP_GFX906)
+    if (L.d_type == 16) i8_launch<16, false>(tm, a, s);
+    else if (L.d_type == 17) i8_launch<17, false>(tm, a, s);
+    else if (L.d_type == 18) i8_launch<18, false>(tm, a, s);
+    else if (L.d_type == 21) i8_launch<21, false>(tm, a, s);
+    else if (L.d_type == 22) i8_launch<22, false>(tm, a, s);
+    else
+#endif
     if (L.d_type == 20) i8_launch<20, false>(tm, a, s);
     else if (L.d_type == 6) i8_launch<6, false>(tm, a, s);
     else if (L.d_type == 8) i8_launch<8, false>(tm, a, s);
@@ -7266,15 +7330,32 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
 #endif
 #endif
 #if STRATA_EXP_LAYOUTS
-    bool kq906_gu_done = false;
+    bool specialized_gu_done = false;
 #if defined(STRATA_HIP_GFX906)
     if (!nib_layout(L) && g_exp_phase != 2 && g_exp_phase != 3 &&
         kq906_exp::launch_gu(L, cap_groups, s, grp_ptr, grp_start, n_groups, ent_tok, X, hq)) {
-        kq906_gu_done = true;
+        specialized_gu_done = true;
         check("native_expert_grouped/gu kq906");
     }
 #endif
-    const bool fused_gu = kq906_gu_done || (!nib_layout(L) && L.had_block == 0 && em0 == 8 && L.n_embd <= 4096 &&
+#if defined(STRATA_HIP_GFX906)
+    static const bool pair_on = env_on("STRATA_GFX906_GU_PAIR");
+    const bool pair_gu = em0 == 7 && !specialized_gu_done && !v1 && !nib_layout(L) && L.had_block == 0 &&
+        L.decode_window && (pair_on || g_exp_mode == 9) &&
+        g_exp_phase != 2 && g_exp_phase != 3 && L.n_embd == 2048 && L.n_ff == 512 &&
+        (L.gu_type == 16 || L.gu_type == 21);
+    if (pair_gu) {
+        const dim3 grid((unsigned) (L.n_ff / 32), (unsigned) cap_groups);
+        const size_t sh = (size_t) LDS_NT * (size_t) (L.n_embd / 32) * sizeof(block_q8_1);
+        switch (L.gu_type) {
+            case 16: native_gu_fused_kernel<16, 256, true><<<grid, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+            case 21: native_gu_fused_kernel<21, 256, true><<<grid, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+        }
+        check("native_expert_grouped/gu gfx906 pair");
+    }
+    specialized_gu_done |= pair_gu;
+#endif
+    const bool fused_gu = specialized_gu_done || (!nib_layout(L) && L.had_block == 0 && em0 == 8 && L.n_embd <= 4096 &&
                           ((kExpLds16 && L.gu_type == 16) || L.gu_type == 17 || L.gu_type == 18 || L.gu_type == 20 ||
                            L.gu_type == 21 || L.gu_type == 22 || L.gu_type == 23 || L.gu_type == 29 || L.gu_type == 42 ||
                            L.gu_type == 8 || L.gu_type == 10 || L.gu_type == 11 || L.gu_type == 12 || L.gu_type == 13 ||
@@ -7283,7 +7364,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
 #endif
                            L.gu_type == 40) &&
                           L.n_ff % 32 == 0);
-    if (fused_gu && !kq906_gu_done && g_exp_phase != 2) {
+    if (fused_gu && !specialized_gu_done && g_exp_phase != 2) {
         const dim3 gl((unsigned) (L.n_ff / 32), (unsigned) cap_groups);
         const size_t sh = (size_t) LDS_NT * (size_t) (L.n_embd / 32) * sizeof(block_q8_1);
         const bool nt512 = gu_nt512() && L.n_embd == 2048 && (L.gu_type == 8 || (L.gu_type >= 10 && L.gu_type <= 13)
@@ -7489,7 +7570,18 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             case 17: native_down_lds_kernel<17><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
             case 18: native_down_lds_kernel<18><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
             case 20: native_down_lds_kernel<20><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
-            case 21: native_down_lds_kernel<21><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+            case 21:
+#if defined(STRATA_HIP_GFX906)
+            {
+                static const bool down_dpp = env_on("STRATA_GFX906_DOWN_DPP");
+                if (L.decode_window && (down_dpp || g_exp_mode == 10) && L.n_embd == 2048 && L.n_ff == 512) {
+                    native_down_lds_kernel<21, 256, true><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+                    break;
+                }
+            }
+#endif
+                native_down_lds_kernel<21><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+                break;
             case 22: native_down_lds_kernel<22><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
             case 23: native_down_lds_kernel<23><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
             case 29: native_down_lds_kernel<29><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;

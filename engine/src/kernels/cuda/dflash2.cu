@@ -350,6 +350,175 @@ __global__ void __launch_bounds__(128) attn_part_kernel(const float* __restrict_
     }
 }
 
+#if defined(STRATA_HIP_GFX906)
+__device__ __forceinline__ uint32_t df2_half_pair(float lo, float hi) {
+    return __builtin_bit_cast(uint32_t, __floats2half2_rn(lo, hi));
+}
+
+// Two full wave64s: 2 queries x 4 keys per lane for QK, then 4 queries x 8 dimensions for PV.
+// Q/K and P/V use packed FP16 operands; scores, softmax state and both dot accumulators are FP32.
+__global__ void __launch_bounds__(128) attn_part_gfx906_kernel(
+    const float* __restrict__ q, const float* __restrict__ kring, const float* __restrict__ vring,
+    const float* __restrict__ kblk, const float* __restrict__ vblk,
+    const int32_t* __restrict__ anchor_pos, int ring_slots, int window, float* __restrict__ part,
+    const int64_t* __restrict__ tag, const int32_t* __restrict__ epoch_ptr, int n_kv, int gqa) {
+    constexpr int QK = HD / 2 + 1;
+    constexpr int VS = HD;
+    constexpr int P = 33;
+    __shared__ uint32_t qs[32][QK];
+    __shared__ union {
+        uint32_t k[32][QK];
+        uint32_t v[16][VS];
+    } kv;
+    __shared__ uint32_t ps[16][P];
+    __shared__ float corr[32];
+    __shared__ bool valid[32];
+
+    const int tid = threadIdx.x, group = blockIdx.x, chunk = blockIdx.y;
+    const int qg_per_kv = gqa / 4, kvh = group / qg_per_kv;
+    const int n_qgroups = n_kv * qg_per_kv, n_heads = n_kv * gqa;
+    const int s = *anchor_pos, lo = max(0, s - (window - 1));
+    const int nctx = s - lo, nkeys = nctx + kDf2Rows;
+    const int begin = chunk * kDf2Chunk, end = min(begin + kDf2Chunk, nkeys);
+    const int64_t ep = tag != nullptr ? ((int64_t) *epoch_ptr << 32) : 0;
+    float* const out = part + (((size_t) chunk * n_qgroups + group) * 32) * 130;
+    if (begin >= nkeys) {
+        for (int i = tid; i < 32 * 130; i += 128) out[i] = i % 130 == 0 ? -INFINITY : 0.0f;
+        return;
+    }
+
+    const float scale = rsqrtf((float) HD);
+    for (int i = tid; i < 32 * HD / 4; i += 128) {
+        const int a = i / (HD / 4), d = i % (HD / 4) * 4;
+        const float4 v = *reinterpret_cast<const float4*>(q + ((size_t) (a / 4) * n_heads + group * 4 + a % 4) * HD + d);
+        qs[a][d / 2] = df2_half_pair(v.x * scale, v.y * scale);
+        qs[a][d / 2 + 1] = df2_half_pair(v.z * scale, v.w * scale);
+    }
+    float m[2] = {-INFINITY, -INFINITY}, l[2] = {};
+    const int qi0 = tid / 8 * 2, key0 = tid % 8 * 4;
+    const int qv0 = tid / 16 * 4, dim0 = tid % 16;
+    float o[4][8] = {};
+    auto row = [&](int k, const float* ring, const float* blk) -> const float* {
+        if (k < nctx) return ring + ((size_t) kvh * ring_slots + (lo + k) % ring_slots) * HD;
+        if (k < nkeys) return blk + ((size_t) (k - nctx) * n_kv + kvh) * HD;
+        return nullptr;
+    };
+    for (int k0 = begin; k0 < end; k0 += 32) {
+        __syncthreads();  // previous tile's P/V readers are finished
+        for (int i = tid; i < 32 * HD / 4; i += 128) {
+            const int t = i / (HD / 4), d = i % (HD / 4) * 4;
+            const float* src = row(k0 + t, kring, kblk);
+            const float4 v = src ? *reinterpret_cast<const float4*>(src + d) : make_float4(0, 0, 0, 0);
+            kv.k[t][d / 2] = df2_half_pair(v.x, v.y);
+            kv.k[t][d / 2 + 1] = df2_half_pair(v.z, v.w);
+        }
+        if (tid < 32) {
+            const int k = k0 + tid;
+            valid[tid] = tag == nullptr || k >= nctx || tag[(lo + k) % ring_slots] == (ep | (int64_t) (lo + k));
+        }
+        __syncthreads();
+        float acc[2][4] = {};
+#pragma unroll 4
+        for (int d = 0; d < HD / 2; ++d) {
+            const uint32_t qa = qs[qi0][d], qb = qs[qi0 + 1][d];
+#pragma unroll
+            for (int j = 0; j < 4; ++j) {
+                const uint32_t k = kv.k[key0 + j][d];
+                acc[0][j] = gfx906::fdot2(qa, k, acc[0][j]);
+                acc[1][j] = gfx906::fdot2(qb, k, acc[1][j]);
+            }
+        }
+        // The eight lanes for each query pair normalize their QK scores in registers.
+#pragma unroll
+        for (int i = 0; i < 2; ++i) {
+            const int qi = qi0 + i;
+            float mx = -INFINITY;
+#pragma unroll
+            for (int j = 0; j < 4; ++j) {
+                const int t = key0 + j, k = k0 + t;
+                const bool ok = k < nkeys && (k >= nctx || (valid[t] && lo + k > s + qi / 4 - window));
+                acc[i][j] = ok ? acc[i][j] : -INFINITY;
+                mx = fmaxf(mx, acc[i][j]);
+            }
+            mx = fmaxf(mx, s26ts::xmov<1>(mx));
+            mx = fmaxf(mx, s26ts::xmov<2>(mx));
+            mx = fmaxf(mx, s26ts::xmov<4>(mx));
+            const float next = fmaxf(m[i], mx);
+            const float c = m[i] == -INFINITY ? 0.0f : __expf(m[i] - next);
+            float sum = 0.0f;
+#pragma unroll
+            for (int j = 0; j < 4; j += 2) {
+                const float a = acc[i][j] == -INFINITY ? 0.0f : __expf(acc[i][j] - next);
+                const float b = acc[i][j + 1] == -INFINITY ? 0.0f : __expf(acc[i][j + 1] - next);
+                ps[(key0 + j) / 2][qi] = df2_half_pair(a, b);
+                sum += a;
+                sum += b;
+            }
+            sum += s26ts::xmov<1>(sum);
+            sum += s26ts::xmov<2>(sum);
+            sum += s26ts::xmov<4>(sum);
+            l[i] = l[i] * c + sum;
+            m[i] = next;
+            if (key0 == 0) corr[qi] = c;
+        }
+        __syncthreads();  // release K storage for the transposed V tile
+
+        for (int i = tid; i < 16 * HD / 4; i += 128) {
+            const int t = i / (HD / 4), d = i % (HD / 4) * 4;
+            const float* a = row(k0 + 2 * t, vring, vblk);
+            const float* b = row(k0 + 2 * t + 1, vring, vblk);
+            const float4 av = a ? *reinterpret_cast<const float4*>(a + d) : make_float4(0, 0, 0, 0);
+            const float4 bv = b ? *reinterpret_cast<const float4*>(b + d) : make_float4(0, 0, 0, 0);
+            kv.v[t][d] = df2_half_pair(av.x, bv.x);
+            kv.v[t][d + 1] = df2_half_pair(av.y, bv.y);
+            kv.v[t][d + 2] = df2_half_pair(av.z, bv.z);
+            kv.v[t][d + 3] = df2_half_pair(av.w, bv.w);
+        }
+        __syncthreads();
+#pragma unroll
+        for (int i = 0; i < 4; ++i) {
+            const float scale_o = corr[qv0 + i];
+#pragma unroll
+            for (int d = 0; d < 8; ++d) o[i][d] *= scale_o;
+        }
+#pragma unroll 4
+        for (int t = 0; t < 16; ++t) {
+            uint32_t v[8];
+#pragma unroll
+            for (int d = 0; d < 8; ++d) v[d] = kv.v[t][dim0 + 16 * d];
+#pragma unroll
+            for (int i = 0; i < 4; ++i) {
+                const uint32_t p = ps[t][qv0 + i];
+#pragma unroll
+                for (int d = 0; d < 8; ++d) o[i][d] = gfx906::fdot2(p, v[d], o[i][d]);
+            }
+        }
+    }
+    if (key0 == 0) {
+        out[qi0 * 130] = m[0]; out[qi0 * 130 + 1] = l[0];
+        out[(qi0 + 1) * 130] = m[1]; out[(qi0 + 1) * 130 + 1] = l[1];
+    }
+#pragma unroll
+    for (int i = 0; i < 4; ++i) {
+        float* dst = out + (size_t) (qv0 + i) * 130 + 2 + dim0;
+#pragma unroll
+        for (int d = 0; d < 8; ++d) dst[16 * d] = o[i][d];
+    }
+}
+
+bool df2_attn_gfx906_enabled() {
+    static const bool on = [] { const char* e = std::getenv("STRATA_DF2_ATTN_FDOT2"); return e == nullptr || e[0] != '0'; }();
+    if (!on) return false;
+    static strata::core::PerDeviceFlag<> gfx906_dev;
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess) return false;
+    return gfx906_dev.get(dev, [](int d) {
+        cudaDeviceProp p;
+        return cudaGetDeviceProperties(&p, d) == cudaSuccess && gfx_arch_is_gfx906(p.gcnArchName);
+    });
+}
+#endif
+
 #if defined(__HIP_PLATFORM_AMD__)
 // Wave32 FP16 WMMA DFlash2 attention (gfx1100..gfx1151, STRATA_DFLASH_WMMA=1):
 // Stages Q[32][136] and K[32][136] / V^T[128][36] in _Float16 (~24.4 KiB LDS vs ~42 KiB FP32 -> 2x CTA occupancy).
@@ -1071,8 +1240,8 @@ __global__ void __launch_bounds__(WARPS * 32) gemm4_rows_kernel(Df2Segs segs, co
 
 #if defined(STRATA_HIP_GFX906)
 // MI50 (gfx906) cooperative LDS-staged DFlash2 Q4_0 and Q8_0 GEMM kernels:
-// Stages each 512-K step of up to 8 columns ONCE per CTA into compact 5.5 KB (Q4_0) / 4.5 KB (Q8_0) LDS
-// (precomputing 8 * xsum once per CTA instead of per warp), then runs native v_dot4_i32_i8 (sdot4).
+// Stages each 512-K step of up to 8 columns once per CTA. Q4_0 weights are centered before the
+// native signed dot4 so there is no per-column activation sum or post-dot zero-point correction.
 // Block sizes are always exact multiples of physical wave64 (128 or 256 threads). Bit-identical to gemm4/gemm8_kernel.
 template <int WARPS, int R, bool FULL8>
 __global__ void __launch_bounds__(WARPS * 32, WARPS == 8 ? 3 : 4)
@@ -1080,7 +1249,6 @@ gemm4_gfx906_smem_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const floa
     static_assert((WARPS * 32) % 64 == 0, "gfx906 requires block size multiple of 64");
     constexpr int SUBS = 8 / R;
     __shared__ __align__(16) int4 sx[8][32];
-    __shared__ int sxsum8[8][32];
     __shared__ float sxd[8][16];
 
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
@@ -1105,11 +1273,6 @@ gemm4_gfx906_smem_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const floa
         for (int tc = warp; tc < nc_lim; tc += WARPS) {
             const int4 x = __ldg(xv + (size_t) tc * (n_in / 16) + st * 32);
             sx[tc][lane] = x;
-            int xs = STRATA_DP4A(0x01010101, x.x, 0);
-            xs = STRATA_DP4A(0x01010101, x.y, xs);
-            xs = STRATA_DP4A(0x01010101, x.z, xs);
-            xs = STRATA_DP4A(0x01010101, x.w, xs);
-            sxsum8[tc][lane] = 8 * xs;
             if ((lane & 1) == 0) sxd[tc][lane >> 1] = __ldg(xd + (size_t) tc * nb + st * 16 + (lane >> 1));
         }
         int4 w[R];
@@ -1117,8 +1280,9 @@ gemm4_gfx906_smem_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const floa
 #pragma unroll
         for (int r = 0; r < R; ++r) {
             const uint2 raw = __ldg(wq + (size_t) st * 256 + r * 32);
-            w[r] = make_int4((int) (raw.x & 0x0F0F0F0Fu), (int) ((raw.x >> 4) & 0x0F0F0F0Fu),
-                             (int) (raw.y & 0x0F0F0F0Fu), (int) ((raw.y >> 4) & 0x0F0F0F0Fu));
+            // Add 120 to each nibble (0..15) without a carry, then flip the byte sign bit: [-8, 7].
+            const auto centered = [](uint32_t x) { return (int) (((x & 0x0f0f0f0fu) + 0x78787878u) ^ 0x80808080u); };
+            w[r] = make_int4(centered(raw.x), centered(raw.x >> 4), centered(raw.y), centered(raw.y >> 4));
             dw[r] = __half2float(__ldg(wd + (size_t) st * 128 + r * 16));
         }
         __syncthreads();
@@ -1128,7 +1292,6 @@ gemm4_gfx906_smem_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const floa
                 if (c >= ncols) break;
             }
             const int4 x = sx[c][lane];
-            const int xsum8 = sxsum8[c][lane];
             const float xsc = sxd[c][lane >> 1];
 #pragma unroll
             for (int r = 0; r < R; ++r) {
@@ -1136,7 +1299,7 @@ gemm4_gfx906_smem_kernel(Df2Segs segs, const int8_t* __restrict__ xq, const floa
                 isum = STRATA_DP4A(w[r].y, x.y, isum);
                 isum = STRATA_DP4A(w[r].z, x.z, isum);
                 isum = STRATA_DP4A(w[r].w, x.w, isum);
-                acc[r][c] = fmaf(dw[r] * xsc, (float) (isum - xsum8), acc[r][c]);
+                acc[r][c] = fmaf(dw[r] * xsc, (float) isum, acc[r][c]);
             }
         }
         __syncthreads();
@@ -1954,6 +2117,12 @@ void df2_attention(const float* q, const float* kring, const float* vring, const
                    int n_kv, int gqa) {
     if (n_kv < 1 || gqa < 4 || (gqa % 4) != 0) throw std::invalid_argument("df2_attention: unsupported head geometry");
     const int n_qgroups = n_kv * (gqa / 4);
+#if defined(STRATA_HIP_GFX906)
+    if (g_attn_variant == 4 || (g_attn_variant == 0 && df2_attn_gfx906_enabled())) {
+        attn_part_gfx906_kernel<<<dim3(n_qgroups, kDf2MaxChunks), 128, 0, (cudaStream_t) stream>>>(q, kring, vring, kblk, vblk, anchor_pos, ring_slots, window, part, tag, epoch, n_kv, gqa);
+        check("attn_part_gfx906");
+    } else
+#endif
 #if defined(__HIP_PLATFORM_AMD__)
     if (g_attn_variant == 0 && df2_attn_wmma_enabled()) {
         attn_part_wmma_gfx11_kernel<<<dim3(n_qgroups, kDf2MaxChunks), 128, 0, (cudaStream_t) stream>>>(q, kring, vring, kblk, vblk, anchor_pos, ring_slots, window, part, tag, epoch, n_kv, gqa);
@@ -1976,7 +2145,7 @@ void df2_attention(const float* q, const float* kring, const float* vring, const
     } else
 #endif
     {
-        attn_part_kernel<<<dim3(n_qgroups, kDf2MaxChunks), 128, 0, (cudaStream_t) stream>>>(q, kring, vring, kblk, vblk, anchor_pos, ring_slots, window, part, g_attn_variant, tag, epoch, n_kv, gqa);
+        attn_part_kernel<<<dim3(n_qgroups, kDf2MaxChunks), 128, 0, (cudaStream_t) stream>>>(q, kring, vring, kblk, vblk, anchor_pos, ring_slots, window, part, g_attn_variant == 5 ? 0 : g_attn_variant, tag, epoch, n_kv, gqa);
         check("attn_part");
     }
     attn_merge_kernel<<<n_qgroups * 32, HD, 0, (cudaStream_t) stream>>>(part, static_cast<int8_t*>(xq), xd, n_qgroups);

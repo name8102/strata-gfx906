@@ -709,16 +709,18 @@ __global__ void __launch_bounds__(256, 1) block_scores_simt2_kernel(const float*
 
 #if defined(STRATA_HIP_GFX906)
 // MI50 (gfx906) native v_dot2_f32_f16 (strata_fdot2) tiled scorer (STRATA_SELECT_SIMT=3, opt-in):
-// Same 32 x 128 tile geometry as block_scores_simt2_kernel, packing pairs of adjacent dims into __half2:
-// - Half the LDS (16.9 KB vs 33.8 KB), half the LDS loads (uint4 = 4x half2 = 8 dims),
-// - Native MI50 v_dot2_f32_f16 (26.8 TFLOPS) accumulates directly into FP32 (zero FP16 overflow, no 32-dim flush).
-template <int QT, int NB>
-__global__ void __launch_bounds__(256, 1) block_scores_simt2_fdot2_kernel(const float* __restrict__ pooled,
+// The prefill 32x128 tile loads the next panel after the dot loop, keeping at most
+// 128 VGPRs per lane instead of holding the FP32 prefetch registers alongside 64 sums.
+// Decode uses an 8x128 tile so each thread scores one query and the same key reads
+// service all eight queries. Both paths accumulate the half2 operands into FP32.
+template <int QT, int NB, bool Prefetch = true>
+__global__ void __launch_bounds__(256, 2) block_scores_simt2_fdot2_kernel(const float* __restrict__ pooled,
                                                                           const float* __restrict__ q_idx,
                                                                           const int32_t* __restrict__ steps, int64_t nq,
                                                                           int64_t max_blocks, int64_t reach,
                                                                           float* __restrict__ out) {
-    constexpr int ROWS = QT * IDX_HEADS, RI = ROWS / 16, CJ = NB / 16, QS = ROWS + 4, KS = NB + 4;
+    constexpr int TX = QT == 8 ? 32 : 16, TY = 256 / TX;
+    constexpr int ROWS = QT * IDX_HEADS, RI = ROWS / TY, CJ = NB / TX, QS = ROWS + 4, KS = NB + 4;
     constexpr int K2 = S2_KC / 2;
     constexpr int QL = ROWS * S2_KC / 4 / 256, KL = NB * S2_KC / 4 / 256;
     static_assert(RI % 4 == 0 && CJ % 4 == 0 && QL >= 1 && KL >= 1, "tile");
@@ -726,8 +728,15 @@ __global__ void __launch_bounds__(256, 1) block_scores_simt2_fdot2_kernel(const 
     __shared__ __align__(16) __half2 Ks[K2][KS];
     const int64_t q0 = (int64_t) blockIdx.y * QT, b0 = (int64_t) blockIdx.x * NB;
     const int64_t qlast = (q0 + QT < nq ? q0 + QT : nq) - 1;
-    if (b0 >= steps[qlast * kStepCount + kStepNBid]) return;
-    const int tid = threadIdx.x, tx = tid & 15, ty = tid >> 4;
+    if constexpr (QT == 8) {
+        // Decode windows can contain rows from different slots, unlike prefill.
+        int top = 0;
+        for (int i = 0; i <= qlast; ++i) top = max(top, steps[i * kStepCount + kStepNBid]);
+        if (b0 >= top) return;
+    } else if (b0 >= steps[qlast * kStepCount + kStepNBid]) {
+        return;
+    }
+    const int tid = threadIdx.x, tx = tid % TX, ty = tid / TX;
     float acc[RI][CJ];
 #pragma unroll
     for (int i = 0; i < RI; ++i)
@@ -751,9 +760,10 @@ __global__ void __launch_bounds__(256, 1) block_scores_simt2_fdot2_kernel(const 
                 kv[i] = __ldg(reinterpret_cast<const float4*>(pooled + (b0 + c) * IDX_DIM + kc + k4 * 4));
         }
     };
-    load(0);
+    if constexpr (Prefetch) load(0);
 #pragma unroll 1
     for (int kc = 0; kc < IDX_DIM; kc += S2_KC) {
+        if constexpr (!Prefetch) load(kc);
 #pragma unroll
         for (int i = 0; i < QL; ++i) {
             const int idx = tid + i * 256, r = idx >> 3, k4 = idx & 7;
@@ -767,7 +777,7 @@ __global__ void __launch_bounds__(256, 1) block_scores_simt2_fdot2_kernel(const 
             Ks[k4 * 2 + 1][c] = __floats2half2_rn(clamp_f16(kv[i].z), clamp_f16(kv[i].w));
         }
         __syncthreads();
-        if (kc + S2_KC < IDX_DIM) load(kc + S2_KC);
+        if constexpr (Prefetch) { if (kc + S2_KC < IDX_DIM) load(kc + S2_KC); }
 #pragma unroll 4
         for (int k2 = 0; k2 < K2; ++k2) {
             uint32_t qr[RI], kr[CJ];
@@ -778,7 +788,7 @@ __global__ void __launch_bounds__(256, 1) block_scores_simt2_fdot2_kernel(const 
             }
 #pragma unroll
             for (int g = 0; g < CJ / 4; ++g) {
-                const uint4 b = *reinterpret_cast<const uint4*>(&Ks[k2][g * 64 + tx * 4]);
+                const uint4 b = *reinterpret_cast<const uint4*>(&Ks[k2][g * (TX * 4) + tx * 4]);
                 kr[4 * g + 0] = b.x; kr[4 * g + 1] = b.y; kr[4 * g + 2] = b.z; kr[4 * g + 3] = b.w;
             }
 #pragma unroll
@@ -795,7 +805,7 @@ __global__ void __launch_bounds__(256, 1) block_scores_simt2_fdot2_kernel(const 
         const int64_t n_bid = steps[q * kStepCount + kStepNBid];
 #pragma unroll
         for (int j = 0; j < CJ; ++j) {
-            const int64_t b = b0 + (j >> 2) * 64 + tx * 4 + (j & 3);
+            const int64_t b = b0 + (j >> 2) * (TX * 4) + tx * 4 + (j & 3);
             if (b >= n_bid || b >= max_blocks) continue;
             float sc = 0.0f;
 #pragma unroll
@@ -974,7 +984,18 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
                                                                const int32_t* __restrict__ steps, int64_t max_blocks,
                                                                int64_t cap, int32_t* __restrict__ ids) {
     if (ONLY_FAILED && !g_tk_fail[blockIdx.x]) return;
-    __shared__ int hist[TK_T / 32][256];
+#if defined(STRATA_HIP_GFX906)
+    constexpr int HistWave = 64;
+    // The two high bytes normally leave few contenders. Cache their lower
+    // bytes and weights during the third pass instead of reading the row again.
+    constexpr int CacheCap = 3072;
+    __shared__ uint32_t cache[CacheCap];
+    __shared__ int cached;
+#else
+    constexpr int HistWave = 32;
+#endif
+    constexpr int HistRows = TK_T / HistWave;
+    __shared__ int hist[HistRows][256];
     __shared__ int s_gt[TK_T / 32], s_eq[TK_T / 32];
     __shared__ int s_digit, s_above;
     const int64_t qi = blockIdx.x;
@@ -982,6 +1003,7 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
     const int64_t n_kv = st[kStepNKv], n_bid = st[kStepNBid], width = st[kStepWidth];
     int32_t* out = ids + qi * cap;
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
+    const int hist_row = t / HistWave, hist_lane = t % HistWave;
     if (n_kv <= width) {
         for (int64_t j = t; j < n_kv; j += TK_T) out[j] = (int32_t) j;
         return;
@@ -993,19 +1015,60 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
     uint32_t prefix = 0;
     int above = 0;
     for (int shift = 24; shift >= 0; shift -= 8) {
-        for (int i = lane; i < 256; i += 32) hist[warp][i] = 0;
+        for (int i = hist_lane; i < 256; i += HistWave) hist[hist_row][i] = 0;
+#if defined(STRATA_HIP_GFX906)
+        if (shift == 8 && t == 0) cached = 0;
+        __syncthreads();
+#else
         __syncwarp();
+#endif
         const uint32_t hi_mask = shift == 24 ? 0u : (0xffffffffu << (shift + 8));
+#if defined(STRATA_HIP_GFX906)
+        if (shift == 24 && n_bid <= 255 * TK_T) {
+            // ReLU indexer scores usually occupy a few positive exponent bins.
+            // Count four busy bins locally, so thousands of lanes do not serialize
+            // their first-pass updates to the same addresses. The tail has its own weight.
+            uint32_t local = 0;
+            for (int64_t b = t; b < n_bid; b += TK_T) {
+                const uint32_t digit = order_key(sc[b]) >> 24;
+                if (digit - 0xc0u < 4u) local += 1u << ((digit - 0xc0u) * 8);
+                else atomicAdd(&hist[hist_row][digit], R);
+            }
+            if (t == 0 && weight(n_bid) != 0)
+                atomicAdd(&hist[0][order_key(sc[n_bid]) >> 24], weight(n_bid));
+#pragma unroll
+            for (int i = 0; i < 4; ++i) {
+                int sum = (local >> (i * 8)) & 255u;
+#pragma unroll
+                for (int bit = 16; bit > 0; bit >>= 1) sum += __shfl_xor_sync(0xffffffffu, sum, bit);
+                if (lane == 0 && sum != 0) atomicAdd(&hist[hist_row][0xc0 + i], R * sum);
+            }
+        } else
+        if (shift == 0 && cached <= CacheCap) {
+            for (int i = t; i < cached; i += TK_T) {
+                const uint32_t entry = cache[i];
+                if ((entry & 0xff00u) == (prefix & 0xff00u))
+                    atomicAdd(&hist[hist_row][entry & 255], (int) (entry >> 16));
+            }
+        } else
+#endif
         for (int64_t b = t; b < nb; b += TK_T) {
             const int w = weight(b);
             if (w == 0) continue;
             const uint32_t k = order_key(sc[b]);
-            if ((k & hi_mask) == (prefix & hi_mask)) atomicAdd(&hist[warp][(k >> shift) & 255], w);
+            if ((k & hi_mask) != (prefix & hi_mask)) continue;
+            atomicAdd(&hist[hist_row][(k >> shift) & 255], w);
+#if defined(STRATA_HIP_GFX906)
+            if (shift == 8) {
+                const int i = atomicAdd(&cached, 1);
+                if (i < CacheCap) cache[i] = (k & 0xffffu) | ((uint32_t) w << 16);
+            }
+#endif
         }
         __syncthreads();
         if (t < 256) {                                // fold the warps' histograms into warp 0's
             int sum = 0;
-            for (int w2 = 0; w2 < TK_T / 32; ++w2) sum += hist[w2][t];
+            for (int w2 = 0; w2 < HistRows; ++w2) sum += hist[w2][t];
             hist[0][t] = sum;
         }
         __syncthreads();
@@ -1830,7 +1893,7 @@ __global__ void __launch_bounds__(DX_T) block_scores_dx_kernel(const float* __re
 }
 
 #if defined(STRATA_HIP_GFX906)
-// MI50 (gfx906) native v_dot2_f32_f16 decode block scorer (opt-in STRATA_SCORES_DX_FDOT2=1 / STRATA_SCORES_DX_HFMA2=1):
+// Native v_dot2_f32_f16 long-context scorer (<=4 queries on gfx906, STRATA_SCORES_DX_FDOT2=0 for FP32):
 // Half the LDS (DX_HKS = 68 half2 = 272 B, bank-conflict-free) and direct FP32 accumulation via strata_fdot2 (26.8 TFLOPS).
 constexpr int DX_HKS = (IDX_DIM / 2) + 4;
 template <int NQ>
@@ -2549,7 +2612,7 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
                 std::fprintf(stderr, "qsa select: MI50 gfx906 v_dot2_f32_f16 tiled scorer active (STRATA_SELECT_SIMT=3)\n");
             const dim3 grid((unsigned) ((reach + 127) / 128), (unsigned) ((nq + 31) / 32));
             if (grid.y > 65535) return false;
-            block_scores_simt2_fdot2_kernel<32, 128><<<grid, 256, 0, (cudaStream_t) stream>>>(
+            block_scores_simt2_fdot2_kernel<32, 128, false><<<grid, 256, 0, (cudaStream_t) stream>>>(
                 pooled, q_idx, steps, nq, max_blocks, reach, scores);
             block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(dead, q_idx, steps, max_blocks,
                                                                                     scores);
@@ -3354,12 +3417,12 @@ static bool scores_dx_device(int& sms) {
 
 #if defined(STRATA_HIP_GFX906)
 static bool scores_dx_fdot2_enabled() {
-    static const bool on = [] {
+    static const bool enabled = [] {
         const char* v = std::getenv("STRATA_SCORES_DX_FDOT2");
         if (v == nullptr || *v == '\0') v = std::getenv("STRATA_SCORES_DX_HFMA2");
-        return v != nullptr && *v != '\0' && std::atoi(v) > 0;
+        return v == nullptr || std::atoi(v) > 0;
     }();
-    return on;
+    return enabled;
 }
 #endif
 
@@ -3408,15 +3471,35 @@ static bool qsa_block_scores_dx(const float* pooled, const float* dead, const fl
     int sms = 0;
     if (nq < 1 || nq > MQ || !scores_dx_device(sms)) return false;
     const cudaStream_t st = (cudaStream_t) stream;
-    switch (nq) {
-        case 1: scores_dx_launch<1>(pooled, q_idx, steps, max_blocks, scores, sms, st); break;
-        case 2: scores_dx_launch<2>(pooled, q_idx, steps, max_blocks, scores, sms, st); break;
-        case 3: scores_dx_launch<3>(pooled, q_idx, steps, max_blocks, scores, sms, st); break;
-        case 4: scores_dx_launch<4>(pooled, q_idx, steps, max_blocks, scores, sms, st); break;
-        case 5: scores_dx_launch<5>(pooled, q_idx, steps, max_blocks, scores, sms, st); break;
-        case 6: scores_dx_launch<6>(pooled, q_idx, steps, max_blocks, scores, sms, st); break;
-        case 7: scores_dx_launch<7>(pooled, q_idx, steps, max_blocks, scores, sms, st); break;
-        default: scores_dx_launch<8>(pooled, q_idx, steps, max_blocks, scores, sms, st); break;
+    auto launch = [&](int64_t n, const float* q, const int32_t* step, float* out) {
+        switch (n) {
+            case 1: scores_dx_launch<1>(pooled, q, step, max_blocks, out, sms, st); break;
+            case 2: scores_dx_launch<2>(pooled, q, step, max_blocks, out, sms, st); break;
+            case 3: scores_dx_launch<3>(pooled, q, step, max_blocks, out, sms, st); break;
+            case 4: scores_dx_launch<4>(pooled, q, step, max_blocks, out, sms, st); break;
+#if !defined(STRATA_HIP_GFX906)
+            case 5: scores_dx_launch<5>(pooled, q, step, max_blocks, out, sms, st); break;
+            case 6: scores_dx_launch<6>(pooled, q, step, max_blocks, out, sms, st); break;
+            case 7: scores_dx_launch<7>(pooled, q, step, max_blocks, out, sms, st); break;
+            case 8: scores_dx_launch<8>(pooled, q, step, max_blocks, out, sms, st); break;
+#endif
+        }
+    };
+#if defined(STRATA_HIP_GFX906)
+    if (nq > 4 && scores_dx_fdot2_enabled()) {
+        const dim3 grid((unsigned) ((max_blocks + 127) / 128));
+        block_scores_simt2_fdot2_kernel<8, 128><<<grid, 256, 0, st>>>(pooled, q_idx, steps, nq, max_blocks,
+                                                                     max_blocks, scores);
+    } else if (nq > 4) {
+        // Two small FP32 tiles avoid the LDS and register occupancy cliff of the 7/8-query CTA.
+        const int64_t first = nq / 2;
+        launch(first, q_idx, steps, scores);
+        launch(nq - first, q_idx + first * IDX_HEADS * IDX_DIM, steps + first * kStepCount,
+               scores + first * max_blocks);
+    } else
+#endif
+    {
+        launch(nq, q_idx, steps, scores);
     }
     block_scores_tail_kernel<<<(unsigned) nq, 32, 0, st>>>(dead, q_idx, steps, max_blocks, scores);
     const cudaError_t e = cudaGetLastError();

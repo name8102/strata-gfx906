@@ -6,6 +6,7 @@
 // against an FP64 reference on sampled tokens (the fused one must be as close to it as cuBLAS).
 //   gr_upmix_parity            the checks (T = 1 .. 32768)
 //   gr_upmix_parity --bench    and the timings of the pair and the fused kernel at T = 2048 / 8192 / 32768
+#include "strata/core/geometry.hpp"
 #include "strata/prefill/gemm.hpp"
 #include "strata/prefill/kernels.hpp"
 #include "strata/kernels/gfx_arch.hpp"
@@ -16,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <random>
 #include <string>
@@ -23,7 +25,9 @@
 
 namespace {
 
-constexpr int N = 2560, HC = 4, D = N * HC, LR = 320;
+constexpr auto geo = strata::core::kCompiledGeometry;
+constexpr int N = geo.n_embd, HC = geo.hc, D = N * HC, LR = geo.hc_lr;
+bool is_gfx906 = false;
 
 uint16_t to_bf16(float f) {
     uint32_t u;
@@ -63,6 +67,17 @@ float from_f16(uint16_t h) {
     const uint32_t e = (h >> 10) & 0x1fu, m = h & 0x3ffu;
     float f = e == 0 ? std::ldexp((float) m, -24) : std::ldexp((float) (m | 0x400u), (int) e - 25);
     return (h & 0x8000u) ? -f : f;
+}
+bool run_upmix(strata::prefill::Gemm& gm, float* gated, const uint16_t* lo, const uint16_t* wu, const float* r, const float* rs,
+               const float* w, float* mixed, uint16_t* bf, uint16_t* h, int64_t t, void* st) {
+#if defined(STRATA_HIP_GFX906)
+    if (is_gfx906) {
+        if (!gm.hc_up_fp16_out(lo, wu, reinterpret_cast<uint16_t*>(gated), t, D, LR, 2 * D)) return false;
+        strata::prefill::gr_mix_r_fp16(r, rs, w, reinterpret_cast<const uint16_t*>(gated), 2 * D, mixed, bf, t, st, h);
+        return true;
+    }
+#endif
+    return strata::prefill::gr_upmix(lo, wu, r, rs, w, mixed, bf, h, t, st);
 }
 bool ck(cudaError_t e, const char* what) {
     if (e != cudaSuccess) std::printf("FAIL: %s: %s\n", what, cudaGetErrorString(e));
@@ -147,7 +162,7 @@ int check(strata::prefill::Gemm& gm, cudaStream_t st, float* gated, int64_t T, u
     Outputs ref(T), got(T);
     gm.bf16(in.d_lo16, in.d_wu, gated, T, D, LR);
     strata::prefill::gr_mix_r(in.d_R, in.d_rs, in.d_w, gated, ref.mixed, ref.bf, T, st, ref.h);
-    if (!strata::prefill::gr_upmix(in.d_lo16, in.d_wu, in.d_R, in.d_rs, in.d_w, got.mixed, got.bf, got.h, T, st)) {
+    if (!run_upmix(gm, gated, in.d_lo16, in.d_wu, in.d_R, in.d_rs, in.d_w, got.mixed, got.bf, got.h, T, st)) {
         std::printf("FAIL T=%lld: gr_upmix refused (needs CUDA sm_80+)\n", (long long) T);
         return 1;
     }
@@ -161,11 +176,13 @@ int check(strata::prefill::Gemm& gm, cudaStream_t st, float* gated, int64_t T, u
     cudaMemcpy(bbf.data(), got.bf, n * 2, cudaMemcpyDeviceToHost);
     cudaMemcpy(ah.data(), ref.h, n * 2, cudaMemcpyDeviceToHost);
     cudaMemcpy(bh.data(), got.h, n * 2, cudaMemcpyDeviceToHost);
-    double md = 0, mv = 0;
+    double md = 0, mv = 0, dif2 = 0, ref2 = 0;
     size_t bf_diff = 0, h_diff = 0, bit_diff = 0, nonfinite = 0;
     for (size_t i = 0; i < n; ++i) {
         if (!std::isfinite(b[i])) ++nonfinite;
         md = std::max(md, (double) std::fabs(a[i] - b[i]));
+        dif2 += (double) (a[i] - b[i]) * (a[i] - b[i]);
+        ref2 += (double) a[i] * a[i];
         mv = std::max(mv, (double) std::fabs(a[i]));
         bf_diff += abf[i] != bbf[i];
         h_diff += ah[i] != bh[i];
@@ -185,11 +202,20 @@ int check(strata::prefill::Gemm& gm, cudaStream_t st, float* gated, int64_t T, u
         }
     }
     const double rel = md / std::max(mv, 1e-30);
-    const bool bad = nonfinite != 0 || rel > (f16 ? 2e-3 : 1e-5) || eb > 2.0 * ea + 1e-6 * ev;
-    std::printf("%s %sT=%-6lld %s mixed max |diff| / max |value| %.2e, BF16 / FP16 images differing %.4f%% / %.4f%%; "
+    const double rms = std::sqrt(dif2 / std::max(ref2, 1e-30));
+    const bool bad = nonfinite != 0 || (is_gfx906 ? rms > 5e-4 : rel > (f16 ? 2e-3 : 1e-5)) || eb > 2.0 * ea + 1e-6 * ev;
+    std::printf("%s %sT=%-6lld %s mixed max |diff| / max |value| %.2e, rel RMS %.2e, BF16 / FP16 images differing %.4f%% / %.4f%%; "
                 "vs FP64 (sampled): cuBLAS + mix %.2e, fused %.2e\n", bad ? "FAIL" : "ok  ", f16 ? "FP16 io " : "", (long long) T,
-                bit_diff == 0 && bf_diff == 0 && h_diff == 0 ? "bitwise " : "        ", rel,
+                bit_diff == 0 && bf_diff == 0 && h_diff == 0 ? "bitwise " : "        ", rel, rms,
                 100.0 * (double) bf_diff / (double) n, 100.0 * (double) h_diff / (double) n, ea / ev, eb / ev);
+#if defined(STRATA_HIP_GFX906)
+    if (is_gfx906 && !f16) {
+        if (std::memcmp(a.data(), b.data(), n * 4) || abf != bbf || ah != bh) {
+            std::printf("FAIL T=%lld: FP16 epilogue not bitwise equal to the widened GEMM + mix\n", (long long) T);
+            return 1;
+        }
+    }
+#endif
     return bad ? 1 : 0;
 }
 
@@ -210,7 +236,7 @@ void bench(strata::prefill::Gemm& gm, cudaStream_t st, float* gated, int64_t T) 
         for (int k = 0; k < 2; ++k) {
             if ((k == 0) == fused_first) {
                 cudaEventRecord(e0, st);
-                strata::prefill::gr_upmix(in.d_lo16, in.d_wu, in.d_R, in.d_rs, in.d_w, o.mixed, o.bf, o.h, T, st);
+                run_upmix(gm, gated, in.d_lo16, in.d_wu, in.d_R, in.d_rs, in.d_w, o.mixed, o.bf, o.h, T, st);
                 cudaEventRecord(e1, st);
                 cudaEventSynchronize(e1);
                 float ms;
@@ -254,14 +280,19 @@ int main(int argc, char** argv) {
         }
 #if defined(__HIPCC__)
         cudaDeviceProp prop;   // HIP: the gfx11 matrix-core kernel (gr_upmix refuses every other architecture)
-        if (cudaGetDeviceProperties(&prop, dev) != cudaSuccess || !strata::kernels::gfx_arch_is_gfx11_wmma(prop.gcnArchName)) {
-            std::printf("gr_upmix_parity: not a gfx11 device, skipped\n");
+        if (cudaGetDeviceProperties(&prop, dev) != cudaSuccess ||
+            (!strata::kernels::gfx_arch_is_gfx11_wmma(prop.gcnArchName) &&
+             !(is_gfx906 = strata::kernels::gfx_arch_is_gfx906(prop.gcnArchName)))) {
+            std::printf("gr_upmix_parity: not a supported HIP device, skipped\n");
             return 77;
         }
 #else
         if (major < 8) { std::printf("gr_upmix_parity: sm_%d0, the fused read needs sm_80+: skipped\n", major); return 77; }
 #endif
     }
+#if defined(STRATA_HIP_GFX906)
+    if (is_gfx906 && !std::getenv("STRATA_HGEMM_GFX906")) setenv("STRATA_HGEMM_GFX906", "2", 0);
+#endif
     bool do_bench = false;
     int64_t Tmax = 32768;   // --max-t N: smaller sizes only (an iGPU that shares its memory: 2,048 tokens need about 0.4 GB)
     for (int i = 1; i < argc; ++i) {
@@ -272,12 +303,13 @@ int main(int argc, char** argv) {
     if (!ck(cudaStreamCreate(&st), "stream")) return 1;
     strata::prefill::Gemm gm;
     std::string err;
-    if (!gm.init(st, (int64_t) D * LR, err)) { std::printf("FAIL: %s\n", err.c_str()); return 1; }
+    if (!gm.init(st, (D + Tmax) * LR, err)) { std::printf("FAIL: %s\n", err.c_str()); return 1; }
     float* gated = dalloc<float>((size_t) Tmax * D);
     int fails = 0;
     uint32_t seed = 101;
     for (const int64_t T : {1, 7, 16, 31, 32, 33, 48, 63, 64, 65, 96, 126, 127, 128, 129, 600, 1000, 2048, 4099, 8192, 32768}) { if (T <= Tmax) fails += check(gm, st, gated, T, seed++); }
 #if defined(__HIPCC__)
+    if (!is_gfx906)
     // the FP16 prompt path (STRATA_HIP_PROMPT_F16=1): the up-mix reads FP16 images (it read them as BF16 before; the FP64 column is the arbiter)
     for (const int64_t T : {33, 128, 600, 2048, 4099, 8192}) { if (T <= Tmax) fails += check(gm, st, gated, T, seed++, true); }
 #endif

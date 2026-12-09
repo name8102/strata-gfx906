@@ -72,7 +72,19 @@ int main(int argc, char** argv) {
     ck(cudaMalloc(&ids_new, (size_t) (nq * cap) * 4), "malloc");
     const int64_t active = steps[(size_t) ((nq - 1) * k::kStepCount + k::kStepNBid)] + 1;
     if (std::getenv("QSA_BENCH_DECODE")) {   // a decode window's call: no block count (block_scores_multi_kernel)
-        auto run_dec = [&] { k::qsa_block_scores(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_old, nullptr, -1); };
+        const bool long_path = std::getenv("QSA_BENCH_LONG") != nullptr;
+        int32_t* multi = nullptr;
+        const auto scratch = k::qsa_topk_multi_scratch_ints(nq);
+        if (scratch) ck(cudaMalloc(&multi, (size_t) scratch * sizeof(int32_t)), "multi scratch");
+        auto run_score = [&] {
+            if (long_path) k::qsa_block_scores_long(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_old, nullptr, -1);
+            else k::qsa_block_scores(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_old, nullptr, -1);
+        };
+        auto run_topk = [&] {
+            if (long_path) k::qsa_block_topk_long(sc_old, d_steps, nq, max_blocks, cap, s, ids_old, nullptr, -1, multi);
+            else k::qsa_block_topk(sc_old, d_steps, nq, max_blocks, cap, s, ids_old, nullptr, -1);
+        };
+        auto run_dec = [&] { run_score(); run_topk(); };
         run_dec();
         ck(cudaDeviceSynchronize(), "sync");
         cudaEvent_t a0, a1;
@@ -89,9 +101,46 @@ int main(int argc, char** argv) {
             for (int64_t j = 0; j <= nbid; ++j) { uint32_t u; std::memcpy(&u, &h[(size_t) (i * max_blocks + j)], 4); x = (x ^ u) * 1099511628211ull; }
         }
         const double gb = (double) active * 512.0 / 1e9;
-        std::printf("decode scores ctx %lld, %lld queries: %.1f us (%.0f GB/s of pooled keys), hash %016llx\n", (long long) ctx,
+        std::printf("decode scores+topk ctx %lld, %lld queries: %.1f us (%.0f GB/s of pooled keys), hash %016llx\n", (long long) ctx,
                     (long long) nq, 1e3 * ms / reps, gb / (ms / reps / 1e3), x);
-        return 0;
+        // Compare the window with the original scorer and canonical top-k. Compare only live
+        // scores and IDs: neither kernel promises the contents of capacity padding.
+        k::qsa_block_scores(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_new, nullptr, -1);
+        k::qsa_block_topk_ref(sc_new, d_steps, nq, max_blocks, cap, s, ids_new, nullptr);
+        std::vector<float> ref(h.size());
+        std::vector<int32_t> old_ids((size_t) (nq * cap)), new_ids(old_ids.size());
+        ck(cudaMemcpy(ref.data(), sc_new, ref.size() * sizeof(float), cudaMemcpyDeviceToHost), "reference scores");
+        ck(cudaMemcpy(old_ids.data(), ids_old, old_ids.size() * sizeof(int32_t), cudaMemcpyDeviceToHost), "window ids");
+        ck(cudaMemcpy(new_ids.data(), ids_new, new_ids.size() * sizeof(int32_t), cudaMemcpyDeviceToHost), "reference ids");
+        double max_err = 0.0, peak = 0.0;
+        int64_t changed = 0, width = 0;
+        bool finite = true;
+        for (int64_t i = 0; i < nq; ++i) {
+            const auto* step = steps.data() + i * k::kStepCount;
+            if (step[k::kStepNKv] % s.idx_block != 0) {
+                const size_t tail = (size_t) (i * max_blocks + step[k::kStepNBid]);
+                finite &= h[tail] == ref[tail];
+            }
+            for (int64_t b = 0; b < step[k::kStepNBid]; ++b) {
+                const size_t j = (size_t) (i * max_blocks + b);
+                finite &= std::isfinite(h[j]);
+                max_err = std::max(max_err, std::abs((double) h[j] - ref[j]));
+                peak = std::max(peak, std::abs((double) ref[j]));
+            }
+            const int32_t* a = old_ids.data() + i * cap;
+            const int32_t* b = new_ids.data() + i * cap;
+            const int64_t w = step[k::kStepWidth];
+            std::vector<int32_t> diff;
+            std::set_symmetric_difference(a, a + w, b, b + w, std::back_inserter(diff));
+            changed += (int64_t) diff.size() / 2;
+            width += w;
+        }
+        const double relative = peak > 0.0 ? max_err / peak : max_err;
+        const bool pass = finite && relative <= 3e-4 && changed <= width * 0.002;
+        std::printf("%s decode vs warp/reference: normalized max error %.3g, selected cells differing %lld/%lld (%.4f%%)\n",
+                    pass ? "PASS" : "FAIL", relative, (long long) changed, (long long) width,
+                    width > 0 ? 100.0 * (double) changed / (double) width : 0.0);
+        return pass ? 0 : 1;
     }
     auto run_old = [&] { k::qsa_block_scores(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_old, nullptr, active); };
     // a device without the tensor-core scorer (HIP other than gfx12): time the warp scorer and the top-k only
@@ -184,7 +233,14 @@ int main(int argc, char** argv) {
             }
         }
     }
-    const bool acc_ok = !have_tc || err_new <= std::max(4.0 * err_old, 1e-5 * scale);
+    double precision_floor = 1e-5;
+#if defined(STRATA_HIP_GFX906)
+    // SIMT=3 deliberately rounds each input once to binary16, not TF32-split.
+    const char* simt = std::getenv("STRATA_SELECT_SIMT");
+    if (simt && std::strcmp(simt, "3") == 0) precision_floor = 3e-4;
+#endif
+    const bool acc_ok = !have_tc || (err_new <= std::max(4.0 * err_old, precision_floor * scale) &&
+                                     (precision_floor == 1e-5 || cells_diff <= cells_all * 0.002));
     // time
     cudaEvent_t e0, e1;
     cudaEventCreate(&e0); cudaEventCreate(&e1);

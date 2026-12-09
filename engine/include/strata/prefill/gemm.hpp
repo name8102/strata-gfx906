@@ -49,6 +49,16 @@ public:
     /// shape (so the caller falls back to bf16(), with the same ldx).
     bool bf16_hcd_exact(const uint16_t* X, int64_t ldx, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K);
 
+#if defined(STRATA_HIP_GFX906)
+    bool hc_fp16_enabled() const;
+    /// Convert two BF16 weight matrices together and project the shared FP16 input.
+    /// Y has half-element pitch 4*N; alpha starts at column 0 and beta at 2*N.
+    bool bf16_pair_f16_out(const uint16_t* X, const uint16_t* a, const uint16_t* b, uint16_t* Y,
+                           int64_t T, int64_t N, int64_t K);
+    /// Same gfx906 GEMM as the FP16-out BF16 path, but leaves the result in contiguous FP16 for the HC mix.
+    bool hc_up_fp16_out(const uint16_t* X, const uint16_t* W, uint16_t* Y, int64_t T, int64_t D, int64_t LR, int64_t ldc);
+#endif
+
     /// Y = X . W^T with both in FP16 (bits).
     void f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy = 0,
              float beta = 0.0f);
@@ -59,6 +69,11 @@ public:
     /// the card's shared memory runs through llama.cpp's int8 MMQ instead (opt-in: STRATA_DENSE_MMQ=1).
     void native(const uint16_t* X, int ggml_type, const void* W_blocks, float* Y, int64_t T, int64_t N, int64_t K,
                 int64_t ldy = 0, float beta = 0.0f, int64_t ldx = 0);
+    /// gfx906 zero-widen FP16 output path: true when native_f16_out() can write compact FP16 rows directly.
+    bool f16_raw_capable() const;
+    /// Like native() with beta=0, ldx=0, ldy=N, but writes FP16 [T, N] directly.
+    /// ldc=0 uses a compact stride; ldc=2*N preserves the FP16 pitch and GEMM choice of native().
+    void native_f16_out(const uint16_t* X, int ggml_type, const void* W_blocks, uint16_t* Y_f16, int64_t T, int64_t N, int64_t K, int64_t ldc = 0);
 
     /// HIP gfx103x (prompt_f16()): bf16() takes X as the FP16 image the prompt path's kernels write (set_act_f16),
     /// and bf16() / f16() / native() run the GEMM with FP16 out (rocBLAS's tuned kernels there), widened in place in
@@ -144,8 +159,14 @@ private:
     bool mmq_failed_ = false;
     /// Y = X . W^T with FP16 out, written into Y's own rows and widened there (no buffer): prompt_f16() only.
     void f16_inplace(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy);
+#if defined(STRATA_HIP_GFX906)
+    /// Replace the two operands with FP16 views in compute-stream scratch. False when the buffers cannot grow.
+    bool hc_up_fp16_inputs(const uint16_t*& X, const uint16_t*& W, int64_t T, int64_t D, int64_t LR);
+    void hc_fp16_out(const uint16_t* X, const uint16_t* W, uint16_t* Y, int64_t T, int64_t N, int64_t K, int64_t ldc, bool f16_compute);
+#endif
     void f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
                   float beta, bool from_native);
+    void f16_raw_impl(const uint16_t* X, const uint16_t* W, uint16_t* Y_f16, int64_t T, int64_t N, int64_t K, int64_t ldc = 0);
 };
 
 /// Pascal, opt-in: Gemm::f16's large dense shapes as cublasSgemm on FP32 copies (gemm.cu; bitwise the FP16 call's

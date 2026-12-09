@@ -75,4 +75,10 @@ bool gdn_chunk_available();
 void gdn_chunk_recurrence(float* state, const float* h, const float* gate, const float* beta, float* oc,
                           int64_t T, void* stream);
 
+#if defined(STRATA_HIP_GFX906)
+// Executes the WY recurrence, including a partial last chunk. Returns false before launching if unsupported.
+bool gdn_wy_gfx906(float* state, const float* h, const float* gate, const float* beta, float* oc,
+                   int64_t T, void* stream);
+#endif
+
 }  // namespace strata::prefill

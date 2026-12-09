@@ -16941,7 +16941,7 @@ int main(int argc, char** argv) {
                 for (int t = 1; t <= o.spec && wok; ++t) {
                     if (!((lookup_size_mask(o) >> t) & 1u)) continue;
                     bool no_vram = false;
-                    if (!ver.prepare(t, no_vram, werr)) { if (no_vram) continue; wok = false; break; }   // CUDA / HIP: the graph now (a size that finds no VRAM is left to the runtime rule); Metal: nothing to do
+                    if (!ver.prepare(t, no_vram, werr, true)) { if (no_vram) continue; wok = false; break; }   // CUDA / HIP: the graph now (a size that finds no VRAM is left to the runtime rule); Metal: nothing to do
                     const Clock::time_point t0 = Clock::now();
                     drive.d.layers = 0;
                     drive.d.experts = 0;

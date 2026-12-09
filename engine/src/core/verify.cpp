@@ -221,13 +221,23 @@ inline bool select_long_on() {
     }();
     return on;
 }
-// STRATA_SELECT_LONG_AT: the threshold in cells (default 65536; 0: always)
+// STRATA_SELECT_LONG_AT: the threshold in cells (0: always). The MI50 decode scorer and top-k
+// already gain at 8K on 1- and 4-row windows; keep the Pascal threshold for other devices.
 inline int64_t select_long_at() {
-    static const int64_t at = [] {
+    static const auto forced = []() -> std::optional<int64_t> {
         const char* v = std::getenv("STRATA_SELECT_LONG_AT");
-        return v != nullptr && v[0] != 0 ? (int64_t) std::atoll(v) : (int64_t) 65536;
+        return v && *v ? std::optional<int64_t>(std::atoll(v)) : std::nullopt;
     }();
-    return at;
+    if (forced) return *forced;
+#if defined(STRATA_HIP_GFX906)
+    static strata::core::PerDeviceFlag<> gfx906_dev;
+    int dev = 0;
+    if (cudaGetDevice(&dev) == cudaSuccess && gfx906_dev.get(dev, [](int d) {
+            cudaDeviceProp p;
+            return cudaGetDeviceProperties(&p, d) == cudaSuccess && strata::kernels::gfx_arch_is_gfx906(p.gcnArchName);
+        })) return 8192;
+#endif
+    return 65536;
 }
 // 143-amdk: STRATA_QFUSE_HC - only the hyper-connection read writes its consumer's q8_1 image (not the GDN recurrence): gfx12 default (=0 / 1 forces off / on)
 inline bool g_qfuse_hc() {
@@ -869,7 +879,7 @@ Verifier::~Verifier() {
     if (arena_) cudaFree(arena_);
     if (mk_counters_) cudaFree(mk_counters_);
     if (hcount_d_) cudaFree(hcount_d_);
-    void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
+    void* hosts[] = {h_tok_, h_step_, h_pos_, h_commit_, h_ple_, h_out_, h_x_, h_ids_, h_plan_ids_, h_w_, h_seq_, h_flag_, h_ymiss_,
 #ifdef STRATA_WITH_LOOP
                      h_flagA_, h_plan_, h_flagB_, h_plan_err_, h_nf_, herr_h_, hdrop_h_, h_bal_, h_mk_stall_, h_cd_omega_};
 #else
@@ -1013,6 +1023,11 @@ bool Verifier::set_logit_bias(const std::vector<float>& bias, std::string& err) 
     return true;
 }
 
+const int32_t* Verifier::pool_ids(uint32_t ring, int token_base) const {
+    return device_plan_ ? h_plan_ids_ + (size_t) (ring - 1) * max_t_ * ss_->k
+                        : h_ids_ + (size_t) token_base * ss_->k;
+}
+
 bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState& ss, const VerifyHits& hits,
                     const NativeHead* head, int max_t, std::string& err) {
     g_diag_verifier.store(this);
@@ -1115,6 +1130,11 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
     const int max_in = (int) std::max<uint64_t>(std::max<uint64_t>(N, ZV), NH * HD);
 
     // ---- mapped staging
+    size_t plan_steps = (size_t) (le_ - lb_);
+#ifdef STRATA_WITH_LOOP
+    plan_steps = std::max(plan_steps, strata::kernels::build_loop_schedule(g.n_layers, g.qsa_interval, lb_, le_, false).size());
+    for (const auto& visit : cyc_visits_) plan_steps = std::max(plan_steps, visit.steps.size());
+#endif
     bool ok = mapped(T * 4, (void**) &h_tok_, (void**) &m_tok_) &&
               mapped(T * strata::kernels::kStepCount * 4, (void**) &h_step_, (void**) &m_step_) &&
               mapped(T * (NH + NKV + IQ) * 4, (void**) &h_pos_, (void**) &m_pos_) &&
@@ -1125,6 +1145,7 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
                      (void**) &m_nf_) &&
               mapped(T * N * 4, (void**) &h_x_, (void**) &m_x_) &&
               mapped(T * K * 4, (void**) &h_ids_, (void**) &m_ids_) &&
+              mapped(2 * plan_steps * T * K * 4, (void**) &h_plan_ids_, (void**) &m_plan_ids_) &&
               mapped(T * K * 4, (void**) &h_w_, (void**) &m_w_) &&
               mapped(64, (void**) &h_seq_, (void**) &m_seq_) &&
               mapped(64, (void**) &h_flag_, (void**) &m_flag_) &&
@@ -1961,7 +1982,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         if (l == 1 && ple_on) {
 #endif
             if (grp == 0) {
-                if (ar_on()) wait_flag_ge(m_flag_, 1, cs);
+                // Device-planned experts do not wait for the host rows, but PLE still does.
+                if (ar_on() || device_plan_) wait_flag_ge(m_flag_, 1, cs);
                 copy_from_mapped(ple_, m_ple_, (int64_t) T * N, cs);
             }
             float* normalized = (float*) ((uint8_t*) ss.ple.scratch + ple_block_scratch_bytes());
@@ -3020,8 +3042,10 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         const WeightRef* w_sgi = lfuse_on(n) && g_lfuse_gate() ? v.get("ffn_gate_inp_shexp.weight") : nullptr;
 #endif
         bool sg_ready = false;
-#ifdef STRATA_Q4_OPT
+#if defined(STRATA_Q4_OPT) || defined(STRATA_HIP_GFX906)
         bool plan_fused = false;
+#endif
+#ifdef STRATA_Q4_OPT
         // the batched native router: Flash-Next's 512 x 10 for 2+ rows; on the q4_lite shape (qwen4-opt) the 256 x 8 for 1+ rows
         const bool route_native_multi = dec_batch && w_router != nullptr && native_router_enabled() &&
                                         ((n > 1 && NE == 512 && K == 10) || (n >= 1 && strata::core::q4_router_fast(NE, K)));
@@ -3073,6 +3097,16 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #endif
                 native_router_top10_multi(logits_ + tb * NE, ids_ + tb * K, w_ + tb * K, n, cs);
             } catch (const std::exception& e) { err = "verify router: " + std::string(e.what()); return false; }
+#if defined(STRATA_HIP_GFX906)
+        } else if (dec_batch && route_window_on() && ar_on() && NE == 256 && K == 8 && n <= 8 &&
+                   !rs_on_ && hits_.d_res != nullptr && route_and_plan_256x8_supported()) {
+            if (!moe_route_window_project(wt, g, l, K, ss.moe, mixed_ + tb * N, logits_ + tb * NE, n, cs, err)) return false;
+            route_and_plan_256x8(logits_ + tb * NE, ids_ + tb * K, w_ + tb * K, n,
+                                hits_.d_res + l * g.n_expert, hits_.cache_base, slot_off_d_,
+                                (long long) hits_.blob, plan_ + (size_t) grp * (size_t) (plan_i32_ + 16),
+                                (long long) max_t_ * K, cs, m_plan_err_, false);
+            plan_fused = true;
+#endif
         } else if (dec_batch && route_window_on()) {
             // a router the native one does not take (it is 512 x 10 only: the Coder's 256 experts) for the whole
             // window in one multi-column BF16 projection and one top-k, bitwise the per-token calls
@@ -3088,6 +3122,9 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             mb.logits = logits_ + t * NE; mb.ids = ids_ + t * K; mb.weights = w_ + t * K;
             if (!moe_route(wt, g, l, K, mb, mixed_ + t * N, cs, err, nullptr)) return false;
         }
+#if defined(STRATA_HIP_GFX906)
+        if (plan_fused) strata::dispatch::notef("router layer: fused gfx906 all-resident plan");
+#endif
         stamp(l, 33, grp);   // the routing (projection + top-k) done; what follows in 17 is the plan / doorbell
         strata::dispatch::notef("router layer: batched native router=%ld, shared-expert gate in the router launch=%ld, route_prior=%ld", (long) (dec_batch && n > 1 && w_router != nullptr && native_router_enabled() && NE == 512 && K == 10), (long) sg_ready, (long) (g_route_prior() > 0.0f));
         // STRATA_ROUTE_PRIOR=lambda (changes the output): the top-10 picked again with a logit bonus for the resident
@@ -3113,7 +3150,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                               strata::core::tail_skip_rank(), cs);
         }
         if (ar_on()) {
-#ifdef STRATA_Q4_OPT
+#if defined(STRATA_Q4_OPT) || defined(STRATA_HIP_GFX906)
             if (!plan_fused)
 #endif
             resident_plan(ids_ + tb * K, n * (int) K, (int) K, hits_.d_res + l * g.n_expert, (int) g.n_expert,
@@ -3133,13 +3170,19 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #else
                               (uint32_t) ((l - lb_) * G + grp + 1), cs, nullptr, peer_autonomous_);
 #endif
+#ifdef STRATA_WITH_LOOP
+            const size_t plan_ring = (size_t) sidx * G + grp;
+#else
+            const size_t plan_ring = (size_t) (l - lb_) * G + grp;
+#endif
+            int32_t* stable_ids = device_plan_ ? m_plan_ids_ + plan_ring * max_t_ * K : nullptr;
 #if defined(STRATA_USE_HIP)
             if (g_doorbell_store)   // #649 A/B: the step's ring stored, not incremented over PCIe
                 doorbell_publish_value(xm, ids_ + tb * K, w_ + tb * K, (int64_t) n * N, (int64_t) n * K, m_x_ + tb * N,
 #ifdef STRATA_WITH_LOOP
-                                       m_ids_ + tb * K, m_w_ + tb * K, m_seq_, (uint32_t) ((int64_t) sidx * G + grp + 1), cs);
+                                       m_ids_ + tb * K, m_w_ + tb * K, m_seq_, (uint32_t) ((int64_t) sidx * G + grp + 1), cs, stable_ids);
 #else
-                                       m_ids_ + tb * K, m_w_ + tb * K, m_seq_, (uint32_t) ((l - lb_) * G + grp + 1), cs);
+                                       m_ids_ + tb * K, m_w_ + tb * K, m_seq_, (uint32_t) ((l - lb_) * G + grp + 1), cs, stable_ids);
 #endif
             else
 #endif
@@ -3147,11 +3190,11 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             // whatever the device's residency table says (pipelined windows)
             if (remote_opt_ || always_publish_)
                 doorbell_publish(xm, ids_ + tb * K, w_ + tb * K, (int64_t) n * N, (int64_t) n * K, m_x_ + tb * N,
-                                 m_ids_ + tb * K, m_w_ + tb * K, m_seq_, cs);
+                                 m_ids_ + tb * K, m_w_ + tb * K, m_seq_, cs, stable_ids);
             else {
                 const int32_t* layer_res = hits_.d_res != nullptr ? (hits_.d_res + l * g.n_expert) : nullptr;
                 doorbell_publish_res(xm, ids_ + tb * K, layer_res, (int) g.n_expert, (int64_t) n * N, (int64_t) n * K,
-                                     m_x_ + tb * N, m_ids_ + tb * K, m_seq_, cs);
+                                     m_x_ + tb * N, m_ids_ + tb * K, m_seq_, cs, stable_ids);
             }
             if (sh_fork_late) {
                 note_prio_fork(cs);
@@ -3283,6 +3326,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                 NativeExpertLayout L = native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
 #endif
                 if (f.had_d) { L.had_block = f.had_block; L.d_signs = had_sh_; }   // APR: h is rotated in there
+                L.decode_window = ar_on();
                 native_expert_grouped(L, gp, gs, gn, p_dst, p_tok, cap, cap,
                                       nat_xq_ + (size_t) tb * (N / 32) * 36, hit_scratch_, dst_buf, cs, gy);
             } else {
@@ -3817,7 +3861,8 @@ bool Verifier::capture(int T, std::string& err) {
     {   // said before the capture: a process that exits inside it (#1275: Windows, 313 MiB free) leaves this line as the trace
         size_t free_b = 0, total_b = 0;
         if (cudaMemGetInfo(&free_b, &total_b) == cudaSuccess)
-            std::fprintf(stderr, "strata verify: capturing the %d-token window (%zu MiB of VRAM free)\n", T, free_b >> 20);
+            std::fprintf(stderr, "strata verify: capturing the %d-token window (%zu MiB of VRAM free%s)\n",
+                         T, free_b >> 20, sel_long_ ? ", long select" : "");
         else
             (void) cudaGetLastError();
     }
@@ -4757,7 +4802,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
         progress_at("verify window: the CPU experts of layer", l);
         if (remote_opt_) remote_opt_->begin(h_w_ + (size_t) tb * ss.k, tb, n);
         if (pool != nullptr)
-            pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
+            pool(user, h_x_ + (size_t) tb * g.n_embd, pool_ids(want, tb), n, ss.k,
                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
         if (remote_opt_) remote_opt_->end();
         VDBG("layer %lld served\n", (long long) l);
@@ -6021,8 +6066,11 @@ bool Verifier::instantiate_evicting(cudaGraphExec_t& ex, cudaGraph_t graph, cons
     return true;
 }
 
-bool Verifier::prepare(int T, bool& no_vram, std::string& err) {
+bool Verifier::prepare(int T, bool& no_vram, std::string& err, bool startup_warm) {
     no_vram = false;
+#if !defined(STRATA_HIP_GFX906)
+    (void) startup_warm;
+#endif
 #if defined(STRATA_GPU_METAL)
     (void) T;
     (void) err;
@@ -6032,9 +6080,31 @@ bool Verifier::prepare(int T, bool& no_vram, std::string& err) {
     if (next_ != nullptr || lb_ > 0) return true;
     const OnDevice on_device(device_);
     refresh_ar();
-    if ((ar_off_ ? exec_nr_[sel_long_][T] : exec_[sel_long_][T]) != nullptr) return true;
-    capture_oom_ = false;
-    if (capture(T, err)) return true;
+    const bool ready = (ar_off_ ? exec_nr_[sel_long_][T] : exec_[sel_long_][T]) != nullptr;
+    if (!ready) capture_oom_ = false;
+    if (ready || capture(T, err)) {
+#if defined(STRATA_HIP_GFX906)
+        static const bool warm_long = env_on("STRATA_SELECT_LONG_WARM");
+        if (startup_warm && warm_long && select_long_on() && ar_on() && sel_long_ == 0 &&
+            select_long_at() > T && ss_->max_cells >= select_long_at() && exec_[1][T] == nullptr) {
+            // Capture only, not a dummy long-position run: it would read uninitialized KV.
+            // The optional graph must not evict the short graphs already warmed at startup.
+            const bool evict_before = no_window_eviction_;
+            no_window_eviction_ = true;
+            sel_long_ = 1;
+            std::string warm_err;
+            const bool ok = capture(T, warm_err);
+            sel_long_ = 0;
+            no_window_eviction_ = evict_before;
+            if (!ok) {
+                std::fprintf(stderr, "strata verify: skipped warm long window %d: %s\n", T, warm_err.c_str());
+                if (!capture_oom_) { err = std::move(warm_err); return false; }
+                capture_oom_ = false;
+            }
+        }
+#endif
+        return true;
+    }
     no_vram = capture_oom_;
     return false;
 #endif
@@ -6234,7 +6304,7 @@ bool Verifier::run_slot_rows(const int* rows, int S, const int32_t* tokens, cons
         // The recorded graph consumes the helper mask and weighted sum just as
         // the solo graph does. Reset both and supply this layer's routing weights.
         if (remote_opt_) remote_opt_->begin(h_w_, 0, S);
-        if (pool != nullptr) pool(user, h_x_, h_ids_, S, ss_->k, h_ymiss_, l);
+        if (pool != nullptr) pool(user, h_x_, pool_ids(want), S, ss_->k, h_ymiss_, l);
         if (remote_opt_) remote_opt_->end();
         progress_tick();
         std::atomic_thread_fence(std::memory_order_seq_cst);
@@ -6454,7 +6524,7 @@ int Verifier::batch_serve(PoolMultiFn pool, void* user) {
         cur_layer_ = want - 1;
         set_plan_slot(0);
         if (remote_opt_) remote_opt_->begin(h_w_, 0, S);
-        if (pool != nullptr) pool(user, h_x_, h_ids_, S, ss_->k, h_ymiss_, lb_ + k);
+        if (pool != nullptr) pool(user, h_x_, pool_ids(want), S, ss_->k, h_ymiss_, lb_ + k);
         if (remote_opt_) remote_opt_->end();
         progress_tick();
         std::atomic_thread_fence(std::memory_order_seq_cst);
@@ -6866,7 +6936,7 @@ int Verifier::service(PoolMultiFn pool, void* user, std::string& err) {
         const int tb = gtb[grp], n = gte[grp] - gtb[grp];
         progress_at("verify window (pipelined): the CPU experts of layer", l);
         if (pool != nullptr)
-            pool(user, h_x_ + (size_t) tb * g.n_embd, h_ids_ + (size_t) tb * ss.k, n, ss.k,
+            pool(user, h_x_ + (size_t) tb * g.n_embd, pool_ids(want, tb), n, ss.k,
                  h_ymiss_ + (size_t) tb * ss.k * g.n_embd, l);
         if (g_trace) trace_ev(*(volatile uint32_t*) h_flagA_ == want ? "SERVED" : "SERVED-NO-PLAN-YET", fl_k_, l,
                               (int64_t) ms_since(b));

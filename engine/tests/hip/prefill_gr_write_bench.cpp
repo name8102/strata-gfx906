@@ -3,6 +3,7 @@
 // outputs so a variant can be compared bit for bit (run twice with STRATA_GRW_V=0 / 1).
 //   gr_write_bench [T=16384] [reps=20]
 #include "strata/prefill/kernels.hpp"
+#include "strata/core/geometry.hpp"
 
 #include <cuda_runtime.h>
 
@@ -14,7 +15,7 @@
 #include <vector>
 
 namespace {
-constexpr int N = 2560, HC = 4, D = N * HC;
+constexpr int N = strata::core::kCompiledGeometry.n_embd, HC = 4, D = N * HC;
 bool ck(cudaError_t e, const char* what) {
     if (e != cudaSuccess) { std::printf("FAIL: %s: %s\n", what, cudaGetErrorString(e)); return false; }
     return true;

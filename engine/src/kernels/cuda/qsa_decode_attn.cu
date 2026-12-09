@@ -176,7 +176,7 @@ __device__ __forceinline__ int reduce12_head_of_lane(int lane) {
 // The chunk kernel's body; `p` is the query's KV pools (the call's one set, or blockIdx.z's slot's set).
 // (the body is a device function so the batch window's rows kernel below can run it over each query's own pools without
 // the default kernel's signature, or the function-pointer types the pre-sm_75 / HIP selections build, changing)
-template <int KV_MODE, bool LANE_CELL, bool QUERY_SWIZZLE, bool REDUCE12>
+template <int KV_MODE, bool LANE_CELL, bool QUERY_SWIZZLE, bool REDUCE12, bool FDOT2 = false>
 __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, QsaAttnPools p,
                                                 const int32_t* __restrict__ ids, const int32_t* __restrict__ step,
                                                 int n_kv_heads, int page_size, float scale,
@@ -191,6 +191,10 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     part_m += (size_t) blockIdx.z * (size_t) scratch_stride;
     part_l += (size_t) blockIdx.z * (size_t) scratch_stride;
     __shared__ __align__(16) float sq[G][HD];     // 12 KB: this KV head's query heads
+#if defined(STRATA_HIP_GFX906)
+    __shared__ __align__(16) __half2 sq2[G][HD / 2];
+    __shared__ __half2 pp[G][CHUNK / 2];
+#endif
     __shared__ float sp[G][CHUNK];                // scores, then probabilities
     __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
     const int n_ids = __ldg(step + kStepWidth);
@@ -207,6 +211,16 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     // float4 halves of lanes whose bit 2 is set, retaining 16-byte alignment and the 12 KB tile.
     // The scoring reads undo this permutation; FP operands and operation order are unchanged.
     static_assert(!QUERY_SWIZZLE || !LANE_CELL, "query swizzle is for warp scoring only");
+#if defined(STRATA_HIP_GFX906)
+    if constexpr (FDOT2) {
+        static_assert(KV_MODE == 1 && !LANE_CELL && !QUERY_SWIZZLE);
+        const auto* q2 = reinterpret_cast<const float2*>(q + (size_t) kvh * G * HD);
+        for (int i = t; i < G * HD / 2; i += THREADS) {
+            const float2 v = q2[i];
+            sq2[i / (HD / 2)][i % (HD / 2)] = __floats2half2_rn(v.x, v.y);
+        }
+    } else
+#endif
     for (int i = t; i < G * HD; i += THREADS) {
         const int d = i % HD;
         const int sd = QUERY_SWIZZLE ? (d ^ ((d >> 3) & 4)) : d;
@@ -265,6 +279,28 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
             if (lane < G) sp[lane][c] = -FLT_MAX;
             continue;
         }
+#if defined(STRATA_HIP_GFX906)
+        if constexpr (FDOT2) {
+            const long long row = srow[c];
+            const uint2 raw = *reinterpret_cast<const uint2*>(p.k_q + row * HD + lane * 8);
+            const auto* codes = reinterpret_cast<const int8_t*>(&raw);
+            const float sc = __half2float(__ushort_as_half(p.k_scale[row * (HD / KV_Q8_GROUP) + lane * 8 / KV_Q8_GROUP]));
+            __half2 k2[4];
+#pragma unroll
+            for (int j = 0; j < 4; ++j) k2[j] = __floats2half2_rn(float(codes[2 * j]), float(codes[2 * j + 1]));
+            float part[16] = {};
+#pragma unroll
+            for (int h = 0; h < G; ++h) {
+                float sum = 0.0f;
+#pragma unroll
+                for (int j = 0; j < 4; ++j) sum = strata_fdot2_h2(k2[j], sq2[h][lane * 4 + j], sum);
+                part[h] = sum * sc;
+            }
+            const float score = reduce12_gfx906(part, lane);
+            const int head = reduce12_head_of_lane(lane);
+            if ((lane & 1) == 0 && head < G) sp[head][c] = score * scale;
+        } else
+#endif
         if constexpr (REDUCE12) {
         float k8[8];
         load8<KV_MODE>(p, false, srow[c], lane * 8, k8);
@@ -315,6 +351,26 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     float acc[G];
 #pragma unroll
     for (int h = 0; h < G; ++h) acc[h] = 0.0f;
+#if defined(STRATA_HIP_GFX906)
+    if constexpr (FDOT2) {
+        for (int i = t; i < G * CHUNK / 2; i += THREADS) {
+            const int h = i / (CHUNK / 2), c = 2 * (i % (CHUNK / 2));
+            pp[h][c / 2] = __floats2half2_rn(sp[h][c], sp[h][c + 1]);
+        }
+        __syncthreads();
+        const auto val = [&](int c) -> float {
+            const long long r = srow[c];
+            if (r < 0) return 0.0f;
+            const float s = __half2float(__ushort_as_half(p.v_scale[r * (HD / KV_Q8_GROUP) + t / KV_Q8_GROUP]));
+            return float(p.v_q[r * HD + t]) * s;
+        };
+        for (int c = 0; c < n_here; c += 2) {
+            const __half2 v = __floats2half2_rn(val(c), val(c + 1));
+#pragma unroll
+            for (int h = 0; h < G; ++h) acc[h] = strata_fdot2_h2(pp[h][c / 2], v, acc[h]);
+        }
+    } else
+#endif
     for (int c = 0; c < n_here; ++c) {
         if (srow[c] < 0) continue;   // masked above, weight 0
         float v;
@@ -341,14 +397,14 @@ __device__ __forceinline__ void attn_chunk_body(const float* __restrict__ q, Qsa
     for (int h = 0; h < G; ++h) part_acc[((size_t) slot * G + h) * HD + t] = acc[h];
 }
 
-template <int KV_MODE, bool LANE_CELL = false, bool QUERY_SWIZZLE = false, bool REDUCE12 = false>
+template <int KV_MODE, bool LANE_CELL = false, bool QUERY_SWIZZLE = false, bool REDUCE12 = false, bool FDOT2 = false>
 __global__ void __launch_bounds__(THREADS) attn_chunk_kernel(const float* __restrict__ q, QsaAttnPools p,
                                                              const int32_t* __restrict__ ids,
                                                              const int32_t* __restrict__ step, int n_kv_heads,
                                                              int page_size, float scale, float* __restrict__ part_acc,
                                                              float* __restrict__ part_m, float* __restrict__ part_l,
                                                              int n_chunks, int cap = 0, long long scratch_stride = 0) {
-    attn_chunk_body<KV_MODE, LANE_CELL, QUERY_SWIZZLE, REDUCE12>(q, p, ids, step, n_kv_heads, page_size, scale,
+    attn_chunk_body<KV_MODE, LANE_CELL, QUERY_SWIZZLE, REDUCE12, FDOT2>(q, p, ids, step, n_kv_heads, page_size, scale,
                                                                  part_acc, part_m, part_l, n_chunks, cap,
                                                                  scratch_stride);
 }
@@ -879,6 +935,14 @@ __global__ void __launch_bounds__(HD) attn_merge_v2_kernel(const float* __restri
 }
 
 #if defined(STRATA_HIP_GFX906)
+bool attn_fdot2_opted_in() {
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_GFX906_ATTN_FDOT2");
+        return v && std::atoi(v) != 0;
+    }();
+    return on;
+}
+
 // The compat backend can target other architectures. Check the calling thread's current device,
 // caching only its last ordinal so a layer split or another thread cannot reuse the wrong answer.
 bool query_swizzle_gfx906_device() {
@@ -1057,7 +1121,9 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     static const bool query_swizzle = [] {
         const char* v = std::getenv("STRATA_GFX906_ATTN_QUERY_SWIZZLE"); return v && v[0] == '1';
     }();
-    const bool use_query_swizzle = kernel < 0 && query_swizzle && !lane_cell && kv_mode == 1 &&
+    const bool use_fdot2 = kernel < 0 && !lane_cell && kv_mode == 1 && !qsa_pools_fp8(pools) &&
+                           attn_fdot2_opted_in() && query_swizzle_gfx906_device();
+    const bool use_query_swizzle = kernel < 0 && !use_fdot2 && query_swizzle && !lane_cell && kv_mode == 1 &&
                                    query_swizzle_gfx906_device();
     static const bool query_swizzle_trace = std::getenv("STRATA_GFX906_ATTN_QUERY_SWIZZLE_TRACE") != nullptr;
     static thread_local bool query_swizzle_said = false;
@@ -1079,6 +1145,10 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     // Opt-in INT8 batched attention: prefill, verification and MTP (including n_q=1).
     // Other pool formats and lane-cell scoring keep their paths; qsa_decode_attn_step is unchanged.
     // A k8v4 model's MTP drafter uses INT8 pools and can therefore take this path.
+    if (use_fdot2) {
+        attn_chunk_kernel<1, false, false, false, true><<<grid, THREADS, 0, st>>>(q, pools, ids, steps,
+            (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride);
+    } else
     if (use_query_swizzle) {
         // use_query_swizzle already requires INT8, warp scoring, and the calling
         // thread's current device to be exactly gfx906 with a 64-lane wavefront.
@@ -1188,7 +1258,8 @@ bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const 
     static const bool query_swizzle = [] {
         const char* v = std::getenv("STRATA_GFX906_ATTN_QUERY_SWIZZLE"); return v && v[0] == '1';
     }();
-    if (query_swizzle && !lane_cell && kv_mode == 1 && query_swizzle_gfx906_device()) return false;
+    if (!lane_cell && kv_mode == 1 && (query_swizzle || attn_fdot2_opted_in()) &&
+        query_swizzle_gfx906_device()) return false;
 #endif
     const int n_chunks = (int) ((cap + CHUNK - 1) / CHUNK);
     const long long stride = (long long) qsa_decode_attn_scratch_floats(cap, s);

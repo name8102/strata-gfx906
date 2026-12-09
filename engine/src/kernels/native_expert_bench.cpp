@@ -60,7 +60,6 @@ int main(int argc, char** argv) {
     const int iters = argc > 7 ? std::atoi(argv[7]) : 200;
     const int NTOK = 8;
     if (T < 1 || T > NTOK || G < 1) { std::fprintf(stderr, "tokens 1..8, groups >= 1\n"); return 2; }
-    const int64_t H = 2560, FF_FULL = 640, FF = FF_FULL;   // Flash-Next's expert geometry
     int failures = 0;
     cudaStream_t s;
     cudaStreamCreate(&s);
@@ -74,25 +73,25 @@ int main(int argc, char** argv) {
             for (int r = 0; r < 3; ++r)
                 if (ti.name == "blk." + std::to_string(l) + ".ffn_" + roles[r] + "_exps.weight") t[r] = &ti;
         if (!t[0] || !t[1] || !t[2]) { std::printf("layer %d: no expert tensors\n", l); ++failures; continue; }
+        if (t[0]->shape.size() != 3 || t[1]->shape != t[0]->shape || t[2]->shape.size() != 3 ||
+            t[2]->shape[0] != t[0]->shape[1] || t[2]->shape[1] != t[0]->shape[0] ||
+            t[2]->shape[2] != t[0]->shape[2] || t[0]->shape[2] == 0 || t[0]->type != t[1]->type) {
+            std::printf("layer %d: incompatible expert tensors\n", l); ++failures; continue;
+        }
+        const int64_t H = t[0]->shape[0], FF = t[0]->shape[1];
         cpu::NativeFmt f;
         std::string err;
         if (!cpu::native_fmt((int) t[0]->type, (int) t[2]->type, H, FF, f, err)) {
             std::printf("layer %d: %s\n", l, err.c_str()); ++failures; continue;
         }
-        cpu::NativeFmt ff;    // the full expert's geometry, for strides into the GGUF
-        if (!cpu::native_fmt((int) t[0]->type, (int) t[2]->type, H, FF_FULL, ff, err)) {
-            std::printf("layer %d: %s\n", l, err.c_str()); ++failures; continue;
-        }
-        const size_t dsz = f.bytes - f.down_off, dsz_full = ff.bytes - ff.down_off;
-        const size_t drow = dsz / H, drow_full = dsz_full / H;
+        const size_t dsz = f.bytes - f.down_off;
         std::vector<uint8_t> blobs((size_t) G * f.bytes);
         for (int g = 0; g < G; ++g) {
-            const size_t E = (size_t) ((g * 37 + 5) % 256);
+            const size_t E = (size_t) ((g * 37 + 5) % t[0]->shape[2]);
             uint8_t* b = blobs.data() + (size_t) g * f.bytes;
-            std::memcpy(b, gguf.tensor_data(*t[0]) + E * ff.up_off, f.up_off);
-            std::memcpy(b + f.up_off, gguf.tensor_data(*t[1]) + E * ff.up_off, f.up_off);
-            for (int64_t r = 0; r < H; ++r)
-                std::memcpy(b + f.down_off + r * drow, gguf.tensor_data(*t[2]) + E * dsz_full + r * drow_full, drow);
+            std::memcpy(b, gguf.tensor_data(*t[0]) + E * f.up_off, f.up_off);
+            std::memcpy(b + f.up_off, gguf.tensor_data(*t[1]) + E * f.up_off, f.up_off);
+            std::memcpy(b + f.down_off, gguf.tensor_data(*t[2]) + E * dsz, dsz);
         }
         std::mt19937 rng(17 + l);
         std::normal_distribution<float> nd(0.f, 1.f);
@@ -137,8 +136,10 @@ int main(int argc, char** argv) {
         cudaMemcpy(dtok, tok.data(), (size_t) NE * 4, cudaMemcpyHostToDevice);
         K::quantize_q8_1_rows((const float*) dx, NTOK, H, dxq, s);
         auto run = [&](int m, int phase) {
+            auto lay = L;
+            lay.decode_window = m == 9 || m == 10; // gfx906 paired gate/up or DPP down against mode 7.
             K::native_expert_set_mode(m, phase);
-            K::native_expert_grouped(L, dptr, dstart, dn, ddst, dtok, CAP, CAPE, dxq, dscr, dout, s);
+            K::native_expert_grouped(lay, dptr, dstart, dn, ddst, dtok, CAP, CAPE, dxq, dscr, dout, s);
         };
         std::vector<float> ref((size_t) NE * H), got((size_t) NE * H);
         cudaMemsetAsync(dout, 0xff, got.size() * 4, s);

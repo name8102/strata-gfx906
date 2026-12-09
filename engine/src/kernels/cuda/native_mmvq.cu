@@ -2506,7 +2506,7 @@ void launch_check() {
 // 2 KB row spent most of its time being launched and joined.  The SAME kernel serves every column count 1..8, so a
 // column's sums do not depend on how many columns (verify tokens) ride along.  STRATA_MMVQ_WAVE=0: the CUDA layout.
 bool g_wave_off = std::getenv("STRATA_MMVQ_WAVE") && std::string(std::getenv("STRATA_MMVQ_WAVE")) == "0";
-template<typename F, int NCOLS, int R>
+template<typename F, int NCOLS, int R, bool StageX = false>
 __launch_bounds__(256)
 __global__ void native_mmvq_wave_kernel(const typename F::Block* __restrict__ w, const Q81Block* __restrict__ x,
                                         float* __restrict__ y, int n_in, int n_out) {
@@ -2514,9 +2514,17 @@ __global__ void native_mmvq_wave_kernel(const typename F::Block* __restrict__ w,
     static_assert(64 % F::T == 0, "a block's threads must tile the wavefront");
     const int lane = int(threadIdx.x) & 63;
     const int row0 = (int(blockIdx.x) * 4 + (int(threadIdx.x) >> 6)) * R;
+    const int x_stride = n_in / Q8K;
+    if constexpr (StageX) {
+        extern __shared__ uint32_t sx[];
+        constexpr int words = sizeof(Q81Block) / sizeof(uint32_t);
+        const uint32_t* src = reinterpret_cast<const uint32_t*>(x);
+        for (int i = threadIdx.x; i < NCOLS * x_stride * words; i += 256) sx[i] = src[i];
+        __syncthreads();
+        x = reinterpret_cast<const Q81Block*>(sx);
+    }
     if (row0 >= n_out) return;
     const int blocks_per_row = n_in / F::DIV;
-    const int x_stride = n_in / Q8K;
     const int kqs = F::kqs(lane);
     float tmp[NCOLS][R] = {};
     for (int kbx = lane / F::T; kbx < blocks_per_row; kbx += BPIW) {
@@ -2546,6 +2554,14 @@ void wave_launch_n(const void* weights, const void* x_q8_1, float* y, int n_in, 
     const auto* x = static_cast<const Q81Block*>(x_q8_1);
     constexpr int R = 1;
     const unsigned blocks = unsigned((std::size_t(n_out) + 4 * R - 1) / (4 * R));
+    // This Qwen4 Q6_K projection benefits from loading both activation columns once per CTA.
+    // Do not stage other widths: the higher LDS use can cut occupancy more than it saves loads.
+    if constexpr (std::is_same_v<F, Q6KTraits> && NCOLS == 2) {
+        if (n_in == 4096 && n_out == 2048) {
+            native_mmvq_wave_kernel<F, NCOLS, R, true><<<blocks, 256, NCOLS * (n_in / Q8K) * sizeof(Q81Block), s>>>(w, x, y, n_in, n_out);
+            return;
+        }
+    }
     native_mmvq_wave_kernel<F, NCOLS, R><<<blocks, 256, 0, s>>>(w, x, y, n_in, n_out);
 }
 template<typename F>

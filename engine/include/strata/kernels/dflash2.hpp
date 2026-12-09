@@ -61,6 +61,7 @@ void df2_iota_pos(int32_t* pos, int32_t pos0, int rows, void* stream);
 void df2_rope_table_cpu(const int32_t* pos, int rows, float theta, float* table);
 void df2_gemm_variant(int v);
 /// Bench only: attention variants (bit 0 skips Q K^T, bit 1 skips P V).
+/// On gfx906, 4 forces FP16 dot attention and 5 forces the FP32 reference.
 void df2_attention_variant(int v);
 /// Bench only (SYCL): keys per attention work-group, 64 or 128 (0 = the default).
 void df2_attention_chunk(int ck);

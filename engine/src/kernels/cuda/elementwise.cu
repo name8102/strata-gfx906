@@ -521,10 +521,11 @@ static int doorbell_fence_after() {
 
 __global__ void doorbell_publish_kernel(const float* __restrict__ x, const int32_t* __restrict__ ids,
                                         const float* __restrict__ w, int n, int k, float* x_out, int32_t* ids_out,
-                                        float* w_out, uint32_t* seq, int fence_after) {
+                                        float* w_out, uint32_t* seq, int fence_after, int32_t* step_ids) {
     for (int i = threadIdx.x; i < n; i += blockDim.x) x_out[i] = x[i];
     if ((int) threadIdx.x < k) {
         ids_out[threadIdx.x] = ids[threadIdx.x];
+        if (step_ids != nullptr) step_ids[threadIdx.x] = ids[threadIdx.x];
         if (w_out != nullptr) w_out[threadIdx.x] = w[threadIdx.x];
     }
     __threadfence_system();
@@ -537,11 +538,12 @@ __global__ void doorbell_publish_kernel(const float* __restrict__ x, const int32
 
 __global__ void doorbell_publish_res_kernel(const float* __restrict__ x, const int32_t* __restrict__ ids,
                                             const int32_t* __restrict__ d_res, int n_expert, int n, int k,
-                                            float* x_out, int32_t* ids_out, uint32_t* seq, int fence_after) {
+                                            float* x_out, int32_t* ids_out, uint32_t* seq, int fence_after, int32_t* step_ids) {
     int any_miss = 0;
     if ((int) threadIdx.x < k) {
         const int32_t id = ids[threadIdx.x];
         ids_out[threadIdx.x] = id;
+        if (step_ids != nullptr) step_ids[threadIdx.x] = id;
         if (d_res == nullptr || id < 0 || id >= n_expert || d_res[id] < 0) any_miss = 1;
     }
     if (__syncthreads_or(any_miss)) {
@@ -561,9 +563,13 @@ __global__ void doorbell_publish_res_kernel(const float* __restrict__ x, const i
 // capture) instead of read-modify-written over PCIe - one store, no read of host memory from the GPU.
 __global__ void doorbell_publish_value_kernel(const float* __restrict__ x, const int32_t* __restrict__ ids,
                                               const float* __restrict__ w, int n, int k, float* x_out, int32_t* ids_out,
-                                              float* w_out, uint32_t* seq, uint32_t value) {
+                                              float* w_out, uint32_t* seq, uint32_t value, int32_t* step_ids) {
     for (int i = threadIdx.x; i < n; i += blockDim.x) x_out[i] = x[i];
-    if ((int) threadIdx.x < k) { ids_out[threadIdx.x] = ids[threadIdx.x]; w_out[threadIdx.x] = w[threadIdx.x]; }
+    if ((int) threadIdx.x < k) {
+        ids_out[threadIdx.x] = ids[threadIdx.x];
+        if (step_ids != nullptr) step_ids[threadIdx.x] = ids[threadIdx.x];
+        w_out[threadIdx.x] = w[threadIdx.x];
+    }
     __threadfence_system();
     __syncthreads();
     if (threadIdx.x == 0) {
@@ -575,25 +581,25 @@ __global__ void doorbell_publish_value_kernel(const float* __restrict__ x, const
 
 void doorbell_publish_value(const float* x, const int32_t* ids, const float* weights, int64_t n, int64_t k,
                             float* x_out, int32_t* ids_out, float* weights_out, uint32_t* d_seq, uint32_t value,
-                            void* stream) {
+                            void* stream, int32_t* step_ids) {
     if (k > 1024) { std::fprintf(stderr, "doorbell_publish: k too large\n"); std::exit(1); }
     doorbell_publish_value_kernel<<<1, 1024, 0, (cudaStream_t) stream>>>(x, ids, weights, (int) n, (int) k, x_out,
-                                                                          ids_out, weights_out, d_seq, value);
+                                                                          ids_out, weights_out, d_seq, value, step_ids);
 }
 
 void doorbell_publish(const float* x, const int32_t* ids, const float* weights, int64_t n, int64_t k, float* x_out,
-                      int32_t* ids_out, float* weights_out, uint32_t* d_seq, void* stream) {
+                      int32_t* ids_out, float* weights_out, uint32_t* d_seq, void* stream, int32_t* step_ids) {
     if (k > 1024) { std::fprintf(stderr, "doorbell_publish: k too large\n"); std::exit(1); }
     doorbell_publish_kernel<<<1, 1024, 0, (cudaStream_t) stream>>>(x, ids, weights, (int) n, (int) k, x_out, ids_out,
-                                                                    weights_out, d_seq, doorbell_fence_after());
+                                                                    weights_out, d_seq, doorbell_fence_after(), step_ids);
     check_launch("doorbell_publish");
 }
 
 void doorbell_publish_res(const float* x, const int32_t* ids, const int32_t* d_res, int n_expert, int64_t n, int64_t k,
-                          float* x_out, int32_t* ids_out, uint32_t* d_seq, void* stream) {
+                          float* x_out, int32_t* ids_out, uint32_t* d_seq, void* stream, int32_t* step_ids) {
     if (k > 1024) { std::fprintf(stderr, "doorbell_publish_res: k too large\n"); std::exit(1); }
     doorbell_publish_res_kernel<<<1, 1024, 0, (cudaStream_t) stream>>>(x, ids, d_res, n_expert, (int) n, (int) k,
-                                                                        x_out, ids_out, d_seq, doorbell_fence_after());
+                                                                        x_out, ids_out, d_seq, doorbell_fence_after(), step_ids);
     check_launch("doorbell_publish_res");
 }
 

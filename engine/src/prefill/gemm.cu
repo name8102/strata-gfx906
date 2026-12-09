@@ -3,6 +3,7 @@
 #include "strata/kernels/dequant_bf16.hpp"
 #include "strata/core/arch_defaults.hpp"   // prompt_f16_resolve (inline)
 #include "strata/core/emulate.hpp"
+#include "strata/core/device_error_exit.hpp"
 #if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
 #include "strata/prefill/mmq_ids_margin.hpp"
 #include "strata/prefill/moe_mmq.hpp"
@@ -82,6 +83,7 @@
 #include <hip/hip_fp16.h>
 #if defined(STRATA_HIP_GFX906)
 #include "gfx906_kit/gfx906_gemm_epilogue.cuh"
+#include "gfx906_kit/core/math_intrinsics.h"
 #endif
 #endif
 
@@ -639,8 +641,8 @@ std::unique_ptr<RocBlasState> create_rocblas_state(void* stream) {
 
 // Gemm::f16_inplace's product through the table's solution for its shape.  False when the shape has no row, or the
 // launch was refused (then the default kernel runs, and for that shape from now on).
-bool try_rocblas_f16o(void* opaque_state, const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N,
-                      int64_t K, int64_t ldy, bool f16_compute = false) {
+bool try_rocblas_f16o(void* opaque_state, const uint16_t* X, const uint16_t* W, void* Y, int64_t T, int64_t N,
+                      int64_t K, int64_t ldy, bool f16_compute = false, bool raw_f16 = false) {
     auto* state = static_cast<RocBlasState*>(opaque_state);
     if (!state || T <= 0 || N <= 0 || K <= 0 || T > INT_MAX || N > INT_MAX || K > INT_MAX || ldy > INT_MAX / 2) return false;
     const auto key = std::make_tuple((int) T, (int) N, (int) K, (int) ldy, f16_compute ? 1 : 0);
@@ -663,19 +665,20 @@ bool try_rocblas_f16o(void* opaque_state, const uint16_t* X, const uint16_t* W, 
     }
     if (!it->second.tuned) return false;
     rocblas_status status = rocblas_status_internal_error;
+    const int ldc_h = raw_f16 ? (int) ldy : (int) (2 * ldy);
     if (f16_compute) {
         const __half h1 = __float2half(1.0f), h0 = __float2half(0.0f);
         status = rocblas_gemm_ex(
             state->handle, rocblas_operation_transpose, rocblas_operation_none, (int) N, (int) T, (int) K, &h1, W,
             rocblas_datatype_f16_r, (int) K, X, rocblas_datatype_f16_r, (int) K, &h0, Y, rocblas_datatype_f16_r,
-            (int) (2 * ldy), Y, rocblas_datatype_f16_r, (int) (2 * ldy), rocblas_datatype_f16_r,
+            ldc_h, Y, rocblas_datatype_f16_r, ldc_h, rocblas_datatype_f16_r,
             rocblas_gemm_algo_solution_index, it->second.solution, 0);
     } else {
         const float one = 1.0f, zero = 0.0f;
         status = rocblas_gemm_ex(
             state->handle, rocblas_operation_transpose, rocblas_operation_none, (int) N, (int) T, (int) K, &one, W,
             rocblas_datatype_f16_r, (int) K, X, rocblas_datatype_f16_r, (int) K, &zero, Y, rocblas_datatype_f16_r,
-            (int) (2 * ldy), Y, rocblas_datatype_f16_r, (int) (2 * ldy), rocblas_datatype_f32_r,
+            ldc_h, Y, rocblas_datatype_f16_r, ldc_h, rocblas_datatype_f32_r,
             rocblas_gemm_algo_solution_index, it->second.solution, 0);
     }
     if (status == rocblas_status_success) {
@@ -1270,7 +1273,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
     // hipBLASLt; it returns false for shapes it does not take (and off gfx11) and this falls through
     static const bool wmma_on = [] { const char* v = std::getenv("STRATA_WMMA_GEMM"); return v && v[0] != 0 && v[0] != '0'; }();
     static const bool bf16_on = [] { const char* v = std::getenv("STRATA_WMMA_BF16"); return !v || (v[0] != 0 && v[0] != '0'); }();
-    if (wmma_on && bf16_on && ldx == 0 && T >= 16 && (beta == 0.0f || beta == 1.0f) &&
+    if (wmma_on && bf16_on && !x_f16 && ldx == 0 && T >= 16 && (beta == 0.0f || beta == 1.0f) &&
         strata_wmma_gemm_bf16(X, W, Y, T, N, K, ldy, beta, stream_)) {
         return;
     }
@@ -1289,36 +1292,46 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
         return;
     }
 #if defined(STRATA_HIP_GFX906)
-    if (const int hm = (beta == 0.0f && ldx == 0 && K > 0) ? hgemm_gfx906_mode() : 0; hm > 0) {
+    if (const int hm = (beta == 0.0f && ldx == 0 && K > 0) ? hgemm_gfx906_mode() : 0; hm > 0 || x_f16) {
         int64_t w_rows = N;
-        int64_t x_rows = std::max<int64_t>(1, std::min<int64_t>(T, kGfx906SliceU16 / K));
+        int64_t x_rows = x_f16 ? T : std::max<int64_t>(1, std::min<int64_t>(T, kGfx906SliceU16 / K));
         bool fit = false;
         for (;;) {
             if (grow_u16_gfx906(tc_w_, tc_w_elems_, w_rows * K, (cudaStream_t) stream_) &&
-                grow_u16_gfx906(tc_x_, tc_x_elems_, x_rows * K, (cudaStream_t) stream_)) {
+                (x_f16 || grow_u16_gfx906(tc_x_, tc_x_elems_, x_rows * K, (cudaStream_t) stream_))) {
                 fit = true;
                 break;
             }
-            if (w_rows <= 64 && x_rows <= 64) break;
+            if (w_rows <= 64 && (x_f16 || x_rows <= 64)) break;
             w_rows = std::max<int64_t>(std::min<int64_t>(w_rows, 64), w_rows / 2);
-            x_rows = std::max<int64_t>(std::min<int64_t>(x_rows, 64), x_rows / 2);
+            if (!x_f16) x_rows = std::max<int64_t>(std::min<int64_t>(x_rows, 64), x_rows / 2);
         }
         if (fit) {
             for (int64_t n0 = 0; n0 < N; n0 += w_rows) {
                 const int64_t nn = std::min<int64_t>(w_rows, N - n0);
                 const unsigned wb = (unsigned) std::min<int64_t>(1024, (nn * K + 255) / 256);
                 bf16_to_f16_rows<<<wb, 256, 0, (cudaStream_t) stream_>>>(W + n0 * K, (__half*) tc_w_, nn * K);
-                for (int64_t t0 = 0; t0 < T; t0 += x_rows) {
-                    const int64_t n = std::min<int64_t>(x_rows, T - t0);
-                    if (x_f16) {
-                        f16_impl(X + t0 * K, tc_w_, Y + t0 * ldy + n0, n, nn, K, ldy, 0.0f, true);
-                    } else {
+                if (x_f16) {
+                    f16_impl(X, tc_w_, Y + n0, T, nn, K, ldy, 0.0f, true);
+                } else {
+                    for (int64_t t0 = 0; t0 < T; t0 += x_rows) {
+                        const int64_t n = std::min<int64_t>(x_rows, T - t0);
                         const unsigned xb = (unsigned) std::min<int64_t>(1024, (n * K + 255) / 256);
                         bf16_to_f16_rows<<<xb, 256, 0, (cudaStream_t) stream_>>>(X + t0 * K, (__half*) tc_x_, n * K);
                         f16_impl(tc_x_, tc_w_, Y + t0 * ldy + n0, n, nn, K, ldy, 0.0f, true);
                     }
                 }
             }
+            return;
+        }
+        if (x_f16) {   // No allocation is needed to fall back to the caller's dequantization scratch.
+            const int64_t rows = scratch_elems_ / K;
+            for (int64_t r = 0; r < N; r += rows) {
+                const int64_t n = std::min(rows, N - r);
+                bf16_to_f16_rows<<<1024, 256, 0, (cudaStream_t) stream_>>>(W + r * K, (__half*) scratch_, n * K);
+                f16_impl(X, scratch_, Y + r, T, n, K, ldy, beta, true);
+            }
+            if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
             return;
         }
     }
@@ -1443,6 +1456,76 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
        "cublasGemmEx");
     STRATA_ABSORB_HIPBLAS_STICKY("cublasGemmEx");
 }
+
+#if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
+bool Gemm::hc_fp16_enabled() const {
+    return !f16_io_ && hgemm_gfx906_mode() > 0;
+}
+
+void Gemm::hc_fp16_out(const uint16_t* X, const uint16_t* W, uint16_t* Y, int64_t T, int64_t N, int64_t K,
+                       int64_t ldc, bool f16_compute) {
+#if defined(STRATA_ROCBLAS_AVAILABLE)
+    if (try_rocblas_f16o(rocblas_state_, X, W, reinterpret_cast<float*>(Y), T, N, K, ldc / 2, f16_compute)) return;
+#endif
+    if (f16_compute) {
+        const __half one = __float2half(1.0f), zero = __float2half(0.0f);
+        ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &one, W,
+                        CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &zero, Y, CUDA_R_16F, (int) ldc,
+                        CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT), "hipblasGemmEx (gfx906 HC)");
+    } else {
+        const float one = 1.0f, zero = 0.0f;
+        ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &one, W,
+                        CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &zero, Y, CUDA_R_16F, (int) ldc,
+                        CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT), "hipblasGemmEx (gfx906 HC)");
+    }
+    STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx (gfx906 HC)");
+}
+
+// [alpha; beta] is one row-major matrix. Convert both operands with the same saturation
+// as bf16_to_f16_rows and reuse the compute stream's private weight scratch.
+__global__ void pack_bf16_pair_f16(const uint16_t* a, const uint16_t* b, __half* out, int64_t n) {
+    const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= 2 * n) return;
+    const float f = __uint_as_float((uint32_t) (i < n ? a[i] : b[i - n]) << 16);
+    if (g_f16_range_on_g) f16_range_note_g(0, f);
+    out[i] = __float2half(isnan(f) ? f : fminf(fmaxf(f, -65504.0f), 65504.0f));
+}
+
+bool Gemm::bf16_pair_f16_out(const uint16_t* X, const uint16_t* a, const uint16_t* b, uint16_t* Y,
+                            int64_t T, int64_t N, int64_t K) {
+    const int64_t n = N * K;
+    const auto st = (cudaStream_t) stream_;
+    if (!grow_u16_gfx906(tc_w_, tc_w_elems_, 2 * n, st)) return false;
+    pack_bf16_pair_f16<<<(2 * n + 255) / 256, 256, 0, st>>>(a, b, reinterpret_cast<__half*>(tc_w_), n);
+    // Keep the original tuned N-row products. A single 2*N GEMM changes the FP16
+    // accumulation, and the same solution in strided-batched mode was slower on MI50.
+    f16_raw_impl(X, tc_w_, Y, T, N, K, 4 * N);
+    f16_raw_impl(X, tc_w_ + n, Y + 2 * N, T, N, K, 4 * N);
+    return true;
+}
+
+bool Gemm::hc_up_fp16_inputs(const uint16_t*& X, const uint16_t*& W, int64_t T, int64_t D, int64_t LR) {
+    const auto st = (cudaStream_t) stream_;
+    // The native projection can fill scratch_ from its side stream before this queued HC read finishes.
+    // Keep the converted HC operands in the compute stream's private conversion buffers.
+    if (!grow_u16_gfx906(tc_w_, tc_w_elems_, D * LR, st) ||
+        (!f16_io_ && !grow_u16_gfx906(tc_x_, tc_x_elems_, T * LR, st))) return false;
+    bf16_to_f16_rows<<<1024, 256, 0, st>>>(W, reinterpret_cast<__half*>(tc_w_), D * LR);
+    W = tc_w_;
+    if (!f16_io_) {
+        const unsigned b = (unsigned) std::min<int64_t>(1024, (T * LR + 255) / 256);
+        bf16_to_f16_rows<<<b, 256, 0, st>>>(X, reinterpret_cast<__half*>(tc_x_), T * LR);
+        X = tc_x_;
+    }
+    return true;
+}
+
+bool Gemm::hc_up_fp16_out(const uint16_t* X, const uint16_t* W, uint16_t* Y, int64_t T, int64_t D, int64_t LR, int64_t ldc) {
+    if (!hc_up_fp16_inputs(X, W, T, D, LR)) return false;
+    hc_fp16_out(X, W, Y, T, D, LR, ldc, hgemm_gfx906_mode() == 2);
+    return true;
+}
+#endif
 
 void Gemm::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
                float beta) {
@@ -1901,6 +1984,75 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     }
     strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, scratch_, stream_);
     f16_impl(X, scratch_, Y, T, N, K, ldy, beta, true);
+}
+
+bool Gemm::f16_raw_capable() const {
+#if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
+    return !f16_io_ && hgemm_gfx906_mode() > 0;
+#else
+    return false;
+#endif
+}
+
+void Gemm::f16_raw_impl(const uint16_t* X, const uint16_t* W, uint16_t* Y_f16, int64_t T, int64_t N, int64_t K, int64_t ldc) {
+#if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
+    if (T <= 0 || N <= 0 || K <= 0) return;
+    if (!ldc) ldc = N;
+    const int hm = hgemm_gfx906_mode();
+    const bool use_f16c = (hm == 2);
+    bool done = false;
+#if defined(STRATA_ROCBLAS_AVAILABLE)
+    done = try_rocblas_f16o(rocblas_state_, X, W, Y_f16, T, N, K, ldc == N ? N : ldc / 2, use_f16c, ldc == N);
+#endif
+    if (!done) {
+        if (use_f16c) {
+            const __half ha1 = __float2half(1.0f), hb0 = __float2half(0.0f);
+            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &ha1, W,
+                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &hb0, Y_f16, CUDA_R_16F, (int) ldc,
+                            CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT),
+               "hipblasGemmEx f16-raw (STRATA_HGEMM_GFX906=2)");
+        } else {
+            const float fone = 1.0f, fzero = 0.0f;
+            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &fone, W,
+                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &fzero, Y_f16, CUDA_R_16F, (int) ldc,
+                            CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
+               "hipblasGemmEx f16-raw (STRATA_HGEMM_GFX906)");
+        }
+        STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx f16-raw");
+    }
+#else
+    (void) X; (void) W; (void) Y_f16; (void) T; (void) N; (void) K; (void) ldc;
+#endif
+}
+
+void Gemm::native_f16_out(const uint16_t* X, int ggml_type, const void* W_blocks, uint16_t* Y_f16, int64_t T, int64_t N, int64_t K, int64_t ldc) {
+    if (N * K > scratch_elems_) {
+        const int64_t rows = scratch_elems_ / K;
+        for (int64_t r0 = 0; r0 < N; r0 += rows) {
+            const int64_t n = (N - r0 < rows) ? N - r0 : rows;
+            strata::kernels::dequant_f16(ggml_type, W_blocks, r0, n, K, scratch_, stream_);
+            const __half ha1 = __float2half(1.0f), hb0 = __float2half(0.0f);
+            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) n, (int) T, (int) K, &ha1, scratch_,
+                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &hb0, Y_f16 + r0, CUDA_R_16F, (int) (ldc ? ldc : N),
+                            CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT),
+               "hipblasGemmEx f16-raw sliced");
+        }
+        if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
+        return;
+    }
+    if (side_scratch_) {
+        uint16_t* const s = side_cur_ == 0 ? scratch_ : side_scratch_;
+        (void) cudaStreamWaitEvent((cudaStream_t) side_stream_, (cudaEvent_t) side_free_[side_cur_], 0);
+        strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, s, side_stream_);
+        (void) cudaEventRecord((cudaEvent_t) side_ready_[side_cur_], (cudaStream_t) side_stream_);
+        (void) cudaStreamWaitEvent((cudaStream_t) stream_, (cudaEvent_t) side_ready_[side_cur_], 0);
+        f16_raw_impl(X, s, Y_f16, T, N, K, ldc);
+        (void) cudaEventRecord((cudaEvent_t) side_free_[side_cur_], (cudaStream_t) stream_);
+        side_cur_ ^= 1;
+        return;
+    }
+    strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, scratch_, stream_);
+    f16_raw_impl(X, scratch_, Y_f16, T, N, K, ldc);
 }
 
 }  // namespace strata::prefill

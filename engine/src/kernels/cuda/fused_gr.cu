@@ -1230,16 +1230,16 @@ __global__ void __launch_bounds__(THREADS) gr_norm_split_fast_kernel(GrMulti m) 
     float* xn = m.xn + (size_t) blockIdx.x * D;
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
     const float gw = a.apply ? 2.0f * sigmoidf_(a.inj_prev[c] / (float) HC) : 0.0f;
-    // the thread's float4 of stream c: i = 4 t + 1024 k in [c N, (c + 1) N), ascending k; N / 1024 = 2.5 -> at most 3
-    constexpr int KS = 3;
-    int k0 = (c * N - 4 * t + THREADS * 4 - 1) / (THREADS * 4);
-    if (k0 < 0) k0 = 0;
+    // A whole number of float4 tiles per stream (q4_lite) has no masked tail.
+    constexpr int tile = 4 * THREADS;
+    constexpr int KS = (N + tile - 1) / tile;
+    const int k0 = N % tile == 0 ? c * (N / tile) : max(0, (c * N - 4 * t + tile - 1) / tile);
     float4 r[KS], g[KS];
     bool ok[KS];
 #pragma unroll
     for (int j = 0; j < KS; ++j) {
         const int i = t * 4 + (k0 + j) * THREADS * 4;
-        ok[j] = i < (c + 1) * N;
+        ok[j] = N % tile == 0 || i < (c + 1) * N;
         if (ok[j]) {
             r[j] = *reinterpret_cast<const float4*>(a.R + i);
             g[j] = *reinterpret_cast<const float4*>(a.w_norm + i);
@@ -1514,6 +1514,7 @@ int down_chunk(bool staged, int* tile_out) {
 // takes first).
 #if STRATA_GR_FAST_BUILD
 __global__ void __launch_bounds__(THREADS) gr_norm_fast_kernel(GrMulti m);   // below, with the AMD fast path
+template<int Cols = UPM_COLS>
 __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m);
 }  // namespace
 static bool gr_fast();
@@ -1868,6 +1869,17 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
         }
     }
     if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, (void*) st);
+#if defined(STRATA_HIP_GFX906)
+    // q4_lite: one pass of 32 output rows per block, with half the live
+    // weight registers and twice as many blocks as the two-pass read.
+    static const bool narrow_up = [] {
+        const char* value = std::getenv("STRATA_GR_UP_GFX906");
+        return value != nullptr && value[0] == '1';
+    }();
+    if (N == 2048 && LR == 256 && HC == 4 && narrow_up && fast && !q8w && m.a[0].q8_mixed == nullptr)
+        gr_up_fast_kernel<8><<<N / 8, THREADS, 0, st>>>(m);
+    else
+#endif
     // 149-cuda: the wide up read (test arm; STRATA_GR_UP_WIDE=1).  The q8_1 tail of S26 needs the 16-column
     // blocks, so the wide kernel is only used when no q8_1 image is written.
     if (!q8w && m.a[0].q8_mixed == nullptr && gr_up_wide_on()) {
@@ -1882,7 +1894,7 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
         }
     } else
 #if STRATA_GR_FAST_BUILD
-    if (fast && !q8w) gr_up_fast_kernel<<<UPM_BLOCKS, THREADS, 0, st>>>(m);
+    if (fast && !q8w) gr_up_fast_kernel<><<<UPM_BLOCKS, THREADS, 0, st>>>(m);
     else
 #endif
 #if !STRATA_GR_FAST_BUILD
@@ -2019,20 +2031,40 @@ __device__ __forceinline__ float xor8(float v) {
 #endif
     return v;
 }
+template<bool Dpp>
+__device__ __forceinline__ float xor8_gfx(float v, int lane) {
+#if defined(__HIP_DEVICE_COMPILE__) && defined(__gfx906__)
+    if constexpr (Dpp) {
+        const int bits = __float_as_int(v);
+        // GFX9 has no row_xmask. Offsets crossing a quad need a left/right
+        // shift selected by the same lane bit as the original XOR shuffle.
+        const int left  = __builtin_amdgcn_mov_dpp(bits, 0x104, 0xf, 0xf, true);
+        const int right = __builtin_amdgcn_mov_dpp(bits, 0x114, 0xf, 0xf, true);
+        v += __int_as_float((lane & 4) ? right : left);
+        v += __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(v), 0x4e, 0xf, 0xf, true));
+        v += __int_as_float(__builtin_amdgcn_mov_dpp(__float_as_int(v), 0xb1, 0xf, 0xf, true));
+        return v;
+    }
+#endif
+    return xor8(v);
+}
+template<int Cols>
 __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m) {
     __shared__ __align__(16) float lo[kFusedGrMaxT][LR];
-    __shared__ float g[kFusedGrMaxT][HC][UPM_COLS];
+    __shared__ float g[kFusedGrMaxT][HC][Cols];
     const int t = threadIdx.x, j = t & 7, grp = t >> 3;
     const int T = m.T;
-    const int d0 = blockIdx.x * UPM_COLS;
-    static_assert(LR % 64 == 0 && LR >= 256 && LR <= 512 && HC * UPM_COLS == 64 && THREADS == 256, "geometry");
+    const int d0 = blockIdx.x * Cols;
+    static_assert(LR % 64 == 0 && LR >= 256 && LR <= 512 && THREADS == 256, "geometry");
     constexpr int TM = (LR / 8 - 32) / 8;   // 8-chunk tails past the first 32 chunks: 0 (LR 256), 1 (320, Flash-Next), 2 (384), 4 (512)
-    uint4 w[2][4 + TM + (TM == 0)];
-    float rv[2] = {0.0f, 0.0f}, wn[2] = {0.0f, 0.0f}, rsc[2] = {0.0f, 0.0f}, bo[2] = {0.0f, 0.0f}, ip[2] = {0.0f, 0.0f};
+    constexpr int Passes = HC * Cols / 32;
+    static_assert(Passes == 1 || Passes == 2);
+    uint4 w[Passes][4 + TM + (TM == 0)];
+    float rv[Passes] = {}, wn[Passes] = {}, rsc[Passes] = {}, bo[Passes] = {}, ip[Passes] = {};
     const bool apply = j < T && m.a[j < T ? j : 0].apply;
 #pragma unroll
-    for (int p = 0; p < 2; ++p) {
-        const int r = grp + 32 * p, c = r / UPM_COLS, dd = r - c * UPM_COLS, i = c * N + d0 + dd;
+    for (int p = 0; p < Passes; ++p) {
+        const int r = grp + 32 * p, c = r / Cols, dd = r - c * Cols, i = c * N + d0 + dd;
         const uint4* w4 = reinterpret_cast<const uint4*>(m.a[0].w_up + (size_t) i * LR);
 #pragma unroll
         for (int q = 0; q < 4; ++q) w[p][q] = __ldg(w4 + j + 8 * q);
@@ -2049,8 +2081,8 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m) {
     for (int i = t; i < T * LR; i += THREADS) lo[i / LR][i % LR] = m.a[i / LR].lo[i % LR];
     __syncthreads();
 #pragma unroll
-    for (int p = 0; p < 2; ++p) {
-        const int r = grp + 32 * p, c = r / UPM_COLS, dd = r - c * UPM_COLS, i = c * N + d0 + dd;
+    for (int p = 0; p < Passes; ++p) {
+        const int r = grp + 32 * p, c = r / Cols, dd = r - c * Cols, i = c * N + d0 + dd;
         float mine = 0.0f;
 #pragma unroll
         for (int k = 0; k < kFusedGrMaxT; ++k) {
@@ -2072,7 +2104,7 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m) {
                 }
                 p0 = pq[0]; p1 = pq[1]; p2 = pq[2]; p3 = pq[3];
             }
-            const float s = xor8((p0 + p2) + (p1 + p3));   // stage 16: (j, j+16), (j+8, j+24); stage 8; then 4, 2, 1
+            const float s = xor8_gfx<Cols != UPM_COLS>((p0 + p2) + (p1 + p3), j);   // stage 16: (j, j+16), (j+8, j+24); stage 8; then 4, 2, 1
             if (j == k) mine = s;
         }
         if (j < T) {
@@ -2086,14 +2118,16 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m) {
         }
     }
     __syncthreads();
-    for (int i = t; i < T * UPM_COLS; i += THREADS) {
-        const int k = i / UPM_COLS, col = i - k * UPM_COLS;
+    for (int i = t; i < T * Cols; i += THREADS) {
+        const int k = i / Cols, col = i - k * Cols;
         float s = 0.0f;
 #pragma unroll
         for (int c = 0; c < HC; ++c) s += g[k][c][col];
         m.a[k].mixed[d0 + col] = s / (float) HC;
     }
-    if (m.a[0].q8_mixed != nullptr) gr_q8_tail(m, d0);   // S26 STRATA_QFUSE, as gr_up_multi_kernel
+    if constexpr (Cols == UPM_COLS) {
+        if (m.a[0].q8_mixed != nullptr) gr_q8_tail(m, d0);
+    }
 }
 #endif
 
@@ -4833,7 +4867,7 @@ static bool fused_gr_read_multi_slice(const FusedGrArgs* a, int n_tok, float* xn
             m);
         gr_down_finish_kernel<<<(unsigned) ((n_tok * GS_ROWS + 255) / 256), 256, 0, st>>>(m);
         if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, stream);
-        if (fast) gr_up_fast_kernel<<<UPM_BLOCKS, THREADS, 0, st>>>(m);
+        if (fast) gr_up_fast_kernel<><<<UPM_BLOCKS, THREADS, 0, st>>>(m);
         else gr_up_multi_kernel<<<UPM_BLOCKS, THREADS, 0, st>>>(m);
         const cudaError_t e = cudaGetLastError();
         if (e != cudaSuccess) {

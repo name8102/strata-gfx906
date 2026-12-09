@@ -53,6 +53,7 @@ struct NativeExpertLayout {
     int had_block = 0;
     bool gu_nib = false;                // STRATA_EXPERT_NIBBLE: gate/up as 4-bit codes (strata/core/expert_nibble.hpp's
                                         // slot); set only by native_expert_layout_nib
+    bool decode_window = false;         // Verifier plans, not prompt groups.
     const float* d_signs = nullptr;
 };
 NativeExpertLayout native_expert_layout(int gu_type, int d_type, int64_t n_embd, int64_t n_ff);
@@ -127,6 +128,21 @@ int native_expert_i8_probe_launch(size_t bytes) noexcept;
 /// Bytes of scratch `native_expert_i8` needs (it is smaller than native_expert_scratch_bytes: H goes out as q8_1 blocks only): `cap_entries`
 /// entries, at most `cap_groups` groups, `n_ff` features.
 size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, int64_t n_ff);
+/// gfx906 IQ-down paths retain Q8 X and use two signed bytes plus one FP32 scale for each 32 H values.
+inline bool native_expert_i8_high_h(const NativeExpertLayout& L) noexcept {
+#if defined(STRATA_HIP_GFX906)
+    return L.d_type == 16 || L.d_type == 17 || L.d_type == 18 || L.d_type == 21 || L.d_type == 22;
+#else
+    (void) L;
+    return false;
+#endif
+}
+/// Use this layout-aware overload for new formats; the three-argument overload retains the Q8 scratch contract.
+inline size_t native_expert_i8_scratch_bytes(const NativeExpertLayout& L, int64_t entries, int64_t groups) {
+    if (!native_expert_i8_high_h(L)) return native_expert_i8_scratch_bytes(entries, groups, L.n_ff);
+    return (((size_t) entries * (size_t) (L.n_ff / 32) * 68 + 255) & ~(size_t) 255) + (size_t) (groups + 1) * sizeof(int32_t);
+}
+
 /// The activation image `native_expert_i8` reads (its `x_q8_1` argument): `n_rows` x `n_cols` floats as blocks of 32 values {float d; int8 q[32]} (36 bytes), MMQ's numbers
 /// (d_inv = 127 / amax, q = round(x * d_inv), d = 1 / d_inv, the scale in FP32).  NOT the q8_1 block of the other kernels (half2 ds); `n_cols` a multiple of 32.
 void native_expert_i8_quantize(const float* x, int64_t n_rows, int64_t n_cols, void* y, void* stream);

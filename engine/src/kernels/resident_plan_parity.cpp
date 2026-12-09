@@ -11,10 +11,14 @@
 // Every word of the plan the host pool would read is compared with memcmp. GPU, synthetic, no model.
 #include "strata/core/device_hits_plan.hpp"
 #include "strata/kernels/elementwise.hpp"
+#include "strata/kernels/router_top10.hpp"
+#include "strata/kernels/native_router.hpp"
+#include "strata/kernels/native_router.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 
 #include <cuda_runtime.h>
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -31,6 +35,118 @@ void ck(cudaError_t e, const char* w) {
         std::exit(2);
     }
 }
+#if defined(STRATA_HIP_GFX906)
+bool route_plan_parity(bool from_logits) {
+    if (!k::route_and_plan_256x8_supported()) return true;
+    constexpr int ne = 256, top = 8, max_n = 8;
+    constexpr long long cap = k::kVerifyMaxT * top;
+    constexpr size_t np = ((6 + 3 * cap) & ~1ll) + 5 * cap + 16;
+    constexpr size_t ni = max_n * top;
+    const auto* base = reinterpret_cast<const uint8_t*>(uintptr_t(0x40000000));
+    int32_t *ids, *res, *plan;
+    unsigned long long* offsets;
+    float *logits, *weights;
+    uint32_t* error;
+    cudaStream_t stream;
+    ck(cudaStreamCreate(&stream), "stream");
+    ck(cudaMalloc(&ids, ni * 4), "ids"); ck(cudaMalloc(&weights, ni * 4), "weights");
+    ck(cudaMalloc(&res, ne * 4), "res"); ck(cudaMalloc(&offsets, ne * 8), "offsets");
+    ck(cudaMalloc(&plan, np * 4), "plan"); ck(cudaMalloc(&logits, max_n * ne * 4), "logits");
+    ck(cudaMalloc(&error, 4), "error");
+    std::vector<int32_t> hr(ne), initial_ids(ni);
+    std::vector<float> hl(max_n * ne), initial_weights(ni, 1.0f);
+    std::vector<unsigned long long> ho(ne);
+    for (int i = 0; i < ne; ++i) {
+        hr[i] = (i * 37 + 11) % ne;
+        ho[i] = i * 1232ull + (i % 7) * 64;
+    }
+    for (size_t i = 0; i < ni; ++i) initial_ids[i] = (int32_t) (i % top);
+    ck(cudaMemcpy(offsets, ho.data(), ne * 8, cudaMemcpyHostToDevice), "offsets");
+    auto run = [&](bool fused, int n, bool table) {
+        const auto* off = table ? offsets : nullptr;
+        if (fused) k::route_and_plan_256x8(logits, ids, weights, n, res, base, off, 4096, plan, cap, stream, error, from_logits);
+        else {
+#if defined(STRATA_Q4_OPT)
+            if (from_logits) k::native_router_topk_logits(logits, ids, weights, n, stream);
+            else
+#endif
+#if defined(STRATA_Q4_OPT)
+            if (from_logits) k::native_router_topk_logits(logits, ids, weights, n, stream);
+            else
+#endif
+            k::router_top10(logits, n, ne, top, ids, weights, stream);
+            k::resident_plan(ids, n * top, top, res, ne, base, off, 4096, plan, cap, nullptr, 0, stream, error);
+        }
+    };
+    struct Snapshot {
+        int32_t ids[ni], plan[np];
+        float w[ni];
+        uint32_t err;
+    };
+    auto snap = [&](bool fused, int n, int pattern) {
+        ck(cudaMemcpy(ids, initial_ids.data(), ni * 4, cudaMemcpyHostToDevice), "reset ids");
+        ck(cudaMemcpy(weights, initial_weights.data(), ni * 4, cudaMemcpyHostToDevice), "reset weights");
+        ck(cudaMemsetAsync(plan, 0xab, np * 4, stream), "reset plan");
+        ck(cudaMemsetAsync(error, 0, 4, stream), "reset error");
+        run(fused, n, pattern % 2 == 0);
+        ck(cudaStreamSynchronize(stream), "sync");
+        Snapshot result{};
+        ck(cudaMemcpy(result.ids, ids, ni * 4, cudaMemcpyDeviceToHost), "get ids");
+        ck(cudaMemcpy(result.w, weights, ni * 4, cudaMemcpyDeviceToHost), "get weights");
+        ck(cudaMemcpy(result.plan, plan, np * 4, cudaMemcpyDeviceToHost), "get plan");
+        ck(cudaMemcpy(&result.err, error, 4, cudaMemcpyDeviceToHost), "get error");
+        return result;
+    };
+    std::mt19937 rng(1249);
+    std::normal_distribution<float> nd;
+    int bad = 0;
+    for (int n = 1; n <= max_n; ++n) {
+        for (int i = 0; i < 36; ++i) {
+            for (auto& x : hl) x = 4 * nd(rng);
+            if (i == 0) for (auto& x : hl) x = 0.0f; // identical experts across all rows
+            if (i == 1) for (size_t j = 0; j < hl.size(); ++j) hl[j] = j % 11 < 3 ? NAN : 0.5f;
+            if (i == 2) for (int j = 0; j < ne; ++j) hl[j] = -INFINITY;
+            if (i == 3) hl[ne - 1] = INFINITY;
+            if (i == 4) for (size_t j = 0; j < hl.size(); ++j) hl[j] = (j & 7) ? 0.0f : -0x1p-18f;
+            if (i == 5) hl[4] = 100.0f; // known miss
+            auto rr = hr;
+            if (i == 5) rr[4] = -1;
+            ck(cudaMemcpy(res, rr.data(), ne * 4, cudaMemcpyHostToDevice), "res");
+            ck(cudaMemcpy(logits, hl.data(), hl.size() * 4, cudaMemcpyHostToDevice), "logits");
+            const Snapshot ref = snap(false, n, i), fused = snap(true, n, i);
+            if (std::memcmp(ref.ids, fused.ids, ni * 4) || std::memcmp(ref.w, fused.w, ni * 4) ||
+                std::memcmp(ref.plan, fused.plan, np * 4) || ref.err != fused.err || ((i == 5) != (fused.err == 1))) {
+                ++bad;
+                std::fprintf(stderr, "route/plan differs at n=%d pattern=%d: ids=%d weights=%d plan=%d err=%u/%u\n", n, i,
+                             std::memcmp(ref.ids, fused.ids, ni * 4), std::memcmp(ref.w, fused.w, ni * 4),
+                             std::memcmp(ref.plan, fused.plan, np * 4), ref.err, fused.err);
+            }
+        }
+    }
+    std::printf("route_and_plan_256x8 (%s): %d cases, %d failures\n", from_logits ? "selected logits" : "full softmax", max_n * 36, bad);
+    if (std::getenv("STRATA_BENCH_ROUTE_PLAN") && bad == 0) {
+        cudaEvent_t a, b;
+        ck(cudaEventCreate(&a), "event"); ck(cudaEventCreate(&b), "event");
+        for (int n : {1, 2, 4, 8}) {
+            float us[2];
+            for (int f = 0; f < 2; ++f) {
+                for (int i = 0; i < 20; ++i) run(f, n, true);
+                ck(cudaEventRecord(a, stream), "start event");
+                for (int i = 0; i < 1000; ++i) run(f, n, true);
+                ck(cudaEventRecord(b, stream), "stop event");
+                ck(cudaEventSynchronize(b), "event sync");
+                ck(cudaEventElapsedTime(&us[f], a, b), "elapsed");
+            }
+            std::printf("route + plan T=%d: %.2f -> %.2f us (%.2fx)\n", n, us[0], us[1], us[0] / us[1]);
+        }
+        ck(cudaEventDestroy(a), "destroy event"); ck(cudaEventDestroy(b), "destroy event");
+    }
+    ck(cudaStreamDestroy(stream), "destroy stream");
+    ck(cudaFree(ids), "free"); ck(cudaFree(weights), "free"); ck(cudaFree(res), "free");
+    ck(cudaFree(offsets), "free"); ck(cudaFree(plan), "free"); ck(cudaFree(logits), "free"); ck(cudaFree(error), "free");
+    return bad == 0;
+}
+#endif
 }  // namespace
 
 int main() {
@@ -269,8 +385,43 @@ int main() {
         }
     }
 
+    // The host may not consume an all-hit doorbell before the next layer publishes.
+    // Both publications must retain their own IDs while the live mailbox advances.
+    int32_t *live, *snap;
+    uint32_t* seq;
+    float *weights, *live_weights;
+    ck(cudaMalloc(&live, 8 * 4), "live ids");
+    ck(cudaMalloc(&snap, 16 * 4), "snapshot ids");
+    ck(cudaMalloc(&seq, 4), "seq");
+    ck(cudaMalloc(&weights, 16 * 4), "weights");
+    ck(cudaMalloc(&live_weights, 8 * 4), "live weights");
+    const std::vector<int32_t> two_ids{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
+    ck(cudaMemcpy(d_ids, two_ids.data(), 16 * 4, cudaMemcpyHostToDevice), "two routes");
+    ck(cudaMemset(weights, 0, 16 * 4), "weights");
+    for (int mode = 0; mode < 3; ++mode) {
+        ck(cudaMemset(seq, 0, 4), "reset seq");
+        for (int step = 0; step < 2; ++step) {
+            if (mode == 0) k::doorbell_publish(nullptr, d_ids + step * 8, weights, 0, 8, nullptr, live, live_weights, seq, nullptr, snap + step * 8);
+            else if (mode == 1) k::doorbell_publish_res(nullptr, d_ids + step * 8, d_res, NE, 0, 8, nullptr, live, seq, nullptr, snap + step * 8);
+            else k::doorbell_publish_value(nullptr, d_ids + step * 8, weights, 0, 8, nullptr, live, live_weights, seq, step + 1, nullptr, snap + step * 8);
+        }
+        std::vector<int32_t> got(16), last(8);
+        uint32_t ring = 0;
+        ck(cudaMemcpy(got.data(), snap, 16 * 4, cudaMemcpyDeviceToHost), "read snapshots");
+        ck(cudaMemcpy(last.data(), live, 8 * 4, cudaMemcpyDeviceToHost), "read live ids");
+        ck(cudaMemcpy(&ring, seq, 4, cudaMemcpyDeviceToHost), "read ring");
+        ++cases;
+        if (got != two_ids || !std::equal(last.begin(), last.end(), two_ids.begin() + 8) || ring != 2) ++bad;
+    }
+    cudaFree(live); cudaFree(snap); cudaFree(seq); cudaFree(weights); cudaFree(live_weights);
     std::printf("resident_plan: %d cases, %d failures\n", cases, bad);
     if (bad) return 1;
+#if defined(STRATA_HIP_GFX906)
+    if (!route_plan_parity(false)) return 1;
+#if defined(STRATA_Q4_OPT)
+    if (!route_plan_parity(true)) return 1;
+#endif
+#endif
     std::printf("resident_plan_parity OK\n");
     return 0;
 }

@@ -16,8 +16,9 @@
 //     kernel).
 // The caller's attention scratch holds the blocks of ~100 queries; a prompt chunk runs in batches of that size.
 //
-// Off unless STRATA_PATTN_SM60=1, and compiled only in the CUDA build with STRATA_EXPERIMENTAL_SM60 (every other build
-// links stubs that answer false, so the usual attention runs).
+// Enabled by STRATA_PATTN_SM60=1 (CUDA SM60 build) or STRATA_PATTN_GFX906=1 (gfx906 build).
+// STRATA_PATTN_GFX906_FDOT2=1 opts into FP16 operands with FP32 accumulation and wave-parallel
+// value folding (not bitwise). It does not turn on prompt attention by itself.
 #pragma once
 
 #include "strata/kernels/qsa.hpp"

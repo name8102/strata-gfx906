@@ -42,6 +42,7 @@
 #endif
 
 #include "ggml.h"
+#include "ggml.h"
 #include "strata/quant/types.hpp"
 #include "../prefill/bench_blob_layout.hpp"
 
@@ -917,6 +918,10 @@ void run_cell(const Pair& p, const Shape& s, int T, const Opts& o, const Card& c
     }
     if (real) {   // REALROW: one line per layer for the tables (error against FP32 of MMQ / I8 / FP16, and the sampled I8-to-MMQ difference)
         PathRow *rm = find("MMQ"), *ri = find("I8"), *rf = find("FP16");
+        if (ri && rf && ri->out.sample.size() == rf->out.sample.size() && !ri->out.sample.empty()) {
+            const Err d = compare(ri->out.sample, rf->out.sample, pick.size(), N);
+            std::printf("I8_TO_FP16 layer=%d rms=%.3e worst=%.3e\n", real->layer, d.rms, d.worst);
+        }
         double dif = -1, dwr = -1;
         if (rm && ri && !rm->out.sample.empty() && ri->out.sample.size() == rm->out.sample.size()) { const Err d = compare(ri->out.sample, rm->out.sample, pick.size(), N); dif = d.rms; dwr = d.worst; }
         std::printf("REALROW layer=%d pair=\"%s\" T=%d mmq_err=%.3e mmq_worst=%.3e i8_err=%.3e i8_worst=%.3e fp16_err=%.3e i8_vs_mmq=%.3e i8_vs_mmq_worst=%.3e\n", real->layer, p.name, T,
@@ -1345,7 +1350,9 @@ int main(int argc, char** argv) {
                 if (!o.real_layers.empty() && std::find(o.real_layers.begin(), o.real_layers.end(), pr.layer) == o.real_layers.end()) continue;
                 const Pair* pp = nullptr;
                 for (const Pair& q : pairs) if ((int) q.gu == pr.gu && (int) q.d == pr.d) pp = &q;
-                if (pp == nullptr) { std::printf("== REAL layer %d: gate/up type %d, down type %d is not a pair of this bench: skipped\n", pr.layer, pr.gu, pr.d); ++skipped; continue; }
+                const std::string real_name = std::string(ggml_type_name((ggml_type) pr.gu)) + " / " + ggml_type_name((ggml_type) pr.d);
+                const Pair real_pair{(ggml_type) pr.gu, (ggml_type) pr.d, real_name.c_str()};
+                if (pp == nullptr) pp = &real_pair;
                 try {
                     const RealLayer rl = load_real(o, pr, *pp, s0);
                     run_cell(*pp, s0, rl.T, o, card, gemm, st, fp16_shape_ok, fewrows_dflt, &rl);
