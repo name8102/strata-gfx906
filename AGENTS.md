@@ -2,6 +2,12 @@
 
 # strata-gfx906 — Development Rules
 
+## Workstation branch
+
+Use `origin/workstation` in `name8102/strata-gfx906` for Workstation changes. `community` is the source remote; do not push there. The Workstation baseline starts at `57471502` plus the integrated gfx906 changes and the selective FP32 Prefill router. See [the numerical baseline and validation inputs](docs/WORKSTATION-NUMERICS.md) and the Workstation access instructions in the NixOS repository. The MI50 experiments use the 125 W cap, archived fixed token sequences, and a separate development binary. Do not deploy the development branch or start the production service as part of a test. The T5810-specific workflow below describes the community fork and does not apply to Workstation.
+
+## Community fork background
+
 This is a dedicated experimental MI50/MI60 gfx906 fork of `Niko1221/Strata`, synchronized through
 v0.2.28-65 / `209be8e61` (original port: v0.1.30 / `30ec18e`).
 The working branch is `gfx906`; `origin` is `webzone/strata-gfx906`. Absorb upstream updates with
