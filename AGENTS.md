@@ -6,6 +6,16 @@
 
 Use `origin/workstation-refactor` in `name8102/strata-gfx906` for the Workstation migration. Do not push to `community`. Use `043f05566` with the FP32 Prefill Router as the control. See [the validation inputs](docs/WORKSTATION-NUMERICS.md) and the Workstation access instructions in the NixOS repository. Run MI50 tests at 125 W with a separate development binary. Do not deploy it or start the production service. The T5810 workflow below applies to the community fork only.
 
+## Workstation documentation and experiment records
+
+These rules apply to all Workstation development tasks and take precedence over the community fork's documentation workflow below.
+
+- Document only important information that is not readily obtainable from the code: major design decisions and their rationale, non-obvious mathematical or algorithmic constraints and trade-offs, significant experimental conclusions, and important unresolved problems.
+- Do not use documentation as a development log or record work by date, commit, or task. Do not repeat source-code facts, directory structure, interfaces, configuration definitions, or implementation behavior that can be read directly from the code. Use Git history for ordinary changes.
+- Store experiment records in structured JSON: version and executable identity, input identity, test conditions, raw measurements, numerical errors, performance metrics, hardware samples, and comparisons. Large raw traces or binary fixtures may be stored separately and referenced from JSON.
+- Markdown may explain a non-obvious method or a significant conclusion and link to the underlying JSON. Do not transcribe measurements from JSON into Markdown or create a new summary document for every development round.
+- Update and consolidate existing documents when necessary; remove obsolete conclusions and redundant content. Documentation volume is not a deliverable or an acceptance criterion.
+
 ## Community fork background
 
 This is a dedicated experimental MI50/MI60 gfx906 fork of `Niko1221/Strata`, synchronized through
