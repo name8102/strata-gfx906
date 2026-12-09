@@ -1,0 +1,748 @@
+{
+  "schema_version": 1,
+  "source_analysis": {
+    "path": "/data/llm-reference/stage-ii-a-window-analysis.json",
+    "sha256": "dd0ca0567fa08a6eef188e0eefd217bbf6c4771477575c81ec0a5d5adfbf9a51"
+  },
+  "source_kernel_trace": "/data/llm-reference/stage-ii-a-window/fixed-trace/trace/dispatch_kernel_trace.csv",
+  "executable": {
+    "sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+    "build_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+    "engine_tree": "6e7e4c09434b1ae5cf071e339eaabab05def8504",
+    "matches_stage_ii_base_engine_tree": true
+  },
+  "power_cap_watts": 125,
+  "widths": [1, 2, 3, 4, 5, 6, 7, 8],
+  "fixed_host_verify_readback_commit_mean_ms": [15.8914, 19.2903, 23.2768, 27.6957, 31.5532, 35.9857, 40.1977, 44.0782],
+  "fixed_host_rounds_per_width": 19,
+  "fixed_verify_span_median_ns": [16231520, 18014080, 22005954, 26327840, 29974504, 34102720, 37481415, 41273966],
+  "fixed_trace_replays_per_width": 3,
+  "fixed_commit_span_median_ns": [null, 558880, 510240, 683520, 624800, 717120, 789920, 828320],
+  "fixed_commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+  "verify_modules": {
+    "counts_are_per_replay": true,
+    "times_are_sum_of_all_three_replays_ns": true,
+    "dispatches": {
+      "bf16_projection": [102, 102, 102, 102, 102, 102, 102, 102],
+      "copy_kernel": [10, 31, 31, 31, 31, 31, 31, 31],
+      "embedding": [1, 1, 1, 1, 1, 1, 1, 1],
+      "gdn": [90, 60, 60, 60, 60, 60, 60, 60],
+      "hc": [82, 82, 82, 82, 82, 82, 82, 82],
+      "hc_down": [81, 81, 81, 81, 81, 81, 81, 81],
+      "hc_residual_write": [80, 80, 80, 80, 80, 80, 80, 80],
+      "hc_up": [81, 81, 81, 81, 81, 81, 81, 81],
+      "moe_activation_quant": [40, 40, 40, 40, 40, 40, 40, 40],
+      "moe_down": [40, 40, 40, 40, 40, 40, 40, 40],
+      "moe_gate_up": [57, 57, 57, 57, 57, 57, 57, 57],
+      "moe_reduce": [40, 40, 40, 40, 40, 40, 40, 40],
+      "qsa_attention": [20, 20, 20, 20, 20, 20, 20, 20],
+      "qsa_kv": [10, 10, 10, 10, 10, 10, 10, 10],
+      "qsa_kv_copy": [10, 10, 10, 10, 10, 10, 10, 10],
+      "qsa_kv_resolve": [10, 10, 10, 10, 10, 10, 10, 10],
+      "qsa_score": [20, 20, 20, 20, 20, 20, 20, 20],
+      "qsa_select": [60, 60, 60, 60, 60, 60, 60, 60],
+      "quant_activation": [138, 138, 138, 138, 138, 138, 138, 138],
+      "quant_projection": [251, 251, 251, 251, 251, 251, 251, 251],
+      "route_plan": [40, 40, 40, 40, 40, 40, 40, 40],
+      "unclassified": [127, 127, 127, 127, 127, 127, 127, 127]
+    },
+    "kernel_sum_ns": {
+      "bf16_projection": [3011680, 3178240, 4007840, 5259360, 6526240, 7288800, 8860640, 9620000],
+      "copy_kernel": [105440, 328640, 335520, 361600, 342560, 346880, 344960, 359360],
+      "embedding": [23520, 19360, 19520, 21600, 24320, 24960, 27040, 28800],
+      "gdn": [3233760, 2363680, 3231040, 4118720, 4897920, 5742080, 6214240, 7029920],
+      "hc": [2084320, 2016160, 1987360, 2035840, 1932480, 1931680, 1973280, 1974720],
+      "hc_down": [5238400, 6816960, 8493600, 10064640, 11847520, 13486720, 14992000, 16780000],
+      "hc_residual_write": [864000, 866080, 892160, 894400, 905120, 925440, 926560, 946560],
+      "hc_up": [3112640, 3564800, 4183680, 4812000, 5435200, 6070880, 6706720, 7342240],
+      "moe_activation_quant": [453600, 448160, 474560, 467360, 463520, 473280, 492480, 482560],
+      "moe_down": [2691360, 3561440, 4392480, 5246080, 6184480, 7012320, 7658240, 8358240],
+      "moe_gate_up": [4131040, 5521440, 6948320, 8333760, 9816480, 11282240, 12480320, 13733920],
+      "moe_reduce": [516160, 507840, 529440, 541120, 541760, 548000, 574080, 584480],
+      "qsa_attention": [1846240, 2043200, 2242880, 2532640, 3732960, 3967680, 4071200, 4311040],
+      "qsa_kv": [190400, 226400, 233440, 248480, 262560, 294240, 286400, 290560],
+      "qsa_kv_copy": [1929760, 1391040, 1300480, 1154560, 871520, 878880, 672320, 569440],
+      "qsa_kv_resolve": [414400, 475040, 640960, 739040, 829760, 946080, 1015040, 1123680],
+      "qsa_score": [360960, 417600, 480000, 512960, 592160, 601760, 607040, 619200],
+      "qsa_select": [1297600, 1388320, 1420000, 1461760, 1489760, 1542560, 1568800, 1651680],
+      "quant_activation": [1521440, 1494560, 1533280, 1550560, 1544160, 1564320, 1567360, 1584960],
+      "quant_projection": [13575840, 14489440, 18520000, 24274880, 26855841, 32979360, 36509120, 41186240],
+      "route_plan": [2484000, 2447520, 2516480, 2574400, 2590880, 2609760, 2637760, 2644320],
+      "unclassified": [1596800, 1594720, 1745280, 1812960, 1836160, 1938720, 1931520, 1992000]
+    }
+  },
+  "fixed_logits": {
+    "reference": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-candidate/logits.f32",
+    "reference_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+    "trace_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+    "compared_rows": 109,
+    "different_row_indices": []
+  },
+  "draft_timing": {
+    "windows_by_width": [14, 13, 16, 10, 2, 0, 0, 1],
+    "verify_median_ms": [16.1216, 19.0188, 22.6555, 26.999450000000003, 30.9622, null, null, 49.2033],
+    "small_width_partial_commits": 9,
+    "generated_tokens": 128,
+    "seconds": 1.385
+  },
+  "scope": "Fixed graph elapsed spans and summed kernel durations are separate measurements. Draft widths are from unprofiled timing; the full draft trace failed. Fixed logits include the Prefill prediction and 108 committed continuation rows. This is not independent FP32-reference parity or a measured candidate gain.",
+  "candidate_hc_cpu_compile": {
+    "toolchain": "ROCm 7.14 gfx906 clang 23",
+    "fused_gr_object_sha256": "b774d46c967a2971ffe017d657604c36461b4526eab409e414f0ca31d338530c",
+    "wavefront_size": 64,
+    "widths": [1, 2, 3, 4],
+    "candidate_vgpr_count": [64, 62, 57, 47],
+    "candidate_sgpr_count": [21, 21, 23, 24],
+    "candidate_private_segment_bytes": [0, 0, 0, 0],
+    "candidate_dynamic_lds_launch_bytes": [8192, 16384, 24576, 32768],
+    "control_compiled_vgpr_count": 65,
+    "control_compiled_sgpr_count": 52,
+    "control_compiled_private_segment_bytes": 0,
+    "executable_sha256": "aac8e21568f1dcb0a157c3edd9b229133385455bda9b58d4a6c03ef4c5895ac8",
+    "cpu_ctest_rocblas_tuning_layout": "passed"
+  },
+  "native_mmvq_wave_attribution": {
+    "counts_are_per_replay": true,
+    "times_are_sum_of_all_three_replays_ns": true,
+    "dispatch_counts": {
+      "iq4xs": [30, 30, 30, 30, 30, 30, 30, 30],
+      "q4k": [20, 20, 20, 20, 20, 20, 20, 20],
+      "q5k": [51, 51, 51, 51, 51, 51, 51, 51],
+      "q6_head": [1, 1, 1, 1, 1, 1, 1, 1],
+      "q6_internal": [9, 9, 9, 9, 9, 9, 9, 9]
+    },
+    "kernel_sum_ns": {
+      "iq4xs": [1873920, 2297600, 2575040, 3802880, 3822561, 4457280, 5119360, 6198560],
+      "q4k": [2118720, 1416640, 1764320, 2530560, 2586560, 3571360, 3972960, 4108960],
+      "q5k": [2968480, 3618400, 4605440, 6553440, 6767520, 9254560, 10295680, 10991680],
+      "q6_head": [2387520, 3281120, 4706880, 6062400, 7909920, 9338880, 10405440, 12632960],
+      "q6_internal": [1292640, 666560, 994240, 1217120, 1424960, 1631200, 1807680, 1929760]
+    },
+    "exported_q6_head_vgpr_count": [28, 28, 36, 36, 40, 40, 40, 48],
+    "exported_q6_head_scratch_bytes": [0, 0, 0, 0, 0, 0, 0, 0],
+    "scope": "Q6_K head identified by the 248320-row grid; the Q6_K internal group includes the pre-existing T=2 staged-activation path. Quant projection as classified in the original analysis included BF16 MMVF and other native kernels. These measurements do not isolate memory traffic from arithmetic."
+  },
+  "candidate_q6_head_cpu_compile": {
+    "toolchain": "ROCm 7.14 gfx906 clang 23",
+    "executable_sha256": "04543fb21f0dd395150177126d78f7d8f7e6eec5147df61920fd31e0e5b2dab6",
+    "native_mmvq_object_sha256": "60c5ca9b8fd96e3e4b1e7000e3f587fa2a4d7741e49834ca275a8051a64743be",
+    "widths": [2, 3, 4, 5, 6, 7, 8],
+    "wavefront_size": 64,
+    "control_vgpr_count": [28, 36, 36, 37, 38, 39, 47],
+    "candidate_vgpr_count": [41, 44, 46, 58, 52, 54, 56],
+    "candidate_sgpr_count": [20, 24, 24, 26, 24, 24, 24],
+    "candidate_private_segment_bytes": [0, 0, 0, 0, 0, 0, 0],
+    "candidate_fixed_lds_bytes": [0, 0, 0, 0, 0, 0, 0],
+    "control_static_global_load_dword_instructions_per_one_row_wave": [10, 14, 18, 22, 26, 30, 34],
+    "candidate_static_global_load_dword_instructions_per_two_row_wave": [12, 16, 20, 24, 28, 32, 36]
+  },
+  "gpu_ab": {
+    "common_build": {
+      "build_source_commit": "1ffb8d5845cc6e8a63642362dcd04d09a123b8ed",
+      "engine_tree": "643dfd082f5f0efe03c5e6a432c3394ef57caa58",
+      "executable_sha256": "b909ae5388d52c39f1670422083874fa42ccac7c0ceb9ae968f4643c91afa999",
+      "gpu_bdf": "0000:19:00.0",
+      "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+      "model_identity_record": "/data/llm-reference/strata-precision-i.P6RnIAwo/weight-identity.json"
+    },
+    "power_cap_watts": 125,
+    "production_state": "inactive",
+    "resident_experts": 10240,
+    "kv_context_cells": 262144,
+    "kv_resident_cells": 32768,
+    "device_weight_bytes": 2434789888,
+    "kv_device_bytes": 752026112,
+    "kv_pinned_host_bytes": 2768240640,
+    "common_input_identity": {
+      "fixed-timing": {
+        "tokens": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+          "bytes": 46689,
+          "mtime_ns": 1796756582768767640,
+          "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a"
+        },
+        "follow_sha256": "37bc1a187d8f915381ffb62f8cb5a443c59a2675c8e4600633a6aadc4d1d9f15",
+        "rows_or_generation_budget": 720
+      },
+      "fixed-trace": {
+        "tokens": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+          "bytes": 46689,
+          "mtime_ns": 1796756582768767640,
+          "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a"
+        },
+        "follow_sha256": "6cc61f10cafc7dee76b318e3866411cee45bdb33973d4d4e27553a1dfd70ec46",
+        "rows_or_generation_budget": 108
+      },
+      "draft-timing": {
+        "tokens": {
+          "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+          "bytes": 46597,
+          "mtime_ns": 1796821684516429584,
+          "sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"
+        },
+        "follow_sha256": null,
+        "rows_or_generation_budget": 128
+      }
+    },
+    "rocblas_tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+    "draft_vocab_sha256": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91",
+    "widths": [1, 2, 3, 4, 5, 6, 7, 8],
+    "fixed_host_steady_rounds_per_width": 19,
+    "fixed_trace_graphs_per_width": 3,
+    "workloads": {
+      "hc_down": {
+        "archive": "/data/llm-reference/stage-ii-e-hc-retry",
+        "comparison_sha256": "24b609192104882a4b4ac3af9e562af6199312ec0727d6e2d42df4b9639a1adc",
+        "active_widths": [1, 2, 3, 4],
+        "arms": {
+          "off": {
+            "fixed-timing": {
+              "run_json_sha256": "305df497865b531f1bd00df691e2ed4a7b170e18678c92b23d2f90f12a671bb3",
+              "summary_json_sha256": "a085c77df52f300f6f8eadf2f7bbd81c6724b21b8021949f0b7f9bffe3fed167",
+              "wall_seconds": 31.54223922797246,
+              "peak_sampled_vram_bytes": 15955456000,
+              "host_steady_mean_ms": [15.9375, 19.3008, 23.5373, 28.0701, 31.5863, 35.9723, 40.5875, 43.9714],
+              "phase_energy_estimate": {
+                "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+                "start_ns": 478763915250320,
+                "end_ns": 478768887411933,
+                "seconds": 4.972161613,
+                "samples_in_phase": 96,
+                "max_sample_gap_ms": 53.131256,
+                "average_w": 121.61212355690908,
+                "average_sclk_mhz": 1467.0213228829796,
+                "average_mclk_mhz": 989.9165474232306,
+                "average_busy_pct": 93.17172557573367,
+                "rows": 720,
+                "joules": 604.6751324250763,
+                "joules_per_row": 0.839826572812606,
+                "peak_celsius": {
+                  "edge": 45.0,
+                  "junction": 62.0,
+                  "hbm": 46.0
+                },
+                "sample_power_w": {
+                  "median": 124.0,
+                  "max": 176.0,
+                  "samples_ge_165_w": 3
+                }
+              }
+            },
+            "fixed-trace": {
+              "run_json_sha256": "2d4dc146e3e75643a50308a596551377ae04a100979306ac36796848f2fdcfcc",
+              "summary_json_sha256": "cdc4daca9975c1a09da314479aa95e7b378a9d4208b0bb202097d35fc7ae61cb",
+              "wall_seconds": 30.660581546020694,
+              "peak_sampled_vram_bytes": 15955460096,
+              "verify_span_median_ns": [16083679, 18124318, 21843427, 26240478, 29767342, 33918718, 37527105, 41074575],
+              "verify_span_range_ns": [
+                [15848639, 18383199],
+                [18082079, 19201119],
+                [21635562, 22163054],
+                [26201919, 26422238],
+                [29749279, 29975633],
+                [33690718, 34263358],
+                [37510034, 37723839],
+                [40830363, 41268798]
+              ],
+              "verify_dispatches": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+              "commit_span_median_ns": [null, 418400, 505120, 570080, 637096, 692960, 744800, 789600],
+              "commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+              "target_kernel_sum_per_graph_median_ns": [1694880, 2301280, 2769440, 3353760, 3899360, 4464000, 5011679, 5581120],
+              "target_kernel_sum_per_graph_range_ns": [
+                [1686560, 1709760],
+                [2274560, 2305760],
+                [2692160, 2784800],
+                [3304800, 3373920],
+                [3817438, 3915680],
+                [4456959, 4489439],
+                [4960320, 5026398],
+                [5548480, 5615520]
+              ],
+              "target_kernel_resources": {
+                "Grid_Size_X": [8448, 8448, 8448, 8448, 8448, 8448, 8448, 8448],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "SGPR_Count": [64, 64, 64, 64, 64, 64, 64, 64],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [68, 68, 68, 68, 68, 68, 68, 68],
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "dispatches": [81, 81, 81, 81, 81, 81, 81, 81]
+              }
+            },
+            "draft-timing": {
+              "run_json_sha256": "add9bb5019e9578dbfbb5376c28bec3818c37cc5d36c360bf09279aa4990b2d8",
+              "summary_json_sha256": "8743675c9dfb297fb83c18c35002b37066f47e45f28a679e54edb46ef5a6a48c",
+              "wall_seconds": 29.65305242902832,
+              "peak_sampled_vram_bytes": 16515231744,
+              "decode": {
+                "boundary": "generation_after_first_pick_through_final_context_and_readback",
+                "tokens": 128,
+                "seconds": 1.38609,
+                "windows": 56,
+                "tokens_per_second": 92.34609585236167
+              },
+              "acceptance": {
+                "accepted": 72,
+                "proposed": 90
+              },
+              "windows_by_width": [14, 13, 16, 10, 2, 0, 0, 1],
+              "partial_at_T2_to_T4": 9,
+              "verify_ms_median_by_width": [16.06515, 19.0739, 22.8264, 27.18405, 31.146549999999998, null, null, 49.3523],
+              "verify_ms_sum_by_width": [225.146, 248.6439, 366.5089, 271.4226, 62.2931, 0, 0, 49.3523],
+              "draft_ms_median_by_width": [2.46645, 2.4722, 2.4942, 2.4941500000000003, 2.47065, null, null, 2.3123],
+              "draft_ms_sum_by_width": [34.2197, 31.7447, 39.8073, 24.8802, 4.9413, 0, 0, 2.3123],
+              "commit_ms_median_by_width": [0.0, 0.4804, 0.5459, 0.6059, 0.7516, null, null, 1.2258],
+              "commit_ms_sum_by_width": [0.0, 6.3365, 8.6587, 6.2571, 1.5032, 0, 0, 1.2258],
+              "elapsed_verify_sum_ms_at_active_widths": 1111.7214,
+              "phase_energy_estimate": {
+                "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+                "start_ns": 478859033146174,
+                "end_ns": 478860419236174,
+                "seconds": 1.38609,
+                "samples_in_phase": 27,
+                "max_sample_gap_ms": 51.445035,
+                "average_w": 123.7451153028583,
+                "average_sclk_mhz": 1513.085347927116,
+                "average_mclk_mhz": 999.6605947840864,
+                "average_busy_pct": 98.24040002565954,
+                "rows": 128,
+                "joules": 171.52186687013887,
+                "peak_celsius": {
+                  "edge": 47.0,
+                  "junction": 64.0,
+                  "hbm": 48.0
+                },
+                "joules_per_committed_token": 1.3400145849229599,
+                "sample_power_w": {
+                  "median": 123.0,
+                  "max": 178.0,
+                  "samples_ge_165_w": 1
+                }
+              }
+            }
+          },
+          "on": {
+            "fixed-timing": {
+              "run_json_sha256": "20b5a95171eb991750736e981d6c38ac839f94f0b303d0f2d2d315ddfeeeea6c",
+              "summary_json_sha256": "d270b36677a706ca1c1eeae1c9621651dd6a427f6c1e71eb8605cc37577dc71d",
+              "wall_seconds": 31.929517161974218,
+              "peak_sampled_vram_bytes": 15955451904,
+              "host_steady_mean_ms": [16.2275, 19.3112, 23.234, 27.8006, 31.7808, 36.3425, 40.3917, 44.2985],
+              "phase_energy_estimate": {
+                "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+                "start_ns": 478795817335587,
+                "end_ns": 478800820877149,
+                "seconds": 5.003541562,
+                "samples_in_phase": 98,
+                "max_sample_gap_ms": 51.874417,
+                "average_w": 122.37613096589801,
+                "average_sclk_mhz": 1482.6619527205992,
+                "average_mclk_mhz": 986.3228110130831,
+                "average_busy_pct": 94.61313669402774,
+                "rows": 720,
+                "joules": 612.3140574846259,
+                "joules_per_row": 0.8504361909508693,
+                "peak_celsius": {
+                  "edge": 46.0,
+                  "junction": 65.0,
+                  "hbm": 48.0
+                },
+                "sample_power_w": {
+                  "median": 124.0,
+                  "max": 211.0,
+                  "samples_ge_165_w": 4
+                }
+              }
+            },
+            "fixed-trace": {
+              "run_json_sha256": "70b990873a093e7e208d8d45e61a0ccc301fb1d5a59e3c817a909813721fa4a7",
+              "summary_json_sha256": "f737d5096a7c3129e1b8135401a9aed076668dde33221fb82e1b864004fba3ba",
+              "wall_seconds": 32.35803071502596,
+              "peak_sampled_vram_bytes": 15955451904,
+              "verify_span_median_ns": [15938239, 18162078, 21430765, 25964317, 29812709, 33990237, 37699630, 41105567],
+              "verify_span_range_ns": [
+                [15708479, 18243199],
+                [17998558, 18760798],
+                [21233365, 21975482],
+                [25878078, 26276477],
+                [29425252, 29865277],
+                [33914878, 34196316],
+                [37476624, 37787041],
+                [40907235, 41232477]
+              ],
+              "verify_dispatches": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+              "commit_span_median_ns": [null, 422560, 505280, 568800, 636960, 685760, 778560, 783840],
+              "commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+              "target_kernel_sum_per_graph_median_ns": [1568160, 2162560, 2464320, 3280320, 3895999, 4488480, 5033439, 5616960],
+              "target_kernel_sum_per_graph_range_ns": [
+                [1545600, 1588800],
+                [2123840, 2165440],
+                [2418560, 2486718],
+                [3272000, 3300480],
+                [3886080, 3970399],
+                [4438239, 4511039],
+                [4979200, 5042558],
+                [5604000, 5624320]
+              ],
+              "target_kernel_resources": {
+                "Grid_Size_X": [8320, 8320, 8320, 8320, 8448, 8448, 8448, 8448],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "SGPR_Count": [32, 32, 32, 32, 64, 64, 64, 64],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [64, 64, 60, 48, 68, 68, 68, 68],
+                "Workgroup_Size_X": [128, 128, 128, 128, 256, 256, 256, 256],
+                "dispatches": [81, 81, 81, 81, 81, 81, 81, 81]
+              }
+            },
+            "draft-timing": {
+              "run_json_sha256": "2355d37f6b7924e712679bb9b56628c4baee48d9687f4602a12503567999d750",
+              "summary_json_sha256": "20b5d17d34bbecdc32318c4f5f25442fc6f09f1db253ca4fe8e960542a847227",
+              "wall_seconds": 30.19229415600421,
+              "peak_sampled_vram_bytes": 16515223552,
+              "decode": {
+                "boundary": "generation_after_first_pick_through_final_context_and_readback",
+                "tokens": 128,
+                "seconds": 1.3794,
+                "windows": 56,
+                "tokens_per_second": 92.79396839205452
+              },
+              "acceptance": {
+                "accepted": 72,
+                "proposed": 90
+              },
+              "windows_by_width": [14, 13, 16, 10, 2, 0, 0, 1],
+              "partial_at_T2_to_T4": 9,
+              "verify_ms_median_by_width": [15.88895, 19.0203, 22.46285, 27.13465, 31.102449999999997, null, null, 49.1765],
+              "verify_ms_sum_by_width": [222.498, 247.576, 361.0525, 274.2627, 62.2049, 0, 0, 49.1765],
+              "draft_ms_median_by_width": [2.37515, 2.4652, 2.48995, 2.4736000000000002, 2.50275, null, null, 2.3336],
+              "draft_ms_sum_by_width": [33.5605, 31.7306, 39.9553, 24.7088, 5.0055, 0, 0, 2.3336],
+              "commit_ms_median_by_width": [0.0, 0.4752, 0.5458000000000001, 0.6184499999999999, 0.72725, null, null, 1.2432],
+              "commit_ms_sum_by_width": [0.0, 6.3085, 8.7237, 6.6951, 1.4545, 0, 0, 1.2432],
+              "elapsed_verify_sum_ms_at_active_widths": 1105.3892,
+              "phase_energy_estimate": {
+                "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+                "start_ns": 478829388877989,
+                "end_ns": 478830768277989,
+                "seconds": 1.3794,
+                "samples_in_phase": 27,
+                "max_sample_gap_ms": 51.540707,
+                "average_w": 126.56697090481323,
+                "average_sclk_mhz": 1498.447731689087,
+                "average_mclk_mhz": 983.2706390841397,
+                "average_busy_pct": 93.4245006250759,
+                "rows": 128,
+                "joules": 174.58647966609936,
+                "peak_celsius": {
+                  "edge": 46.0,
+                  "junction": 64.0,
+                  "hbm": 48.0
+                },
+                "joules_per_committed_token": 1.3639568723914013,
+                "sample_power_w": {
+                  "median": 126.0,
+                  "max": 190.0,
+                  "samples_ge_165_w": 2
+                }
+              }
+            }
+          }
+        },
+        "on_over_off_percent_change": {
+          "host_steady_mean_ms": [1.81961, 0.05388, -1.28859, -0.9601, 0.61577, 1.02913, -0.48241, 0.74389],
+          "verify_span_median_ns": [-0.90427, 0.20834, -1.88918, -1.05242, 0.15241, 0.21085, 0.45973, 0.07545],
+          "target_kernel_sum_per_graph_median_ns": [-7.47664, -6.02795, -11.01739, -2.18978, -0.08619, 0.54839, 0.43419, 0.64217],
+          "commit_span_median_ns": [null, 0.99426, 0.03168, -0.22453, -0.02135, -1.03902, 4.53276, -0.72948],
+          "verify_ms_median_by_width": [-1.09678, -0.28101, -1.59267, -0.18172, -0.14159, null, null, -0.35621],
+          "fixed_energy": 1.26331,
+          "draft_energy": 1.78672,
+          "draft_generation_seconds": -0.48265
+        }
+      },
+      "q6_head_pair": {
+        "archive": "/data/llm-reference/stage-ii-e-q6",
+        "comparison_sha256": "a406474c56d0cae5aed6abb98ecbf38a84070951dac65140a76f16e4a177200d",
+        "active_widths": [2, 3, 4, 5, 6, 7, 8],
+        "arms": {
+          "off": {
+            "fixed-timing": {
+              "run_json_sha256": "b96f73cb541c9f6872880acafc31058a21ef40cb719a8bf512df6b4b899dd520",
+              "summary_json_sha256": "8f6ee7829716ddbd45cb10b6431bf73c6e42c14a4d3fe72dc70aaf9546b05036",
+              "wall_seconds": 32.26501500594895,
+              "peak_sampled_vram_bytes": 15955398656,
+              "host_steady_mean_ms": [16.1116, 19.4905, 23.3961, 27.822, 31.6983, 36.3693, 40.3642, 44.2436],
+              "phase_energy_estimate": {
+                "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+                "start_ns": 478962571048319,
+                "end_ns": 478967568491171,
+                "seconds": 4.997442852,
+                "samples_in_phase": 97,
+                "max_sample_gap_ms": 51.862417,
+                "average_w": 126.2237524724321,
+                "average_sclk_mhz": 1471.52599024238,
+                "average_mclk_mhz": 980.4085678666495,
+                "average_busy_pct": 94.37559095482871,
+                "rows": 720,
+                "joules": 630.795989545973,
+                "joules_per_row": 0.8761055410360736,
+                "peak_celsius": {
+                  "edge": 47.0,
+                  "junction": 64.0,
+                  "hbm": 48.0
+                },
+                "sample_power_w": {
+                  "median": 124.0,
+                  "max": 177.0,
+                  "samples_ge_165_w": 4
+                }
+              }
+            },
+            "fixed-trace": {
+              "run_json_sha256": "393ba09f250f2cf2a425ba0acab28f12af8f08996d5a22208d489f89e229ec34",
+              "summary_json_sha256": "761e6ba02e505ed752759f33a2cc466f096f40a86cacb618e928a3ef8c846335",
+              "wall_seconds": 30.81586019700626,
+              "peak_sampled_vram_bytes": 15955468288,
+              "verify_span_median_ns": [15866080, 18016799, 21938174, 26271199, 29779544, 34103680, 37519950, 41084508],
+              "verify_span_range_ns": [
+                [15806720, 18345760],
+                [17991679, 19009760],
+                [21845613, 22098138],
+                [25871520, 26533440],
+                [29755465, 29936996],
+                [33850880, 34382399],
+                [37501998, 37726337],
+                [40962557, 41169661]
+              ],
+              "verify_dispatches": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+              "commit_span_median_ns": [null, 443200, 506080, 573280, 640480, 713760, 776800, 853120],
+              "commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+              "target_kernel_sum_per_graph_median_ns": [831680, 1102080, 1582240, 2047360, 2643360, 3125440, 3578880, 4146080],
+              "target_kernel_sum_per_graph_range_ns": [
+                [782720, 848320],
+                [1086880, 1110080],
+                [1552480, 1605120],
+                [2046719, 2066880],
+                [2635200, 2684320],
+                [3034240, 3228000],
+                [3535360, 3631040],
+                [4135680, 4159360]
+              ],
+              "target_kernel_resources": {
+                "Grid_Size_X": [15892480, 15892480, 15892480, 15892480, 15892480, 15892480, 15892480, 15892480],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 28, 36, 36, 40, 40, 40, 48],
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "dispatches": [1, 1, 1, 1, 1, 1, 1, 1]
+              }
+            },
+            "draft-timing": {
+              "run_json_sha256": "1cb5603d14647bd3f134cf6021619f97e0593d9a21efd0e5e558e4f5600b726a",
+              "summary_json_sha256": "22679879ab1163c9b76503637ff8d89143d3fc6c982b96d73459e146fc663985",
+              "wall_seconds": 29.896061726030894,
+              "peak_sampled_vram_bytes": 16515227648,
+              "decode": {
+                "boundary": "generation_after_first_pick_through_final_context_and_readback",
+                "tokens": 128,
+                "seconds": 1.38351,
+                "windows": 56,
+                "tokens_per_second": 92.51830489118257
+              },
+              "acceptance": {
+                "accepted": 72,
+                "proposed": 90
+              },
+              "windows_by_width": [14, 13, 16, 10, 2, 0, 0, 1],
+              "partial_at_T2_to_T4": 9,
+              "verify_ms_median_by_width": [16.11365, 19.0834, 22.7968, 27.0972, 31.1316, null, null, 49.1758],
+              "verify_ms_sum_by_width": [225.3263, 248.256, 365.2431, 270.3028, 62.2632, 0, 0, 49.1758],
+              "draft_ms_median_by_width": [2.50215, 2.4389, 2.48695, 2.47215, 2.524, null, null, 2.3342],
+              "draft_ms_sum_by_width": [34.7592, 31.7308, 39.6297, 24.6117, 5.048, 0, 0, 2.3342],
+              "commit_ms_median_by_width": [0.0, 0.4834, 0.5409999999999999, 0.6136, 0.7383500000000001, null, null, 1.1703],
+              "commit_ms_sum_by_width": [0.0, 6.5431, 8.5421, 6.2513, 1.4767, 0, 0, 1.1703],
+              "elapsed_verify_sum_ms_at_active_widths": 995.2409,
+              "phase_energy_estimate": {
+                "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+                "start_ns": 479057520026541,
+                "end_ns": 479058903536541,
+                "seconds": 1.38351,
+                "samples_in_phase": 27,
+                "max_sample_gap_ms": 56.657462,
+                "average_w": 122.86796543191761,
+                "average_sclk_mhz": 1521.5164393864984,
+                "average_mclk_mhz": 999.6408229886979,
+                "average_busy_pct": 97.86346845988022,
+                "rows": 128,
+                "joules": 169.98905885471234,
+                "peak_celsius": {
+                  "edge": 47.0,
+                  "junction": 64.0,
+                  "hbm": 48.0
+                },
+                "joules_per_committed_token": 1.3280395223024402,
+                "sample_power_w": {
+                  "median": 122.0,
+                  "max": 158.0,
+                  "samples_ge_165_w": 0
+                }
+              }
+            }
+          },
+          "on": {
+            "fixed-timing": {
+              "run_json_sha256": "2fdfa06f13ba557b1ac642d24f8170fff16fa6967dcdeb5e0bb76b88d7567ba5",
+              "summary_json_sha256": "ffa5dd87707bdbf5bad59451707c914413fcc337ce05c991880081fb39cf7b9d",
+              "wall_seconds": 31.844817181990948,
+              "peak_sampled_vram_bytes": 15955447808,
+              "host_steady_mean_ms": [15.972, 19.0727, 23.1845, 27.6483, 30.8501, 35.7717, 39.8307, 43.3655],
+              "phase_energy_estimate": {
+                "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+                "start_ns": 478994644546318,
+                "end_ns": 478999558179065,
+                "seconds": 4.913632747,
+                "samples_in_phase": 95,
+                "max_sample_gap_ms": 53.385298,
+                "average_w": 121.73418206795645,
+                "average_sclk_mhz": 1471.4503746059954,
+                "average_mclk_mhz": 990.1208421252431,
+                "average_busy_pct": 92.49112368288503,
+                "rows": 720,
+                "joules": 598.1570634383711,
+                "joules_per_row": 0.8307736992199598,
+                "peak_celsius": {
+                  "edge": 48.0,
+                  "junction": 65.0,
+                  "hbm": 49.0
+                },
+                "sample_power_w": {
+                  "median": 124.0,
+                  "max": 204.0,
+                  "samples_ge_165_w": 4
+                }
+              }
+            },
+            "fixed-trace": {
+              "run_json_sha256": "fc91a8816b999c9408a64114d58025091662b391c368d4f22ea7788e8c091faf",
+              "summary_json_sha256": "b68cec916e39544d41b27fdf36f54fb0e3c134c8882c4dc5e1c4eba5adf8cefa",
+              "wall_seconds": 31.68767921900144,
+              "peak_sampled_vram_bytes": 15955443712,
+              "verify_span_median_ns": [16118239, 18010079, 21783482, 26018079, 29085820, 33722078, 37229208, 40159838],
+              "verify_span_range_ns": [
+                [15988320, 18616960],
+                [17809919, 18955679],
+                [21721471, 21943797],
+                [25759999, 26178719],
+                [28944159, 29344521],
+                [33392799, 33794878],
+                [36214981, 37250902],
+                [39922391, 40188423]
+              ],
+              "verify_dispatches": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+              "commit_span_median_ns": [null, 388160, 491680, 564480, 636640, 654720, 705440, 803040],
+              "commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+              "target_kernel_sum_per_graph_median_ns": [782720, 913600, 1282880, 1735520, 1898560, 2807520, 3188640, 3441440],
+              "target_kernel_sum_per_graph_range_ns": [
+                [781440, 819360],
+                [850560, 930080],
+                [1241920, 1289120],
+                [1690880, 1759680],
+                [1898400, 1932480],
+                [2774560, 2844960],
+                [3011360, 3196960],
+                [3414720, 3492960]
+              ],
+              "target_kernel_resources": {
+                "Grid_Size_X": [15892480, 7946240, 7946240, 7946240, 7946240, 7946240, 7946240, 7946240],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 44, 44, 48, 60, 52, 56, 56],
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "dispatches": [1, 1, 1, 1, 1, 1, 1, 1]
+              }
+            },
+            "draft-timing": {
+              "run_json_sha256": "1a07c12cc63a4c28c7a1b2962c6589371c0960d36b69c768bdcd6ffea0697663",
+              "summary_json_sha256": "0c2b1e303527a8cd559a1abc931cf6576aeee2c334281ba408a11b55018fa2b8",
+              "wall_seconds": 29.748328235000372,
+              "peak_sampled_vram_bytes": 16515231744,
+              "decode": {
+                "boundary": "generation_after_first_pick_through_final_context_and_readback",
+                "tokens": 128,
+                "seconds": 1.3706,
+                "windows": 56,
+                "tokens_per_second": 93.38975631110462
+              },
+              "acceptance": {
+                "accepted": 72,
+                "proposed": 90
+              },
+              "windows_by_width": [14, 13, 16, 10, 2, 0, 0, 1],
+              "partial_at_T2_to_T4": 9,
+              "verify_ms_median_by_width": [16.200499999999998, 18.7642, 22.3983, 26.80095, 30.151400000000002, null, null, 48.4818],
+              "verify_ms_sum_by_width": [229.3027, 244.3724, 359.3834, 268.0255, 60.3028, 0, 0, 48.4818],
+              "draft_ms_median_by_width": [2.4575500000000003, 2.4787, 2.4448, 2.4133, 2.4217500000000003, null, null, 2.4879],
+              "draft_ms_sum_by_width": [34.298, 31.7484, 39.1915, 24.167, 4.8435, 0, 0, 2.4879],
+              "commit_ms_median_by_width": [0.0, 0.4501, 0.5413, 0.61355, 0.7423500000000001, null, null, 1.154],
+              "commit_ms_sum_by_width": [0.0, 5.9838, 8.4762, 6.069, 1.4847, 0, 0, 1.154],
+              "elapsed_verify_sum_ms_at_active_widths": 980.5659,
+              "phase_energy_estimate": {
+                "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+                "start_ns": 479027692447111,
+                "end_ns": 479029063047111,
+                "seconds": 1.3706,
+                "samples_in_phase": 26,
+                "max_sample_gap_ms": 51.476577,
+                "average_w": 136.233053277748,
+                "average_sclk_mhz": 1495.1450558102254,
+                "average_mclk_mhz": 997.9395062983363,
+                "average_busy_pct": 95.017502527089,
+                "rows": 128,
+                "joules": 186.72102282248144,
+                "peak_celsius": {
+                  "edge": 47.0,
+                  "junction": 64.0,
+                  "hbm": 48.0
+                },
+                "joules_per_committed_token": 1.4587579908006363,
+                "sample_power_w": {
+                  "median": 124.0,
+                  "max": 207.0,
+                  "samples_ge_165_w": 7
+                }
+              }
+            }
+          }
+        },
+        "on_over_off_percent_change": {
+          "host_steady_mean_ms": [-0.86646, -2.14361, -0.90442, -0.62433, -2.67585, -1.64314, -1.32172, -1.98469],
+          "verify_span_median_ns": [1.5893, -0.0373, -0.70513, -0.96349, -2.32953, -1.11895, -0.7749, -2.25065],
+          "target_kernel_sum_per_graph_median_ns": [-5.88688, -17.10221, -18.92001, -15.23132, -28.17626, -10.17201, -10.90397, -16.99533],
+          "commit_span_median_ns": [null, -12.41877, -2.8454, -1.53503, -0.59955, -8.27169, -9.18641, -5.87022],
+          "verify_ms_median_by_width": [0.53898, -1.67266, -1.74805, -1.09329, -3.14857, null, null, -1.41126],
+          "fixed_energy": -5.17424,
+          "draft_energy": 9.84297,
+          "draft_generation_seconds": -0.93313
+        }
+      }
+    },
+    "identity_all_four_arms": {
+      "fixed_logits_compared_rows_per_arm": 109,
+      "fixed_logits_file_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+      "fixed_logits_different_rows_per_arm": 0,
+      "fixed_effective_state_fingerprint": "112a2bf84673d9d8",
+      "draft_effective_state_fingerprint": "6179701a8b8a122c",
+      "sha256_draft_ids_compact_json": "8931ed27a39b0e300e4491e2fbb4de259dc7b14790ad7bbdc7fe8e32a10fc032",
+      "sha256_draft_pos_width_proposed_accepted_committed_compact_json": "28182fee111b4be1cc7939b94b824e4e64060aab453637459dde57cf709888d3",
+      "first_draft_id_difference_vs_task_a_same_input": null,
+      "first_draft_id_difference_vs_stage_i_same_input_zero_based": 15,
+      "limits": "Greedy DFlash2 was run with a 128-token limit, width cap 8 and confidence 0.55. No separate non-draft greedy or longer-context A/B was run. Effective state does not include draft internals. The two candidates were not enabled together."
+    },
+    "power_scope": "Card-wide hwmon power1_input estimate, sampled about every 50 ms. The cap field power1_cap was 125 W in every sample, but individual power readings can exceed it. Timing arms ran once per setting. The mixed fixed cycle includes graph capture and logit writes; neither the fixed cycle nor the short draft estimate gives per-kernel energy.",
+    "integration_policy": {
+      "hc_down": "Do not promote. Leave off, including T=1; T=3 is the strongest width for a future follow-up, not a standalone integration result.",
+      "q6_head_pair": "Use the tested full-vocabulary shape at T=2–8 by default in development because numerical results are exact and timing improves. Leave T=1 on the existing kernel. Confirm in combined verification; the short and conflicting sampled energy estimates do not establish an energy cost or benefit.",
+      "joint": "Do not stack or add speedups from independent pairs. Retest in a combined build only if both paths earn a reason to retain them."
+    }
+  }
+}
