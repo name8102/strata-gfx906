@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "task_id": "stage-i-bc",
+  "base_sha": "c5190f96ed77791ae4fc138114b8d0b329fcdec7",
+  "git_sha": "6a9c90ed80e252afa37387abeef6e950ea04c0f3",
+  "comparison_baseline_sha": "8458f69a33a44d09716c0ff74b863b88914f783c",
+  "factorial_base_sha": "024499326e7aedd3706162619851ab8bdba080ae",
+  "run_status": "completed",
+  "validation_status": "artifact_checks_passed; default_adoption_not_supported",
+  "decision": "retain_scoped_b_defer_c",
+  "rationale": "Adding FP16 QSA K/V to scoped FP32 GDN QKV improves calibration against the independent reference, but degrades both held-out inputs and slows Decode and Verify. Keep B as the Stage I path and BC as a diagnostic. The C default decision does not change.",
+  "power_limit_w": 125,
+  "conditions": {"gpu": "Workstation MI50 gfx906 (AMD Radeon Pro VII)", "rocm": "7.14.0", "rocblas": "5.5.0.cd957402309", "numa_node": 0, "power_cap_samples": 4443, "model": "GSQ-RCO IQ3_XXS main, BF16 PLE, INT8 sequence KV", "scope": "12 fixed-token GPU graph runs, two load-only runs, two 128-token greedy runs. One observation per arm and case, not stable speed estimates; T=8 commits all fixed proposals and does not measure DFlash2 acceptance."},
+  "performance": {
+    "fixed_columns": ["input", "width", "b_prefill_tok_s", "bc_prefill_tok_s", "b_committed_rows_s", "bc_committed_rows_s"],
+    "fixed": [
+      ["calibration", 1, 1062.19, 1071.59, 60.6754, 57.5568],
+      ["calibration", 8, 968.70, 1056.97, 167.966, 167.055],
+      ["heldout-prose", 1, 1030.38, 1051.38, 58.8418, 55.9969],
+      ["heldout-prose", 8, 1049.78, 1095.73, 154.861, 151.153],
+      ["heldout-code-math", 1, 1059.28, 1058.15, 58.5858, 55.8324],
+      ["heldout-code-math", 8, 1069.37, 1064.56, 155.011, 151.681]
+    ],
+    "fixed_percent_change_range_bc_vs_b": {"prefill": [-0.45, 9.11], "t1_decode": [-5.14, -4.70], "t8_verify": [-2.39, -0.54]},
+    "greedy_t1_calibration": {"generated_tokens_per_arm": 128, "b_prefill_s_including_first_pick": 6.10181, "bc_prefill_s_including_first_pick": 6.10028, "b_decode_tok_s": 61.1732, "bc_decode_tok_s": 59.1002, "decode_percent_change": -3.39}
+  },
+  "precision": {
+    "independent_fp32_columns": ["input", "scored_rows", "b_mean_kld", "bc_mean_kld", "b_p99_kld", "bc_p99_kld", "b_top1_agreement", "bc_top1_agreement", "b_high_margin_top1_changes", "bc_high_margin_top1_changes"],
+    "independent_fp32": [
+      ["calibration", 256, 0.06160745, 0.05966512, 0.68496049, 0.58695016, 0.734375, 0.7578125, 4, 2],
+      ["heldout-prose", 128, 0.01603736, 0.01710283, 0.05923091, 0.06858274, 0.9296875, 0.90625, 0, 0],
+      ["heldout-code-math", 128, 0.01271051, 0.01298530, 0.09337559, 0.10554453, 0.953125, 0.9453125, 0, 0]
+    ],
+    "direct_b_to_bc_columns": ["input", "mean_kld", "p99_kld", "top1_changes"],
+    "direct_b_to_bc": [
+      ["calibration", 0.05186933, 0.34618317, 68],
+      ["heldout-prose", 0.01675991, 0.06529395, 11],
+      ["heldout-code-math", 0.01037432, 0.08716290, 5]
+    ],
+    "scope": "T=1 and T=8 logits have identical recorded digests in each arm and input. The direct comparison checks the T=1 file digests, then computes KL(softmax(B)||softmax(BC)) in FP64 over the same scored positions. Direct drift is not independent-reference error. High margin means a reference top-two logit margin of at least 1."
+  },
+  "interaction": {
+    "method": "Compare the marginal C change on the original base (C minus A) with its change on B (BC minus B), on identical tokens and independent FP32 references. These are observed metric interactions, not per-layer error attribution.",
+    "columns": ["input", "c_minus_a_mean_kld", "bc_minus_b_mean_kld", "mean_kld_difference_of_differences", "c_minus_a_p99_kld", "bc_minus_b_p99_kld", "p99_difference_of_differences"],
+    "effects": [
+      ["calibration", 0.00558945, -0.00194234, -0.00753179, -0.06414901, -0.09801033, -0.03386132],
+      ["heldout-prose", 0.00010393, 0.00106548, 0.00096155, 0.02021823, 0.00935183, -0.01086640],
+      ["heldout-code-math", -0.00214894, 0.00027479, 0.00242373, -0.06903671, 0.01216894, 0.08120565]
+    ],
+    "interpretation": "B reverses the sign of C's effect on calibration mean KLD and on both code/math KLD measures. Prose remains worse on both backgrounds. This is not an additive precision improvement or a robust held-out gain."
+  },
+  "memory": {
+    "planned_weight_device_bytes_both": 2434789888,
+    "load_only_peak_sample_bytes": {"b": 14973157376, "bc": 14973145088},
+    "fixed_run_max_peak_sample_bytes": {"b": 15955595264, "bc": 15955431424},
+    "greedy_peak_sample_bytes": {"b": 15992610816, "bc": 15992827904},
+    "resident_experts_both": 10240,
+    "total_experts_both": 10240,
+    "logical_kv_cells_both": 262144,
+    "resident_gpu_kv_cells_both": 32768,
+    "sequence_device_bytes_both": 752026112,
+    "bc_qsa_kv": {"fp16_only_matrices": 20, "logical_payload_bytes": 41943040, "matching_q8_0_loader_entries": 0},
+    "scope": "Sampling cannot resolve the observed sub-MiB differences as allocation changes. Capacity is the tested configuration, not the maximum GPU KV capacity."
+  },
+  "artifacts": {
+    "model_summary": {"path": "/data/llm-reference/stage-i-perf/bc-results/model/model.json", "sha256": "aade4779a1185b8bbadec54ff06bd31fd784789f0334f86fc270b99490dcc6cb"},
+    "original_c_pair": {"path": "/data/llm-reference/stage-i-perf/qsa-results/model/model.json", "sha256": "d203eeef4fd8d73ad7dd32739d68f55af739941c65fcfb83dead131db0f3894d"},
+    "b_executable": {"path": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32", "sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c"},
+    "bc_executable": {"path": "/data/llm-reference/stage-i-perf/bc-build/strata", "sha256": "a16e0f7944e612f00451d971ebcd0a6730f885366b26f46781d8208041670390"},
+    "source_check": "All 1146 tracked BC engine blobs match bc-src and all 1145 B blobs match the archived repo. The B binary digest matches the scoped qkv-f32 build record, not the separate uniform build. The archived B build source differs from the B checkout only by the recorded later uniform-prefill patch."
+  }
+}
