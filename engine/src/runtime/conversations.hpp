@@ -16,7 +16,7 @@ class Dflash2Decoder;
 class ConversationStore {
 public:
     ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs, const kernels::RopeScaling& rope,
-                      Dflash2Decoder* draft, bool kv_stats);
+                      Dflash2Decoder* draft, std::string draft_vocab, bool kv_stats);
 
     // Select the deepest complete state that prefixes the requested tokens.
     // Park the current state if another conversation needs the device binding.
@@ -35,7 +35,9 @@ private:
     // One turn boundary, sharing all K/V pages with the complete live state.
     std::vector<core::ConversationCheckpoint> checkpoints_;
     std::vector<core::SessionModelFile> inputs_;
+    std::string draft_vocab_;
     std::optional<core::SessionFileIdentity> identity_;
+    std::optional<uint64_t> full_draft_head_model_key_;
     uint64_t config_key_;
     Dflash2Decoder* draft_;
     const bool kv_stats_;

@@ -727,9 +727,9 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     files.push_back({"dense pack", config.pack + "/dense.bin", true});
     if (!config.draft_model.empty())
         files.push_back({config.draft_block_input ? "draft block input" : "draft output", config.draft_model});
-    if (!config.draft_vocab.empty()) files.push_back({"draft Q4_0 head vocabulary", config.draft_vocab});
     engine->conversations_ = std::make_unique<ConversationStore>(config.session_cache_bytes, std::move(files), model.rope,
-                                                                  engine->drafter_.get(), config.diagnostics.kv_stats);
+                                                                 engine->drafter_.get(), config.draft_vocab,
+                                                                 config.diagnostics.kv_stats);
     engine->sequence_layout_ = std::make_unique<state::ResidentSequenceLayout>(plan.sequence);
     engine->info_ = {device.name, g.n_layers, canonical_bytes + model.dense.allocated_bytes() + model.head.weight_bytes(),
                      model.ple.rows(), plan.sequence.bytes(), plan.sequence.host_bytes(), config.context_cells,

@@ -235,6 +235,9 @@ struct SessionReadLimits {
     // parse holds at its peak (session_read_peak_bytes); false refuses the file.  Not a reservation.
     std::function<bool(uint64_t need_bytes, std::string& why)> admit;
     SessionProgress progress;
+    // An independently computed model identity for state-compatible weights or settings.
+    // The configuration fingerprint and all payload checks still apply.
+    std::optional<uint64_t> compatible_model_fingerprint;
 };
 // The largest file these limits admit (UINT64_MAX when one of them is open); session_file_read applies it.
 uint64_t session_read_max_file_bytes(const SessionReadLimits& limits);

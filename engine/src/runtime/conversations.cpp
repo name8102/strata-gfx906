@@ -67,8 +67,9 @@ std::vector<ImageGrid> validate_image(const SavedConversation& image, const Mode
 }  // namespace
 
 ConversationStore::ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs,
-                                     const kernels::RopeScaling& rope, Dflash2Decoder* draft, bool kv_stats)
-    : cache_(budget, 16), inputs_(std::move(inputs)), draft_(draft), kv_stats_(kv_stats) {
+                                     const kernels::RopeScaling& rope, Dflash2Decoder* draft,
+                                     std::string draft_vocab, bool kv_stats)
+    : cache_(budget, 16), inputs_(std::move(inputs)), draft_vocab_(std::move(draft_vocab)), draft_(draft), kv_stats_(kv_stats) {
     core::SessionConfig config;
     config.engine_version = "workstation-runtime-state-1";
     config.backend = "hip";
@@ -82,7 +83,9 @@ const core::SessionFileIdentity& ConversationStore::identity() {
     if (!identity_) {
         std::string err;
         uint64_t model_key;
-        if (!core::session_model_fingerprint(inputs_, model_key, err)) throw std::runtime_error(err);
+        auto files = inputs_;
+        if (!draft_vocab_.empty()) files.push_back({"draft Q4_0 head vocabulary", draft_vocab_});
+        if (!core::session_model_fingerprint(files, model_key, err)) throw std::runtime_error(err);
         identity_ = core::SessionFileIdentity{model_key, config_key_};
     }
     return *identity_;
@@ -233,6 +236,16 @@ size_t ConversationStore::restore(const std::string& path, state::ResidentSequen
     SavedConversation image;
     size_t bytes;
     std::string err;
+    if (!draft_vocab_.empty()) {
+        // The target verifies every proposed ID. The draft head only changes proposals; the saved
+        // draft context is K/V built from committed target taps, not draft logits or proposals.
+        if (!full_draft_head_model_key_) {
+            uint64_t model_key;
+            if (!core::session_model_fingerprint(inputs_, model_key, err)) throw std::runtime_error(err);
+            full_draft_head_model_key_ = model_key;
+        }
+        limits.compatible_model_fingerprint = full_draft_head_model_key_;
+    }
     if (!conversation_session_read_limits(limits, seq, g, seq.capacity(), 1, err) ||
         !session_file_read(path, identity(), image, bytes, err, limits)) throw std::runtime_error(err);
     auto grids = validate_image(image, g, seq.capacity());

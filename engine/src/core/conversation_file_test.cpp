@@ -190,6 +190,29 @@ int main() {
         check(read == written, "read reports the file size");
         check(same(original, back), "round trip is identical");
     }
+    {
+        // A caller may independently recognize a state-compatible model, but not bypass configuration checks.
+        const SessionFileIdentity other_model{id.model ^ 1, id.config};
+        check(rejects(good, other_model, "model fingerprint differs"), "exact model identity by default");
+        SessionReadLimits limits;
+        limits.compatible_model_fingerprint = id.model;
+        SavedConversation back;
+        size_t read = 0;
+        check(session_file_read(good.string(), other_model, back, read, error, limits) && same(original, back),
+              "reader may recognize a compatible model identity");
+        check(rejects(good, {other_model.model, id.config ^ 1}, "config fingerprint differs", limits),
+              "compatible model does not bypass configuration check");
+        limits.compatible_model_fingerprint = id.model ^ 2;
+        check(rejects(good, other_model, "model fingerprint differs", limits),
+              "unrelated model rejected even when the reader accepts an alternative");
+        const auto changed = dir / "alternate-checksum.bin";
+        auto bytes = slurp(good);
+        bytes[bytes.size() - 16] ^= 1;
+        spit(changed, bytes);
+        limits.compatible_model_fingerprint = id.model;
+        check(rejects(changed, other_model, "payload checksum mismatch", limits),
+              "compatible model does not bypass payload integrity");
+    }
     // writing twice produces the same bytes (deterministic format)
     {
         const fs::path again = dir / "again.bin";

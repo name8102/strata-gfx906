@@ -1303,7 +1303,10 @@ bool read_impl(const std::string& path, const SessionFileIdentity& id, SavedConv
     if (hh != session_hash64(h, 56, 0)) { error = "session file: header checksum mismatch"; return false; }
     if (version != kVersion) { error = "session file: unsupported version " + std::to_string(version); return false; }
     if (hsize != kHeader || r0 || r1) { error = "session file: invalid header fields"; return false; }
-    if (model != id.model) { error = "session file: saved with another model (model fingerprint differs)"; return false; }
+    if (model != id.model && model != limits.compatible_model_fingerprint) {
+        error = "session file: saved with another model (model fingerprint differs)";
+        return false;
+    }
     if (config != id.config) { error = "session file: saved with another engine configuration (config fingerprint differs)"; return false; }
     if (payload > size || size - kHeader - kTrailer != payload) {
         error = "session file: size " + std::to_string(size) + " does not match the header (" +
