@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "baseline_source_commit": "024499326e7aedd3706162619851ab8bdba080ae",
+  "status": "Historical evidence plus a runnable plan. No new GPU measurements at baseline_source_commit.",
+  "conditions": {
+    "host": "Workstation",
+    "gpu": "MI50 gfx906 (AMD Radeon Pro VII), 16 GiB class",
+    "gpu_bdf": "0000:19:00.0",
+    "power_cap_watts": 125,
+    "numa_node": 0,
+    "pcie_link_observed": "16 GT/s x16",
+    "rocm": "7.14.0",
+    "rocblas": "5.5.0.cd957402309",
+    "model": "Qwen4-35B-A3B GSQ-RCO IQ3_XXS, BF16 PLE, INT8 KV",
+    "model_identities": "final-acceptance/summary.json#/inputs/model_identities_reused_from_resource_run",
+    "logical_kv_cells": 262144,
+    "resident_kv_cells": 32768,
+    "decode_resident_experts": 10240,
+    "prefill_chunk_limit": 8192,
+    "tuning_table": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+    "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+  },
+  "input_identities": {
+    "8k": {
+      "tokens": 8192,
+      "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+      "file_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+      "historical_follow_tokens": 127,
+      "historical_follow_path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.follow",
+      "historical_follow_file_sha256": "b4b084a13d85103caffdaee30b47bdda9bc2b31382f35239fdf63c0997989647",
+      "planned_fixed_follow_rule": "Append the first follow ID to the historical 127 IDs; format as one ID per line. Identical 128-row continuation for both widths, with no short last Window at T=8.",
+      "planned_fixed_follow_file_sha256": "a569358579c99fc358951f574b600195d9d71d54fcca071635dfa0ce1c59a9cc"
+    },
+    "long": {
+      "tokens": 261888,
+      "path": "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens",
+      "file_sha256": "0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660",
+      "note": "Repeated 32K input used by final acceptance, not the different 261888-token production slot replay in paired-decode.md. Leaves room for output in a 262144-cell sequence."
+    }
+  },
+  "timing_contract": {
+    "normal": "No profiler, CLI instrumentation or tensor dumps. Process wall includes model load; do not report it as Prefill/Decode throughput. The fixed Prefill and generation Prefill clocks cover different work. Use new prompt tokens (zero reused) for cold throughput.",
+    "fixed_window": "Sums host intervals around verify/readback and accepted commit; T=1 uses combined decode. Includes the first call; excludes writing logits. A kept fixed row is not a sampled token. T=8 fixed full commit is not DFlash2 acceptance or performance.",
+    "generation": "Prompt includes first pick; Decode includes final draft context and readback. Width 8 is a cap in DFlash2, not the actual width of each Window. Report actual generated, proposed, accepted and committed counts.",
+    "kernel_sum": "Sum of elapsed dispatch records. Can double count concurrent work and include a stall charged to an in-flight dispatch. Kernel union and span are distinct; neither measures compute utilization.",
+    "critical_path": "A dependency chain through CPU submission, GPU work and waits determines wall time. A trace span, a union and a copy outside the kernel union are not a measured dependency chain. Do not subtract independent named sums from wall time or sum overlapping intervals.",
+    "copy_overlap": "Intersect merged copy and kernel intervals on one profiler clock. Overlap indicates simultaneous records, not how much latency was hidden. Missing profiler byte counts remain null. Mapped reads do not appear as DMA copies."
+  },
+  "historical_normal": {
+    "source_commit": "16f66adc6ec416cd34b8af3a720bc78e6d0119dd",
+    "executable_sha256": "a3fe1e3d5157f68eaf278de8a014a69eb131a4ed38f751f1e0cfb62262e7dd49",
+    "argv_records": "compute-layer-ii/candidate-1/8192-*.json",
+    "note": "Same 8K prompt. No timed diagnostic flags; the validation state fingerprint is outside the CLI phase timers. These are individual observations, not current acceptance targets.",
+    "prefill8k_generation": {
+      "log": "compute-layer-ii/candidate-1/8192-greedy.log",
+      "new_tokens": 8192,
+      "reused_tokens": 0,
+      "seconds": 6.34953
+    },
+    "greedy8k": {
+      "log": "compute-layer-ii/candidate-1/8192-greedy.log",
+      "generated_tokens": 128,
+      "seconds": 2.20536,
+      "tokens_per_second": 58.0404,
+      "peak_sampled_vram_bytes": 16100741120
+    },
+    "fixed1": {
+      "log": "compute-layer-ii/candidate-1/8192-fixed-1.log",
+      "fixed_prefill_seconds": 9.21587,
+      "committed_rows": 127,
+      "seconds": 2.3497,
+      "peak_sampled_vram_bytes": 16061300736
+    },
+    "fixed8": {
+      "log": "compute-layer-ii/candidate-1/8192-fixed-8.log",
+      "fixed_prefill_seconds": 9.24985,
+      "committed_rows": 127,
+      "seconds": 0.90909,
+      "peak_sampled_vram_bytes": 16061296640,
+      "note": "15 full widths and one T=7 tail. A separate width-cycle record (compute-layer-ii/candidate-extra/8192-fixed-cycle.log) measured 44.7644 ms mean for just two timed T=8 rounds after first use."
+    },
+    "draft8k": {
+      "log": "compute-layer-ii/candidate-1/8192-draft.log",
+      "prompt_seconds_including_first_pick_and_draft_context": 6.34899,
+      "generated_tokens": 128,
+      "seconds": 1.42236,
+      "tokens_per_second": 89.9914,
+      "windows": 57,
+      "accepted": 71,
+      "proposed": 93,
+      "peak_sampled_vram_bytes": 16623869952,
+      "draft_head": "106299-row Q4_0 subset, confidence 0.55, width cap 8"
+    },
+    "historical_fp32_router_comparison": {
+      "source": "paired-decode.md",
+      "source_commit": "043f05566",
+      "executable_sha256": "68593bbcc6e4054494b930134573f1c3426c7bba1f37bb2bfc2d63744412846e",
+      "8k_greedy_tokens_per_second": 63.84,
+      "8k_full_head_dflash2_tokens_per_second": 68.63,
+      "note": "Same 8K token IDs. Different timer boundaries, and the full-head control is not a direct comparison to the Q4_0 subset run above."
+    }
+  },
+  "historical_instrumented": {
+    "prefill8k_fixed_gpu_trace": {
+      "run": "decode-tail/16f66adc6-8192-fixed-1-192.json",
+      "raw_trace": "/data/llm-reference/strata-decode.uxmiXm/16f66adc6-8192-fixed-1-192.rocprof",
+      "mode": "ROCProfiler v3",
+      "cli_fixed_prefill_seconds": 8.68931,
+      "clip": "First prompt embed dispatch (correlation 11740) through final Q6K head dispatch (28613). Excludes model load and work outside this clip, including expert refill after the head. Not the entire CLI Prefill clock.",
+      "start_ns": 452730515261558,
+      "end_ns": 452736715392613,
+      "dispatches": 8965,
+      "recorded_span_ns": 6200131055,
+      "kernel_sum_ns": 6170160694,
+      "selected_symbol_group_sums_ns": {
+        "rocblas_Cijk_prefix": 2761535369,
+        "moe_iq_kernel_gu_true": 926324728,
+        "moe_iq_kernel_down_false": 767069629,
+        "qsa_ps_value_waves_kernel": 531068575,
+        "qsa_ps_score_x_kernel": 266741815,
+        "gdn_wy_scan_kernel": 230627592,
+        "all_other_symbols": 686792986
+      },
+      "kernel_union_ns": 6034722146,
+      "kernel_copy_union_ns": 6046739394,
+      "kernel_copy_overlap_ns": 163423645,
+      "stream_4_h2d_union_ns": 161386180,
+      "stream_4_h2d_overlap_with_kernel_ns": 157156481,
+      "stream_4_h2d_bytes": null,
+      "dependency_critical_path_ns": null
+    },
+    "fixed1_gpu_graph": {
+      "source": "decode-tail/rocprof-graph-comparison.json#/16f66adc6",
+      "raw_trace": "same as prefill8k_fixed_gpu_trace",
+      "graph_launches": 192,
+      "dispatches_per_graph": 1390,
+      "cli_seconds_including_first_call": 3.44288,
+      "first_graph_dispatch_sum_ns": 18142233,
+      "first_graph_dispatch_union_ns": 18142233,
+      "first_graph_span_ns": 18503993,
+      "steady_graph_dispatch_union_p50_ms": 15.889201,
+      "steady_graph_span_p50_ms": 15.889201,
+      "steady_graph_span_max_ms": 28.919008,
+      "d2h_copy_p50_ms": 0.07264,
+      "limitation": "Excludes host staging, copy outside the Graph, and first capture. Long intervals may charge queue stalls to unrelated in-flight kernels. See decode-tail/README.md."
+    },
+    "fixed8_gpu_graph": {
+      "kernel_sum_ns": null,
+      "kernel_union_ns": null,
+      "dependency_critical_path_ns": null,
+      "limitation": "Archived fixed T=8 host costs are available; no comparable verify plus commit dispatch trace found."
+    },
+    "draft8k_host_stages": {
+      "source": "resources-state/records/8k-dflash2.json",
+      "executable_sha256": "5a1ef582dfe6ba7c4a3cebced230b51d2ba279dd26153284a6245310b3b9c29a",
+      "source_identity": "Resource checkpoint on 7ea9eedbe with the recorded resource patch; not the final acceptance binary.",
+      "mode": "--decode-timing",
+      "generated_tokens": 128,
+      "windows": 57,
+      "accepted": 71,
+      "proposed": 93,
+      "prompt_seconds": 6.57342,
+      "decode_seconds": 1.41468,
+      "observed_window_counts_by_width": {"1": 13, "2": 22, "3": 12, "4": 3, "5": 3, "6": 1, "7": 0, "8": 3},
+      "host_stage_sum_ms": {"draft": 139.6252, "verify": 1248.3633, "commit": 24.9189},
+      "peak_sampled_vram_bytes": 16511791104,
+      "draft_gpu_stream_overlap_ns": null,
+      "limitation": "Host intervals bracket draft/verify/commit and may include synchronization. No simultaneous drafter/target GPU intervals measured. Rounded per-window logs do not give a precise decode residual."
+    },
+    "long256k_h2d": {
+      "source": "final-acceptance/summary.json#/runs/cold",
+      "source_commit": "645c44a7f3df8345c4b0fc428e97ec34dfbfb919",
+      "executable_sha256": "ca7f31b29355b1c1c84139c8d3091c472bfc526a7036a9ccec282a1979c61393",
+      "mode": "--kv-stats --decode-timing",
+      "new_tokens": 261888,
+      "reused_tokens": 0,
+      "prompt_seconds_including_first_pick_and_draft_context": 213.335,
+      "staged_h2d_bytes": 42865827840,
+      "staged_d2h_bytes": 2765537280,
+      "layer_input_wait_event_sum_ms": 1.735,
+      "peak_sampled_vram_bytes": 16578654208,
+      "h2d_dma_union_ns": null,
+      "h2d_kernel_overlap_ns": null,
+      "final_writeback_join_ms": null,
+      "dependency_critical_path_ns": null,
+      "read_write_pcie_bus_bytes": null,
+      "limitation": "The prompt completed; command later exited 1 in a capacity check after the save (see linked record). The layer waits are compute-stream event intervals; they neither time DMA nor measure the final writeback join. Effective KV H2D/whole prompt is about 0.20 GB/s, not PCIe throughput."
+    }
+  },
+  "hardware_throughput": {
+    "reference": "NixOS hosts/workstation/inference.md; raw Workstation /home/charl/.cache/workstation-inference/rocm714-mi50.jsonl",
+    "reference_conditions": "Same gfx906 card and 125 W cap, NUMA 0, standalone probes. Not model counters or guaranteed ceilings for individual kernels.",
+    "sampled_hbm_triad_gb_per_s": 698.785138034,
+    "sampled_pinned_256mib_h2d_gb_per_s": 13.6658624592,
+    "sampled_pinned_256mib_d2h_gb_per_s": 14.2852925193,
+    "sampled_square_4096_fp32_kernel_tflops": 7.0627139272,
+    "sampled_square_4096_fp16_fp32_accum_kernel_tflops": 7.45079901152,
+    "shape_specific_prefill_gemm_replays": {
+      "source": "precision-i/operators.json#/dense/fixtures",
+      "unit": "2*T*N*K / device-event duration; isolated real operands; excludes in-model waits and dequantization. FP16 accumulation is not directly comparable to FP32 accumulation.",
+      "hc_down": {"T_N_K": [8192, 256, 8192], "mode": "tuned-f16c", "ms": 2.99088, "tflops": 11.49},
+      "attention_out": {"T_N_K": [8192, 2048, 4096], "mode": "tuned-f16c", "ms": 10.9457, "tflops": 12.56},
+      "gdn_qkv": {"T_N_K": [8192, 8192, 2048], "mode": "default-f16c", "ms": 22.2832, "tflops": 12.34}
+    },
+    "long_h2d_seconds_at_standalone_rate": 3.14,
+    "gap_interpretation": "42.87 GB would occupy about 3.14 s at the sampled isolated pinned H2D rate. This scale check is neither the DMA duration nor exposed latency. Real sizes, stream dependencies and concurrent HBM/D2H traffic differ.",
+    "missing_model_metrics": [
+      "Measured useful DOT4 throughput and actual HBM traffic for grouped MoE at real expert-group sizes, and for T=1 and T=8 target kernels. No utilization percentage follows from model tok/s or the triad rate.",
+      "HBM versus cache bytes for quantized dense, QSA, and draft/verify, plus hardware traffic from mapped host-read kernels. Explicit DMA bytes do not capture these reads.",
+      "Sustained copy throughput for the actual KV staging copy sizes while kernels and writeback run. Collect the trace before asserting a critical PCIe bottleneck."
+    ]
+  },
+  "workstation_plan": {
+    "runner": "terminal/tools/hip/run_workstation_perf.py",
+    "summarizer": "terminal/tools/hip/summarize_workstation_perf.py",
+    "archived_base_executable": "/data/llm-reference/strata-precision-i.P6RnIAwo/build/strata",
+    "archived_base_executable_sha256": "0b9784835064b1354571f086633d777764b0f9160eb1cf4a544d9150bc150591",
+    "source_verification": "All tracked engine files in the archived build source matched the base source byte for byte in a read-only Workstation check. Its diagnostic features are off unless selected by CLI. No rebuild needed for this baseline.",
+    "output_parent_example": "/data/llm-reference/stage-i-perf",
+    "run_example": "python3 terminal/tools/hip/run_workstation_perf.py prefill8k /data/llm-reference/stage-i-perf/prefill8k-normal",
+    "summary_example": "python3 terminal/tools/hip/summarize_workstation_perf.py --log /data/llm-reference/stage-i-perf/prefill8k-normal/engine.log",
+    "per_short_case_timeout_seconds": 150,
+    "per_long_case_timeout_seconds": 480,
+    "order": [
+      "On Workstation, create the output parent, then use --plan to check arguments and input/executable identity without using the GPU. Run prefill8k, fixed1, fixed8, greedy8k and draft8k in normal mode if fresh baseline numbers are needed. Run one case at a time under the shared lock.",
+      "Use trace mode on only the needed short cases (e.g. fixed8 and draft8k); pass --graph-launches to the summarizer to find verify and commit Graphs by correlation and kernel names. A graph launch is not a Window and one process trace contains model load. Separate the launch classes before taking means. Use the NixOS strata-rocprof-summary.py for optional module grouping, with matching trace bounds and manual checks of unknown/mislabeled names.",
+      "Run long256k --mode trace only if staging overlap/throughput is needed. This model run alone takes about four GPU minutes before trace overhead. It stops after one output, with no save or restore. Identify the staging stream from its four INT8 copies per QSA layer, no H2D on the first chunk and D2H on every chunk. Check per-direction counts (1240 H2D and 1280 D2H expected for 32 chunks and 10 QSA layers if this exporter emits one record per copy). Use --copy-stream after confirming that identity. Compare copy interval union, H2D/kernel intersection and stage bytes; extrapolate no exact wait or bus counter from them.",
+      "Keep full traces, command metadata, CLI log and GPU samples beside the summary. Clip by actual profiler timestamps, not wall-time subtraction. When no trustworthy bounds are known, label the trace as process-wide and leave phase critical paths null. If a trace times out or loses correlation, retain that result as incomplete rather than mixing it with normal runs."
+    ],
+    "build_fallback": "On Workstation, reuse the pinned CMake, C++/HIP compilers, Ninja and ROCm prefix from the precision archive toolchain.txt. Configure a fresh -B directory from the intended engine source; see its build.sh for the flags, and explicitly set Release and gfx906. Replace --parallel 16 with nice -n 10 and --parallel 2. The tools are present at their recorded Nix paths. No fresh build or GPU run was performed."
+  }
+}
