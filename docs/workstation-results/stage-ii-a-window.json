@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "task_id": "stage-ii-a-window",
+  "base_commit": "89d9cfb27797adc44412024b75cbd0226a4cc3e4",
+  "run_status": "archived_evidence_only",
+  "power_cap_watts": 125,
+  "stage_ii_executable": {
+    "path": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+    "sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+    "build_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+    "engine_tree": "6e7e4c09434b1ae5cf071e339eaabab05def8504"
+  },
+  "historical": {
+    "cycle_host": {
+      "record": "compute-layer-ii/candidate-extra/8192-fixed-cycle.log",
+      "widths": {
+        "1": {
+          "rounds": 3,
+          "mean_ms": 16.8163
+        },
+        "2": {
+          "rounds": 3,
+          "mean_ms": 19.3661
+        },
+        "3": {
+          "rounds": 3,
+          "mean_ms": 23.9126
+        },
+        "4": {
+          "rounds": 4,
+          "mean_ms": 28.1692
+        },
+        "5": {
+          "rounds": 3,
+          "mean_ms": 32.5645
+        },
+        "6": {
+          "rounds": 2,
+          "mean_ms": 37.0041
+        },
+        "7": {
+          "rounds": 2,
+          "mean_ms": 40.9543
+        },
+        "8": {
+          "rounds": 2,
+          "mean_ms": 44.7644
+        }
+      }
+    },
+    "fixed_t1_graph": {
+      "record": "decode-tail/rocprof-graph-comparison.json#/16f66adc6",
+      "dispatches_per_graph": 1390,
+      "steady_span_median_ns": 15889201
+    },
+    "fixed_t8_graph": {
+      "archive": "/data/llm-reference/stage-i-perf/fixed8-trace",
+      "build_commit": "024499326e7aedd3706162619851ab8bdba080ae",
+      "groups": {
+        "T8-commit": {
+          "span_ns": {
+            "n": 16,
+            "min": 713280,
+            "median": 829040.0,
+            "mean": 826119.8125,
+            "max": 869920
+          },
+          "dispatches_per_launch": {
+            "n": 16,
+            "min": 4,
+            "median": 4.0,
+            "mean": 4,
+            "max": 4
+          },
+          "module_kernel_sums_ns": {
+            "kv_commit": 391200,
+            "gdn_commit": 12739357,
+            "commit_copy": 87360
+          }
+        },
+        "T8-verify": {
+          "span_ns": {
+            "n": 16,
+            "min": 41178696,
+            "median": 42112647.5,
+            "mean": 42167426.6875,
+            "max": 44200624
+          },
+          "dispatches_per_launch": {
+            "n": 16,
+            "min": 1381,
+            "median": 1381.0,
+            "mean": 1381,
+            "max": 1381
+          },
+          "module_kernel_sums_ns": {
+            "embedding": 144480,
+            "hc": 138601220,
+            "quant_activation": 8482555,
+            "quant_projection": 269563094,
+            "gdn": 37513751,
+            "unclassified": 33223343,
+            "route_plan": 14062397,
+            "moe_gate_up": 80769735,
+            "moe_down": 51703821,
+            "moe_activation_quant": 2527360,
+            "moe_reduce": 3063679,
+            "copy_kernel": 1878080,
+            "qsa_kv": 1663200,
+            "qsa_score": 3306080,
+            "qsa_select": 8852956,
+            "qsa_attention": 18638869
+          }
+        }
+      }
+    },
+    "draft_host": {
+      "archive": "/data/llm-reference/stage-i-perf/draft8k-timing",
+      "build_commit": "024499326e7aedd3706162619851ab8bdba080ae",
+      "decode": {
+        "boundary": "generation_after_first_pick_through_final_context_and_readback",
+        "tokens": 128,
+        "seconds": 1.41097,
+        "windows": 57,
+        "tokens_per_second": 90.7177331906419
+      },
+      "draft_acceptance": {
+        "accepted": 71,
+        "proposed": 93
+      },
+      "windows_by_width": {
+        "1": {
+          "windows": 13,
+          "committed": 13,
+          "draft_median_ms": 2.4755,
+          "verify_median_ms": 16.0338,
+          "commit_median_ms": 0.0
+        },
+        "2": {
+          "windows": 22,
+          "committed": 39,
+          "draft_median_ms": 2.4678,
+          "verify_median_ms": 18.9955,
+          "commit_median_ms": 0.4768
+        },
+        "3": {
+          "windows": 12,
+          "committed": 31,
+          "draft_median_ms": 2.4395,
+          "verify_median_ms": 22.6234,
+          "commit_median_ms": 0.5465
+        },
+        "4": {
+          "windows": 3,
+          "committed": 12,
+          "draft_median_ms": 2.5094,
+          "verify_median_ms": 27.1148,
+          "commit_median_ms": 0.6196
+        },
+        "5": {
+          "windows": 3,
+          "committed": 10,
+          "draft_median_ms": 2.4074,
+          "verify_median_ms": 30.954,
+          "commit_median_ms": 0.6765
+        },
+        "6": {
+          "windows": 1,
+          "committed": 4,
+          "draft_median_ms": 2.4228,
+          "verify_median_ms": 35.0423,
+          "commit_median_ms": 0.8832
+        },
+        "8": {
+          "windows": 3,
+          "committed": 19,
+          "draft_median_ms": 2.3552,
+          "verify_median_ms": 43.2368,
+          "commit_median_ms": 0.7515
+        }
+      }
+    },
+    "current_fixed_endpoints": {
+      "archive": "/data/llm-reference/stage-i-perf/dense-results/scoped",
+      "same_257_logit_rows_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+      "host_ms_including_first_graph": {
+        "T1": 4263.13,
+        "T8": 1527.97
+      },
+      "committed_rows": 256
+    }
+  },
+  "measurement_scope": {
+    "fixed_cycle": "Twenty complete T=1..8 cycles for steady Verify/readback/Commit host means; mixed-width J/row includes first capture and logit writes to /dev/null. Three profiled cycles for direct target Verify and Commit dispatches, with a bitwise T=1 logit check.",
+    "draft": "Re-use the archived 8K history and 128-token budget at confidence 0.55. Measure diagnostic host phases/energy and actual graph dispatches in separate runs. Report only actual widths; T=7 was absent in the archived natural distribution.",
+    "limits": "T=1 commits within Verify; no separate Commit graph. Kernel span and sums are not a critical path. Energy uses sampled card-wide W and line-receipt phase boundaries, not per-width energy or socket energy. This is short-context performance evidence, not long-context acceptance."
+  }
+}
