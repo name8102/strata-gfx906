@@ -14,6 +14,7 @@ public:
     ChunkExperts(const core::ModelGeometry& geometry, int64_t rows, const kernels::cpu::ExpertLayout& layout,
                  core::ArenaExpertSource& source, core::ExpertCache& cache, int64_t resident_slots, void* compute);
     ~ChunkExperts();
+    static uint64_t staging_bytes(const kernels::cpu::ExpertLayout& layout);
     ChunkExperts(const ChunkExperts&) = delete;
     ChunkExperts& operator=(const ChunkExperts&) = delete;
 

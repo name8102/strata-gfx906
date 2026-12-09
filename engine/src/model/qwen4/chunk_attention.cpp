@@ -132,7 +132,8 @@ void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
 
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& g, int64_t pos,
                         int64_t rows, int64_t capacity, const state::ResidentQsa& state,
-                        const kernels::RopeScaling& rope, ChunkAttention& x, ChunkQsa& qsa, prefill::Gemm& gemm) {
+                        const kernels::RopeScaling& rope, ChunkAttention& x, ChunkQsa& qsa, prefill::Gemm& gemm,
+                        const kernels::QsaAttnPools* stage) {
     using namespace prefill;
     using namespace kernels;
     const auto s = core::qsa_shapes(g);
@@ -173,12 +174,20 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
                           rows, s.n_head_kv, s.head_dim, eps, pos, rope, stream);
     else
         rms_rope_rows(k, kv_cols, s.head_dim, k, kv_cols, key_norm, rows, s.n_head_kv, s.head_dim, eps, pos, rope, stream);
+    KvHostPools stage_image;
+    if (stage) {
+        stage_image.k_q = const_cast<int8_t*>(stage->k_q);
+        stage_image.v_q = const_cast<int8_t*>(stage->v_q);
+        stage_image.k_scale = const_cast<uint16_t*>(stage->k_scale);
+        stage_image.v_scale = const_cast<uint16_t*>(stage->v_scale);
+    }
+    const auto* mirror = stage ? &stage_image : nullptr;
     if (v_half)
         kv_append_f16v(k, reinterpret_cast<const uint16_t*>(v), rows, pos, state.page_table, s.page_size,
-                       nullptr, nullptr, state.k, state.v, state.k_scale, state.v_scale, stream, nullptr, nullptr);
+                       nullptr, nullptr, state.k, state.v, state.k_scale, state.v_scale, stream, nullptr, mirror);
     else
         kv_append(k, v, rows, pos, state.page_table, s.page_size, nullptr, nullptr, state.k, state.v,
-                  state.k_scale, state.v_scale, stream);
+                  state.k_scale, state.v_scale, stream, nullptr, mirror);
     if (q_half)
         rms_rope_rows_f16(reinterpret_cast<const uint16_t*>(q_full), 4 * q_cols, 2 * s.head_dim, q, q_cols,
                           query_norm, rows, s.n_head, s.head_dim, eps, pos, rope, stream);
@@ -196,11 +205,16 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
         qsa_step_fill(last, pos + first + count - 1, s);
         const auto active = last[kStepNBid] + 1;
         const auto* steps = qsa.steps + first * kStepCount;
-        qsa_block_scores(state.index_pooled, state.index_dead, qsa.index_query + first * index_cols, steps,
-                         count, state.index_rows, s, qsa.scores, stream, active);
+        const auto* queries = qsa.index_query + first * index_cols;
+        // Use the legacy prompt dispatch (including its opt-in gfx906 tiled
+        // scorer). It is independent of the KV storage tier.
+        if (!qsa_block_scores_tc(state.index_pooled, state.index_dead, queries, steps,
+                                 count, state.index_rows, s, qsa.scores, stream, active))
+            qsa_block_scores(state.index_pooled, state.index_dead, queries, steps,
+                             count, state.index_rows, s, qsa.scores, stream, active);
         qsa_block_topk(qsa.scores, steps, count, state.index_rows, cap, s, qsa.selected + first * cap, stream, active);
     }
-    const auto pools = state.pools();
+    const auto pools = stage ? *stage : state.pools();
     if (!qsa_prompt_attn_batch(q, pools, qsa.selected, qsa.steps, cap, s, attn, rows, stream) &&
         !qsa_pattn_batch(q, pools, qsa.selected, qsa.steps, cap, s, qsa.attention_scratch,
                          qsa.attention_scratch_floats, attn, rows, stream)) {

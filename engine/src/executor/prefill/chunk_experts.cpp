@@ -24,7 +24,15 @@ void check(hipError_t status, const char* operation) {
     if (status != hipSuccess) throw std::runtime_error(std::string(operation) + ": " + hipGetErrorString(status));
 }
 
+uint64_t staging_stride(const kernels::cpu::ExpertLayout& layout) {
+    return (layout.max_blob + 512 + 255) & ~255ull;
+}
+
 }  // namespace
+
+uint64_t ChunkExperts::staging_bytes(const kernels::cpu::ExpertLayout& layout) {
+    return 2 * groups::kGroupMax * staging_stride(layout);
+}
 
 struct ChunkExperts::Impl {
     core::ModelGeometry g;
@@ -43,7 +51,7 @@ struct ChunkExperts::Impl {
     Impl(const core::ModelGeometry& geometry, int64_t rows, const kernels::cpu::ExpertLayout& ex_layout,
          core::ArenaExpertSource& ex_source, core::ExpertCache& ex_cache, int64_t resident_slots, void* stream)
         : g(geometry), layout(ex_layout), source(ex_source), cache(ex_cache), limit(resident_slots), routes(rows * g.n_expert_used),
-          stride((layout.max_blob + 512 + 255) & ~255ull), staging(2 * groups::kGroupMax * stride),
+          stride(staging_stride(layout)), staging(ChunkExperts::staging_bytes(layout)),
           compute(static_cast<hipStream_t>(stream)), counts(g.n_expert), offsets(g.n_expert), next(g.n_expert) {
         order.reserve(g.n_expert);
     }

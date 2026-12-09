@@ -4,6 +4,7 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -13,9 +14,11 @@ namespace {
 
 constexpr auto usage =
     "Usage: strata-runtime --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE\n"
-    "                      [--max-context CELLS] [--tokens-file FILE --logits-file FILE [--follow-file FILE]]\n"
+    "                      [--max-context CELLS] [--kv-resident CELLS] [--tokens-file FILE --logits-file FILE [--follow-file FILE]]\n"
     "                      [--window-width 1..8] [--commit-prefix 1..8] [--reject-first] [--state-fingerprint] [--eager]\n"
     "                      [--tokens-file FILE --max-new N [--draft-model PACK --draft-conf P --draft-tap STYLE]]\n"
+    "                      [--save-session FILE] [--restore-session FILE] [--check-resume FILE]\n"
+    "                      [--interleave-file FILE --session-cache-mib MIB] [--extend-file FILE]\n"
     "Read whitespace-separated token IDs. Generate greedy tokens, or write committed fixed-token logits as FP32.\n";
 
 struct Command {
@@ -23,6 +26,7 @@ struct Command {
     std::string tokens;
     std::string logits;
     std::string follow;
+    std::string save, restore, interleave, extend, check_resume;
     int width = 0;
     int max_new = 0;
     double draft_confidence = 0.55;
@@ -64,6 +68,19 @@ Command parse(int argc, char** argv) {
         else if (option == "--tokens-file") command.tokens = value();
         else if (option == "--logits-file") command.logits = value();
         else if (option == "--follow-file") command.follow = value();
+        else if (option == "--save-session") command.save = value();
+        else if (option == "--restore-session") command.restore = value();
+        else if (option == "--interleave-file") command.interleave = value();
+        else if (option == "--extend-file") command.extend = value();
+        else if (option == "--check-resume") command.check_resume = value();
+        else if (option == "--session-cache-mib") {
+            const auto text = value();
+            uint64_t mib = 0;
+            const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), mib);
+            if (err != std::errc{} || end != text.data() + text.size() || mib > (UINT64_MAX >> 20))
+                throw std::invalid_argument("invalid --session-cache-mib value");
+            config.session_cache_bytes = mib << 20;
+        }
         else if (option == "--draft-model") config.draft_model = value();
         else if (option == "--draft-tap") {
             const auto text = value();
@@ -91,25 +108,35 @@ Command parse(int argc, char** argv) {
         } else if (option == "--reject-first") command.reject_first = true;
         else if (option == "--eager") config.graph = false;
         else if (option == "--state-fingerprint") command.fingerprint = true;
-        else if (option == "--max-context") {
+        else if (option == "--max-context" || option == "--kv-resident") {
+            auto& cells = option == "--max-context" ? config.context_cells : config.resident_kv_cells;
             const auto text = value();
-            const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), config.context_cells);
-            if (err != std::errc{} || end != text.data() + text.size())
-                throw std::invalid_argument("invalid --max-context value");
+            const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), cells);
+            if (err != std::errc{} || end != text.data() + text.size() || cells < 1)
+                throw std::invalid_argument("invalid " + std::string(option) + " value");
         } else {
             throw std::invalid_argument("unknown option: " + std::string(option));
         }
     }
     if (config.pack.empty() || config.model.empty() || config.ple.empty() || config.expert_profile.empty())
         throw std::invalid_argument("--pack, --native, --ple-gguf and --expert-profile are required");
+    if ((!command.restore.empty() || !command.save.empty() || !command.interleave.empty() || !command.extend.empty()) &&
+        command.tokens.empty())
+        throw std::invalid_argument("session options require --tokens-file");
+    if (!command.check_resume.empty() && (!command.max_new || command.save.empty()))
+        throw std::invalid_argument("--check-resume requires --max-new and --save-session");
+    if (!command.interleave.empty() && !config.session_cache_bytes)
+        throw std::invalid_argument("--interleave-file requires --session-cache-mib");
     if (command.max_new > 0) {
-        if (command.tokens.empty() || !command.logits.empty() || !command.follow.empty() || command.reject_first)
+        if (command.tokens.empty() || !command.logits.empty() || !command.follow.empty() || command.reject_first ||
+            !command.interleave.empty() || !command.extend.empty())
             throw std::invalid_argument("generation takes --tokens-file and no fixed-token replay options");
         if (!command.width) command.width = config.draft_model.empty() ? 1 : strata::runtime::InferenceEngine::max_window;
     } else {
         if (command.tokens.empty() != command.logits.empty() || (!command.follow.empty() && command.tokens.empty()))
             throw std::invalid_argument("--tokens-file and --logits-file must be used together for a fixed run");
-        if (!config.draft_model.empty()) throw std::invalid_argument("--draft-model requires --max-new");
+        if (!config.draft_model.empty() && command.restore.empty())
+            throw std::invalid_argument("--draft-model requires --max-new or a matching --restore-session");
         if (!command.width) command.width = 1;
     }
     return command;
@@ -132,20 +159,34 @@ int main(int argc, char** argv) {
     try {
         const auto tokens = command.tokens.empty() ? std::vector<int32_t>{} : read_tokens(command.tokens);
         const auto follow = command.follow.empty() ? std::vector<int32_t>{} : read_tokens(command.follow);
-        if (tokens.size() + follow.size() + command.max_new > static_cast<uint64_t>(command.config.context_cells))
+        const auto interleave = command.interleave.empty() ? std::vector<int32_t>{} : read_tokens(command.interleave);
+        const auto suffix = command.extend.empty() ? std::vector<int32_t>{} : read_tokens(command.extend);
+        const auto resume_suffix = command.check_resume.empty() ? std::vector<int32_t>{} : read_tokens(command.check_resume);
+        const auto elapsed = [](auto start) { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
+        if (tokens.size() + suffix.size() + follow.size() + command.max_new > static_cast<uint64_t>(command.config.context_cells))
             throw std::runtime_error("prompt and continuation do not fit the selected context");
         const auto engine = strata::runtime::EngineBuilder::build(command.config);
         const auto& info = engine->load_info();
         std::cout << "Loaded Qwen4 on " << info.device << ": " << info.layers << " bound layers, "
                   << info.dense_bytes << " device weight bytes, " << info.ple_rows << " PLE table rows, "
                   << info.resident_experts << '/' << info.total_experts << " resident experts\n"
-                  << "Planned INT8 sequence storage: " << info.context_cells << " cells, "
-                  << info.sequence_bytes << " bytes\n";
+                  << "Planned INT8 sequence storage: " << info.context_cells << " logical cells, "
+                  << info.resident_kv_cells << " resident cells, " << info.sequence_bytes << " device bytes, "
+                  << info.host_kv_bytes << " pinned host bytes\n";
         if (command.max_new) {
-            const auto generation = engine->generate(tokens, command.max_new, command.width, command.draft_confidence);
+            const auto start = std::chrono::steady_clock::now();
+            if (!command.restore.empty()) {
+                const auto bytes = engine->restore_session(command.restore);
+                std::cout << "SSD restore: " << bytes << " bytes in " << elapsed(start) << " s\n";
+            }
+            const auto generation = engine->generate(tokens, command.max_new, command.width, command.draft_confidence,
+                                                     !command.restore.empty());
+            if (!command.restore.empty())
+                std::cout << "Restore to first pick: " << elapsed(start) - generation.decode_seconds << " s\n";
             std::cout << "Generated tokens:";
             for (const auto token : generation.tokens) std::cout << ' ' << token;
-            std::cout << "\nPrompt with first Window and draft context: " << tokens.size() << " tokens in "
+            std::cout << "\nPrompt with first Window and draft context: " << tokens.size() - generation.reused
+                      << " new tokens, " << generation.reused << " reused, in "
                       << generation.prefill_seconds << " s\nGenerated " << generation.tokens.size() << " tokens in "
                       << generation.decode_seconds << " s (" << generation.tokens.size()/generation.decode_seconds
                       << " tok/s), " << generation.windows << " windows\n";
@@ -154,21 +195,84 @@ int main(int argc, char** argv) {
                 std::cout << "DFlash2 accepted " << generation.accepted << '/' << generation.proposed
                           << " proposed tokens (" << rate << "%)\n";
             }
-            if (command.fingerprint) std::cout << "Effective state: " << std::hex << engine->state_fingerprint() << '\n';
+            if (command.fingerprint) std::cout << "Effective state: " << std::hex << engine->state_fingerprint() << std::dec << '\n';
+            if (!resume_suffix.empty()) {
+                auto next = tokens;
+                next.insert(next.end(), generation.tokens.begin(), generation.tokens.end());
+                next.insert(next.end(), resume_suffix.begin(), resume_suffix.end());
+                const auto draft_before = engine->draft_context_fingerprint();
+                const auto save_start = std::chrono::steady_clock::now();
+                const auto snapshot_bytes = engine->save_session(command.save);
+                std::cout << "SSD save: " << snapshot_bytes << " bytes in " << elapsed(save_start) << " s\n";
+                const auto live = engine->generate(next, command.max_new, command.width, command.draft_confidence, true);
+                const auto live_state = engine->state_fingerprint();
+                const auto restore_start = std::chrono::steady_clock::now();
+                engine->restore_session(command.save);
+                const auto restore_seconds = elapsed(restore_start);
+                if (engine->draft_context_fingerprint() != draft_before)
+                    throw std::runtime_error("restored DFlash2 context differs from the saved context");
+                const auto recovered = engine->generate(next, command.max_new, command.width, command.draft_confidence, true);
+                if (live.tokens != recovered.tokens || live.windows != recovered.windows || live.accepted != recovered.accepted ||
+                    live.proposed != recovered.proposed || live.reused != recovered.reused || live_state != engine->state_fingerprint())
+                    throw std::runtime_error("restored generation differs from live generation");
+                std::cout << "SSD generation resume: " << recovered.reused << " reused, " << resume_suffix.size()
+                          << " new; restore " << restore_seconds << " s; restore to first pick "
+                          << restore_seconds + recovered.prefill_seconds << " s; " << recovered.accepted << '/'
+                          << recovered.proposed << " accepted; equal tokens, target state, restored draft context, and draft counts\n";
+            }
         } else if (!tokens.empty()) {
+            auto resume_start = std::chrono::steady_clock::now();
+            if (!command.restore.empty()) {
+                const auto bytes = engine->restore_session(command.restore);
+                std::cout << "SSD restore: " << bytes << " bytes in " << elapsed(resume_start) << " s\n";
+            }
             const auto start = std::chrono::steady_clock::now();
-            const auto logits = engine->prefill(tokens);
-            const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            int64_t reused = 0;
+            const auto logits = engine->prefill_reusing(tokens, reused);
+            const auto seconds = elapsed(start);
+            const auto reread = tokens.size() - reused;
             std::ofstream out(command.logits, std::ios::binary);
-            write_logits(out, logits);
-            std::cout << "Prefill with workspace loan and final head: " << tokens.size() << " tokens in " << seconds
-                      << " s (" << tokens.size() / seconds << " tok/s); " << logits.size() << " logits\n";
+            if (!out) throw std::runtime_error("cannot open logits output: " + command.logits);
+            if (!logits.empty()) write_logits(out, logits);
+            std::cout << "Prefill with workspace loan and final head: " << reread << " tokens in " << seconds
+                      << " s (" << reread / seconds << " tok/s); " << reused << " reused; " << logits.size() << " logits\n";
+            if (!interleave.empty()) {
+                // Build the Window before parking; restoration must preserve
+                // its pointer binding. The rejected row cannot change A.
+                engine->verify(std::span(tokens).last(1));
+                engine->commit(0);
+                const auto before = engine->state_fingerprint();
+                engine->prefill_reusing(interleave, reused);
+                if (reused == static_cast<int64_t>(tokens.size()))
+                    throw std::runtime_error("interleave input extends the first session instead of switching away");
+                resume_start = std::chrono::steady_clock::now();
+                engine->prefill_reusing(tokens, reused);
+                const auto check_start = std::chrono::steady_clock::now();
+                const auto restore_seconds = std::chrono::duration<double>(check_start - resume_start).count();
+                if (reused != static_cast<int64_t>(tokens.size()) || engine->state_fingerprint() != before)
+                    throw std::runtime_error("RAM restore did not recover the first session's effective state");
+                // Validation hashes the whole KV prefix. Exclude it from the
+                // user-visible latency of a resume that does not hash state.
+                resume_start += std::chrono::steady_clock::now() - check_start;
+                std::cout << "RAM restore: " << reused << " reused, 0 reread in " << restore_seconds << " s\n";
+            }
+            if (!suffix.empty()) {
+                auto extended = tokens;
+                extended.insert(extended.end(), suffix.begin(), suffix.end());
+                const auto begin = std::chrono::steady_clock::now();
+                const auto output = engine->prefill_reusing(extended, reused);
+                if (reused != static_cast<int64_t>(tokens.size())) throw std::runtime_error("did not reuse the live prefix");
+                write_logits(out, output);
+                std::cout << "Incremental Prefill: " << reused << " reused, " << suffix.size() << " new in " << elapsed(begin) << " s\n";
+            }
             if (command.reject_first && !follow.empty()) {
+                const auto check_start = std::chrono::steady_clock::now();
                 const auto before = engine->state_fingerprint();
                 const auto width = std::min<size_t>(command.width, follow.size());
                 engine->verify(std::span(follow).first(width));
                 engine->commit(0);
                 if (engine->state_fingerprint() != before) throw std::runtime_error("rejection changed effective state");
+                resume_start += std::chrono::steady_clock::now() - check_start;
                 std::cout << "Rejected first window (" << width << " tokens); effective state unchanged\n";
             }
             double decode_seconds = 0;
@@ -179,12 +283,20 @@ int main(int argc, char** argv) {
                 const auto next = width == 1 ? engine->decode(follow[pos]) : engine->verify(std::span(follow).subspan(pos, width));
                 if (width > 1) engine->commit(keep);
                 decode_seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - window_start).count();
-                write_logits(out, next.first(keep * logits.size()));
+                write_logits(out, next.first(keep * (next.size() / width)));
+                if (pos == 0 && (!command.restore.empty() || !interleave.empty()))
+                    std::cout << "Restore to first fixed Window output: " << elapsed(resume_start) << " s\n";
                 pos += keep;
             }
             if (!follow.empty()) std::cout << (command.config.graph ? "Graph" : "Eager") << " T=" << command.width << " fixed-token Window: " << follow.size() << " tokens in "
                                            << decode_seconds << " s (" << follow.size() / decode_seconds << " tok/s)\n";
-            if (command.fingerprint) std::cout << "Effective state: " << std::hex << engine->state_fingerprint() << '\n';
+            if (command.fingerprint) std::cout << "Effective state: " << std::hex << engine->state_fingerprint() << std::dec << '\n';
+        }
+        if (std::getenv("STRATA_RUNTIME_KV_STATS")) engine->report_kv_stats();
+        if (!command.save.empty() && resume_suffix.empty()) {
+            const auto start = std::chrono::steady_clock::now();
+            const auto bytes = engine->save_session(command.save);
+            std::cout << "SSD save: " << bytes << " bytes in " << elapsed(start) << " s\n";
         }
     } catch (const std::exception& error) {
         std::cerr << "strata-runtime: " << error.what() << '\n';

@@ -28,8 +28,7 @@ Dflash2Decoder::Dflash2Decoder(const std::string& pack, const model::qwen4::Mode
         }, model.head.weights(), model.head.type(), g.n_vocab, {}, err)) throw std::runtime_error(err);
 }
 
-void Dflash2Decoder::reset(int max_width) {
-    draft_.reset();
+void Dflash2Decoder::prepare(int max_width) {
     const auto max_drafts = max_width - 1;
     draft_.set_max_drafts(max_drafts);
     if (prepared_width_ != max_width) {
@@ -39,9 +38,34 @@ void Dflash2Decoder::reset(int max_width) {
     }
 }
 
+void Dflash2Decoder::clear_context() {
+    draft_.reset();
+    context_first_ = context_end_ = 0;
+}
+
+void Dflash2Decoder::note_context(int64_t first, int64_t rows) {
+    if (first != context_end_) context_first_ = first;
+    context_end_ = first + rows;
+}
+
+std::vector<uint8_t> Dflash2Decoder::save_context(int64_t end) {
+    std::vector<uint8_t> image;
+    std::string err;
+    if (has_context(end) && !draft_.save_context_image(image, context_first_, end, err)) throw std::runtime_error(err);
+    return image;
+}
+
+void Dflash2Decoder::load_context(std::span<const uint8_t> image, int64_t end) {
+    if (image.empty()) { clear_context(); return; }
+    std::string err;
+    if (!draft_.restore_context_image(image, end, context_first_, err)) throw std::runtime_error(err);
+    context_end_ = end;
+}
+
 void Dflash2Decoder::context(const float* taps, int64_t rows, int64_t first) {
     std::string err;
     if (!draft_.context(taps, rows, first, err)) throw std::runtime_error(err);
+    note_context(first, rows);
 }
 
 int Dflash2Decoder::propose(int32_t* rows, int cap, int count, int64_t first, double confidence) {
@@ -51,6 +75,7 @@ int Dflash2Decoder::propose(int32_t* rows, int cap, int count, int64_t first, do
     std::array<int32_t, core::Dflash2Drafter::kDrafts> drafts;
     if (!draft_.draft(draft_.landing(), count, first, rows[0], drafts.data(), probabilities.data(), err))
         throw std::runtime_error(err);
+    note_context(first, count);
     std::copy_n(drafts.begin(), cap-1, rows+1);
     spec::WindowRuleIn rule;
     rule.draft_on = rule.df2_active = true;

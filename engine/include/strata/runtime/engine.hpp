@@ -6,12 +6,13 @@
 #include <string>
 #include <vector>
 
-namespace strata::state { class ResidentSequence; class RopeTables; }
+namespace strata::state { class ResidentSequence; class ResidentSequenceLayout; class RopeTables; }
 namespace strata::executor { class WindowExecutor; }
 
 namespace strata::runtime {
 
 class Dflash2Decoder;
+class ConversationStore;
 
 struct EngineConfig {
     std::string pack;
@@ -21,8 +22,10 @@ struct EngineConfig {
     std::string draft_model;
     bool draft_block_input = true;
     int64_t context_cells = 33024;
+    int64_t resident_kv_cells = 0;  // Zero means all logical cells.
     bool graph = true;
     uint64_t reserve_bytes = 448ull << 20;
+    uint64_t session_cache_bytes = 0;
 };
 
 struct LoadInfo {
@@ -31,7 +34,9 @@ struct LoadInfo {
     uint64_t dense_bytes = 0;
     uint64_t ple_rows = 0;
     uint64_t sequence_bytes = 0;
+    uint64_t host_kv_bytes = 0;
     int64_t context_cells = 0;
+    int64_t resident_kv_cells = 0;
     int64_t resident_experts = 0;
     int64_t total_experts = 0;
 };
@@ -41,6 +46,7 @@ struct Generation {
     int proposed = 0;
     int accepted = 0;
     int windows = 0;
+    int64_t reused = 0;
     double prefill_seconds = 0;
     double decode_seconds = 0;
 };
@@ -53,30 +59,47 @@ public:
     const LoadInfo& load_info() const;
     // Starts a cold sequence and returns the final prompt row's logits.
     std::vector<float> prefill(std::span<const int32_t> tokens);
+    // Append only the suffix of the best matching committed prefix. An exact
+    // match has no new logits. `reused` includes RAM/SSD and live prefixes.
+    std::vector<float> prefill_reusing(const std::vector<int32_t>& tokens, int64_t& reused);
+    size_t save_session(const std::string& path);
+    size_t restore_session(const std::string& path);
+    int64_t committed() const;
     // Commits one fixed token. The returned row is valid until the next call.
     std::span<const float> decode(int32_t token);
     std::span<const float> verify(std::span<const int32_t> tokens);
     void commit(int accepted);
-    Generation generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence);
+    Generation generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
+                        bool reuse_prefix = false);
     // Diagnostic only: hash the effective sequence, not spare or rejected rows.
     uint64_t state_fingerprint() const;
+    uint64_t draft_context_fingerprint() const;
+    void report_kv_stats() const;
     static constexpr int max_window = 8;
 
 private:
     friend class EngineBuilder;
     InferenceEngine();
     executor::WindowExecutor& window();
+    std::vector<float> append_prompt(std::span<const int32_t> tokens);
     void start_sequence(std::span<const int32_t> prompt);
+    void validate_prompt(std::span<const int32_t> prompt) const;
+    void bind_sequence();
+    void discard_sequence();
+    void require_committed_window() const;
     struct Model;
     struct ExpertMemory;
     struct ExecutionContext;
     std::unique_ptr<Model> model_;
     std::unique_ptr<ExpertMemory> experts_;
     std::unique_ptr<state::RopeTables> rope_;
+    std::unique_ptr<state::ResidentSequenceLayout> sequence_layout_;
     std::unique_ptr<state::ResidentSequence> sequence_;
     std::unique_ptr<ExecutionContext> execution_;
     std::unique_ptr<Dflash2Decoder> drafter_;
     std::unique_ptr<executor::WindowExecutor> window_;
+    std::unique_ptr<executor::WindowExecutor> greedy_window_;
+    std::unique_ptr<ConversationStore> conversations_;
     LoadInfo info_;
     bool graph_ = true;
 };

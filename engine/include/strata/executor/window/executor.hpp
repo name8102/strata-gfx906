@@ -17,6 +17,7 @@ public:
                    core::ExpertCache& experts, void* compute, bool graph, bool greedy = false,
                    model::qwen4::TargetTaps taps = {});
     ~WindowExecutor();
+    static uint64_t workspace_bytes(const core::ModelGeometry& geometry, int64_t capacity, int64_t expert_slots);
     WindowExecutor(const WindowExecutor&) = delete;
     WindowExecutor& operator=(const WindowExecutor&) = delete;
 
@@ -27,6 +28,7 @@ public:
     // In greedy mode only the target picks are copied back.
     std::span<const int32_t> pick(std::span<const int32_t> tokens, bool self_commit);
     void commit(int accepted);
+    bool pending() const;
 
 private:
     struct Impl;

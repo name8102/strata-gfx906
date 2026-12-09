@@ -17,7 +17,11 @@
 #include <hip/hip_runtime_api.h>
 
 #include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
 #include <memory>
+#include <numeric>
 #include <stdexcept>
 
 namespace strata::executor {
@@ -27,7 +31,113 @@ void check(hipError_t status, const char* operation) {
     if (status != hipSuccess) throw std::runtime_error(std::string(operation) + ": " + hipGetErrorString(status));
 }
 
+// One layer per buffer: keep the prompt attention kernels' identity layout.
+// Only the preceding prefix is loaded, and only pages touched by this chunk
+// are written back. The older buffer is reused after its writeback on copy_.
+class KvStaging {
+public:
+    KvStaging(const kernels::QsaShapes& shapes, int64_t pages, int64_t layers = 0)
+        : shapes_(shapes), pages_(pages), layout_(shapes, pages),
+          waits_(pages && std::getenv("STRATA_RUNTIME_KV_STATS") ? layers : 0) {}
+    ~KvStaging() {
+        if (copy_) (void) hipStreamSynchronize(copy_);
+        for (auto& b : buffers_) {
+            if (b.ready) (void) hipEventDestroy(b.ready);
+            if (b.release) (void) hipEventDestroy(b.release);
+        }
+        for (auto& wait : waits_) {
+            if (wait[0]) (void) hipEventDestroy(wait[0]);
+            if (wait[1]) (void) hipEventDestroy(wait[1]);
+        }
+        if (copy_) (void) hipStreamDestroy(copy_);
+    }
+    static uint64_t storage_bytes(const state::Int8KvLayout& layout, int64_t pages) {
+        return 2 * layout.bytes() + pages * sizeof(int32_t);
+    }
+    void bind(void* base, hipStream_t compute) {
+        if (!pages_) return;
+        auto* memory = static_cast<uint8_t*>(base);
+        auto* table = reinterpret_cast<int32_t*>(memory + 2 * layout_.bytes());
+        std::vector<int32_t> identity(pages_);
+        std::iota(identity.begin(), identity.end(), 0);
+        check(hipMemcpy(table, identity.data(), identity.size() * sizeof(int32_t), hipMemcpyHostToDevice),
+              "initialize Prefill KV staging table");
+        compute_ = compute;
+        check(hipStreamCreateWithFlags(&copy_, hipStreamNonBlocking), "open Prefill KV copy stream");
+        for (size_t i = 0; i < buffers_.size(); ++i) {
+            auto& b = buffers_[i];
+            b.pools = layout_.pools(memory + i * layout_.bytes(), table);
+            check(hipEventCreateWithFlags(&b.ready, hipEventDisableTiming), "create Prefill KV ready event");
+            check(hipEventCreateWithFlags(&b.release, hipEventDisableTiming), "create Prefill KV release event");
+        }
+        for (auto& wait : waits_)
+            for (auto& event : wait) check(hipEventCreate(&event), "create KV wait timer");
+    }
+    void load(int64_t ordinal, const kernels::KvHostPools& host, int64_t pos) {
+        auto& b = buffers_[ordinal % buffers_.size()];
+        kernels::kv_stage_from_host(b.pools, host, kernels::kKvInt8, page_end(pos), shapes_, copy_);
+        read_pages_ += page_end(pos);
+        check(hipEventRecord(b.ready, copy_), "publish Prefill KV staging input");
+    }
+    const kernels::QsaAttnPools& consume(int64_t ordinal) const {
+        const auto& b = buffers_[ordinal % buffers_.size()];
+        if (!waits_.empty()) check(hipEventRecord(waits_[ordinal][0], compute_), "start KV wait timer");
+        check(hipStreamWaitEvent(compute_, b.ready, 0), "wait for Prefill KV input");
+        if (!waits_.empty()) check(hipEventRecord(waits_[ordinal][1], compute_), "stop KV wait timer");
+        return b.pools;
+    }
+    void save(int64_t ordinal, const kernels::KvHostPools& host, int64_t pos, int64_t rows) {
+        auto& b = buffers_[ordinal % buffers_.size()];
+        check(hipEventRecord(b.release, compute_), "release Prefill KV staging buffer");
+        check(hipStreamWaitEvent(copy_, b.release, 0), "wait for Prefill KV staging output");
+        kernels::kv_unstage_to_host(b.pools, host, kernels::kKvInt8, pos / shapes_.page_size,
+                                    page_end(pos + rows), shapes_, copy_);
+        write_pages_ += page_end(pos + rows) - pos / shapes_.page_size;
+    }
+    void join() {
+        if (!copy_) return;
+        const auto done = buffers_[0].ready;
+        check(hipEventRecord(done, copy_), "publish Prefill host KV writeback");
+        check(hipStreamWaitEvent(compute_, done, 0), "join Prefill KV copies");
+    }
+    void sample_waits() {
+        for (const auto& wait : waits_) {
+            float ms;
+            check(hipEventElapsedTime(&ms, wait[0], wait[1]), "measure Prefill KV wait");
+            wait_ms_ += ms;
+        }
+    }
+    void report() const {
+        if (waits_.empty()) return;
+        const auto block = kernels::kv_block_bytes(shapes_, kernels::kKvInt8);
+        std::fprintf(stderr, "Prefill KV: H2D %llu bytes, D2H %llu bytes, layer input wait %.3f ms\n",
+                     static_cast<unsigned long long>(read_pages_ * block), static_cast<unsigned long long>(write_pages_ * block), wait_ms_);
+    }
+
+private:
+    int64_t page_end(int64_t cells) const { return (cells + shapes_.page_size - 1) / shapes_.page_size; }
+    struct Buffer {
+        kernels::QsaAttnPools pools;
+        hipEvent_t ready = nullptr, release = nullptr;
+    };
+    kernels::QsaShapes shapes_;
+    int64_t pages_;
+    state::Int8KvLayout layout_;
+    hipStream_t compute_ = nullptr, copy_ = nullptr;
+    std::array<Buffer, 2> buffers_;
+    std::vector<std::array<hipEvent_t, 2>> waits_;
+    uint64_t read_pages_ = 0, write_pages_ = 0;
+    double wait_ms_ = 0;
+};
+
 }  // namespace
+
+uint64_t max_chunk_loan_bytes(const core::ModelGeometry& g, int64_t capacity, bool streamed) {
+    const auto s = core::qsa_shapes(g);
+    const auto pages = streamed ? (capacity + s.page_size - 1) / s.page_size : 0;
+    return ChunkWorkspace(g, std::min<int64_t>(capacity, 8192), capacity, prefill::gemm_dequant_side()).bytes() +
+           KvStaging::storage_bytes(state::Int8KvLayout(s, pages), pages);
+}
 
 std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model::qwen4::ModelView& m,
                                     state::ResidentSequence& sequence, core::ArenaExpertSource& source,
@@ -39,6 +149,9 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     const auto stream = static_cast<hipStream_t>(compute);
     const auto shapes = core::qsa_shapes(g);
     const int64_t total = tokens.size();
+    const int64_t start = sequence.committed();
+    if (!total || total > capacity - start) throw std::invalid_argument("Prefill rows do not fit the sequence");
+    const auto stage_pages = sequence.streamed() ? (start + total + shapes.page_size - 1) / shapes.page_size : 0;
     const int64_t num_chunks = (total + 8191) / 8192;
     const int64_t chunk_rows = (total + num_chunks - 1) / num_chunks;
     executor::ChunkWorkspace workspace(g, chunk_rows, capacity, prefill::gemm_dequant_side());
@@ -50,7 +163,12 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
             if (slot < 0) throw std::runtime_error("resident expert cache is not ready");
             backing[slot] = {source.blob_at(layer, expert), static_cast<int64_t>(expert_layout.blob_bytes(layer))};
         }
-    executor::ExpertSlotLoan loan(cache, backing, workspace.bytes(), stream);
+    // Both prompt temporaries and the KV buffers use the same loan. Declare
+    // staging after the loan so its copies drain before the slots are refilled.
+    const auto stage_bytes = KvStaging::storage_bytes(state::Int8KvLayout(shapes, stage_pages), stage_pages);
+    executor::ExpertSlotLoan loan(cache, backing, workspace.bytes() + stage_bytes, stream);
+    KvStaging stage(shapes, stage_pages, g.n_qsa_layers());
+    stage.bind(static_cast<uint8_t*>(loan.base()) + workspace.bytes(), stream);
     prefill::Gemm gemm;
     auto chunk = workspace.bind(loan.base(), loan.capacity(), stream, gemm);
     auto qsa = workspace.qsa(loan.base());
@@ -68,9 +186,11 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     } drain{stream};
 
     const float* final_residual = nullptr;
-    for (int64_t pos = 0; pos < total; pos += chunk_rows) {
-        const auto rows = std::min(chunk_rows, total - pos);
-        const auto batch = tokens.subspan(pos, rows);
+    for (int64_t offset = 0; offset < total; offset += chunk_rows) {
+        const auto pos = start + offset;
+        const auto rows = std::min(chunk_rows, total - offset);
+        const auto batch = tokens.subspan(offset, rows);
+        if (stage_pages) stage.load(0, sequence.qsa(0).host_cpu, pos);
         check(hipMemcpyAsync(device_tokens, batch.data(), rows * sizeof(int32_t), hipMemcpyHostToDevice, stream), "upload tokens");
         m.embed.gather_dev(device_tokens, rows, embedding, stream);
         prefill::gr_broadcast(embedding, chunk.residual, rows, stream);
@@ -99,8 +219,16 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
             }
             const auto& weights = *m.weights.qwen4_layer(layer);
             if (core::is_qsa_layer(g, layer)) {
-                const auto state = sequence.qsa(qsa_ordinal++);
-                qsa_attention_half(weights, g, pos, rows, capacity, state, m.rope, chunk, qsa, gemm);
+                const auto state = sequence.qsa(qsa_ordinal);
+                const kernels::QsaAttnPools* input = nullptr;
+                if (stage_pages) {
+                    if (qsa_ordinal + 1 < g.n_qsa_layers())
+                        stage.load(qsa_ordinal + 1, sequence.qsa(qsa_ordinal + 1).host_cpu, pos);
+                    input = &stage.consume(qsa_ordinal);
+                }
+                qsa_attention_half(weights, g, pos, rows, capacity, state, m.rope, chunk, qsa, gemm, input);
+                if (stage_pages) stage.save(qsa_ordinal, state.host_cpu, pos, rows);
+                ++qsa_ordinal;
             } else {
                 gdn_attention_half(weights, g, rows, sequence.gdn(gdn_ordinal), sequence.convolution(gdn_ordinal), chunk, gemm);
                 ++gdn_ordinal;
@@ -111,10 +239,13 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
             if (chunk_taps.rows) chunk_taps.capture(layer, false, chunk.residual + tap_start*g.hc_dim(),
                                                     g.n_embd, g.hc, rows-tap_start, stream);
         }
+        stage.join();
         check(hipStreamSynchronize(stream), "complete the prompt chunk");
+        stage.sample_waits();
         sequence.publish(batch);
         final_residual = chunk.residual + (rows - 1) * g.hc_dim();
     }
+    stage.report();
     if (!return_logits) {
         loan.return_slots();
         return {};

@@ -1,0 +1,203 @@
+#include "conversations.hpp"
+
+#include "dflash2.hpp"
+
+#include "strata/core/conversation_memory.hpp"
+#include "strata/core/conversation_snapshot.hpp"
+#include "strata/kernels/kv_q8.hpp"
+#include "strata/state/resident_sequence.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
+
+namespace strata::runtime {
+namespace {
+using namespace core;
+
+constexpr uint64_t ram_floor = 512ull << 20;
+
+const std::vector<ConversationImageKey> no_images;
+const std::vector<ConversationCheckpoint> no_checkpoints;
+
+// Borrow the persistent buffers in the format the snapshot codec already
+// accepts. No legacy session arena, model execution, or scratch is created.
+struct SnapshotView {
+    explicit SnapshotView(state::ResidentSequence& seq, const ModelGeometry& g) : layers(g.n_qsa_layers()) {
+        session.max_cells = seq.capacity();
+        session.gdn_alloc = g.n_gdn_layers();
+        session.gdn_state = session.gdn_alloc ? seq.gdn(0) : nullptr;
+        session.ple_hist = seq.ple_history();
+        session.qsa_alloc = layers.size();
+        session.qsa_states = layers.data();
+        session.layer_hi = g.n_layers;
+        for (size_t i = 0; i < layers.size(); ++i) {
+            const auto st = seq.qsa(i);
+            auto& q = layers[i];
+            q.kv_int8 = true;
+            q.k_q = st.k;
+            q.v_q = st.v;
+            q.k_scale = st.k_scale;
+            q.v_scale = st.v_scale;
+            q.page_table = st.map.page_table;
+            q.n_pages = st.map.n_blocks;
+            q.n_slots = st.map.n_slots;
+            q.max_cells = seq.capacity();
+            q.map = st.map;
+            q.kv_mode = seq.streamed() ? 1 : 0;
+            // Snapshot host copies operate on CPU addresses, not kernel aliases.
+            q.host = st.host_cpu;
+            q.snapshot_host_cpu = seq.streamed();
+            q.idx_tail = st.index_tail;
+            q.idx_dead = st.index_dead;
+            q.idx_pooled = st.index_pooled;
+            q.idx_pooled_rows = st.index_rows;
+            q.idx_block_pos = st.index_position;
+        }
+    }
+    std::vector<QsaState> layers;
+    SessionState session;
+};
+
+void validate_ids(const SavedConversation& image, const ModelGeometry& g) {
+    if (!image.stage_images.empty() || !image.checkpoints.empty() || !image.live.imgs.empty() || image.cvec ||
+        std::any_of(image.live.ids.begin(), image.live.ids.end(), [&](int32_t id) { return id < 0 || id >= g.n_vocab; }))
+        throw std::runtime_error("snapshot does not contain a valid text-only Workstation sequence");
+}
+
+}  // namespace
+
+ConversationStore::ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs,
+                                     const kernels::RopeScaling& rope, Dflash2Decoder* draft)
+    : cache_(budget, 16), inputs_(std::move(inputs)), draft_(draft) {
+    core::SessionConfig config;
+    config.engine_version = "workstation-runtime-state-1";
+    config.backend = "hip";
+    config.kv = "int8";
+    config.rope = {static_cast<int64_t>(rope.type), rope.freq_base, rope.factor, rope.freq_scale(), rope.orig_ctx,
+                   rope.ext_factor, rope.attn_factor, rope.beta_fast, rope.beta_slow};
+    config_key_ = core::session_config_fingerprint(config);
+}
+
+const core::SessionFileIdentity& ConversationStore::identity() {
+    if (!identity_) {
+        std::string err;
+        uint64_t model_key;
+        if (!core::session_model_fingerprint(inputs_, model_key, err)) throw std::runtime_error(err);
+        identity_ = core::SessionFileIdentity{model_key, config_key_};
+    }
+    return *identity_;
+}
+
+bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGeometry& g,
+                               const std::vector<int32_t>& prompt) {
+    const auto live = seq.tokens();
+    const bool extends_live = !live.empty() && live.size() <= prompt.size() && std::equal(live.begin(), live.end(), prompt.begin());
+    const auto best = cache_.best(prompt, no_images, false,
+#ifdef STRATA_WITH_LOOP
+                                  0,
+#endif
+                                  true);
+    if (extends_live && best.tokens <= seq.committed()) return true;
+    if (!cache_.enabled()) return false;
+    auto incoming = best.tokens ? cache_.take(best.index) : SavedConversation{};
+    SnapshotView binding(seq, g);
+    auto& ss = binding.session;
+    std::string err;
+    if (!live.empty()) {
+        std::vector<int32_t> ids(live.begin(), live.end());
+        const ConversationView view{ids, no_images, no_checkpoints, false};
+        SavedConversation outgoing;
+        auto reuse = cache_.take_reuse_for(ids);
+        size_t estimate;
+        if (!conversation_snapshot_capture_bytes(reuse, view, ss, g, nullptr, estimate, err))
+            throw std::runtime_error(err);
+        if (draft_ && draft_->has_context(seq.committed())) estimate += draft_->context_image_limit();
+        const auto additional = estimate - std::min(estimate, reuse.bytes());
+        if (conversation_memory_admit(available_host_bytes(), additional, ram_floor) && cache_.make_room(estimate)) {
+            const auto start = std::chrono::steady_clock::now();
+            size_t kept = 0;
+            if (!conversation_snapshot_save(outgoing, view, ss, g, nullptr, err, std::move(reuse), &kept))
+                throw std::runtime_error(err);
+            if (draft_) outgoing.draft_context = draft_->save_context(seq.committed());
+            const auto bytes = outgoing.bytes();
+            if (cache_.put(std::move(outgoing)) && std::getenv("STRATA_RUNTIME_KV_STATS")) {
+                const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+                std::fprintf(stderr, "RAM park: %zu bytes in %.6f s; %zu retained KV bytes\n", bytes, seconds, kept);
+            }
+        }
+    }
+    if (!best.tokens) return false;
+    if (conversation_snapshot_restore(incoming, ss, g, nullptr, err) != ConversationRestore::restored)
+        throw std::runtime_error(err);
+    seq.restore_tokens(incoming.live.ids);
+    if (draft_) draft_->load_context(incoming.draft_context, seq.committed());
+    cache_.retain(std::move(incoming.kv), best.tokens, {}, std::move(incoming.live.ids));
+    return true;
+}
+
+size_t ConversationStore::save(const std::string& path, state::ResidentSequence& seq, const core::ModelGeometry& g) {
+    SavedConversation meta;
+    std::vector<SessionKvSource> sources;
+    const auto live = seq.tokens();
+    const std::vector<int32_t> ids(live.begin(), live.end());
+    SnapshotView binding(seq, g);
+    const ConversationView view{ids, no_images, no_checkpoints, false};
+    std::string err;
+    if (!conversation_snapshot_sources(meta, sources, view, binding.session, g, nullptr, err))
+        throw std::runtime_error(err);
+    const auto s = qsa_shapes(g);
+    if (const auto tail = seq.committed() % s.page_size) {
+        // The existing file stores whole pages. Do not persist padding that
+        // may still hold rejected rows or bytes from the previous session.
+        for (auto& source : sources) {
+            source.read = [read = std::move(source.read), sizes = source.sizes, s, tail]
+                          (size_t part, size_t offset, void* dst, size_t bytes) {
+                if (!read(part, offset, dst, bytes)) return false;
+                if (part == 4) return true; // Indexer, not page data.
+                const size_t cell = part < 2 ? s.head_dim : s.head_dim / kernels::KV_Q8_GROUP * sizeof(uint16_t);
+                const size_t stride = s.page_size * cell;
+                const size_t page = sizes[part] - s.n_head_kv * stride;
+                for (int64_t h = 0; h < s.n_head_kv; ++h) {
+                    const auto lo = std::max(offset, page + h * stride + tail * cell);
+                    const auto hi = std::min(offset + bytes, page + (h + 1) * stride);
+                    if (lo < hi) std::fill_n(static_cast<uint8_t*>(dst) + lo - offset, hi - lo, 0);
+                }
+                return true;
+            };
+        }
+    }
+    if (draft_) meta.draft_context = draft_->save_context(seq.committed());
+    size_t bytes;
+    SessionWriteOptions options;
+    options.min_free_bytes = 4ull << 30;
+    if (!session_file_write(path, meta, sources, identity(), bytes, err, options)) throw std::runtime_error(err);
+    return bytes;
+}
+
+size_t ConversationStore::restore(const std::string& path, state::ResidentSequence& seq, const core::ModelGeometry& g) {
+    SnapshotView binding(seq, g);
+    SessionReadLimits limits;
+    limits.max_draft_context_bytes = draft_ ? draft_->context_image_limit() : 0;
+    limits.admit = [](uint64_t bytes, std::string& why) {
+        if (conversation_memory_admit(available_host_bytes(), bytes, ram_floor)) return true;
+        why = "insufficient RAM for a Workstation snapshot";
+        return false;
+    };
+    SavedConversation image;
+    size_t bytes;
+    std::string err;
+    if (!conversation_session_read_limits(limits, binding.session, g, nullptr, seq.capacity(), 0, err) ||
+        !session_file_read(path, identity(), image, bytes, err, limits)) throw std::runtime_error(err);
+    validate_ids(image, g);
+    if (conversation_snapshot_restore(image, binding.session, g, nullptr, err) != ConversationRestore::restored)
+        throw std::runtime_error(err);
+    seq.restore_tokens(image.live.ids);
+    if (draft_) draft_->load_context(image.draft_context, seq.committed());
+    cache_.retain(std::move(image.kv), seq.committed(), {}, std::move(image.live.ids));
+    return bytes;
+}
+
+}  // namespace strata::runtime

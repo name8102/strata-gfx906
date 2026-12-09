@@ -110,7 +110,8 @@ void window_gdn_commit(const LayerWeights& w, const core::ModelGeometry& g, floa
 const float* window_index_norm(const LayerWeights& w) { return data<float>(w, Role::IdxKNorm); }
 
 void window_qsa(const LayerWeights& w, const core::ModelGeometry& g, int64_t context,
-                const state::ResidentQsa& st, const kernels::RopeScaling& rope, WindowRows& x, void* stream) {
+                const state::ResidentQsa& st, const kernels::RopeScaling& rope, WindowRows& x,
+                bool long_select, void* stream) {
     using namespace kernels;
     const auto s = core::qsa_shapes(g);
     read_hc(w, g, 0, x, stream);
@@ -133,21 +134,29 @@ void window_qsa(const LayerWeights& w, const core::ModelGeometry& g, int64_t con
     };
     normalize(k, k, x.width * s.n_head_kv, s.head_dim, s.head_dim, x.k_positions, Role::QsaKNorm);
     if (x.width == 1)
-        kv_append_q8_step(st.k, st.v, st.k_scale, st.v_scale, st.page_table, x.steps, k, v, s, stream);
+        kv_append_q8_step(st.k, st.v, st.k_scale, st.v_scale, st.page_table, x.steps, k, v, s, stream, &st.host);
     else
         kv_append_q8_steps(st.k, st.v, st.k_scale, st.v_scale, st.page_table, x.steps, kStepCount, k, v,
-                          s.n_head_kv * s.head_dim, x.width, s, stream, nullptr);
+                          s.n_head_kv * s.head_dim, x.width, s, stream, &st.host);
     bf16_project(x.mixed, data<uint16_t>(w, Role::IdxK), x.index_k, g.n_embd, s.idx_dim, x.width, stream);
     const QsaIndexerBuffers ib{st.index_tail, st.index_dead, st.index_pooled, st.index_position};
     native_qsa_indexer_append_steps(x.index_k, x.steps + kStepPos, kStepCount, x.width, 0,
                                     window_index_norm(w), g.rms_eps, ib, s, context, rope, stream);
     bf16_project(x.mixed, data<uint16_t>(w, Role::IdxQ), x.index_q, g.n_embd, s.idx_n_head * s.idx_dim, x.width, stream);
     normalize(x.index_q, x.index_q, x.width * s.idx_n_head, s.idx_dim, s.idx_dim, x.index_positions, Role::IdxQNorm);
+    // Keep the scorer's arithmetic fixed: a wide window can straddle the
+    // crossover, but each row must select the same cells as a T=1 run.
     qsa_block_scores_long(st.index_pooled, st.index_dead, x.index_q, x.steps, x.width, st.index_rows, s, x.scores, stream, 0);
-    qsa_block_topk_long(x.scores, x.steps, x.width, st.index_rows, x.selection_capacity, s, x.selected, stream, 0,
-                       x.width == 1 ? nullptr : x.topk_scratch);
+    if (long_select)
+        qsa_block_topk_long(x.scores, x.steps, x.width, st.index_rows, x.selection_capacity, s, x.selected, stream, 0,
+                           x.width == 1 && !st.host.present() ? nullptr : x.topk_scratch);
+    else
+        qsa_block_topk(x.scores, x.steps, x.width, st.index_rows, x.selection_capacity, s, x.selected, stream);
     normalize(full_q, q, x.width * s.n_head, s.head_dim, 2 * s.head_dim, x.q_positions, Role::QsaQNorm);
-    qsa_decode_attn_batch(q, st.pools(), x.selected, x.steps, x.selection_capacity, s, x.attn_scratch, x.value_b, x.width, stream);
+    const auto pools = st.pools();
+    if (st.host.present())
+        kv_stream_resolve(st.map, pools, st.host, kKvInt8, x.selected, x.steps, x.width, x.selection_capacity, s, stream);
+    qsa_decode_attn_batch(q, pools, x.selected, x.steps, x.selection_capacity, s, x.attn_scratch, x.value_b, x.width, stream);
     native_qsa_gate_apply(x.value_b, full_q, x.value_b, x.width * s.n_head, s.head_dim, stream);
     native_quantize_q8_1(x.value_b, x.activation, s.n_head * s.head_dim, x.width, stream);
     project(get(w, Role::QsaOutput), x.activation, x.output, x.width, stream);

@@ -7,7 +7,7 @@
 
 namespace strata::prefill { class Gemm; }
 namespace strata::state { struct ResidentQsa; }
-namespace strata::kernels { struct RopeScaling; }
+namespace strata::kernels { struct QsaAttnPools; struct RopeScaling; }
 
 namespace strata::model::qwen4 {
 
@@ -55,7 +55,8 @@ struct ChunkQsa {
 
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& geometry,
                         int64_t position, int64_t rows, int64_t capacity, const state::ResidentQsa& state,
-                        const kernels::RopeScaling& rope, ChunkAttention& chunk, ChunkQsa& qsa, prefill::Gemm& gemm);
+                        const kernels::RopeScaling& rope, ChunkAttention& chunk, ChunkQsa& qsa, prefill::Gemm& gemm,
+                        const kernels::QsaAttnPools* stage = nullptr);
 
 struct ChunkMoe {
     int32_t* experts;

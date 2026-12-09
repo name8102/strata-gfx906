@@ -11,7 +11,12 @@ class Dflash2Decoder {
 public:
     Dflash2Decoder(const std::string& pack, const model::qwen4::ModelView& model, bool block_input);
 
-    void reset(int max_width);
+    void prepare(int max_width);
+    void clear_context();
+    void load_context(std::span<const uint8_t> image, int64_t end);
+    std::vector<uint8_t> save_context(int64_t end);
+    size_t context_image_limit() const { return draft_.context_image_limit(); }
+    bool has_context(int64_t end) const { return end > 0 && context_end_ == end; }
     model::qwen4::TargetTaps taps(float* buffer) const { return {layers_, buffer, block_input_}; }
     model::qwen4::TargetTaps window_taps() const { return taps(draft_.landing()); }
     void context(const float* taps, int64_t rows, int64_t first);
@@ -23,7 +28,9 @@ private:
     core::Dflash2Drafter draft_;
     std::vector<int> layers_;
     bool block_input_;
+    void note_context(int64_t first, int64_t rows);
     int prepared_width_ = 0;
+    int64_t context_first_ = 0, context_end_ = 0;
 };
 
 }  // namespace strata::runtime

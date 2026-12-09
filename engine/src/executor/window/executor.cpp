@@ -22,6 +22,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include <stdexcept>
 #include <vector>
 
@@ -30,6 +33,7 @@ namespace {
 using namespace model::qwen4;
 using namespace kernels;
 constexpr int T = kWindowWidth;
+constexpr int64_t kLongSelectAt = 8192;  // gfx906 crossover used by the legacy Window.
 constexpr int64_t ple_size = NG_HIST * NG_HC_DIM;
 
 void check(hipError_t status, const char* operation) {
@@ -90,13 +94,14 @@ struct WindowExecutor::Impl {
     std::vector<float> embedding, logits;
     std::vector<int32_t> q_positions, k_positions, index_positions;
     std::array<int32_t, T> tokens;
-    // One binding owns every address. Width is the only dynamic graph key;
-    // T=1 self-commit is a distinct compute mode.
+    // Width and the selection variant key the compute graphs. Commit is
+    // independent of the selection variant.
     const bool graph, greedy;
     const TargetTaps taps;
     std::array<int32_t, T> picks;
-    WindowGraph self_graph;
-    std::array<WindowGraph, T> verify_graphs, commit_graphs;
+    std::array<WindowGraph, 2> self_graphs;
+    std::array<std::array<WindowGraph, T>, 2> verify_graphs;
+    std::array<WindowGraph, T> commit_graphs;
     bool pending = false;
     int width = 0;
 
@@ -122,6 +127,23 @@ struct WindowExecutor::Impl {
               "bind resident Window plan");
         check(hipMemcpy(b.offsets, offsets.data(), offsets.size() * sizeof(unsigned long long), hipMemcpyHostToDevice),
               "bind expert slot offsets");
+        if (graph && seq.streamed() && seq.capacity() >= kLongSelectAt) {
+            const bool timing = std::getenv("STRATA_RUNTIME_KV_STATS") != nullptr;
+            timespec start{}, end{};
+            if (timing) clock_gettime(CLOCK_MONOTONIC, &start);
+            // Capture commands only. No synthetic position or uninitialized
+            // KV is ever consumed during startup.
+            width = 1;
+            self_graphs[1].capture(stream, [&] { record(true, true); });
+            for (width = 1; width <= T; ++width)
+                verify_graphs[1][width - 1].capture(stream, [&] { record(false, true); });
+            width = 0;
+            if (timing) {
+                clock_gettime(CLOCK_MONOTONIC, &end);
+                const auto ms = (end.tv_sec - start.tv_sec) * 1000.0 + (end.tv_nsec - start.tv_nsec) / 1e6;
+                std::fprintf(stderr, "Long Window capture: %d graphs in %.3f ms\n", T + 1, ms);
+            }
+        }
     }
 
     ~Impl() { (void) hipStreamSynchronize(stream); }
@@ -143,7 +165,7 @@ struct WindowExecutor::Impl {
         return x;
     }
 
-    void record(bool self_commit) const {
+    void record(bool self_commit, bool long_select) const {
         const auto s = core::qsa_shapes(g);
         const auto& layout = cpu::expert_layout();
         auto row = b.row;
@@ -175,7 +197,7 @@ struct WindowExecutor::Impl {
                     st.index_position = b.index_position;
                     x.index_k = b.index_keys + qsa*T*s.idx_dim;
                 }
-                window_qsa(w, g, sequence.capacity(), st, model.rope, x, stream);
+                window_qsa(w, g, sequence.capacity(), st, model.rope, x, long_select, stream);
                 ++qsa;
             } else {
                 auto x = self_commit ? row : gdn_rows(row, gdn);
@@ -268,11 +290,12 @@ struct WindowExecutor::Impl {
             upload(b.row.index_positions, index_positions.data(), width*s.idx_n_head*sizeof(int32_t));
             upload(b.ple, embedding.data(), width*g.n_embd*sizeof(float));
             if (self_commit) upload(b.row.keep, &keep, sizeof(keep));
+            const bool long_select = !sequence.streamed() || pos + width >= kLongSelectAt;
             if (graph) {
-                auto& executable = self_commit ? self_graph : verify_graphs[width-1];
-                executable.replay(stream, [&] { record(self_commit); });
+                auto& executable = self_commit ? self_graphs[long_select] : verify_graphs[long_select][width-1];
+                executable.replay(stream, [&] { record(self_commit, long_select); });
             } else {
-                record(self_commit);
+                record(self_commit, long_select);
             }
             if (greedy)
                 check(hipMemcpyAsync(picks.data(), b.picks, width*sizeof(int32_t), hipMemcpyDeviceToHost, stream),
@@ -299,6 +322,10 @@ WindowExecutor::WindowExecutor(const ModelView& model, state::ResidentSequence& 
     : impl_(std::make_unique<Impl>(model, sequence, experts, compute, graph, greedy, taps)) {}
 WindowExecutor::~WindowExecutor() = default;
 
+uint64_t WindowExecutor::workspace_bytes(const core::ModelGeometry& g, int64_t capacity, int64_t expert_slots) {
+    return bind(g, capacity, expert_slots).bytes;
+}
+
 std::span<const float> WindowExecutor::append(int32_t token) {
     if (impl_->greedy) throw std::logic_error("greedy Window does not return logits");
     impl_->run(std::span(&token, 1), true);
@@ -316,6 +343,8 @@ std::span<const int32_t> WindowExecutor::pick(std::span<const int32_t> tokens, b
     impl_->run(tokens, self_commit);
     return {impl_->picks.data(), tokens.size()};
 }
+
+bool WindowExecutor::pending() const { return impl_->pending; }
 
 void WindowExecutor::commit(int accepted) {
     auto& m = *impl_;

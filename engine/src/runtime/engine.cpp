@@ -1,5 +1,6 @@
 #include "strata/runtime/engine.hpp"
 
+#include "conversations.hpp"
 #include "dflash2.hpp"
 
 #include "strata/core/device.hpp"
@@ -7,6 +8,7 @@
 #include "strata/core/expert_source.hpp"
 #include "strata/core/family_layout.hpp"
 #include "strata/executor/prefill/chunk_major.hpp"
+#include "strata/executor/prefill/chunk_experts.hpp"
 #include "strata/executor/window/executor.hpp"
 #include "strata/core/native_dense.hpp"
 #include "strata/core/native_head.hpp"
@@ -25,6 +27,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -39,7 +42,7 @@ void check(hipError_t status, const char* operation) {
 }
 
 struct MemoryPlan {
-    uint64_t sequence_bytes = 0;
+    state::ResidentSequenceLayout sequence;
     std::vector<int64_t> slot_bytes;
 };
 
@@ -48,19 +51,29 @@ public:
     static MemoryPlan plan(const core::ModelGeometry& g, const EngineConfig& config,
                            const kernels::cpu::ExpertLayout& layout,
                            const std::vector<std::pair<int32_t, int32_t>>& ranked) {
-        MemoryPlan plan;
-        plan.sequence_bytes = state::ResidentSequenceLayout(g, config.context_cells).bytes();
-        uint64_t bytes = plan.sequence_bytes + state::RopeTables::bytes(g.n_rot, config.context_cells);
+        MemoryPlan plan{state::ResidentSequenceLayout(g, config.context_cells, config.resident_kv_cells), {}};
+        const auto s = core::qsa_shapes(g);
+        const auto selection = kernels::qsa_selection_width(config.context_cells, s);
+        if (plan.sequence.streamed() && plan.sequence.resident_cells() / s.page_size <
+                InferenceEngine::max_window * (selection / s.page_size + 2))
+            throw std::invalid_argument("resident KV must fit the union of eight QSA selections");
+        uint64_t expert_bytes = 0;
         plan.slot_bytes.reserve(ranked.size());
         for (const auto& pair : ranked) {
             const auto slot = static_cast<int64_t>(layout.blob_bytes(pair.first));
-            bytes += core::ExpertCache::slot_stride(slot);
+            expert_bytes += core::ExpertCache::slot_stride(slot);
             plan.slot_bytes.push_back(slot);
         }
+        if (executor::max_chunk_loan_bytes(g, config.context_cells, plan.sequence.streamed()) > expert_bytes)
+            throw std::runtime_error("Prefill workspace does not fit the expert arena loan");
+        const auto known_workspace = 2 * executor::WindowExecutor::workspace_bytes(g, config.context_cells, ranked.size()) +
+                                     executor::ChunkExperts::staging_bytes(layout);
+        const auto bytes = expert_bytes + plan.sequence.bytes() + state::RopeTables::bytes(g.n_rot, config.context_cells) +
+                           std::max(config.reserve_bytes, known_workspace);
         size_t free = 0, total = 0;
         check(hipMemGetInfo(&free, &total), "read device memory budget");
-        if (bytes > free || config.reserve_bytes > free - bytes)
-            throw std::runtime_error("device memory cannot hold full expert residency, INT8 sequence storage and reserve");
+        if (bytes > free)
+            throw std::runtime_error("device memory cannot hold full expert residency, INT8 sequence storage and execution workspace");
         return plan;
     }
 };
@@ -127,30 +140,110 @@ InferenceEngine::InferenceEngine() = default;
 InferenceEngine::~InferenceEngine() = default;
 const LoadInfo& InferenceEngine::load_info() const { return info_; }
 
-void InferenceEngine::start_sequence(std::span<const int32_t> tokens) {
-    auto& m = *model_;
+void InferenceEngine::validate_prompt(std::span<const int32_t> tokens) const {
     if (tokens.empty() || tokens.size() > static_cast<size_t>(info_.context_cells))
-        throw std::invalid_argument("prompt does not fit resident sequence capacity");
-    if (std::any_of(tokens.begin(), tokens.end(), [&](int32_t token) { return token < 0 || token >= m.geometry.n_vocab; }))
+        throw std::invalid_argument("prompt does not fit logical sequence capacity");
+    if (std::any_of(tokens.begin(), tokens.end(), [&](int32_t token) { return token < 0 || token >= model_->geometry.n_vocab; }))
         throw std::invalid_argument("token is outside the vocabulary");
+}
+
+void InferenceEngine::require_committed_window() const {
+    if ((window_ && window_->pending()) || (greedy_window_ && greedy_window_->pending()))
+        throw std::logic_error("commit or reject the pending Window first");
+}
+
+void InferenceEngine::bind_sequence() {
+    if (!rope_) rope_ = std::make_unique<state::RopeTables>(model_->geometry.n_rot, info_.context_cells, model_->rope);
+    if (!sequence_) sequence_ = std::make_unique<state::ResidentSequence>(*sequence_layout_, execution_->stream);
+}
+
+void InferenceEngine::discard_sequence() {
+    conversations_->invalidate_live_reuse();
+    if (drafter_) drafter_->clear_context();
     window_.reset();
+    greedy_window_.reset();
+    (void) hipStreamSynchronize(execution_->stream);
     sequence_.reset();
-    const auto capacity = info_.context_cells;
-    if (!rope_) rope_ = std::make_unique<state::RopeTables>(m.geometry.n_rot, capacity, m.rope);
-    sequence_ = std::make_unique<state::ResidentSequence>(state::ResidentSequenceLayout(m.geometry, capacity), execution_->stream);
+}
+
+int64_t InferenceEngine::committed() const { return sequence_ ? sequence_->committed() : 0; }
+
+void InferenceEngine::start_sequence(std::span<const int32_t> tokens) {
+    validate_prompt(tokens);
+    require_committed_window();
+    conversations_->invalidate_live_reuse();
+    if (sequence_) sequence_->clear(execution_->stream);
+    else bind_sequence();
+    if (drafter_) drafter_->clear_context();
+}
+
+std::vector<float> InferenceEngine::append_prompt(std::span<const int32_t> tokens) {
+    if (tokens.empty()) return {};
+    // Small extensions do not need a workspace loan or a DMA of the prefix
+    // into prompt staging. Let the resident Window fetch only its selections.
+    if (tokens.size() <= 64) {
+        std::span<const float> logits;
+        while (!tokens.empty()) {
+            const auto rows = tokens.first(std::min<size_t>(max_window, tokens.size()));
+            if (rows.size() == 1) logits = window().append(rows.front());
+            else {
+                logits = window().verify(rows);
+                window().commit(rows.size());
+            }
+            tokens = tokens.subspan(rows.size());
+        }
+        const auto last = logits.last(model_->geometry.n_vocab);
+        return {last.begin(), last.end()};
+    }
+    return executor::run_chunk_major(tokens, model_->view(), *sequence_, experts_->source, experts_->cache, execution_->stream);
 }
 
 std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
     start_sequence(tokens);
     try {
-        return executor::run_chunk_major(tokens, model_->view(), *sequence_, experts_->source, experts_->cache, execution_->stream);
+        return append_prompt(tokens);
     } catch (...) {
-        sequence_.reset();
+        discard_sequence();
         throw;
     }
 }
 
-Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence) {
+std::vector<float> InferenceEngine::prefill_reusing(const std::vector<int32_t>& tokens, int64_t& reused) {
+    validate_prompt(tokens);
+    require_committed_window();
+    bind_sequence();
+    try {
+        if (!conversations_->select(*sequence_, model_->geometry, tokens)) {
+            if (sequence_->committed()) sequence_->clear(execution_->stream);
+            if (drafter_) drafter_->clear_context();
+        }
+        reused = sequence_->committed();
+        return append_prompt(std::span(tokens).subspan(reused));
+    } catch (...) {
+        discard_sequence();
+        throw;
+    }
+}
+
+size_t InferenceEngine::save_session(const std::string& path) {
+    require_committed_window();
+    if (!committed()) throw std::logic_error("no committed sequence to save");
+    return conversations_->save(path, *sequence_, model_->geometry);
+}
+
+size_t InferenceEngine::restore_session(const std::string& path) {
+    require_committed_window();
+    bind_sequence();
+    try {
+        return conversations_->restore(path, *sequence_, model_->geometry);
+    } catch (...) {
+        discard_sequence();
+        throw;
+    }
+}
+
+Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
+                                     bool reuse_prefix) {
     if (max_new < 1 || max_width < 1 || max_width > max_window || !std::isfinite(draft_confidence) ||
         draft_confidence < 0 || draft_confidence > 1 || prompt.size() + max_new > static_cast<size_t>(info_.context_cells))
         throw std::invalid_argument("invalid generation limits or sequence exceeds resident capacity");
@@ -159,17 +252,35 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
     Generation result;
     result.tokens.reserve(max_new);
     auto* draft = max_width > 1 ? drafter_.get() : nullptr;
-    if (draft) draft->reset(max_width);
+    validate_prompt(prompt);
+    require_committed_window();
     try {
         const auto prompt_start = Clock::now();
-        start_sequence(prompt);
+        if (reuse_prefix) {
+            bind_sequence();
+            const std::vector<int32_t> ids(prompt.begin(), prompt.end());
+            if (conversations_->select(*sequence_, model_->geometry, ids)) result.reused = sequence_->committed();
+            else start_sequence(prompt);
+        } else start_sequence(prompt);
+        if (result.reused == static_cast<int64_t>(prompt.size()))
+            throw std::invalid_argument("generation needs at least one new prompt token after the restored prefix");
+        if (draft) {
+            if (!draft->has_context(result.reused)) draft->clear_context();
+            draft->prepare(max_width);
+        }
         const auto stream = execution_->stream;
         const auto view = model_->view();
         const int64_t last = prompt.size()-1;
-        // The final prompt token goes through the same Window as decode, so
-        // the first draft has both its committed tap and the target's pick.
-        if (last > 0) {
-            const auto count = draft ? std::min<int64_t>(last, Dflash2Decoder::prefill_rows) : 0;
+        const auto bind_greedy = [&]() -> executor::WindowExecutor& {
+            if (!greedy_window_)
+                greedy_window_ = std::make_unique<executor::WindowExecutor>(view, *sequence_, experts_->cache, stream, graph_, true,
+                                            drafter_ ? drafter_->window_taps() : model::qwen4::TargetTaps{});
+            return *greedy_window_;
+        };
+        // Leave the final prompt token for the target's pick and the first
+        // draft round. Short extensions use the same Window as decode.
+        if (last - result.reused > 64) {
+            const auto count = draft ? std::min<int64_t>(last - result.reused, Dflash2Decoder::prefill_rows) : 0;
             const auto first = last-count;
             std::unique_ptr<core::DeviceArena> taps;
             auto target = model::qwen4::TargetTaps{};
@@ -178,13 +289,21 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
                 taps = std::make_unique<core::DeviceArena>(count*taps_per_row*sizeof(float));
                 target = draft->taps(static_cast<float*>(taps->base()));
             }
-            executor::run_chunk_major(prompt.first(last), view, *sequence_, experts_->source, experts_->cache, stream,
+            executor::run_chunk_major(prompt.subspan(result.reused, last - result.reused), view,
+                                      *sequence_, experts_->source, experts_->cache, stream,
                                       target, first, false);
             if (count) draft->context(target.rows, count, first);
+        } else {
+            auto& target = bind_greedy();
+            for (auto first = result.reused; first < last;) {
+                const auto rows = prompt.subspan(first, std::min<int64_t>(max_window, last - first));
+                target.pick(rows, rows.size() == 1);
+                if (rows.size() > 1) target.commit(rows.size());
+                if (draft) draft->context(draft->window_taps().rows, rows.size(), first);
+                first += rows.size();
+            }
         }
-        window_ = std::make_unique<executor::WindowExecutor>(view, *sequence_, experts_->cache, stream, graph_, true,
-                                    draft ? draft->window_taps() : model::qwen4::TargetTaps{});
-        auto& target = *window_;
+        auto& target = bind_greedy();
         int32_t anchor = target.pick(prompt.last(1), true).front();
         result.prefill_seconds = seconds(prompt_start);
         const auto decode_start = Clock::now();
@@ -196,7 +315,11 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         while (static_cast<int>(result.tokens.size()) < max_new) {
             rows[0] = anchor;
             const auto cap = std::min(max_width, max_new-static_cast<int>(result.tokens.size()));
-            const int width = draft && !stop(anchor) ? draft->propose(rows.data(), cap, keep, first, draft_confidence) : 1;
+            int width = 1;
+            if (draft) {
+                if (cap > 1 && !stop(anchor)) width = draft->propose(rows.data(), cap, keep, first, draft_confidence);
+                else draft->context(draft->window_taps().rows, keep, first);
+            }
             first = sequence_->committed();
             const auto proposed = std::span(rows).first(width);
             const auto picks = target.pick(proposed, width == 1);
@@ -212,13 +335,11 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             if (stopped) break;
             anchor = picks[keep-1];
         }
+        if (draft) draft->context(draft->window_taps().rows, keep, first);
         result.decode_seconds = seconds(decode_start);
-        // The next explicit prefill/generation will bind a new sequence.
-        window_.reset();
         return result;
     } catch (...) {
-        window_.reset();
-        sequence_.reset();
+        discard_sequence();
         throw;
     }
 }
@@ -235,8 +356,7 @@ std::span<const float> InferenceEngine::decode(int32_t token) {
         return window().append(token);
     } catch (...) {
         // A failed in-place Window may have advanced only some layers.
-        window_.reset();
-        sequence_.reset();
+        discard_sequence();
         throw;
     }
 }
@@ -249,10 +369,33 @@ void InferenceEngine::commit(int accepted) {
     try {
         window().commit(accepted);
     } catch (...) {
-        window_.reset();
-        sequence_.reset();
+        discard_sequence();
         throw;
     }
+}
+
+uint64_t InferenceEngine::draft_context_fingerprint() const {
+    if (!drafter_ || !drafter_->has_context(committed())) return 0;
+    const auto draft = drafter_->save_context(committed());
+    return core::session_hash64(draft.data(), draft.size(), 0);
+}
+
+void InferenceEngine::report_kv_stats() const {
+    if (!sequence_ || !sequence_->streamed()) return;
+    kernels::KvStreamCounters total;
+    const auto& g = model_->geometry;
+    for (int64_t layer = 0; layer < g.n_qsa_layers(); ++layer) {
+        const auto c = kernels::kv_stream_counters(sequence_->qsa(layer).map);
+        total.misses += c.misses;
+        total.lookups += c.lookups;
+        total.calls += c.calls;
+        total.overflow |= c.overflow;
+    }
+    const auto page = kernels::kv_block_bytes(core::qsa_shapes(g), kernels::kKvInt8);
+    std::fprintf(stderr, "Window KV: %llu selected-page misses / %llu lookups, %llu miss-fill bytes (mapped host reads), %llu resolves\n",
+                 static_cast<unsigned long long>(total.misses), static_cast<unsigned long long>(total.lookups),
+                 static_cast<unsigned long long>(total.misses * page), static_cast<unsigned long long>(total.calls));
+    if (total.overflow) throw std::runtime_error("Window selection exceeded KV residency");
 }
 
 uint64_t InferenceEngine::state_fingerprint() const {
@@ -286,14 +429,18 @@ uint64_t InferenceEngine::state_fingerprint() const {
         const auto st = seq.qsa(l);
         const auto kv = [&](const auto* base, int64_t cols) {
             const auto stride = s.page_size * cols;
-            device(base, full*s.n_head_kv*stride*sizeof(*base));
+            const auto read = [&](const auto* ptr, size_t bytes) {
+                if (seq.streamed()) mix({reinterpret_cast<const uint8_t*>(ptr), bytes});
+                else device(ptr, bytes);
+            };
+            read(base, full*s.n_head_kv*stride*sizeof(*base));
             if (rem) for (int64_t h = 0; h < s.n_head_kv; ++h)
-                device(base+(full*s.n_head_kv+h)*stride, rem*cols*sizeof(*base));
+                read(base+(full*s.n_head_kv+h)*stride, rem*cols*sizeof(*base));
         };
-        kv(st.k, s.head_dim);
-        kv(st.v, s.head_dim);
-        kv(st.k_scale, s.head_dim/kernels::KV_Q8_GROUP);
-        kv(st.v_scale, s.head_dim/kernels::KV_Q8_GROUP);
+        kv(seq.streamed() ? st.host_cpu.k_q : st.k, s.head_dim);
+        kv(seq.streamed() ? st.host_cpu.v_q : st.v, s.head_dim);
+        kv(seq.streamed() ? st.host_cpu.k_scale : st.k_scale, s.head_dim/kernels::KV_Q8_GROUP);
+        kv(seq.streamed() ? st.host_cpu.v_scale : st.v_scale, s.head_dim/kernels::KV_Q8_GROUP);
         device(st.index_tail, (pos%s.idx_block)*s.idx_dim*sizeof(float));
         device(st.index_dead, s.idx_dim*sizeof(float));
         device(st.index_pooled, (pos/s.idx_block)*s.idx_dim*sizeof(float));
@@ -303,8 +450,10 @@ uint64_t InferenceEngine::state_fingerprint() const {
 }
 
 std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config) {
-    if (config.context_cells < 2 || config.context_cells > 65536)
-        throw std::runtime_error("resident context capacity must be between 2 and 65536 cells");
+    if (config.context_cells < 2 || config.context_cells > 262144)
+        throw std::invalid_argument("logical context capacity must be between 2 and 262144 cells");
+    if (config.resident_kv_cells < 0 || config.resident_kv_cells > config.context_cells)
+        throw std::invalid_argument("resident KV capacity exceeds logical context or is negative");
     check(hipSetDevice(0), "select the Workstation GPU");
     hipDeviceProp_t device{};
     check(hipGetDeviceProperties(&device, 0), "read Workstation GPU properties");
@@ -403,8 +552,22 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
                                    err, plan.slot_bytes.front()))
         throw std::runtime_error(err);
 
+    core::SessionInputs inputs;
+    inputs.native_shards = shards;
+    inputs.ple = config.ple;
+    inputs.pack = config.pack;
+    inputs.experts = experts.source.model_inputs();
+    auto files = core::session_model_inputs(inputs);
+    files.push_back({"dense manifest", config.pack + "/index.txt"});
+    files.push_back({"dense pack", config.pack + "/dense.bin", true});
+    if (!config.draft_model.empty())
+        files.push_back({config.draft_block_input ? "draft block input" : "draft output", config.draft_model});
+    engine->conversations_ = std::make_unique<ConversationStore>(config.session_cache_bytes, std::move(files), model.rope,
+                                                                  engine->drafter_.get());
+    engine->sequence_layout_ = std::make_unique<state::ResidentSequenceLayout>(plan.sequence);
     engine->info_ = {device.name, g.n_layers, canonical_bytes + model.dense.allocated_bytes() + model.head.weight_bytes(),
-                     model.ple.rows(), plan.sequence_bytes, config.context_cells, experts.cache.resident(),
+                     model.ple.rows(), plan.sequence.bytes(), plan.sequence.host_bytes(), config.context_cells,
+                     plan.sequence.resident_cells(), experts.cache.resident(),
                      g.n_layers * g.n_expert};
     return engine;
 }

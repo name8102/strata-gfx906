@@ -17,7 +17,7 @@ public:
     WindowGraph& operator=(const WindowGraph&) = delete;
 
     template<class Record>
-    void replay(hipStream_t stream, Record record) {
+    void capture(hipStream_t stream, Record record) {
         if (!exec_) {
             ensure(hipStreamBeginCapture(stream, hipStreamCaptureModeThreadLocal), "begin Window graph");
             hipGraph_t graph = nullptr;
@@ -38,6 +38,11 @@ public:
             (void) hipGraphDestroy(graph);
             ensure(status, "instantiate Window graph");
         }
+    }
+
+    template<class Record>
+    void replay(hipStream_t stream, Record record) {
+        capture(stream, record);
         ensure(hipGraphLaunch(exec_, stream), "replay Window graph");
     }
 
