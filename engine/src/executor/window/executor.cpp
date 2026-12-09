@@ -11,6 +11,7 @@
 #include "strata/kernels/native_qsa_indexer.hpp"
 #include "strata/kernels/ngram.hpp"
 #include "strata/kernels/qsa_select.hpp"
+#include "strata/kernels/sampler.hpp"
 #include "strata/kernels/shared_expert.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 #include "strata/model/qwen4/model_view.hpp"
@@ -42,6 +43,7 @@ struct Buffers {
     float *index_tail, *index_dead, *ple_work, *ple_snapshots;
     int32_t *index_position, *tokens, *commit_positions, *ple_keep, *residency;
     unsigned long long* offsets;
+    int32_t* picks;
     uint64_t bytes;
 };
 
@@ -72,7 +74,7 @@ Buffers bind(const core::ModelGeometry& g, int64_t capacity, int64_t slots, void
     const auto gh = T * g.n_gdn_layers() * g.ssm_v_heads;
     return {row, f(T*n), f(T*n), f(T*g.n_vocab), f(gc), f(gc), f(gh), f(gh), f(T*g.n_qsa_layers()*s.idx_dim),
             f((s.idx_block-1)*s.idx_dim), f(s.idx_dim), f(ple_size), f(T*ple_size), i(1), i(T), i(T), i(1),
-            i(g.n_layers*g.n_expert), take.operator()<unsigned long long>(slots), used};
+            i(g.n_layers*g.n_expert), take.operator()<unsigned long long>(slots), i(T), used};
 }
 
 }  // namespace
@@ -90,18 +92,20 @@ struct WindowExecutor::Impl {
     std::array<int32_t, T> tokens;
     // One binding owns every address. Width is the only dynamic graph key;
     // T=1 self-commit is a distinct compute mode.
-    const bool graph;
+    const bool graph, greedy;
+    const TargetTaps taps;
+    std::array<int32_t, T> picks;
     WindowGraph self_graph;
     std::array<WindowGraph, T> verify_graphs, commit_graphs;
     bool pending = false;
     int width = 0;
 
-    Impl(const ModelView& view, state::ResidentSequence& seq, core::ExpertCache& cache, void* compute, bool use_graph)
+    Impl(const ModelView& view, state::ResidentSequence& seq, core::ExpertCache& cache, void* compute, bool use_graph, bool use_greedy, TargetTaps target_taps)
         : model(view), sequence(seq), g(view.geometry), stream(static_cast<hipStream_t>(compute)),
           arena(bind(g, seq.capacity(), cache.slots()).bytes), b(bind(g, seq.capacity(), cache.slots(), arena.base())),
           expert_base(cache.device_slot(0)),
           embedding(T*g.n_embd), logits(T*g.n_vocab), q_positions(T*g.n_head),
-          k_positions(T*g.n_head_kv), index_positions(T*g.idx_q_heads), graph(use_graph) {
+          k_positions(T*g.n_head_kv), index_positions(T*g.idx_q_heads), graph(use_graph), greedy(use_greedy), taps(target_taps) {
         shared_expert_set_native_bf16(true);
         if (g.n_expert != 256 || g.n_expert_used != 8 || !route_and_plan_256x8_supported())
             throw std::runtime_error("this Window requires the gfx906 256-by-8 resident Router");
@@ -118,7 +122,6 @@ struct WindowExecutor::Impl {
               "bind resident Window plan");
         check(hipMemcpy(b.offsets, offsets.data(), offsets.size() * sizeof(unsigned long long), hipMemcpyHostToDevice),
               "bind expert slot offsets");
-
     }
 
     ~Impl() { (void) hipStreamSynchronize(stream); }
@@ -179,8 +182,10 @@ struct WindowExecutor::Impl {
                 window_gdn(w, g, sequence.gdn(gdn), sequence.convolution(gdn), x, self_commit, stream);
                 ++gdn;
             }
+            taps.capture(layer, true, row.mixed, g.n_embd, 1, width, stream);
             const auto& f = layout.fmt[layer];
             window_moe(w, g, {b.residency + layer*g.n_expert, expert_base, b.offsets, f.gu_type, f.d_type}, row, stream);
+            taps.capture(layer, false, row.residual, g.n_embd, g.hc, width, stream);
         }
         window_head_mix(model.head_weights, g, row.residual, row.norm_scratch, row.low, row.scales, row.mixed, width, stream);
         if (width == 1) {
@@ -189,6 +194,12 @@ struct WindowExecutor::Impl {
         } else {
             native_quantize_q8_1(row.mixed, row.activation, g.n_embd, width, stream);
             native_mmvq(model.head.type(), model.head.weights(), row.activation, b.logits, g.n_embd, g.n_vocab, width, stream);
+        }
+        if (greedy) {
+            SamplerParams sampler;
+            sampler.greedy = true;
+            sampler.temperature = 0;
+            sample_tokens(b.logits, width, g.n_vocab, nullptr, 0, sampler, b.picks, stream);
         }
     }
 
@@ -225,10 +236,10 @@ struct WindowExecutor::Impl {
         copy_indexed(sequence.ple_history(), b.ple_snapshots, ple_size, b.ple_keep, ple_size, stream);
     }
 
-    std::span<const float> run(std::span<const int32_t> input, bool self_commit) {
+    void run(std::span<const int32_t> input, bool self_commit) {
         if (pending) throw std::logic_error("commit the pending Window first");
         const auto pos = sequence.committed();
-        if (input.empty() || input.size() > T || input.size() > static_cast<size_t>(sequence.capacity()-pos) ||
+        if ((self_commit && input.size() != 1) || input.empty() || input.size() > T || input.size() > static_cast<size_t>(sequence.capacity()-pos) ||
             std::any_of(input.begin(), input.end(), [&](int32_t token) { return token < 0 || token >= g.n_vocab; }))
             throw std::invalid_argument("invalid Window tokens or width");
         width = input.size();
@@ -263,8 +274,12 @@ struct WindowExecutor::Impl {
             } else {
                 record(self_commit);
             }
-            check(hipMemcpyAsync(logits.data(), b.logits, width*g.n_vocab*sizeof(float), hipMemcpyDeviceToHost, stream),
-                  "read Window logits");
+            if (greedy)
+                check(hipMemcpyAsync(picks.data(), b.picks, width*sizeof(int32_t), hipMemcpyDeviceToHost, stream),
+                      "read Window picks");
+            else
+                check(hipMemcpyAsync(logits.data(), b.logits, width*g.n_vocab*sizeof(float), hipMemcpyDeviceToHost, stream),
+                      "read Window logits");
             check(hipStreamSynchronize(stream), "finish Window");
         } catch (...) {
             (void) hipStreamSynchronize(stream);
@@ -272,21 +287,34 @@ struct WindowExecutor::Impl {
         }
         if (self_commit) sequence.publish(input);
         else pending = true;
+    }
+
+    std::span<const float> logit_view() const {
         return {logits.data(), static_cast<size_t>(width*g.n_vocab)};
     }
 };
 
 WindowExecutor::WindowExecutor(const ModelView& model, state::ResidentSequence& sequence,
-                               core::ExpertCache& experts, void* compute, bool graph)
-    : impl_(std::make_unique<Impl>(model, sequence, experts, compute, graph)) {}
+                               core::ExpertCache& experts, void* compute, bool graph, bool greedy, TargetTaps taps)
+    : impl_(std::make_unique<Impl>(model, sequence, experts, compute, graph, greedy, taps)) {}
 WindowExecutor::~WindowExecutor() = default;
 
 std::span<const float> WindowExecutor::append(int32_t token) {
-    return impl_->run(std::span(&token, 1), true);
+    if (impl_->greedy) throw std::logic_error("greedy Window does not return logits");
+    impl_->run(std::span(&token, 1), true);
+    return impl_->logit_view();
 }
 
 std::span<const float> WindowExecutor::verify(std::span<const int32_t> tokens) {
-    return impl_->run(tokens, false);
+    if (impl_->greedy) throw std::logic_error("greedy Window does not return logits");
+    impl_->run(tokens, false);
+    return impl_->logit_view();
+}
+
+std::span<const int32_t> WindowExecutor::pick(std::span<const int32_t> tokens, bool self_commit) {
+    if (!impl_->greedy) throw std::logic_error("Window was not bound for greedy generation");
+    impl_->run(tokens, self_commit);
+    return {impl_->picks.data(), tokens.size()};
 }
 
 void WindowExecutor::commit(int accepted) {

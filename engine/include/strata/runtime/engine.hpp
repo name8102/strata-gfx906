@@ -11,11 +11,15 @@ namespace strata::executor { class WindowExecutor; }
 
 namespace strata::runtime {
 
+class Dflash2Decoder;
+
 struct EngineConfig {
     std::string pack;
     std::string model;
     std::string ple;
     std::string expert_profile;
+    std::string draft_model;
+    bool draft_block_input = true;
     int64_t context_cells = 33024;
     bool graph = true;
     uint64_t reserve_bytes = 448ull << 20;
@@ -32,6 +36,15 @@ struct LoadInfo {
     int64_t total_experts = 0;
 };
 
+struct Generation {
+    std::vector<int32_t> tokens;
+    int proposed = 0;
+    int accepted = 0;
+    int windows = 0;
+    double prefill_seconds = 0;
+    double decode_seconds = 0;
+};
+
 class InferenceEngine {
 public:
     ~InferenceEngine();
@@ -44,6 +57,7 @@ public:
     std::span<const float> decode(int32_t token);
     std::span<const float> verify(std::span<const int32_t> tokens);
     void commit(int accepted);
+    Generation generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence);
     // Diagnostic only: hash the effective sequence, not spare or rejected rows.
     uint64_t state_fingerprint() const;
     static constexpr int max_window = 8;
@@ -52,6 +66,7 @@ private:
     friend class EngineBuilder;
     InferenceEngine();
     executor::WindowExecutor& window();
+    void start_sequence(std::span<const int32_t> prompt);
     struct Model;
     struct ExpertMemory;
     struct ExecutionContext;
@@ -60,6 +75,7 @@ private:
     std::unique_ptr<state::RopeTables> rope_;
     std::unique_ptr<state::ResidentSequence> sequence_;
     std::unique_ptr<ExecutionContext> execution_;
+    std::unique_ptr<Dflash2Decoder> drafter_;
     std::unique_ptr<executor::WindowExecutor> window_;
     LoadInfo info_;
     bool graph_ = true;

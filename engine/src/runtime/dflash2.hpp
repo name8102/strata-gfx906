@@ -1,0 +1,29 @@
+#pragma once
+
+#include "strata/core/dflash2.hpp"
+#include "strata/model/qwen4/taps.hpp"
+
+namespace strata::model::qwen4 { struct ModelView; }
+
+namespace strata::runtime {
+
+class Dflash2Decoder {
+public:
+    Dflash2Decoder(const std::string& pack, const model::qwen4::ModelView& model, bool block_input);
+
+    void reset(int max_width);
+    model::qwen4::TargetTaps taps(float* buffer) const { return {layers_, buffer, block_input_}; }
+    model::qwen4::TargetTaps window_taps() const { return taps(draft_.landing()); }
+    void context(const float* taps, int64_t rows, int64_t first);
+    int propose(int32_t* rows, int cap, int count, int64_t first, double confidence);
+    // Leave room for the most recent prompt token, which is run as a Window.
+    static constexpr int prefill_rows = core::Dflash2Drafter::kRing2048 - 1;
+
+private:
+    core::Dflash2Drafter draft_;
+    std::vector<int> layers_;
+    bool block_input_;
+    int prepared_width_ = 0;
+};
+
+}  // namespace strata::runtime

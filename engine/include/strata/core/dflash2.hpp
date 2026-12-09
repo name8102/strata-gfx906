@@ -17,8 +17,6 @@
 #pragma once
 #include <cstdlib>
 
-#include "strata/core/session.hpp"
-
 #include <cuda_runtime.h>
 
 #include <chrono>
@@ -33,6 +31,7 @@
 namespace strata::core {
 
 class NativeHead;
+class WeightTable;
 
 class Dflash2Drafter {
 public:
@@ -48,6 +47,8 @@ public:
 
     /// Reads the pack (tools/dflash2_pack.py) to the GPU `device` and allocates the ring and the buffers (about 0.8 GB).
     bool load(const std::string& pack_path, int device, std::string& err);
+    // A single cold sequence never rewinds the draft ring.
+    void disable_recovery_log() { allow_ring_log_ = false; }
     /// The target's embedding and head (and the draft vocabulary file, "" or missing: the whole head).
     /// `head_device` >= 0 and not this card's: the head sits on another card (a layer split's last stage); the draft vocabulary's rows are gathered there and
     /// copied over once, so the drafter can sit on the first stage's card.
@@ -254,6 +255,7 @@ private:
     int dyn_stride() const { return 4 * (N_ / group_); }  ///< dynamic conv kernel_projection width: 640 (N=2560) or 512 (N=2048)
     Lineage cur_;                                         ///< the lineage the ring belongs to
     std::deque<Lineage> stash_;                           ///< parked lineages, newest last
+    bool allow_ring_log_ = true;
     bool log_on_ = false;           ///< set by init_ring_log() once the pinned staging exists
     uint64_t stash_budget_ = 256ull << 20;
     int8_t* h_logq_ = nullptr;      ///< pinned: the last update's codes [8][2560] ...

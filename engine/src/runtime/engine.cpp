@@ -1,5 +1,7 @@
 #include "strata/runtime/engine.hpp"
 
+#include "dflash2.hpp"
+
 #include "strata/core/device.hpp"
 #include "strata/core/expert_cache.hpp"
 #include "strata/core/expert_source.hpp"
@@ -15,10 +17,14 @@
 #include "strata/model/qwen4/chunk_ple.hpp"
 #include "strata/model/qwen4/model_view.hpp"
 #include "strata/state/resident_sequence.hpp"
+#include "strata/spec/window_rule.hpp"
 
 #include <hip/hip_runtime_api.h>
 
 #include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -84,6 +90,7 @@ struct InferenceEngine::Model {
     kernels::RopeScaling rope;
     kernels::PleWeights ple_weights;
     model::qwen4::HeadWeights head_weights{};
+    std::vector<int32_t> stop_ids;
 
     model::qwen4::ModelView view() {
         return {geometry, weights, embed, head, ple, ple_constants, rope, ple_weights, head_weights};
@@ -120,22 +127,100 @@ InferenceEngine::InferenceEngine() = default;
 InferenceEngine::~InferenceEngine() = default;
 const LoadInfo& InferenceEngine::load_info() const { return info_; }
 
-std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
+void InferenceEngine::start_sequence(std::span<const int32_t> tokens) {
     auto& m = *model_;
-    const auto& g = m.geometry;
     if (tokens.empty() || tokens.size() > static_cast<size_t>(info_.context_cells))
         throw std::invalid_argument("prompt does not fit resident sequence capacity");
-    for (const auto token : tokens)
-        if (token < 0 || token >= g.n_vocab) throw std::invalid_argument("token is outside the vocabulary");
-    const auto stream = execution_->stream;
-    const auto capacity = info_.context_cells;
+    if (std::any_of(tokens.begin(), tokens.end(), [&](int32_t token) { return token < 0 || token >= m.geometry.n_vocab; }))
+        throw std::invalid_argument("token is outside the vocabulary");
     window_.reset();
     sequence_.reset();
-    if (!rope_) rope_ = std::make_unique<state::RopeTables>(g.n_rot, capacity, m.rope);
-    auto sequence = std::make_unique<state::ResidentSequence>(state::ResidentSequenceLayout(g, capacity), stream);
-    auto result = executor::run_chunk_major(tokens, m.view(), *sequence, experts_->source, experts_->cache, stream);
-    sequence_ = std::move(sequence);
-    return result;
+    const auto capacity = info_.context_cells;
+    if (!rope_) rope_ = std::make_unique<state::RopeTables>(m.geometry.n_rot, capacity, m.rope);
+    sequence_ = std::make_unique<state::ResidentSequence>(state::ResidentSequenceLayout(m.geometry, capacity), execution_->stream);
+}
+
+std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
+    start_sequence(tokens);
+    try {
+        return executor::run_chunk_major(tokens, model_->view(), *sequence_, experts_->source, experts_->cache, execution_->stream);
+    } catch (...) {
+        sequence_.reset();
+        throw;
+    }
+}
+
+Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence) {
+    if (max_new < 1 || max_width < 1 || max_width > max_window || !std::isfinite(draft_confidence) ||
+        draft_confidence < 0 || draft_confidence > 1 || prompt.size() + max_new > static_cast<size_t>(info_.context_cells))
+        throw std::invalid_argument("invalid generation limits or sequence exceeds resident capacity");
+    using Clock = std::chrono::steady_clock;
+    const auto seconds = [](auto start) { return std::chrono::duration<double>(Clock::now()-start).count(); };
+    Generation result;
+    result.tokens.reserve(max_new);
+    auto* draft = max_width > 1 ? drafter_.get() : nullptr;
+    if (draft) draft->reset(max_width);
+    try {
+        const auto prompt_start = Clock::now();
+        start_sequence(prompt);
+        const auto stream = execution_->stream;
+        const auto view = model_->view();
+        const int64_t last = prompt.size()-1;
+        // The final prompt token goes through the same Window as decode, so
+        // the first draft has both its committed tap and the target's pick.
+        if (last > 0) {
+            const auto count = draft ? std::min<int64_t>(last, Dflash2Decoder::prefill_rows) : 0;
+            const auto first = last-count;
+            std::unique_ptr<core::DeviceArena> taps;
+            auto target = model::qwen4::TargetTaps{};
+            if (count) {
+                const auto taps_per_row = draft->window_taps().layers.size()*view.geometry.n_embd;
+                taps = std::make_unique<core::DeviceArena>(count*taps_per_row*sizeof(float));
+                target = draft->taps(static_cast<float*>(taps->base()));
+            }
+            executor::run_chunk_major(prompt.first(last), view, *sequence_, experts_->source, experts_->cache, stream,
+                                      target, first, false);
+            if (count) draft->context(target.rows, count, first);
+        }
+        window_ = std::make_unique<executor::WindowExecutor>(view, *sequence_, experts_->cache, stream, graph_, true,
+                                    draft ? draft->window_taps() : model::qwen4::TargetTaps{});
+        auto& target = *window_;
+        int32_t anchor = target.pick(prompt.last(1), true).front();
+        result.prefill_seconds = seconds(prompt_start);
+        const auto decode_start = Clock::now();
+        int keep = 1;
+        int64_t first = last;
+        std::array<int32_t, max_window> rows;
+        const auto& stop_ids = model_->stop_ids;
+        const auto stop = [&](int32_t id) { return std::find(stop_ids.begin(), stop_ids.end(), id) != stop_ids.end(); };
+        while (static_cast<int>(result.tokens.size()) < max_new) {
+            rows[0] = anchor;
+            const auto cap = std::min(max_width, max_new-static_cast<int>(result.tokens.size()));
+            const int width = draft && !stop(anchor) ? draft->propose(rows.data(), cap, keep, first, draft_confidence) : 1;
+            first = sequence_->committed();
+            const auto proposed = std::span(rows).first(width);
+            const auto picks = target.pick(proposed, width == 1);
+            keep = spec::matching_prefix(rows.data(), picks.data(), width);
+            const auto end = std::find_if(proposed.begin(), proposed.begin()+keep, stop);
+            const bool stopped = end != proposed.begin()+keep;
+            if (stopped) keep = end-proposed.begin()+1;
+            if (width > 1) target.commit(keep);
+            result.proposed += width-1;
+            result.accepted += keep-1;
+            ++result.windows;
+            result.tokens.insert(result.tokens.end(), rows.begin(), rows.begin()+keep);
+            if (stopped) break;
+            anchor = picks[keep-1];
+        }
+        result.decode_seconds = seconds(decode_start);
+        // The next explicit prefill/generation will bind a new sequence.
+        window_.reset();
+        return result;
+    } catch (...) {
+        window_.reset();
+        sequence_.reset();
+        throw;
+    }
 }
 
 executor::WindowExecutor& InferenceEngine::window() {
@@ -238,6 +323,8 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
         int64_t top_k;
         if (!core::geometry_from_gguf(meta, g, top_k, err)) throw std::runtime_error(err);
         if (!(err = core::compiled_geometry_mismatch(g)).empty()) throw std::runtime_error(err);
+        for (const auto* key : {"tokenizer.ggml.eos_token_id", "tokenizer.ggml.eot_token_id", "tokenizer.ggml.eom_token_id"})
+            if (const auto* v = meta.get(key); v && v->u < static_cast<uint64_t>(g.n_vocab)) model.stop_ids.push_back(v->u);
         const auto prefix = std::string(model_family_arch(g.family));
         if (const auto* v = meta.get(prefix + ".rope.freq_base"); v && v->num() > 1) model.rope.freq_base = v->num();
         if (const auto* v = meta.get(prefix + ".rope.scaling.type"); v && v->s != "none")
@@ -286,6 +373,9 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     if (std::string_view(model.ple.format()) != "BF16") throw std::runtime_error("the PLE table must use BF16");
 
     engine->execution_ = std::make_unique<InferenceEngine::ExecutionContext>();
+
+    if (!config.draft_model.empty())
+        engine->drafter_ = std::make_unique<Dflash2Decoder>(config.draft_model, model.view(), config.draft_block_input);
 
     std::vector<std::pair<int32_t, int32_t>> ranked;
     int64_t profile_slots;

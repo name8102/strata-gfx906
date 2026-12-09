@@ -15,14 +15,17 @@ constexpr auto usage =
     "Usage: strata-runtime --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE\n"
     "                      [--max-context CELLS] [--tokens-file FILE --logits-file FILE [--follow-file FILE]]\n"
     "                      [--window-width 1..8] [--commit-prefix 1..8] [--reject-first] [--state-fingerprint] [--eager]\n"
-    "Read whitespace-separated IDs. Write the last prompt row and each committed continuation row as raw FP32 logits.\n";
+    "                      [--tokens-file FILE --max-new N [--draft-model PACK --draft-conf P --draft-tap STYLE]]\n"
+    "Read whitespace-separated token IDs. Generate greedy tokens, or write committed fixed-token logits as FP32.\n";
 
 struct Command {
     strata::runtime::EngineConfig config;
     std::string tokens;
     std::string logits;
     std::string follow;
-    int width = 1;
+    int width = 0;
+    int max_new = 0;
+    double draft_confidence = 0.55;
     int keep = strata::runtime::InferenceEngine::max_window;
     bool reject_first = false;
     bool fingerprint = false;
@@ -61,7 +64,24 @@ Command parse(int argc, char** argv) {
         else if (option == "--tokens-file") command.tokens = value();
         else if (option == "--logits-file") command.logits = value();
         else if (option == "--follow-file") command.follow = value();
-        else if (option == "--window-width" || option == "--commit-prefix") {
+        else if (option == "--draft-model") config.draft_model = value();
+        else if (option == "--draft-tap") {
+            const auto text = value();
+            if (text == "block-input") config.draft_block_input = true;
+            else if (text == "output") config.draft_block_input = false;
+            else throw std::invalid_argument("invalid --draft-tap value");
+        } else if (option == "--draft-conf") {
+            const auto text = value();
+            const auto [end, err] = std::from_chars(text.data(), text.data()+text.size(), command.draft_confidence);
+            if (err != std::errc{} || end != text.data()+text.size() || !std::isfinite(command.draft_confidence) ||
+                command.draft_confidence < 0 || command.draft_confidence > 1)
+                throw std::invalid_argument("invalid --draft-conf value");
+        } else if (option == "--max-new") {
+            const auto text = value();
+            const auto [end, err] = std::from_chars(text.data(), text.data()+text.size(), command.max_new);
+            if (err != std::errc{} || end != text.data()+text.size() || command.max_new < 1)
+                throw std::invalid_argument("invalid --max-new value");
+        } else if (option == "--window-width" || option == "--commit-prefix") {
             auto& result = option == "--window-width" ? command.width : command.keep;
             const auto text = value();
             const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), result);
@@ -82,8 +102,16 @@ Command parse(int argc, char** argv) {
     }
     if (config.pack.empty() || config.model.empty() || config.ple.empty() || config.expert_profile.empty())
         throw std::invalid_argument("--pack, --native, --ple-gguf and --expert-profile are required");
-    if (command.tokens.empty() != command.logits.empty() || (!command.follow.empty() && command.tokens.empty()))
-        throw std::invalid_argument("--tokens-file and --logits-file must be used together");
+    if (command.max_new > 0) {
+        if (command.tokens.empty() || !command.logits.empty() || !command.follow.empty() || command.reject_first)
+            throw std::invalid_argument("generation takes --tokens-file and no fixed-token replay options");
+        if (!command.width) command.width = config.draft_model.empty() ? 1 : strata::runtime::InferenceEngine::max_window;
+    } else {
+        if (command.tokens.empty() != command.logits.empty() || (!command.follow.empty() && command.tokens.empty()))
+            throw std::invalid_argument("--tokens-file and --logits-file must be used together for a fixed run");
+        if (!config.draft_model.empty()) throw std::invalid_argument("--draft-model requires --max-new");
+        if (!command.width) command.width = 1;
+    }
     return command;
 }
 
@@ -104,7 +132,7 @@ int main(int argc, char** argv) {
     try {
         const auto tokens = command.tokens.empty() ? std::vector<int32_t>{} : read_tokens(command.tokens);
         const auto follow = command.follow.empty() ? std::vector<int32_t>{} : read_tokens(command.follow);
-        if (tokens.size() + follow.size() > static_cast<uint64_t>(command.config.context_cells))
+        if (tokens.size() + follow.size() + command.max_new > static_cast<uint64_t>(command.config.context_cells))
             throw std::runtime_error("prompt and continuation do not fit the selected context");
         const auto engine = strata::runtime::EngineBuilder::build(command.config);
         const auto& info = engine->load_info();
@@ -113,7 +141,21 @@ int main(int argc, char** argv) {
                   << info.resident_experts << '/' << info.total_experts << " resident experts\n"
                   << "Planned INT8 sequence storage: " << info.context_cells << " cells, "
                   << info.sequence_bytes << " bytes\n";
-        if (!tokens.empty()) {
+        if (command.max_new) {
+            const auto generation = engine->generate(tokens, command.max_new, command.width, command.draft_confidence);
+            std::cout << "Generated tokens:";
+            for (const auto token : generation.tokens) std::cout << ' ' << token;
+            std::cout << "\nPrompt with first Window and draft context: " << tokens.size() << " tokens in "
+                      << generation.prefill_seconds << " s\nGenerated " << generation.tokens.size() << " tokens in "
+                      << generation.decode_seconds << " s (" << generation.tokens.size()/generation.decode_seconds
+                      << " tok/s), " << generation.windows << " windows\n";
+            if (!command.config.draft_model.empty()) {
+                const auto rate = generation.proposed ? 100.0*generation.accepted/generation.proposed : 0.0;
+                std::cout << "DFlash2 accepted " << generation.accepted << '/' << generation.proposed
+                          << " proposed tokens (" << rate << "%)\n";
+            }
+            if (command.fingerprint) std::cout << "Effective state: " << std::hex << engine->state_fingerprint() << '\n';
+        } else if (!tokens.empty()) {
             const auto start = std::chrono::steady_clock::now();
             const auto logits = engine->prefill(tokens);
             const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();

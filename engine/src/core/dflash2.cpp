@@ -376,7 +376,7 @@ bool Dflash2Drafter::alloc(std::string& err) {
     vram_ += (uint64_t) kRing * 8;
     cudaMemset(tag_, 0xff, (size_t) kRing * 8);   // -1: no slot holds a context row yet
     for (int64_t& t : slot_pos_) t = -1;
-    init_ring_log();
+    if (allow_ring_log_) init_ring_log();
     cudaMemset(xqp_, 0, max_k * 8 + 4096);
     cudaMemset(xdp_, 0, ((max_k / 32) * 8 + 64) * 4);
     cudaMemset(xqc_, 0, max_k * 8 + 4096);

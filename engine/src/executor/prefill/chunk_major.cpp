@@ -31,7 +31,8 @@ void check(hipError_t status, const char* operation) {
 
 std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model::qwen4::ModelView& m,
                                     state::ResidentSequence& sequence, core::ArenaExpertSource& source,
-                                    core::ExpertCache& cache, void* compute) {
+                                    core::ExpertCache& cache, void* compute,
+                                    model::qwen4::TargetTaps taps, int64_t first_tap, bool return_logits) {
     using namespace model::qwen4;
     const auto& g = m.geometry;
     const auto capacity = sequence.capacity();
@@ -76,6 +77,11 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
         for (int64_t t = 0; t < rows; ++t) kernels::qsa_step_fill(steps.data() + t * kernels::kStepCount, pos + t, shapes);
         check(hipMemcpyAsync(qsa.steps, steps.data(), rows * kernels::kStepCount * sizeof(int32_t), hipMemcpyHostToDevice, stream),
               "upload QSA positions");
+        const auto tap_start = std::min(rows, std::max<int64_t>(0, first_tap - pos));
+        auto chunk_taps = taps;
+        if (taps.rows && tap_start < rows)
+            chunk_taps.rows += (pos + tap_start - first_tap)*taps.layers.size()*g.n_embd;
+        else chunk_taps.rows = nullptr;
         int64_t qsa_ordinal = 0, gdn_ordinal = 0;
         for (int64_t layer = 0; layer < g.n_layers; ++layer) {
             if (layer == 1) {
@@ -99,11 +105,19 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
                 gdn_attention_half(weights, g, rows, sequence.gdn(gdn_ordinal), sequence.convolution(gdn_ordinal), chunk, gemm);
                 ++gdn_ordinal;
             }
+            if (chunk_taps.rows) chunk_taps.capture(layer, true, chunk.mixed + tap_start*g.n_embd,
+                                                    g.n_embd, 1, rows-tap_start, stream);
             grouped.run(layer, weights, rows, chunk, moe, gemm);
+            if (chunk_taps.rows) chunk_taps.capture(layer, false, chunk.residual + tap_start*g.hc_dim(),
+                                                    g.n_embd, g.hc, rows-tap_start, stream);
         }
         check(hipStreamSynchronize(stream), "complete the prompt chunk");
         sequence.publish(batch);
         final_residual = chunk.residual + (rows - 1) * g.hc_dim();
+    }
+    if (!return_logits) {
+        loan.return_slots();
+        return {};
     }
     const auto head_bytes = prefill_head_scratch_bytes(g);
     // The final HC read may reuse the idle projection region. A short

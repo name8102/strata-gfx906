@@ -169,7 +169,12 @@ add_library(strata_runtime_resources STATIC EXCLUDE_FROM_ALL
   src/core/conversation_memory.cpp) # Host/cgroup budget used by ArenaExpertSource.
 target_compile_options(strata_runtime_resources PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(strata_runtime_resources PUBLIC strata_kernels strata_kernels_cpu)
-add_executable(strata-runtime EXCLUDE_FROM_ALL src/app/main.cpp src/runtime/engine.cpp)
+add_executable(strata-runtime EXCLUDE_FROM_ALL src/app/main.cpp src/runtime/engine.cpp
+  src/runtime/dflash2.cpp src/core/dflash2.cpp)
+# Bind the drafter to this runtime's borrowed targets, without the legacy
+# multi-device head binding or session dispatcher.
+target_compile_definitions(strata-runtime PRIVATE STRATA_DF2_NO_BIND=1)
+target_compile_options(strata-runtime PRIVATE -ffunction-sections -fdata-sections)
 target_link_options(strata-runtime PRIVATE -Wl,--gc-sections)
 target_link_libraries(strata-runtime PRIVATE strata_qwen4_execution)
 

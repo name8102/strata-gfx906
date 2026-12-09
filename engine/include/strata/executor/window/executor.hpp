@@ -1,6 +1,7 @@
 #pragma once
 
 #include "strata/state/resident_sequence.hpp"
+#include "strata/model/qwen4/taps.hpp"
 
 #include <memory>
 #include <span>
@@ -13,7 +14,8 @@ namespace strata::executor {
 class WindowExecutor {
 public:
     WindowExecutor(const model::qwen4::ModelView& model, state::ResidentSequence& sequence,
-                   core::ExpertCache& experts, void* compute, bool graph);
+                   core::ExpertCache& experts, void* compute, bool graph, bool greedy = false,
+                   model::qwen4::TargetTaps taps = {});
     ~WindowExecutor();
     WindowExecutor(const WindowExecutor&) = delete;
     WindowExecutor& operator=(const WindowExecutor&) = delete;
@@ -22,6 +24,8 @@ public:
     // Verification leaves a pending window. Only commit publishes the accepted
     // prefix; logits are token-major and remain valid until the next window.
     std::span<const float> verify(std::span<const int32_t> tokens);
+    // In greedy mode only the target picks are copied back.
+    std::span<const int32_t> pick(std::span<const int32_t> tokens, bool self_commit);
     void commit(int accepted);
 
 private:
