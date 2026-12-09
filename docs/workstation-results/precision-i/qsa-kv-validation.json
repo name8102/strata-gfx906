@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "task_id": "stage-i-c",
+  "base_sha": "024499326e7aedd3706162619851ab8bdba080ae",
+  "git_sha": "c5190f96ed77791ae4fc138114b8d0b329fcdec7",
+  "run_status": "completed",
+  "validation_status": "artifact_checks_passed; default_adoption_not_supported",
+  "decision": "defer_default",
+  "rationale": "Keep Q8_0 as the Stage I default. One FP16 image improves weight and operator fidelity and fits the configured resource budget. It makes every measured Decode and Verify case slower, with no consistent gain against the independent FP32 logits. Reconsider after reducing the small-product execution cost; do not retain two resident images to do so.",
+  "power_limit_w": 125,
+  "conditions": {
+    "gpu": "Workstation MI50 gfx906, reported as AMD Radeon Pro VII",
+    "power_cap_samples": 4428,
+    "numa_node": 0,
+    "rocm": "7.14.0",
+    "rocblas": "5.5.0.cd957402309",
+    "model": "GSQ-RCO IQ3_XXS main, BF16 PLE, INT8 sequence KV",
+    "comparison": "Paired binaries with the same toolchain, arguments, token files, FP32 references and tuning. One process per arm/input/width; no repeat-based uncertainty estimate. Fixed T=8 commits all proposed rows; it is not DFlash2 acceptance or generation throughput."
+  },
+  "performance": {
+    "fixed_column_order": ["input", "window_width", "baseline_prefill_tok_s", "candidate_prefill_tok_s", "baseline_committed_rows_per_s", "candidate_committed_rows_per_s"],
+    "fixed": [
+      ["calibration", 1, 1093.76, 1103.66, 60.3832, 57.6615],
+      ["calibration", 8, 1084.21, 1076.23, 167.641, 164.314],
+      ["heldout-prose", 1, 1056.71, 1095.37, 58.7557, 55.9408],
+      ["heldout-prose", 8, 1060.68, 1060.33, 154.724, 151.064],
+      ["heldout-code-math", 1, 1065.96, 1056.9, 58.7805, 56.3279],
+      ["heldout-code-math", 8, 1088.89, 1070.81, 154.114, 148.878]
+    ],
+    "fixed_change_percent_range": {"prefill": [-1.66, 3.66], "t1_decode": [-4.79, -4.17], "t8_verify": [-3.40, -1.98]},
+    "greedy_t1_calibration": {"generated_tokens_per_arm": 128, "baseline_decode_tok_s": 61.7604, "candidate_decode_tok_s": 58.8119, "decode_change_percent": -4.77},
+    "projection_column_order": ["shape", "baseline_k_ms", "candidate_k_ms", "baseline_v_ms", "candidate_v_ms"],
+    "projection_ms_per_product": [
+      ["prefill_t8192", 1.137779, 1.190379, 1.235339, 1.314919],
+      ["window_t1", 0.006288, 0.049350, 0.006590, 0.049427],
+      ["window_t8", 0.009917, 0.049544, 0.010077, 0.048358]
+    ],
+    "projection_scope": "Layer 3 K and V on fixed operands. GPU-event time from 8 warm Prefill products per arm or 100 warm Window products per arm, including baseline Prefill weight dequantization but not Window activation quantization because Q still uses it in both arms. These timings are not model throughput."
+  },
+  "precision": {
+    "weight_scan": {"matrices": 20, "source_range": [-2.625, 2.34375], "candidate_max_absolute_error": 2.9802322387695312e-8, "candidate_max_relative_l2": 1.9811651357599126e-8, "baseline_relative_l2_range": [0.0069807453, 0.0092484040], "candidate_nonzero_rounded_to_zero": 28},
+    "projection_column_order": ["shape", "baseline_k_relative_l2", "candidate_k_relative_l2", "baseline_v_relative_l2", "candidate_v_relative_l2"],
+    "projection_vs_fp64": [
+      ["prefill_t8192", 0.007267538, 0.005914781, 0.007802135, 0.005974052],
+      ["window_t1", 0.004824458, 7.374735e-8, 0.007035258, 6.517874e-8],
+      ["window_t8", 0.005447185, 6.940921e-8, 0.007059279, 6.677767e-8]
+    ],
+    "projection_layout": "Full Prefill product preserves the unused half of the physical 1024-half row pitch. Window uses the final eight Prefill activation rows widened to FP32; real Window propagation is covered separately by the model runs.",
+    "model_column_order": ["input", "scored_rows", "baseline_mean_kld", "candidate_mean_kld", "baseline_p99_kld", "candidate_p99_kld", "baseline_top1_agreement", "candidate_top1_agreement", "baseline_high_margin_top1_changes", "candidate_high_margin_top1_changes"],
+    "model_vs_fp32": [
+      ["calibration", 256, 0.07399757, 0.07958702, 0.82184853, 0.75769953, 0.73046875, 0.72265625, 2, 5],
+      ["heldout-prose", 128, 0.01817907, 0.01828300, 0.09080589, 0.11102412, 0.9375, 0.90625, 0, 0],
+      ["heldout-code-math", 128, 0.01540338, 0.01325445, 0.18333381, 0.11429711, 0.9453125, 0.9609375, 0, 0]
+    ],
+    "model_scope": "For each arm and input, T=1 and T=8 logits have identical SHA-256. Calibration first-prediction KLD improves but continuation mean KLD increases. High-margin means reference top-two logit margin at least 1. The three results are separate workloads, not statistical repetitions."
+  },
+  "memory": {
+    "candidate_fp16_only_matrices": 20,
+    "candidate_matching_q8_0_loader_entries": 0,
+    "baseline_q8_0_loader_entries": 20,
+    "qsa_kv_payload_bytes": {"baseline": 22282240, "candidate": 41943040},
+    "planned_weight_device_bytes_both": 2434789888,
+    "load_only_peak_sample_bytes": {"baseline": 14973153280, "candidate": 14973136896},
+    "fixed_run_max_peak_sample_bytes": {"baseline": 15952023552, "candidate": 15952031744},
+    "greedy_peak_sample_bytes": {"baseline": 15989260288, "candidate": 15989440512},
+    "resident_experts_both": 10240,
+    "total_experts_both": 10240,
+    "logical_kv_cells_both": 262144,
+    "resident_gpu_kv_cells_both": 32768,
+    "sequence_device_bytes_both": 752026112,
+    "scope": "The configured capacity and full residency passed in all fixed runs. The load-only peak includes loading the experts, not a live sequence. The planning estimate rounds the K/V allocations to the same granule. Board VRAM was sampled at 100 ms; the small observed differences do not resolve allocator-level changes. Maximum possible GPU KV capacity and full-context acceptance were not tested."
+  },
+  "artifacts": {
+    "root": "/data/llm-reference/stage-i-perf/qsa-results",
+    "projection_summary": {"file": "projection/projection.json", "sha256": "c2d3afafe1b5bb08eeac2a4fd93daae2e995e7b285ffafc7c68cb8e9a9b3ae90"},
+    "weights": {"file": "projection/weights.json", "sha256": "7bf3787e2677d077e3bcba78e35a9eac0f0dd34147e229c7efd73e13dada92a7"},
+    "model_summary": {"file": "model/model.json", "sha256": "d203eeef4fd8d73ad7dd32739d68f55af739941c65fcfb83dead131db0f3894d"},
+    "baseline_executable": {"path": "/data/llm-reference/strata-precision-i.P6RnIAwo/build/strata", "sha256": "0b9784835064b1354571f086633d777764b0f9160eb1cf4a544d9150bc150591"},
+    "candidate_executable": {"path": "/data/llm-reference/stage-i-perf/qsa-build/strata", "sha256": "f13422faf0fe3378f9df9b8380686763379917508ac0218f7499064d87aae73b"},
+    "probe_executable": {"path": "/data/llm-reference/stage-i-perf/qsa-build/qsa_kv_projection_probe", "sha256": "3ae584b23e9c27055d86a1c3fae0ce486327eaa40a4539717e9bc4a36214fe8f"},
+    "source_check": "Every tracked engine blob matched the archived source: 1145 at base_sha and 1146 at git_sha. The executable digests match the run summaries."
+  }
+}
