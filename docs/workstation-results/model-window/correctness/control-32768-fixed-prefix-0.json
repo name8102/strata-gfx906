@@ -1,0 +1,5594 @@
+{
+  "arm": "control",
+  "case": "32768-fixed-prefix",
+  "round": 0,
+  "steady": false,
+  "argv": [
+    "/data/llm-reference/strata-quant.nHRf5W/build/strata",
+    "--pack",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+    "--native",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+    "--ple-gguf",
+    "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+    "--expert-profile",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+    "--max-context",
+    "262144",
+    "--kv-resident",
+    "32768",
+    "--vram-reserve-mib",
+    "448",
+    "--tokens-file",
+    "/data/llm-reference/strata-http.AM67IYet/paired/history-32768.tokens",
+    "--follow-file",
+    "/data/llm-reference/strata-http.AM67IYet/paired/history-32768.follow",
+    "--window-width",
+    "8",
+    "--commit-prefix",
+    "3",
+    "--reject-first",
+    "--rocblas-tuning",
+    "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+    "--state-fingerprint",
+    "--decode-timing",
+    "--logits-file",
+    "/data/llm-reference/strata-model.LSIB1OpQ/records/control-32768-fixed-prefix-0.f32"
+  ],
+  "env": {},
+  "executable": {
+    "path": "/data/llm-reference/strata-quant.nHRf5W/build/strata",
+    "sha256": "a3fe1e3d5157f68eaf278de8a014a69eb131a4ed38f751f1e0cfb62262e7dd49"
+  },
+  "inputs": {
+    "--tokens-file": {
+      "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-32768.tokens",
+      "sha256": "3c593f9ca29def6c9d259910679d17691cab668757eb2e78a9559255f49277c3"
+    },
+    "--follow-file": {
+      "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-32768.follow",
+      "sha256": "d1100bd8b64a9475b2fe6f87be7ee8ed548d48e62346d03686adc06eb8507f4b"
+    },
+    "--rocblas-tuning": {
+      "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+    }
+  },
+  "returncode": 0,
+  "process_seconds": 119.16239835595479,
+  "raw_stdout": "prefill gemm: rocBLAS tuning enabled (40 rows, 33 with a solution, gfx906, rocBLAS 5.5.0.cd957402309)\nnative dense: blk.3.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.3.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.7.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.7.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.11.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.11.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.15.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.15.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.19.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.19.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.23.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.23.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.27.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.27.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.31.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.31.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.35.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.35.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.39.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.39.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: packed 80 Q8_0 matrices for decode (+85.0 MiB)\nnative dense: packed 40 Q8_0 matrices in-place (42.5 MiB, +0.0 MiB VRAM)\n[strata] memory: 210.3 GiB of the ZFS ARC is counted as available RAM (ZFS gives it back when programs need it; #5519)\nstrata generate: expert arena read through the file cache (buffered (not Windows))\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nLoaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts\nPlanned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes\nPrefill with workspace loan and final head: 32768 tokens in 29.211 s (1121.77 tok/s); 0 reused; 248320 logits\nRejected first window (8 tokens); effective state unchanged\nGraph T=8 fixed-token Window: 127 tokens in 2.00105 s (63.4666 tok/s)\nEffective state: 126de5268dc2640d\n",
+  "hardware_samples": [
+    {
+      "t": 0.0006563799688592553,
+      "vram": "10944512",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 0.15119601099286228,
+      "vram": "10956800",
+      "temp": "48000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 0.30217512900708243,
+      "vram": "235732992",
+      "temp": "47000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 0.4531410890049301,
+      "vram": "235732992",
+      "temp": "48000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 0.6041409900062717,
+      "vram": "1090981888",
+      "temp": "47000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 0.7551447019795887,
+      "vram": "1112002560",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1013000000"
+    },
+    {
+      "t": 0.9061524730059318,
+      "vram": "1112002560",
+      "temp": "47000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 1.057283590955194,
+      "vram": "1112002560",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1135000000"
+    },
+    {
+      "t": 1.2082651549717411,
+      "vram": "1112002560",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1109000000"
+    },
+    {
+      "t": 1.3593217119923793,
+      "vram": "1112002560",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1345000000"
+    },
+    {
+      "t": 1.5101437019766308,
+      "vram": "1112002560",
+      "temp": "47000",
+      "power": null,
+      "sclk": "876000000"
+    },
+    {
+      "t": 1.6612847700016573,
+      "vram": "1112002560",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1184000000"
+    },
+    {
+      "t": 1.8122726459987462,
+      "vram": "1111953408",
+      "temp": "47000",
+      "power": null,
+      "sclk": "879000000"
+    },
+    {
+      "t": 1.9631159609998576,
+      "vram": "1322041344",
+      "temp": "47000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 2.114129430963658,
+      "vram": "1574117376",
+      "temp": "47000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 2.265109814994503,
+      "vram": "1859837952",
+      "temp": "47000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 2.416296968993265,
+      "vram": "2109825024",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 2.56713357596891,
+      "vram": "2399711232",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 2.7181678939959966,
+      "vram": "2487918592",
+      "temp": "47000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 2.869035145966336,
+      "vram": "2487918592",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.019714870955795,
+      "vram": "2487918592",
+      "temp": "46000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 3.170475077989977,
+      "vram": "2487918592",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.3215428609983064,
+      "vram": "2489909248",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.472462205972988,
+      "vram": "2489909248",
+      "temp": "46000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.623380280972924,
+      "vram": "2907971584",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.7742208130075596,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 3.9251818530028686,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 4.076176495000254,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 4.227217338979244,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 4.378187169961166,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 4.52919163799379,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 4.680194930988364,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 4.8311953759985045,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 4.9821892159525305,
+      "vram": "2908065792",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 5.133193521993235,
+      "vram": "2908065792",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 5.284223339986056,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 5.435195803001989,
+      "vram": "2908065792",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 5.586202645965386,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 5.737205092969816,
+      "vram": "2908065792",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 5.888209222990554,
+      "vram": "2908065792",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 6.039205933979247,
+      "vram": "2908065792",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 6.190204543992877,
+      "vram": "2908065792",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 6.34122992597986,
+      "vram": "2908065792",
+      "temp": "45000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 6.492206280992832,
+      "vram": "2908020736",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 6.643206164997537,
+      "vram": "2908012544",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 6.794204069999978,
+      "vram": "2908012544",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 6.9452180349617265,
+      "vram": "2908012544",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 7.0962149479892105,
+      "vram": "2908012544",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 7.247223580954596,
+      "vram": "2908012544",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 7.398220528964885,
+      "vram": "2908012544",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 7.5492203229805455,
+      "vram": "2908012544",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 7.700209881993942,
+      "vram": "2908012544",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 7.85122216300806,
+      "vram": "2908012544",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 8.00221469195094,
+      "vram": "2908012544",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 8.15545448998455,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 8.306358598987572,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 8.457254142966121,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 8.608230591984466,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 8.759232519951183,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 8.910239797958639,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 9.061230316001456,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 9.212234256963711,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 9.363237159966957,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 9.514236116956454,
+      "vram": "2907959296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 9.66523604397662,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 9.816247334005311,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 9.96724406996509,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 10.118255621986464,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 10.269251185003668,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 10.420244086999446,
+      "vram": "2907901952",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 10.571249288972467,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 10.722246185992844,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 10.87324661097955,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 11.024244946951512,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 11.17525706795277,
+      "vram": "2907901952",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 11.326261373003945,
+      "vram": "2907869184",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 11.477324059989769,
+      "vram": "2907869184",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 11.628254919953179,
+      "vram": "2907869184",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 11.779261935967952,
+      "vram": "2907869184",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 11.930256061954424,
+      "vram": "2907869184",
+      "temp": "44000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 12.081259891972877,
+      "vram": "2907869184",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 12.23226475296542,
+      "vram": "2907869184",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 12.383259013993666,
+      "vram": "2907869184",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 12.534270181960892,
+      "vram": "2907869184",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 12.685274171992205,
+      "vram": "2907869184",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 12.836278561968356,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 12.987275514984503,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 13.138272541982587,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 13.289269831962883,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 13.440271069004666,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 13.591278503998183,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 13.742269216978457,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 13.893280748976395,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 14.044280621979851,
+      "vram": "2907860992",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 14.195295630954206,
+      "vram": "2907860992",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 14.346292415983044,
+      "vram": "2907803648",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 14.497283749980852,
+      "vram": "2907803648",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 14.648290391953196,
+      "vram": "2907803648",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 14.799288406968117,
+      "vram": "2907803648",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 14.950286370003596,
+      "vram": "2907803648",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 15.101287433004472,
+      "vram": "2907803648",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 15.252297183964401,
+      "vram": "2907803648",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 15.403290341957472,
+      "vram": "2907803648",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 15.554302851960529,
+      "vram": "2907803648",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 15.705299878958613,
+      "vram": "2907803648",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 15.856289577961434,
+      "vram": "2907803648",
+      "temp": "43000",
+      "power": null,
+      "sclk": "860000000"
+    },
+    {
+      "t": 16.00732524000341,
+      "vram": "2907750400",
+      "temp": "42000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 16.15829054097412,
+      "vram": "2907750400",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 16.309304413967766,
+      "vram": "2907750400",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 16.460296169971116,
+      "vram": "2907750400",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 16.611314296955243,
+      "vram": "2907750400",
+      "temp": "42000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 16.762302591989283,
+      "vram": "2907750400",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 16.913312041957397,
+      "vram": "2907750400",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 17.064307477965485,
+      "vram": "2907750400",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 17.215311869978905,
+      "vram": "2907750400",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 17.36632000998361,
+      "vram": "2907750400",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 17.51730620197486,
+      "vram": "2907701248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 17.668318361975253,
+      "vram": "2907701248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 17.819307997997385,
+      "vram": "2907701248",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 17.970321634958964,
+      "vram": "2907701248",
+      "temp": "41000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 18.121314927993808,
+      "vram": "2907701248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 18.272323320969008,
+      "vram": "2907701248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 18.423323335999157,
+      "vram": "2907701248",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 18.57432399695972,
+      "vram": "2907701248",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 18.725324428989552,
+      "vram": "2907701248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 18.876322217984125,
+      "vram": "2907701248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 19.02732479199767,
+      "vram": "2907676672",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 19.17831446195487,
+      "vram": "2907676672",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 19.329331600980368,
+      "vram": "2907676672",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 19.480331401980948,
+      "vram": "2907676672",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 19.631337418977637,
+      "vram": "2907676672",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 19.782334325951524,
+      "vram": "2907676672",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 19.933333366992883,
+      "vram": "2907676672",
+      "temp": "42000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 20.08433043496916,
+      "vram": "2907676672",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 20.235332899959758,
+      "vram": "2907676672",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 20.386333832982928,
+      "vram": "2907676672",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 20.537328678998165,
+      "vram": "2907676672",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 20.688342785986606,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 20.839348757988773,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 20.99034911900526,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 21.141345367999747,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 21.292346381000243,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 21.443343402002938,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 21.594343596952967,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 21.74535024195211,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 21.896341144980397,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 22.048394899000414,
+      "vram": "2907652096",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 22.199347402958665,
+      "vram": "2907594752",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 22.350351531989872,
+      "vram": "2907594752",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 22.50135454395786,
+      "vram": "2907594752",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 22.656864300952293,
+      "vram": "2907594752",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 22.807712596957572,
+      "vram": "2907594752",
+      "temp": "41000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 22.958589521993417,
+      "vram": "2907594752",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 23.109491696988698,
+      "vram": "2907594752",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 23.260376670979895,
+      "vram": "2907594752",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 23.41137417400023,
+      "vram": "2907594752",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 23.56236808898393,
+      "vram": "2907594752",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 23.713363215967547,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 23.864370152004994,
+      "vram": "2907545600",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 24.01536507398123,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 24.166377144982107,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 24.317370094999205,
+      "vram": "2907545600",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 24.468375467986334,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 24.619377956958488,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 24.770388606004417,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 24.921383337990846,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 25.07238026498817,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 25.223378581984434,
+      "vram": "2907545600",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 25.37437613599468,
+      "vram": "2907537408",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 25.525385426008143,
+      "vram": "2907537408",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 25.676377613970544,
+      "vram": "2907537408",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 25.82738812896423,
+      "vram": "2907537408",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 25.978395900980104,
+      "vram": "2907537408",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 26.129395058960654,
+      "vram": "2907537408",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 26.28039828396868,
+      "vram": "2907537408",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 26.431393134989776,
+      "vram": "2907537408",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 26.582388299982995,
+      "vram": "2907537408",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 26.73338775295997,
+      "vram": "2907537408",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 26.88439774699509,
+      "vram": "2907484160",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 27.03538887295872,
+      "vram": "2907484160",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 27.18640212097671,
+      "vram": "2907484160",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 27.3373987749801,
+      "vram": "2907484160",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 27.488411537953652,
+      "vram": "2907484160",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 27.63940773997456,
+      "vram": "2907484160",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 27.790405338979326,
+      "vram": "2907484160",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 27.941408764978405,
+      "vram": "2907484160",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 28.092408352997154,
+      "vram": "2907484160",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 28.24340574099915,
+      "vram": "2907484160",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 28.3944037759793,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 28.54541792999953,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 28.69642044598004,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 28.847418422985356,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 28.999384098977316,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 29.15040962700732,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 29.301424052973744,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 29.4524231129908,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 29.603431145951618,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 29.754428668005858,
+      "vram": "2907430912",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 29.90542469295906,
+      "vram": "2907430912",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 30.05642649595393,
+      "vram": "2907381760",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 30.20742629695451,
+      "vram": "2907381760",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 30.35842598200543,
+      "vram": "2907381760",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 30.50942561600823,
+      "vram": "2907381760",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 30.660438319959212,
+      "vram": "2907381760",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 30.81143785297172,
+      "vram": "2907381760",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 30.962437095004134,
+      "vram": "2907381760",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 31.113443960959557,
+      "vram": "2907381760",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 31.26442964898888,
+      "vram": "2907381760",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 31.41544095298741,
+      "vram": "2907381760",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 31.566438290989026,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 31.717446038965136,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 31.86843576299725,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 32.01944968197495,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 32.17044876696309,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 32.32145871996181,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 32.4724525489728,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 32.62345400295453,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 32.774451725999825,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 32.925451043003704,
+      "vram": "2907320320",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 33.07645067595877,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 33.22745071997633,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 33.37846277299104,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 33.52946427097777,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 33.68046880199108,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 33.83146501495503,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 33.98245848499937,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 34.133465924998745,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 34.284463949967176,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 34.43546680198051,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 34.586466414970346,
+      "vram": "2907316224",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 34.73747520399047,
+      "vram": "2907254784",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 34.88847826095298,
+      "vram": "2907254784",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 35.039485481975134,
+      "vram": "2907254784",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 35.19048210897017,
+      "vram": "2907254784",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 35.341479411988985,
+      "vram": "2907254784",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 35.4924718469847,
+      "vram": "2907254784",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 35.64348229096504,
+      "vram": "2907254784",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 35.79448110295925,
+      "vram": "2907254784",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 35.945473815954756,
+      "vram": "2907254784",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 36.09649244800676,
+      "vram": "2907254784",
+      "temp": "38000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 36.24749181797961,
+      "vram": "2907209728",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 36.39850080595352,
+      "vram": "2907209728",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 36.54949577595107,
+      "vram": "2907209728",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 36.700494474964216,
+      "vram": "2907209728",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 36.85149268299574,
+      "vram": "2907209728",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 37.00248892995296,
+      "vram": "2907209728",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 37.15349115000572,
+      "vram": "2907209728",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 37.304490018985234,
+      "vram": "2907209728",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 37.45550503098639,
+      "vram": "2907209728",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 37.60650092596188,
+      "vram": "2907209728",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 37.75750364997657,
+      "vram": "2907205632",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 37.90851554798428,
+      "vram": "2907205632",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 38.05950092698913,
+      "vram": "2907205632",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 38.21050521999132,
+      "vram": "2907205632",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 38.361508934991434,
+      "vram": "2907205632",
+      "temp": "39000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 38.51250839297427,
+      "vram": "2907205632",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 38.663508363999426,
+      "vram": "2907205632",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 38.81452342495322,
+      "vram": "2907205632",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 38.965522343001794,
+      "vram": "2907205632",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 39.11652633699123,
+      "vram": "2907205632",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 39.26752017700346,
+      "vram": "2907205632",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 39.41852388298139,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 39.569520369987,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 39.72051688795909,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 39.871521690976806,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 40.02252741897246,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 40.17352694395231,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 40.32453151495429,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 40.477110954991076,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 40.628029019979294,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 40.778916940966155,
+      "vram": "2907140096",
+      "temp": "38000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 40.9297691519605,
+      "vram": "2907078656",
+      "temp": "38000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 41.080615580955055,
+      "vram": "2907078656",
+      "temp": "38000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 41.23155098396819,
+      "vram": "2907078656",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 41.382545678992756,
+      "vram": "2907078656",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 41.533532861969434,
+      "vram": "2907078656",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 41.68453625496477,
+      "vram": "2907078656",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 41.835541034990456,
+      "vram": "2907078656",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 41.98653869796544,
+      "vram": "2907078656",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 42.13753868400818,
+      "vram": "2907078656",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 42.28855424496578,
+      "vram": "2907078656",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 42.43955615296727,
+      "vram": "2907021312",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 42.59055758698378,
+      "vram": "2907021312",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 42.74156000500079,
+      "vram": "2907021312",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 42.892546465969644,
+      "vram": "2907021312",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 43.04355276998831,
+      "vram": "2907021312",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 43.19455811497755,
+      "vram": "2907021312",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 43.3455562129966,
+      "vram": "2907021312",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 43.49655492597958,
+      "vram": "2907021312",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 43.64756337396102,
+      "vram": "2907021312",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 43.798568445956334,
+      "vram": "2907021312",
+      "temp": "38000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 43.94957419700222,
+      "vram": "2907021312",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 44.10057272500126,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 44.25156306196004,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 44.402567484008614,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 44.5535688700038,
+      "vram": "2907017216",
+      "temp": "38000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 44.7045706929639,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 44.85556530399481,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 45.006578572967555,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 45.157580472005066,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 45.30853237299016,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 45.45959106995724,
+      "vram": "2907017216",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 45.61058252595831,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 45.76157397899078,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 45.91258431196911,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 46.063596997992136,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 46.21457669296069,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 46.36558398400666,
+      "vram": "2906968064",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 46.516595056978986,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 46.66765853198012,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 46.81859793199692,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 46.96958837099373,
+      "vram": "2906968064",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 47.120589678990655,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 47.271593050973024,
+      "vram": "2906902528",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 47.42259350896347,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 47.57359002699377,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 47.72460771998158,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 47.87560318398755,
+      "vram": "2906902528",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 48.0266078109853,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 48.177612753992435,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 48.328603978967294,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 48.479603618965484,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 48.630611717002466,
+      "vram": "2906902528",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 48.78160616196692,
+      "vram": "2906841088",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 48.932609445997514,
+      "vram": "2906841088",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 49.08361724996939,
+      "vram": "2906841088",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 49.23462047998328,
+      "vram": "2906841088",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 49.38562027399894,
+      "vram": "2906841088",
+      "temp": "37000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 49.541313987981994,
+      "vram": "2906841088",
+      "temp": "37000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 49.692210232955404,
+      "vram": "2906841088",
+      "temp": "36000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 49.84310152597027,
+      "vram": "2906841088",
+      "temp": "36000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 49.995819262985606,
+      "vram": "2906841088",
+      "temp": "37000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 50.14669971598778,
+      "vram": "2906841088",
+      "temp": "36000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 50.29762601200491,
+      "vram": "2906824704",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 50.44862567295786,
+      "vram": "2906824704",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 50.599627714953385,
+      "vram": "2906824704",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 50.75062473298749,
+      "vram": "2906824704",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 50.901631957967766,
+      "vram": "2906824704",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 51.052640081965365,
+      "vram": "2906824704",
+      "temp": "37000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 51.20364681998035,
+      "vram": "2906824704",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 51.35463662195252,
+      "vram": "2906824704",
+      "temp": "37000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 51.50787928700447,
+      "vram": "2906824704",
+      "temp": "36000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 51.65875344100641,
+      "vram": "2906824704",
+      "temp": "36000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 51.80963413900463,
+      "vram": "2906771456",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 51.960640828998294,
+      "vram": "2906771456",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 52.11164701799862,
+      "vram": "2906771456",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 52.26263955398463,
+      "vram": "2906771456",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 52.41365215397673,
+      "vram": "2906771456",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 52.56465340900468,
+      "vram": "2906771456",
+      "temp": "37000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 52.71565667295363,
+      "vram": "2906771456",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 52.8666616329574,
+      "vram": "2906771456",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 53.017648780951276,
+      "vram": "2906771456",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 53.16865255200537,
+      "vram": "2906771456",
+      "temp": "37000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 53.31966198695591,
+      "vram": "2906722304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 53.47065469197696,
+      "vram": "2906722304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 53.62165040400578,
+      "vram": "2906722304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 53.772693092003465,
+      "vram": "2906722304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 53.923693272983655,
+      "vram": "2906722304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 54.07469781598775,
+      "vram": "2906722304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 54.225694275985006,
+      "vram": "2906722304",
+      "temp": "35000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 54.37669750896748,
+      "vram": "2906722304",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 54.527693243988324,
+      "vram": "2906722304",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 54.6786934339907,
+      "vram": "2906722304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 54.82970066496637,
+      "vram": "2906722304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "860000000"
+    },
+    {
+      "t": 54.980715444951784,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 55.1317059599678,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 55.28269718395313,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 55.433712894970085,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 55.584712965006474,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 55.73571013699984,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 55.88670525199268,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 56.037708547955845,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 56.188707099005114,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 56.33970816497458,
+      "vram": "2906664960",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 56.49071784497937,
+      "vram": "2906624000",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 56.64171834796434,
+      "vram": "2906624000",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 56.79272084200056,
+      "vram": "2906624000",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 56.943701835989486,
+      "vram": "2906624000",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 57.09471856197342,
+      "vram": "2906624000",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 57.24571791396011,
+      "vram": "2906624000",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 57.396716267976444,
+      "vram": "2906624000",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 57.54776010999922,
+      "vram": "2906624000",
+      "temp": "36000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 57.69871884700842,
+      "vram": "2906624000",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 57.849705363973044,
+      "vram": "2906624000",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 58.00071054097498,
+      "vram": "2906595328",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 58.151712519989815,
+      "vram": "2906595328",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 58.30270970397396,
+      "vram": "2906595328",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 58.4537072989624,
+      "vram": "2906595328",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 58.604723530006595,
+      "vram": "2906595328",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 58.75570901797619,
+      "vram": "2906595328",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 58.90670556999976,
+      "vram": "2906595328",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 59.05770310998196,
+      "vram": "2906595328",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 59.20872665999923,
+      "vram": "2906595328",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 59.35971129196696,
+      "vram": "2906595328",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 59.51071944099385,
+      "vram": "2906529792",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 59.66172202600865,
+      "vram": "2906529792",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 59.81271700200159,
+      "vram": "2906529792",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 59.963722404965665,
+      "vram": "2906529792",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 60.11471517395694,
+      "vram": "2906529792",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 60.26571870496264,
+      "vram": "2906529792",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 60.41671697300626,
+      "vram": "2906529792",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 60.56773389899172,
+      "vram": "2906529792",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 60.71872344397707,
+      "vram": "2906529792",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 60.869728875986766,
+      "vram": "2906529792",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 61.020735811966006,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 61.17173224198632,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 61.3227282819571,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 61.47373346396489,
+      "vram": "2906480640",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 61.624734586977866,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 61.77573214896256,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 61.92674164095661,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 62.07773828000063,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 62.22874662099639,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 62.3797460339847,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 62.53074229398044,
+      "vram": "2906480640",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 62.68174703698605,
+      "vram": "2906419200",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 62.83274087496102,
+      "vram": "2906419200",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 62.98374581098324,
+      "vram": "2906419200",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 63.13474372000201,
+      "vram": "2906419200",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 63.28574835899053,
+      "vram": "2906419200",
+      "temp": "36000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 63.4367530689924,
+      "vram": "2906419200",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 63.587760359980166,
+      "vram": "2906419200",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 63.73876003897749,
+      "vram": "2906419200",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 63.88976221496705,
+      "vram": "2906419200",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 64.04076580097899,
+      "vram": "2906419200",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 64.19175718200859,
+      "vram": "2906357760",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 64.342757736973,
+      "vram": "2906357760",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 64.4937535089557,
+      "vram": "2906357760",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 64.64476635196479,
+      "vram": "2906357760",
+      "temp": "35000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 64.79799455899047,
+      "vram": "2906357760",
+      "temp": "34000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 64.948898956005,
+      "vram": "2906357760",
+      "temp": "35000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 65.09978923096787,
+      "vram": "2906357760",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 65.25077994499588,
+      "vram": "2906357760",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 65.40177189797396,
+      "vram": "2906357760",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 65.55277102196123,
+      "vram": "2906357760",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 65.70377380296122,
+      "vram": "2906300416",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 65.8547729899874,
+      "vram": "2906300416",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 66.00577354495181,
+      "vram": "2906300416",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 66.15678508597193,
+      "vram": "2906300416",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 66.30778808798641,
+      "vram": "2906300416",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 66.45878791197902,
+      "vram": "2906300416",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 66.60979392600711,
+      "vram": "2906300416",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 66.76078050595243,
+      "vram": "2906300416",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 66.91178269399097,
+      "vram": "2906300416",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 67.06278522795765,
+      "vram": "2906300416",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 67.21378672000719,
+      "vram": "2906259456",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 67.36478259699652,
+      "vram": "2906259456",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 67.5157925679814,
+      "vram": "2906259456",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 67.66678958997363,
+      "vram": "2906259456",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 67.81790333695244,
+      "vram": "2906259456",
+      "temp": "34000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 67.9688076970051,
+      "vram": "2906259456",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 68.11979637399781,
+      "vram": "2906259456",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 68.27079769800184,
+      "vram": "2906259456",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 68.42180196999107,
+      "vram": "2906259456",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 68.57280054100556,
+      "vram": "2906259456",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 68.72380241600331,
+      "vram": "2906259456",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 68.87481006700546,
+      "vram": "2906243072",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 69.02581390098203,
+      "vram": "2906243072",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 69.17682677600533,
+      "vram": "2906243072",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 69.32781981298467,
+      "vram": "2906243072",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 69.47880768898176,
+      "vram": "2906243072",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 69.62981066299835,
+      "vram": "2906243072",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 69.78082179400371,
+      "vram": "2906243072",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 69.9318220950081,
+      "vram": "2906243072",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 70.0828043789952,
+      "vram": "2906243072",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 70.23385702300584,
+      "vram": "2906243072",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 70.38485590799246,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 70.53586528397864,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 70.68686269695172,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 70.83785746496869,
+      "vram": "2906181632",
+      "temp": "35000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 70.9888204879826,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 71.13988775300095,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 71.2909253659891,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 71.4418541189516,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 71.59286889596842,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 71.74386988795595,
+      "vram": "2906181632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 71.894876782957,
+      "vram": "2906128384",
+      "temp": "35000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 72.04587247595191,
+      "vram": "2906128384",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 72.19686320296023,
+      "vram": "2906128384",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 72.34787793899886,
+      "vram": "2906128384",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 72.49887168896385,
+      "vram": "2906128384",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 72.64987731096335,
+      "vram": "2906128384",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 72.80086814897368,
+      "vram": "2906128384",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 72.95187703997362,
+      "vram": "2906128384",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 73.10291081399191,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "941000000"
+    },
+    {
+      "t": 73.25392597296741,
+      "vram": "2906103808",
+      "temp": "35000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 73.40489484299906,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 73.55588772700867,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 73.70688572200015,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 73.85789152298821,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 74.00888997700531,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 74.15988241700688,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 74.31089213397354,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 74.46190354396822,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 74.61289764597313,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 74.76390911696944,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 74.91489687695866,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 75.0659032399999,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 75.21689892897848,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 75.36790232500061,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 75.51889416098129,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 75.66990224999608,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 75.82091162499273,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 75.97192400600761,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 76.12291920295684,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 76.27390668797307,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 76.42491847195197,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 76.57591676997254,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 76.72691011300776,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 76.87792005599476,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 77.02892676298507,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 77.17992739495821,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 77.33093109895708,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 77.48193099896889,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 77.63292863796232,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 77.78393312700791,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 77.93493299500551,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 78.08593194896821,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 78.23692769097397,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 78.38793894299306,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 78.53894505900098,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 78.68997519795084,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 78.84094876400195,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 78.99194079497829,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 79.14294402697124,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 79.29389222897589,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 79.44494032696821,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 79.59593179397052,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 79.74695012095617,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 79.89795865799533,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 80.04895686899545,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 80.19995354895946,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 80.35095312900376,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 80.50195707398234,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 80.65296119800769,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 80.80395801697159,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 80.95495767699322,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 81.10597569699166,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 81.25937602296472,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 81.41026819800027,
+      "vram": "2906103808",
+      "temp": "34000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 81.56116187799489,
+      "vram": "2906103808",
+      "temp": "33000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 81.71205356396968,
+      "vram": "15015104512",
+      "temp": "34000",
+      "power": null,
+      "sclk": "1699000000"
+    },
+    {
+      "t": 81.86295322200749,
+      "vram": "15015104512",
+      "temp": "34000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 82.01395725499606,
+      "vram": "15015104512",
+      "temp": "35000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 82.16495717997896,
+      "vram": "15015104512",
+      "temp": "35000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 82.31595852196915,
+      "vram": "15015104512",
+      "temp": "36000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 82.46696006698767,
+      "vram": "15015104512",
+      "temp": "36000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 82.61796864395728,
+      "vram": "15015104512",
+      "temp": "36000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 82.76896427798783,
+      "vram": "15015104512",
+      "temp": "36000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 82.91999937000219,
+      "vram": "15082196992",
+      "temp": "36000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 83.07099499396281,
+      "vram": "15082196992",
+      "temp": "36000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 83.22199042199645,
+      "vram": "15082196992",
+      "temp": "36000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 83.37298580096103,
+      "vram": "15082323968",
+      "temp": "35000",
+      "power": null,
+      "sclk": "894000000"
+    },
+    {
+      "t": 83.52399231400341,
+      "vram": "15835074560",
+      "temp": "35000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 83.67498638195684,
+      "vram": "15835074560",
+      "temp": "35000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 83.82598612899892,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 83.97698456596117,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 84.12800347799202,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 84.27900148800109,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 84.43000217399094,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 84.58099710696843,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 84.73199503496289,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 84.88300394196995,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 85.03399919497315,
+      "vram": "15835074560",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 85.18499869696097,
+      "vram": "15835881472",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 85.33600741799455,
+      "vram": "15836565504",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 85.48701167397667,
+      "vram": "15837765632",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 85.63801524200244,
+      "vram": "15840198656",
+      "temp": "34000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 85.7890232159989,
+      "vram": "15960010752",
+      "temp": "34000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 85.9400180199882,
+      "vram": "15998603264",
+      "temp": "35000",
+      "power": null,
+      "sclk": "1046000000"
+    },
+    {
+      "t": 86.09103672299534,
+      "vram": "16057442304",
+      "temp": "36000",
+      "power": null,
+      "sclk": "1291000000"
+    },
+    {
+      "t": 86.24203779298114,
+      "vram": "16057442304",
+      "temp": "37000",
+      "power": null,
+      "sclk": "1260000000"
+    },
+    {
+      "t": 86.39300225599436,
+      "vram": "16057909248",
+      "temp": "39000",
+      "power": null,
+      "sclk": "1195000000"
+    },
+    {
+      "t": 86.54404550197069,
+      "vram": "16057909248",
+      "temp": "40000",
+      "power": null,
+      "sclk": "1142000000"
+    },
+    {
+      "t": 86.69501401897287,
+      "vram": "16057909248",
+      "temp": "40000",
+      "power": null,
+      "sclk": "1132000000"
+    },
+    {
+      "t": 86.8460111739696,
+      "vram": "16057909248",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1134000000"
+    },
+    {
+      "t": 86.99701880000066,
+      "vram": "16057909248",
+      "temp": "40000",
+      "power": null,
+      "sclk": "1055000000"
+    },
+    {
+      "t": 87.14801787998294,
+      "vram": "16057909248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1136000000"
+    },
+    {
+      "t": 87.29900746996282,
+      "vram": "16057909248",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1279000000"
+    },
+    {
+      "t": 87.45001003798097,
+      "vram": "16057909248",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1130000000"
+    },
+    {
+      "t": 87.60102774499683,
+      "vram": "16057909248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1166000000"
+    },
+    {
+      "t": 87.75202027196065,
+      "vram": "16057909248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1478000000"
+    },
+    {
+      "t": 87.90305409097346,
+      "vram": "16057909248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1042000000"
+    },
+    {
+      "t": 88.05402894300641,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1136000000"
+    },
+    {
+      "t": 88.20502953999676,
+      "vram": "16057909248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1208000000"
+    },
+    {
+      "t": 88.35606452997308,
+      "vram": "16057909248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1198000000"
+    },
+    {
+      "t": 88.50706352997804,
+      "vram": "16057909248",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1028000000"
+    },
+    {
+      "t": 88.65807941596722,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1127000000"
+    },
+    {
+      "t": 88.8090207419591,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "968000000"
+    },
+    {
+      "t": 88.9600743529736,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1093000000"
+    },
+    {
+      "t": 89.11103241395904,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1137000000"
+    },
+    {
+      "t": 89.26205797196599,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "893000000"
+    },
+    {
+      "t": 89.41316432500025,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1377000000"
+    },
+    {
+      "t": 89.56407627998851,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1405000000"
+    },
+    {
+      "t": 89.71508506598184,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1142000000"
+    },
+    {
+      "t": 89.8660373519524,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1133000000"
+    },
+    {
+      "t": 90.01704026898369,
+      "vram": "16057909248",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1028000000"
+    },
+    {
+      "t": 90.16804325196426,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1255000000"
+    },
+    {
+      "t": 90.31908136396669,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1130000000"
+    },
+    {
+      "t": 90.47004248999292,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1152000000"
+    },
+    {
+      "t": 90.62104408297455,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1019000000"
+    },
+    {
+      "t": 90.77209567796672,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1172000000"
+    },
+    {
+      "t": 90.92304591200082,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1136000000"
+    },
+    {
+      "t": 91.07404899096582,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1151000000"
+    },
+    {
+      "t": 91.22506377199898,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1180000000"
+    },
+    {
+      "t": 91.37606143695302,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1131000000"
+    },
+    {
+      "t": 91.52709166199202,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1192000000"
+    },
+    {
+      "t": 91.67805366695393,
+      "vram": "16057909248",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1143000000"
+    },
+    {
+      "t": 91.82905704597943,
+      "vram": "16057909248",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 91.98006419296144,
+      "vram": "16071684096",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1134000000"
+    },
+    {
+      "t": 92.13109510496724,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1299000000"
+    },
+    {
+      "t": 92.2820604579756,
+      "vram": "16071684096",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1055000000"
+    },
+    {
+      "t": 92.43306638300419,
+      "vram": "16071684096",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1281000000"
+    },
+    {
+      "t": 92.58410968299722,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1223000000"
+    },
+    {
+      "t": 92.73509772500256,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "912000000"
+    },
+    {
+      "t": 92.8860942669562,
+      "vram": "16071684096",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1189000000"
+    },
+    {
+      "t": 93.03707209799904,
+      "vram": "16071684096",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1258000000"
+    },
+    {
+      "t": 93.18810527195456,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "846000000"
+    },
+    {
+      "t": 93.33906904695323,
+      "vram": "16071684096",
+      "temp": "44000",
+      "power": null,
+      "sclk": "968000000"
+    },
+    {
+      "t": 93.49010538100265,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1134000000"
+    },
+    {
+      "t": 93.64107936597429,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1214000000"
+    },
+    {
+      "t": 93.79213282396086,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1112000000"
+    },
+    {
+      "t": 93.94307272095466,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "878000000"
+    },
+    {
+      "t": 94.09407817397732,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "901000000"
+    },
+    {
+      "t": 94.24508067197166,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1189000000"
+    },
+    {
+      "t": 94.39612032595323,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1270000000"
+    },
+    {
+      "t": 94.54711802996462,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1242000000"
+    },
+    {
+      "t": 94.6981186249759,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1671000000"
+    },
+    {
+      "t": 94.84908596397145,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1205000000"
+    },
+    {
+      "t": 95.00013321498409,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "919000000"
+    },
+    {
+      "t": 95.15109201095765,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "850000000"
+    },
+    {
+      "t": 95.30209216097137,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1518000000"
+    },
+    {
+      "t": 95.4531245160033,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1206000000"
+    },
+    {
+      "t": 95.60412230098154,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "932000000"
+    },
+    {
+      "t": 95.75509123998927,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "878000000"
+    },
+    {
+      "t": 95.90609373297775,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "980000000"
+    },
+    {
+      "t": 96.05712443898665,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1265000000"
+    },
+    {
+      "t": 96.20812720299,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "978000000"
+    },
+    {
+      "t": 96.35914026398677,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "860000000"
+    },
+    {
+      "t": 96.51010863500414,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "860000000"
+    },
+    {
+      "t": 96.66112361900741,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "861000000"
+    },
+    {
+      "t": 96.81210437696427,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1144000000"
+    },
+    {
+      "t": 96.96310510899639,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1369000000"
+    },
+    {
+      "t": 97.11420906800777,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1165000000"
+    },
+    {
+      "t": 97.26510874496307,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1181000000"
+    },
+    {
+      "t": 97.41612601297675,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1141000000"
+    },
+    {
+      "t": 97.56713516096352,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1158000000"
+    },
+    {
+      "t": 97.71811828797217,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1088000000"
+    },
+    {
+      "t": 97.86914335098118,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1172000000"
+    },
+    {
+      "t": 98.02012234699214,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1128000000"
+    },
+    {
+      "t": 98.17114716698416,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1192000000"
+    },
+    {
+      "t": 98.32211650797399,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1090000000"
+    },
+    {
+      "t": 98.47311830299441,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1160000000"
+    },
+    {
+      "t": 98.62412128900178,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1231000000"
+    },
+    {
+      "t": 98.77512068196665,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 98.92612607695628,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1124000000"
+    },
+    {
+      "t": 99.07711969298543,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1045000000"
+    },
+    {
+      "t": 99.22812202799832,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 99.37912746297661,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "845000000"
+    },
+    {
+      "t": 99.53016444697278,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1030000000"
+    },
+    {
+      "t": 99.68115259695332,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1343000000"
+    },
+    {
+      "t": 99.83215974399354,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1508000000"
+    },
+    {
+      "t": 99.9831579119782,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1041000000"
+    },
+    {
+      "t": 100.1341513429652,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "877000000"
+    },
+    {
+      "t": 100.28512230300112,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1426000000"
+    },
+    {
+      "t": 100.43616592598846,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1263000000"
+    },
+    {
+      "t": 100.58716857200488,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "855000000"
+    },
+    {
+      "t": 100.73819086299045,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1104000000"
+    },
+    {
+      "t": 100.88917190296343,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 101.04013749799924,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1581000000"
+    },
+    {
+      "t": 101.19118015299318,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1150000000"
+    },
+    {
+      "t": 101.342144033988,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "954000000"
+    },
+    {
+      "t": 101.49317103397334,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "846000000"
+    },
+    {
+      "t": 101.64414192398544,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1548000000"
+    },
+    {
+      "t": 101.79519716399955,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1083000000"
+    },
+    {
+      "t": 101.94614970497787,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "877000000"
+    },
+    {
+      "t": 102.09714788896963,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1314000000"
+    },
+    {
+      "t": 102.24818937195232,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1358000000"
+    },
+    {
+      "t": 102.39918908796972,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1297000000"
+    },
+    {
+      "t": 102.55018543999176,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "850000000"
+    },
+    {
+      "t": 102.70117773400852,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1014000000"
+    },
+    {
+      "t": 102.85215017996961,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1505000000"
+    },
+    {
+      "t": 103.00320194195956,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1036000000"
+    },
+    {
+      "t": 103.15416274697054,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "860000000"
+    },
+    {
+      "t": 103.3052103559603,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "844000000"
+    },
+    {
+      "t": 103.45618330896832,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 103.6072732579778,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 103.75838431995362,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 103.90946678898763,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 104.06054670596495,
+      "vram": "16071684096",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 104.21162968396675,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 104.3625549050048,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 104.51338024699362,
+      "vram": "16071684096",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 104.66421000100672,
+      "vram": "16071684096",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1231000000"
+    },
+    {
+      "t": 104.81523475097492,
+      "vram": "16071684096",
+      "temp": "46000",
+      "power": null,
+      "sclk": "869000000"
+    },
+    {
+      "t": 104.96617829299066,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "974000000"
+    },
+    {
+      "t": 105.11720647499897,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1506000000"
+    },
+    {
+      "t": 105.26816550298827,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1546000000"
+    },
+    {
+      "t": 105.4192243499565,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1608000000"
+    },
+    {
+      "t": 105.57017761300085,
+      "vram": "16071684096",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1615000000"
+    },
+    {
+      "t": 105.72121706797043,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1201000000"
+    },
+    {
+      "t": 105.87222641299013,
+      "vram": "16071684096",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1209000000"
+    },
+    {
+      "t": 106.02323477395112,
+      "vram": "16124780544",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1025000000"
+    },
+    {
+      "t": 106.17421663599089,
+      "vram": "16124780544",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1015000000"
+    },
+    {
+      "t": 106.32523646997288,
+      "vram": "16124780544",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1113000000"
+    },
+    {
+      "t": 106.47619651100831,
+      "vram": "16124780544",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1130000000"
+    },
+    {
+      "t": 106.62719247600762,
+      "vram": "16124780544",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1200000000"
+    },
+    {
+      "t": 106.77819163899403,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1096000000"
+    },
+    {
+      "t": 106.92923915397841,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 107.08020946499892,
+      "vram": "16124780544",
+      "temp": "48000",
+      "power": null,
+      "sclk": "924000000"
+    },
+    {
+      "t": 107.2312735299929,
+      "vram": "16124780544",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1587000000"
+    },
+    {
+      "t": 107.38220841099974,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1080000000"
+    },
+    {
+      "t": 107.53325306397164,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1001000000"
+    },
+    {
+      "t": 107.68423616397195,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "867000000"
+    },
+    {
+      "t": 107.83524961100193,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1295000000"
+    },
+    {
+      "t": 107.9862123389612,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1201000000"
+    },
+    {
+      "t": 108.13724430697039,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1200000000"
+    },
+    {
+      "t": 108.2882950839703,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1405000000"
+    },
+    {
+      "t": 108.43926348799141,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "921000000"
+    },
+    {
+      "t": 108.59022308996646,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1120000000"
+    },
+    {
+      "t": 108.7412252939539,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1131000000"
+    },
+    {
+      "t": 108.89221932995133,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1201000000"
+    },
+    {
+      "t": 109.04324780596653,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1174000000"
+    },
+    {
+      "t": 109.19421255600173,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1139000000"
+    },
+    {
+      "t": 109.34527999500278,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "983000000"
+    },
+    {
+      "t": 109.49625555198872,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 109.6472233569948,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1130000000"
+    },
+    {
+      "t": 109.79822480899747,
+      "vram": "16124780544",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1319000000"
+    },
+    {
+      "t": 109.94922848598799,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1365000000"
+    },
+    {
+      "t": 110.1002773809596,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1400000000"
+    },
+    {
+      "t": 110.25126806698972,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1012000000"
+    },
+    {
+      "t": 110.4022698639892,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1262000000"
+    },
+    {
+      "t": 110.5532189309597,
+      "vram": "16124780544",
+      "temp": "51000",
+      "power": null,
+      "sclk": "1284000000"
+    },
+    {
+      "t": 110.70427373598795,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "950000000"
+    },
+    {
+      "t": 110.85522837098688,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "849000000"
+    },
+    {
+      "t": 111.00622690096498,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1053000000"
+    },
+    {
+      "t": 111.15724152897019,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1159000000"
+    },
+    {
+      "t": 111.30824804096483,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1133000000"
+    },
+    {
+      "t": 111.45928975695278,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1108000000"
+    },
+    {
+      "t": 111.61028701096075,
+      "vram": "16124780544",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1205000000"
+    },
+    {
+      "t": 111.76124851696659,
+      "vram": "16124780544",
+      "temp": "51000",
+      "power": null,
+      "sclk": "1048000000"
+    },
+    {
+      "t": 111.9122401259956,
+      "vram": "16128167936",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 112.06324516696623,
+      "vram": "16128167936",
+      "temp": "49000",
+      "power": null,
+      "sclk": "866000000"
+    },
+    {
+      "t": 112.21428268396994,
+      "vram": "15983423488",
+      "temp": "48000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 112.36524229199858,
+      "vram": "15983431680",
+      "temp": "47000",
+      "power": null,
+      "sclk": "863000000"
+    },
+    {
+      "t": 112.51625854097074,
+      "vram": "15983431680",
+      "temp": "47000",
+      "power": null,
+      "sclk": "929000000"
+    },
+    {
+      "t": 112.66726369300159,
+      "vram": "15983431680",
+      "temp": "47000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 112.81826257897774,
+      "vram": "16024870912",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1638000000"
+    },
+    {
+      "t": 112.96926768799312,
+      "vram": "16024879104",
+      "temp": "47000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 113.12026770896045,
+      "vram": "16024887296",
+      "temp": "46000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 113.2712640229729,
+      "vram": "16024887296",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 113.42226578196278,
+      "vram": "16024887296",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1613000000"
+    },
+    {
+      "t": 113.5732613169821,
+      "vram": "16024887296",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1299000000"
+    },
+    {
+      "t": 113.72444315900793,
+      "vram": "16024887296",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1511000000"
+    },
+    {
+      "t": 113.87528042995837,
+      "vram": "16024887296",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1513000000"
+    },
+    {
+      "t": 114.02630850498099,
+      "vram": "16024887296",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1489000000"
+    },
+    {
+      "t": 114.17730601399671,
+      "vram": "16024887296",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1459000000"
+    },
+    {
+      "t": 114.32836441195104,
+      "vram": "16024887296",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1491000000"
+    },
+    {
+      "t": 114.48150039400207,
+      "vram": "16024887296",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1520000000"
+    },
+    {
+      "t": 114.63232283300022,
+      "vram": "16024887296",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1228000000"
+    },
+    {
+      "t": 114.78331177297514,
+      "vram": "16024887296",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1503000000"
+    },
+    {
+      "t": 114.93426318699494,
+      "vram": "16024887296",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1524000000"
+    },
+    {
+      "t": 115.0852728500031,
+      "vram": "16024887296",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1535000000"
+    },
+    {
+      "t": 115.23631782399025,
+      "vram": "16024887296",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1462000000"
+    },
+    {
+      "t": 115.38732792198425,
+      "vram": "16024887296",
+      "temp": "50000",
+      "power": null,
+      "sclk": "1513000000"
+    },
+    {
+      "t": 115.53827773500234,
+      "vram": "16024887296",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1175000000"
+    },
+    {
+      "t": 115.68928522599163,
+      "vram": "16024887296",
+      "temp": "48000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 115.84030099597294,
+      "vram": "16024887296",
+      "temp": "47000",
+      "power": null,
+      "sclk": "999000000"
+    },
+    {
+      "t": 115.9912929419661,
+      "vram": "16024887296",
+      "temp": "47000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 116.14229384600185,
+      "vram": "15948156928",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 116.29328931798227,
+      "vram": "15948156928",
+      "temp": "46000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 116.44428946997505,
+      "vram": "15948124160",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1581000000"
+    },
+    {
+      "t": 116.59527765895473,
+      "vram": "15128137728",
+      "temp": "46000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 116.74630039895419,
+      "vram": "15128137728",
+      "temp": "46000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 116.89728982595261,
+      "vram": "15128137728",
+      "temp": "46000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 117.04836197895929,
+      "vram": "3019182080",
+      "temp": "46000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 117.19926356698852,
+      "vram": "3019182080",
+      "temp": "46000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 117.35033546498744,
+      "vram": "3019182080",
+      "temp": "45000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 117.50142548297299,
+      "vram": "3019182080",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 117.65247661899775,
+      "vram": "3019182080",
+      "temp": "45000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 117.80339506798191,
+      "vram": "3019182080",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 117.95429207297275,
+      "vram": "3019182080",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 118.1053107099724,
+      "vram": "3019182080",
+      "temp": "45000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 118.25632023095386,
+      "vram": "3019182080",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 118.4073204859742,
+      "vram": "3019182080",
+      "temp": "45000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 118.55831514898455,
+      "vram": "3019182080",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 118.70930436695926,
+      "vram": "3019182080",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 118.86031212599482,
+      "vram": "2599862272",
+      "temp": "44000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 119.01131996198092,
+      "vram": "1500954624",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1186000000"
+    }
+  ],
+  "peak_sampled_vram_bytes": 16128167936,
+  "state": "126de5268dc2640d",
+  "tokens": null,
+  "logits": {
+    "path": "/data/llm-reference/strata-model.LSIB1OpQ/records/control-32768-fixed-prefix-0.f32",
+    "sha256": "497db04130d5bae919c435d8e98a131f2bd1166da53e605f3b3eb0400b040be0",
+    "bytes": 127139840
+  },
+  "archive": "/data/llm-reference/strata-model.LSIB1OpQ/records/control-32768-fixed-prefix-0.json"
+}

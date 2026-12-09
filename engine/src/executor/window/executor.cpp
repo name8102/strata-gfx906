@@ -157,13 +157,8 @@ struct WindowExecutor::Impl {
         check(hipMemcpyAsync(dst, src, bytes, hipMemcpyDeviceToDevice, stream), "copy Window state");
     }
 
-    WindowRows gdn_rows(const WindowRows& row, int64_t layer) const {
-        auto x = row;
-        x.wide_a = b.qkv + layer*T*g.ssm_conv_channels;
-        x.wide_b = b.conv + layer*T*g.ssm_conv_channels;
-        x.gate = b.gate + layer*T*g.ssm_v_heads;
-        x.beta = b.beta + layer*T*g.ssm_v_heads;
-        return x;
+    WindowReplay replay() const {
+        return {b.qkv, b.conv, b.gate, b.beta, b.index_keys, b.ple_snapshots, b.commit_positions, b.ple_keep};
     }
 
     void record(bool self_commit, bool long_select) const {
@@ -202,7 +197,7 @@ struct WindowExecutor::Impl {
                 window_qsa(w, g, sequence.capacity(), st, model.rope, x, long_select, stream);
                 ++qsa;
             } else {
-                auto x = self_commit ? row : gdn_rows(row, gdn);
+                auto x = self_commit ? row : replay().gdn_rows(row, gdn, g);
                 window_gdn(w, g, sequence.gdn(gdn), sequence.convolution(gdn), x, self_commit, stream);
                 ++gdn;
             }
@@ -226,17 +221,7 @@ struct WindowExecutor::Impl {
             taps.capture(layer, false, row.residual, g.n_embd, g.hc, width, stream);
         }
         trace.layer(-1);
-        window_head_mix(model.head_weights, g, row.residual, row.norm_scratch, row.low, row.scales, row.mixed, width, stream);
-        if (width == 1) {
-            std::string err;
-            if (!model.head.run(row.mixed, b.logits, stream, err)) throw std::runtime_error(err);
-        } else {
-            ops::quantize_for_projection({row.mixed, width, g.n_embd, g.n_embd},
-                                         ops::Q8Output::compact(row.activation, width, g.n_embd), stream);
-            ops::project(ops::Q8Rows::compact(row.activation, width, g.n_embd),
-                         model.head.projection_weights(),
-                         {b.logits, width, g.n_vocab, g.n_vocab}, stream);
-        }
+        window_logits(model, row, {b.logits, width, g.n_vocab, g.n_vocab}, stream);
         if (greedy) {
             SamplerParams sampler;
             sampler.greedy = true;
@@ -246,36 +231,9 @@ struct WindowExecutor::Impl {
     }
 
     void record_commit() const {
-        const auto s = core::qsa_shapes(g);
-        QsaIndexerLayers il;
-        int64_t qsa = 0;
-        for (int64_t l = 0; l < g.n_layers; ++l) {
-            if (!core::is_qsa_layer(g, l)) continue;
-            const auto st = sequence.qsa(qsa);
-            il.gamma[qsa] = window_index_norm(*model.weights.qwen4_layer(l));
-            il.tail[qsa] = st.index_tail;
-            il.dead[qsa] = st.index_dead;
-            il.pooled[qsa] = st.index_pooled;
-            il.block_pos[qsa++] = st.index_position;
-        }
-        native_qsa_indexer_append_steps_layers(b.index_keys, T*s.idx_dim, b.commit_positions, 1, width, 0,
-                                               g.rms_eps, il, qsa, s, sequence.capacity(), model.rope, stream);
         auto row = b.row;
         row.width = width;
-        const auto channels = g.ssm_conv_channels;
-        const auto conv_off = g.ssm_state_size*g.ssm_state_size*g.ssm_v_heads;
-        if (!gdn_commit_layers(sequence.gdn(0), conv_off + channels*(g.ssm_d_conv - 1), conv_off,
-                               b.qkv, T*channels, b.conv, T*channels, b.gate, b.beta, T*g.ssm_v_heads,
-                               channels, g.ssm_k_heads, g.ssm_v_heads, width, g.n_gdn_layers(), row.keep, stream)) {
-            int64_t gdn = 0;
-            for (int64_t l = 0; l < g.n_layers; ++l) {
-                if (core::is_qsa_layer(g, l)) continue;
-                auto x = gdn_rows(row, gdn);
-                window_gdn_commit(*model.weights.qwen4_layer(l), g, sequence.gdn(gdn), sequence.convolution(gdn), x, stream);
-                ++gdn;
-            }
-        }
-        copy_indexed(sequence.ple_history(), b.ple_snapshots, ple_size, b.ple_keep, ple_size, stream);
+        window_commit(model, sequence, replay(), row, stream);
     }
 
     void run(std::span<const int32_t> input, bool self_commit) {

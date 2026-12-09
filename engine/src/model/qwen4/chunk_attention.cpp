@@ -1,9 +1,9 @@
 #include "strata/model/qwen4/chunk_attention.hpp"
 
 #include "strata/core/weights.hpp"
+#include "strata/diagnostics/operator_trace.hpp"
 #include "strata/kernels/native_qsa_indexer.hpp"
 #include "strata/kernels/qsa_pattn.hpp"
-#include "strata/kernels/qsa_prompt_attn.hpp"
 #include "strata/kernels/qsa_select.hpp"
 #include "strata/ops/projection.hpp"
 #include "strata/ops/moe.hpp"
@@ -77,6 +77,10 @@ const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& 
     else
         gr_mix_r(x.residual, x.row_scale, norm, x.up, x.mixed, mixed_bf16, rows, stream, x.mixed_half);
 
+    diagnostics::operator_dispatch("hc half=%d rows=%lld residual=f32 pitch=%lld norm=%s up=%s up-pitch=%lld mixed=%s pitch=%lld accum=projection-policy",
+                                   half, (long long)rows, (long long)d, xn_half ? "f16" : "f32",
+                                   half_up ? "f16" : "f32", (long long)(half_up ? 2*d : d),
+                                   mixed_half ? "f16" : "bf16", (long long)n);
     return gemm.f16_raw_capable() ? x.mixed_half : mixed_bf16;
 }
 
@@ -200,6 +204,8 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
     const QsaIndexerBuffers ib{state.index_tail, state.index_dead, state.index_pooled, state.index_position};
     native_qsa_indexer_append_batch(qsa.index_key, rows, pos, 0, index_k_norm, eps, ib, s, capacity, rope, stream);
 
+    diagnostics::operator_dispatch("qsa rows=%lld q=f32 q-pitch=%lld index=f32 score=fdot2-f16/f32 tail=f32 score-pitch=%lld kv=int8/f16-scale attention=packed-fdot2/f32-or-chunk-fallback visible=steps rope=f32-fast-math",
+                                   (long long)rows, (long long)q_cols, (long long)state.index_rows);
     const auto cap = qsa.selection_capacity;
     for (int64_t first = 0; first < rows; first += qsa.selection_batch) {
         const auto count = std::min(qsa.selection_batch, rows - first);
@@ -217,8 +223,7 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
         qsa_block_topk(qsa.scores, steps, count, state.index_rows, cap, s, qsa.selected + first * cap, stream, active);
     }
     const auto pools = stage ? *stage : state.pools();
-    if (!qsa_prompt_attn_batch(q, pools, qsa.selected, qsa.steps, cap, s, attn, rows, stream) &&
-        !qsa_pattn_batch(q, pools, qsa.selected, qsa.steps, cap, s, qsa.attention_scratch,
+    if (!qsa_pattn_batch(q, pools, qsa.selected, qsa.steps, cap, s, qsa.attention_scratch,
                          qsa.attention_scratch_floats, attn, rows, stream)) {
         for (int64_t first = 0; first < rows; first += qsa.attention_batch) {
             const auto count = std::min(qsa.attention_batch, rows - first);

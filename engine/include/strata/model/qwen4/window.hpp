@@ -9,8 +9,13 @@
 namespace strata::model::qwen4 {
 
 inline constexpr int kWindowWidth = 8;
+struct ModelView;
 
-// Compact token-major spans. The executor rebinds GDN replay inputs by layer.
+// Compact token-major spans; pitches are logical widths, never workspace capacity.
+// Projection activations are Q8_1; residual, HC intermediates, index keys/queries,
+// Q/K/V and GDN gate/beta are FP32. Selected IDs are meaningful only up to
+// steps[t][kStepWidth]; KV bytes beyond the committed prefix are not state.
+// The executor rebinds GDN replay inputs by layer.
 struct WindowRows {
     float *residual, *mixed, *norm_scratch, *low, *scales, *inject, *output;
     float *wide_a, *wide_b, *wide_c, *value_a, *value_b, *gate, *beta;
@@ -21,6 +26,25 @@ struct WindowRows {
     int64_t selection_capacity;
     int width = 1;
 };
+
+// Verify retains only recurrence inputs, raw index keys and post-row PLE history.
+// The executor owns these buffers through commit (including a zero-prefix reject).
+// Each GDN/QSA layer reserves kWindowWidth compact rows, independent of live width.
+// GDN state is FP32 [state-row][value-head][state-column]; convolution history is
+// FP32 [channel][3]. PLE snapshots are FP32 [token][hc-channel][9], oldest first.
+// Replay needs the pre-window state, live steps/positions, layer weights, raw QKV,
+// convolved QKV, gate/beta and raw index keys. Padding and rejected KV are excluded.
+struct WindowReplay {
+    float *qkv, *convolved, *gate, *beta, *index_keys, *ple_snapshots;
+    int32_t *positions, *ple_keep;
+
+    WindowRows gdn_rows(WindowRows rows, int64_t layer, const core::ModelGeometry& geometry) const;
+};
+
+void window_logits(const ModelView& model, WindowRows& rows, ops::F32Output logits, void* stream);
+
+void window_commit(const ModelView& model, state::ResidentSequence& sequence,
+                   const WindowReplay& replay, WindowRows rows, void* stream);
 
 void window_gdn(const LayerWeights& weights, const core::ModelGeometry& geometry, float* recurrence, float* convolution,
                 WindowRows& rows, bool self_commit, void* stream);
@@ -35,6 +59,5 @@ void window_moe(const LayerWeights& weights, const core::ModelGeometry& geometry
                 ops::ExpertBatch batch, WindowRows& rows, void* stream);
 void window_ple(const kernels::PleWeights& weights, const core::ModelGeometry& geometry,
                 const float* embedding, float* history, float* snapshots, WindowRows& rows, void* stream);
-const float* window_index_norm(const LayerWeights& weights);
 
 }  // namespace strata::model::qwen4

@@ -51,7 +51,6 @@ void df2_attention(const float* q, const float* kring, const float* vring, const
 /// the int8 plane at `w` (n_out * n_in bytes) then the fp16 scale plane.  Activations are planar (df2_quant_rows and the fused quantizers below):
 /// xq is int8 [col][n_in] (8 columns of n_in bytes), xd float [col][n_in / 32].  Up to 3 matrices that share the input run in one launch; y (matrix i)
 /// is [ncols][n_out].  n_in a multiple of 512, n_out of 16, ncols 1..8 (the other columns of xq are read and dropped).
-/// Bench only: pick a GEMM kernel variant (0 = the default).
 /// df2_rope_table with the inverse frequencies computed once (df2_rope_inv: the same double-precision pow per i), so a round pays no pow: the same table, bitwise.
 void df2_rope_inv(float theta, double* inv, void* stream);
 void df2_rope_table_inv(const int32_t* pos, int rows, const double* inv, float* table, void* stream);
@@ -59,13 +58,7 @@ void df2_rope_table_inv(const int32_t* pos, int rows, const double* inv, float* 
 void df2_iota_pos(int32_t* pos, int32_t pos0, int rows, void* stream);
 /// The same table computed on the host (double precision, bitwise the CUDA kernel up to sincosf): table [rows][2][64].  The SYCL port uses this one: a kernel with FP64 operations on an Arc Alchemist (IGC DP emulation) slows every later kernel of the process by 2x or more, so the drafter has no device FP64.
 void df2_rope_table_cpu(const int32_t* pos, int rows, float theta, float* table);
-void df2_gemm_variant(int v);
-/// Bench only: attention variants (bit 0 skips Q K^T, bit 1 skips P V).
-/// On gfx906, 4 forces FP16 dot attention and 5 forces the FP32 reference.
-void df2_attention_variant(int v);
-/// Bench only (SYCL): keys per attention work-group, 64 or 128 (0 = the default).
-void df2_attention_chunk(int ck);
-/// q4: the weights are the Q4_0 nibble plane (n_out * n_in / 2 bytes, see gemm4_kernel in dflash2.cu) then the fp16 scale plane (df2_q4_tile); all matrices of a launch share the format.
+/// q4: the weights are the Q4_0 nibble plane (n_out * n_in / 2 bytes, see gemm4_gfx906_smem_kernel in dflash2.cu) then the fp16 scale plane (df2_q4_tile); all matrices of a launch share the format.
 struct Df2Mat { const void* w; float* y; int n_out; bool q4 = false; };
 void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_in, int ncols, void* stream);
 /// Planar quantization of rows x[ncols][K].

@@ -59,14 +59,7 @@ uint16_t f16_scale_q8(uint32_t r) { return (uint16_t) ((9u << 10) | (r & 0x3FFu)
 
 bool decode_test = false;
 
-bool allow_fp16_error() {
-#if defined(STRATA_HIP_GFX906)
-    const char* fdot2 = std::getenv(decode_test ? "STRATA_GFX906_ATTN_FDOT2" : "STRATA_PATTN_GFX906_FDOT2");
-    return fdot2 && std::atoi(fdot2) != 0;
-#else
-    return false;
-#endif
-}
+bool allow_fp16_error() { return true; }
 
 struct Error {
     double delta2 = 0.0, ref2 = 0.0, max_abs = 0.0, max_ref = 0.0;

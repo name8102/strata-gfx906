@@ -43,11 +43,10 @@ double relative(const std::vector<float>& ref, const std::vector<float>& got) {
 }
 
 int main(int argc, char** argv) {
-    bool compare_fp32_chunk = false, dispatch_norm = false;
+    bool dispatch_norm = false;
     std::vector<int> lens;
     for (int i = 1; i < argc; ++i) {
-        if (std::string_view(argv[i]) == "--compare-fp32-chunk") compare_fp32_chunk = true;
-        else if (std::string_view(argv[i]) == "--dispatch-norm") dispatch_norm = true;
+        if (std::string_view(argv[i]) == "--dispatch-norm") dispatch_norm = true;
         else lens.push_back(std::atoi(argv[i]));
     }
     if (lens.empty()) lens = dispatch_norm ? std::vector<int>{257, 8192} : std::vector<int>{256, 257, 2048, 8192};
@@ -82,11 +81,10 @@ int main(int argc, char** argv) {
         std::vector<float>().swap(v);
         cudaEvent_t a, z; check(cudaEventCreate(&a)); check(cudaEventCreate(&z));
         std::vector<float> yr, sr;
-        for (int mode = 0; !dispatch_norm && mode < 3; ++mode) {
-            if (mode == 1 && (!compare_fp32_chunk || T % 64)) continue;
+        for (int mode : {0, 2}) {
+            if (dispatch_norm) break;
             auto run = [&] {
                 if (mode == 0) P::gdn_recurrence_state_only(state.data, h.data, gate.data, beta.data, y.data, T, nullptr);
-                else if (mode == 1) P::gdn_chunk_recurrence(state.data, h.data, gate.data, beta.data, y.data, T, nullptr);
                 else if (!P::gdn_wy_gfx906(state.data, h.data, gate.data, beta.data, y.data, T, nullptr)) std::exit(2);
             };
             state.upload(st); run(); check(cudaGetLastError()); check(cudaDeviceSynchronize());
@@ -102,7 +100,7 @@ int main(int argc, char** argv) {
             }
             std::sort(times, times + 5);
             std::printf("T=%d %-11s %8.3f ms, rel RMS output %.4g state %.4g\n", T,
-                        mode == 0 ? "quad2c" : mode == 1 ? "old chunk" : "WY", times[2], ey, es);
+                        mode == 0 ? "quad2c" : "WY", times[2], ey, es);
         }
         if (dispatch_norm) {
             if (T < 256) return 2;

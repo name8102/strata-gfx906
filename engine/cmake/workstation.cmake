@@ -104,7 +104,6 @@ set(kernel_sources
   src/kernels/cuda/fused_gr.cu
   src/kernels/cuda/cvec.cu
   src/kernels/cuda/qsa_decode_attn.cu
-  src/kernels/cuda/qsa_prompt_attn.cu
   src/kernels/cuda/fused_gdn.cu
   src/kernels/cuda/dequant_bf16.cu
   src/kernels/cuda/qsa_select.cu
@@ -124,7 +123,7 @@ target_link_libraries(strata_kernels PUBLIC strata_core strata_quant roc::hipbla
 set_source_files_properties(src/core/vmm.cpp PROPERTIES COMPILE_DEFINITIONS STRATA_USE_HIP=1)
 
 set(prompt_math_sources src/ops/projection.cpp src/ops/projection_gemm.cu src/ops/moe.cpp src/ops/shared_expert.cu src/prefill/kernels.cu
-  src/prefill/gdn_chunk.cu src/prefill/gdn_wy_gfx906.cu src/backend/hip/rocblas_gemm.cpp)
+  src/prefill/gdn_wy_gfx906.cu src/backend/hip/rocblas_gemm.cpp)
 strata_hip_sources(${prompt_math_sources})
 add_library(strata_prompt_math STATIC ${prompt_math_sources})
 target_compile_definitions(strata_prompt_math PUBLIC STRATA_PREFILL_FUSED=1)
@@ -187,6 +186,13 @@ if(STRATA_BUILD_TESTS)
     add_test(NAME gfx906_expert_q8 COMMAND gfx906_operator_probe expert)
     set_tests_properties(gfx906_expert_q8 PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
   endif()
+  workstation_test(gdn_window_parity src/kernels/gdn_parity.cpp strata_kernels)
+  workstation_test(hc_window_parity src/kernels/gr_parity.cpp strata_kernels)
+  workstation_test(qsa_select_long_parity src/kernels/qsa_select_long_parity.cpp strata_kernels)
+  workstation_test(qsa_pattn_parity src/kernels/qsa_pattn_parity.cpp strata_kernels)
+  add_test(NAME qsa_decode_parity COMMAND qsa_pattn_parity --decode)
+  set_tests_properties(qsa_decode_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+  workstation_test(dflash2_q4_parity src/core/dflash2_q4_parity.cpp strata_kernels)
   workstation_test(route_resident_parity src/kernels/route_resident_parity.cu strata_kernels)
   workstation_test(conversation_cache_test src/core/conversation_cache_test.cpp strata_hip_runtime)
   add_executable(conversation_file_test src/core/conversation_file_test.cpp src/core/conversation_file.cpp)

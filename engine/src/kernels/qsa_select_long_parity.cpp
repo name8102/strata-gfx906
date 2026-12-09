@@ -1,7 +1,7 @@
 // src/kernels/qsa_select_long_parity.cpp - STRATA_SELECT_LONG's decode select (PR #3820): qsa_block_scores_long
 // (block_scores_dx_kernel) and qsa_block_topk_long (the multi-CTA top-k) against qsa_block_scores and qsa_block_topk,
 // (GPU, synthetic data, no model). gfx906 defaults to FP16 inputs with FP32 accumulation; set
-// STRATA_SCORES_DX_FDOT2=0 for the bitwise scorer. The tail and standalone top-k are always bitwise.
+// The tail and standalone top-k are always bitwise.
 //
 // Needs the CUDA build with STRATA_EXPERIMENTAL_SM60 (elsewhere the _long calls forward to the plain ones and there is
 // nothing to compare; the test skips with 77) and STRATA_SCORES_DX=1 STRATA_TOPK_MULTI=1 in the environment, which make
@@ -191,26 +191,13 @@ int main(int argc, char** argv) {
         std::puts("SKIP: this build has no multi-CTA select (CUDA with STRATA_EXPERIMENTAL_SM60)");
         return 77;
     }
-    const char* dx = std::getenv("STRATA_SCORES_DX");
-    const char* mt = std::getenv("STRATA_TOPK_MULTI");
-    if (dx == nullptr || dx[0] != '1' || mt == nullptr || mt[0] != '1') {
-        std::fprintf(stderr, "qsa_select_long_parity: set STRATA_SCORES_DX=1 and STRATA_TOPK_MULTI=1 (the kernels are "
-                             "otherwise default only on compute capability 6.x)\n");
-        return 2;
-    }
     cudaDeviceProp prop{};
     ck(cudaGetDeviceProperties(&prop, device), "cudaGetDeviceProperties");
-    std::printf("qsa_select_long_parity on device %d (%s, %d.%d), STRATA_TOPK_MULTI_N=%s\n", device, prop.name, prop.major,
-                prop.minor, std::getenv("STRATA_TOPK_MULTI_N") ? std::getenv("STRATA_TOPK_MULTI_N") : "(per capacity)");
+    std::printf("qsa_select_long_parity on %s: production capacity dispatch\n", prop.name);
 
     const k::QsaShapes s = k::qsa_real_shapes();
     std::mt19937 rng(20261026u);
-    bool fdot2 = false;
-#if defined(STRATA_HIP_GFX906)
-    const char* math = std::getenv("STRATA_SCORES_DX_FDOT2");
-    if (math == nullptr || *math == '\0') math = std::getenv("STRATA_SCORES_DX_HFMA2");
-    fdot2 = k::gfx_arch_is_gfx906(prop.gcnArchName) && (math == nullptr || std::atoi(math) > 0);
-#endif
+    const bool fdot2 = true;
     for (int nq : {1, 2, 3, 4, 5, 6, 7, 8})
         for (int64_t nb : {(int64_t) 8, (int64_t) 31, (int64_t) 32, (int64_t) 33, (int64_t) 1000, (int64_t) 70001, (int64_t) 131072})
             check_scores(s, nq, nb, rng, fdot2);

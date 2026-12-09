@@ -1,6 +1,10 @@
 #include "strata/model/qwen4/window.hpp"
 
 #include "strata/core/weights.hpp"
+#include "strata/core/native_head.hpp"
+#include "strata/model/qwen4/model_view.hpp"
+#include "strata/diagnostics/operator_trace.hpp"
+#include "strata/kernels/ngram.hpp"
 #include "strata/kernels/elementwise.hpp"
 #include "strata/kernels/fused_gr.hpp"
 #include "strata/kernels/iq_kernels.hpp"
@@ -58,6 +62,8 @@ void read_hc(const LayerWeights& weights, const core::ModelGeometry& g, int half
         a.inject_out = x.inject + t * g.hc;
         a.mixed = x.mixed + t * g.n_embd;
     }
+    diagnostics::operator_dispatch("hc half=%d rows=%d residual=f32 pitch=%lld norm=f32 weights=bf16 lo=f32 mixed=f32 pitch=%lld accum=f32 read=checked-fused output=q8_1",
+                                   half, x.width, (long long)g.hc_dim(), (long long)g.n_embd);
     fused_gr_read_multi(args.data(), x.width, x.norm_scratch, stream);
     quantize(x.mixed, x.activation, g.n_embd, x.width, stream);
 }
@@ -73,9 +79,29 @@ void bf16_project(const float* x, const uint16_t* w, float* y, int n_in, int n_o
 
 }  // namespace
 
+void window_logits(const ModelView& model, WindowRows& row, ops::F32Output logits, void* stream) {
+    const auto& g = model.geometry;
+    const auto width = row.width;
+    if (logits.rows != width || logits.columns != g.n_vocab || logits.stride != g.n_vocab)
+        throw std::invalid_argument("Window logits must use compact vocabulary rows");
+    diagnostics::operator_dispatch("head rows=%d hc=checked-fused mixed=f32 projection=q8_1/native-gguf output=f32 pitch=%lld",
+                                   width, (long long)g.n_vocab);
+    window_head_mix(model.head_weights, g, row.residual, row.norm_scratch, row.low, row.scales, row.mixed, width, stream);
+    if (width == 1) {
+        std::string err;
+        if (!model.head.run(row.mixed, logits.data, stream, err)) throw std::runtime_error(err);
+    } else {
+        ops::quantize_for_projection({row.mixed, width, g.n_embd, g.n_embd},
+                                     ops::Q8Output::compact(row.activation, width, g.n_embd), stream);
+        ops::project(ops::Q8Rows::compact(row.activation, width, g.n_embd), model.head.projection_weights(), logits, stream);
+    }
+}
+
 void window_gdn(const LayerWeights& w, const core::ModelGeometry& g, float* recurrence, float* convolution,
                 WindowRows& x, bool self_commit, void* stream) {
     using namespace kernels;
+    diagnostics::operator_dispatch("gdn rows=%d impl=small-window-recurrence qkv=f32 pitch=%lld state=f32 conv=f32 gate/beta=f32 accum=f32 commit=%s",
+                                   x.width, (long long)g.ssm_conv_channels, self_commit ? "self" : "deferred");
     read_hc(w, g, 0, x, stream);
     project(get(w, Role::GdnQkv), x.activation, x.wide_a, x.width, stream);
     project(get(w, Role::GdnGate), x.activation, x.value_a, x.width, stream);
@@ -109,13 +135,64 @@ void window_gdn_commit(const LayerWeights& w, const core::ModelGeometry& g, floa
                         x.width, x.keep, stream, x.width);
 }
 
-const float* window_index_norm(const LayerWeights& w) { return data<float>(w, Role::IdxKNorm); }
+WindowRows WindowReplay::gdn_rows(WindowRows rows, int64_t layer, const core::ModelGeometry& g) const {
+    rows.wide_a = qkv + layer*kWindowWidth*g.ssm_conv_channels;
+    rows.wide_b = convolved + layer*kWindowWidth*g.ssm_conv_channels;
+    rows.gate = gate + layer*kWindowWidth*g.ssm_v_heads;
+    rows.beta = beta + layer*kWindowWidth*g.ssm_v_heads;
+    return rows;
+}
+
+void window_commit(const ModelView& model, state::ResidentSequence& sequence,
+                   const WindowReplay& replay, WindowRows row, void* stream) {
+    using namespace kernels;
+    diagnostics::TraceOperators trace(model.trace_operators, "window-commit-capture/eager");
+    diagnostics::operator_dispatch("commit rows=%d accepted=device-keep gdn=state-only-recurrence index=accepted-raw-keys ple=post-accepted-row rejected-kv=invisible",
+                                   row.width);
+    const auto& g = model.geometry;
+    const auto width = row.width;
+    constexpr auto T = kWindowWidth;
+    constexpr int64_t ple_size = NG_HIST * NG_HC_DIM;
+    const auto s = core::qsa_shapes(g);
+    QsaIndexerLayers il;
+    int64_t qsa = 0;
+    for (int64_t l = 0; l < g.n_layers; ++l) {
+        if (!core::is_qsa_layer(g, l)) continue;
+        const auto st = sequence.qsa(qsa);
+        il.gamma[qsa] = data<float>(*model.weights.qwen4_layer(l), Role::IdxKNorm);
+        il.tail[qsa] = st.index_tail;
+        il.dead[qsa] = st.index_dead;
+        il.pooled[qsa] = st.index_pooled;
+        il.block_pos[qsa++] = st.index_position;
+    }
+    native_qsa_indexer_append_steps_layers(replay.index_keys, T*s.idx_dim, replay.positions, 1, width, 0,
+                                           g.rms_eps, il, qsa, s, sequence.capacity(), model.rope, stream);
+    const auto channels = g.ssm_conv_channels;
+    const auto conv_off = g.ssm_state_size*g.ssm_state_size*g.ssm_v_heads;
+    if (!gdn_commit_layers(sequence.gdn(0), conv_off + channels*(g.ssm_d_conv - 1), conv_off,
+                           replay.qkv, T*channels, replay.convolved, T*channels, replay.gate, replay.beta, T*g.ssm_v_heads,
+                           channels, g.ssm_k_heads, g.ssm_v_heads, width, g.n_gdn_layers(), row.keep, stream)) {
+        int64_t gdn = 0;
+        for (int64_t l = 0; l < g.n_layers; ++l) {
+            if (core::is_qsa_layer(g, l)) continue;
+            auto x = replay.gdn_rows(row, gdn, g);
+            window_gdn_commit(*model.weights.qwen4_layer(l), g, sequence.gdn(gdn), sequence.convolution(gdn), x, stream);
+            ++gdn;
+        }
+    }
+    kernels::copy_indexed(sequence.ple_history(), replay.ple_snapshots, ple_size, replay.ple_keep, ple_size, stream);
+}
+
+
 
 void window_qsa(const LayerWeights& w, const core::ModelGeometry& g, int64_t context,
                 const state::ResidentQsa& st, const kernels::RopeScaling& rope, WindowRows& x,
                 bool long_select, void* stream) {
     using namespace kernels;
     const auto s = core::qsa_shapes(g);
+    diagnostics::operator_dispatch("qsa rows=%d q/k/v=f32 index=f32 index-q-pitch=%lld scores=f32 pitch=%lld score=fdot2-f16/f32 tail=f32 select=%s attention=fdot2-int8/f16-scale/f32 visible=steps rope=f32-fast-math",
+                                   x.width, (long long)(s.idx_n_head*s.idx_dim), (long long)st.index_rows,
+                                   long_select ? "long-capacity-dispatch" : "capacity-dispatch");
     read_hc(w, g, 0, x, stream);
     auto* full_q = x.wide_a;
     auto* q = x.value_a;
@@ -143,7 +220,7 @@ void window_qsa(const LayerWeights& w, const core::ModelGeometry& g, int64_t con
     bf16_project(x.mixed, data<uint16_t>(w, Role::IdxK), x.index_k, g.n_embd, s.idx_dim, x.width, stream);
     const QsaIndexerBuffers ib{st.index_tail, st.index_dead, st.index_pooled, st.index_position};
     native_qsa_indexer_append_steps(x.index_k, x.steps + kStepPos, kStepCount, x.width, 0,
-                                    window_index_norm(w), g.rms_eps, ib, s, context, rope, stream);
+                                    data<float>(w, Role::IdxKNorm), g.rms_eps, ib, s, context, rope, stream);
     bf16_project(x.mixed, data<uint16_t>(w, Role::IdxQ), x.index_q, g.n_embd, s.idx_n_head * s.idx_dim, x.width, stream);
     normalize(x.index_q, x.index_q, x.width * s.idx_n_head, s.idx_dim, s.idx_dim, x.index_positions, Role::IdxQNorm);
     // Keep the scorer's arithmetic fixed: a wide window can straddle the
@@ -195,6 +272,9 @@ void window_moe(const LayerWeights& w, const core::ModelGeometry& g, const ops::
 void window_ple(const kernels::PleWeights& w, const core::ModelGeometry& g,
                 const float* embedding, float* history, float* snapshots, WindowRows& x, void* stream) {
     using namespace kernels;
+    diagnostics::operator_dispatch("ple rows=%d embedding=f32 key=%s value=bf16 projection=f32 history=f32 order=oldest-to-newest commit=%s",
+                                   x.width, w.key_bf16 ? "bf16" : "native-gguf/q8_1",
+                                   snapshots ? "post-row-snapshots" : "self");
     if (w.key_bf16)
         bf16_project(embedding, w.key_bf16, x.wide_a, g.n_embd, g.hc_dim(), x.width, stream);
     else {

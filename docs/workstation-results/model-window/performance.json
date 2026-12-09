@@ -1,0 +1,140 @@
+{
+  "status": "stopped_by_user",
+  "completed_runs": 6,
+  "planned_runs": 24,
+  "completed_pairs": 3,
+  "planned_pairs": 12,
+  "comparisons": [
+    {
+      "control": {
+        "path": "/data/llm-reference/strata-quant.nHRf5W/build/strata",
+        "sha256": "a3fe1e3d5157f68eaf278de8a014a69eb131a4ed38f751f1e0cfb62262e7dd49"
+      },
+      "candidate": {
+        "path": "/data/llm-reference/strata-model.LSIB1OpQ/build/strata",
+        "sha256": "eef5c47ddad2547031822d92b8359f0e126dedd0bcc1573abb4edd0644a46512"
+      },
+      "case": "8192-fixed-1",
+      "steady": true,
+      "state_equal": true,
+      "tokens_equal": true
+    },
+    {
+      "control": {
+        "path": "/data/llm-reference/strata-quant.nHRf5W/build/strata",
+        "sha256": "a3fe1e3d5157f68eaf278de8a014a69eb131a4ed38f751f1e0cfb62262e7dd49"
+      },
+      "candidate": {
+        "path": "/data/llm-reference/strata-model.LSIB1OpQ/build/strata",
+        "sha256": "eef5c47ddad2547031822d92b8359f0e126dedd0bcc1573abb4edd0644a46512"
+      },
+      "case": "32768-greedy",
+      "steady": true,
+      "state_equal": true,
+      "tokens_equal": true
+    },
+    {
+      "control": {
+        "path": "/data/llm-reference/strata-quant.nHRf5W/build/strata",
+        "sha256": "a3fe1e3d5157f68eaf278de8a014a69eb131a4ed38f751f1e0cfb62262e7dd49"
+      },
+      "candidate": {
+        "path": "/data/llm-reference/strata-model.LSIB1OpQ/build/strata",
+        "sha256": "eef5c47ddad2547031822d92b8359f0e126dedd0bcc1573abb4edd0644a46512"
+      },
+      "case": "8192-draft",
+      "steady": true,
+      "state_equal": true,
+      "tokens_equal": true
+    }
+  ],
+  "measurements": {
+    "32768-greedy": {
+      "candidate": {
+        "generation": {
+          "tokens": 276,
+          "seconds": 4.7104,
+          "tokens_per_second": 58.5938
+        },
+        "prompt_including_first_window_and_draft_context_seconds": 25.4218,
+        "peak_sampled_vram_bytes": 16165392384
+      },
+      "control": {
+        "generation": {
+          "tokens": 276,
+          "seconds": 4.60575,
+          "tokens_per_second": 59.9251
+        },
+        "prompt_including_first_window_and_draft_context_seconds": 26.2007,
+        "peak_sampled_vram_bytes": 16167612416
+      }
+    },
+    "8192-draft": {
+      "candidate": {
+        "generation": {
+          "tokens": 239,
+          "seconds": 2.83812,
+          "tokens_per_second": 84.2106
+        },
+        "prompt_including_first_window_and_draft_context_seconds": 6.48494,
+        "peak_sampled_vram_bytes": 16621043712
+      },
+      "control": {
+        "generation": {
+          "tokens": 239,
+          "seconds": 2.86964,
+          "tokens_per_second": 83.2857
+        },
+        "prompt_including_first_window_and_draft_context_seconds": 6.46424,
+        "peak_sampled_vram_bytes": 16623865856
+      }
+    },
+    "8192-fixed-1": {
+      "candidate": {
+        "fixed": {
+          "tokens": 512,
+          "seconds": 8.83031,
+          "tokens_per_second": 57.9821
+        },
+        "cold_prefill_including_final_head_and_setup_seconds": 9.16447,
+        "peak_sampled_vram_bytes": 16061251584,
+        "steady_graph": {
+          "count": 480,
+          "median_ms": 15.826799999999999,
+          "mean_ms": 16.5059665625,
+          "p95_ms": 16.103519,
+          "p99_ms": 34.161598,
+          "over_22ms_fraction": 0.04375
+        }
+      },
+      "control": {
+        "fixed": {
+          "tokens": 512,
+          "seconds": 8.51409,
+          "tokens_per_second": 60.1356
+        },
+        "cold_prefill_including_final_head_and_setup_seconds": 8.94052,
+        "peak_sampled_vram_bytes": 16061288448,
+        "steady_graph": {
+          "count": 480,
+          "median_ms": 15.862402,
+          "mean_ms": 15.88339636875,
+          "p95_ms": 16.070883,
+          "p99_ms": 16.144642,
+          "over_22ms_fraction": 0.0
+        }
+      }
+    }
+  },
+  "method": {
+    "control": "Archived 16f66adc6 binary, the Decode-tail investigation control. d97a85f2d adds records only.",
+    "conditions": "Single gfx906 MI50, 125 W, same Qwen4 IQ3_XXS/BF16 PLE artifacts, INT8 KV, 262144 logical/32768 resident cells, existing physical-pitch rocBLAS table, 10240 resident experts.",
+    "sequence": "A target of 512 tokens per process. Generation stops at EOS: use actual generated counts, not the requested maximum.",
+    "gpu": "Existing window-probe.so. Same graph-to-prediction-read timing boundaries as Decode-tail investigation. Keep launches followed by prediction D2H and a successful sync; exclude first 32 model replays.",
+    "gpu_mean": "Includes all remaining in-flight stalls. Report median, full mean, P95/P99 and fraction >=22 ms separately. No driver/firmware cause was investigated.",
+    "initialization": "Raw capture/instantiate host durations are in each fixed-token probe record. Process wall time includes model/resource load and final state hashing; it is not decode time.",
+    "memory": "Highest VRAM sample at 150 ms intervals, not an exact allocation high-water mark.",
+    "limits": "Only one pair each for 8K fixed T=1, 32K ordinary generation and 8K DFlash2 was completed. The 32K DFlash2 performance control was interrupted before completion; no formal 32K DFlash2 performance pair or three-round performance acceptance is claimed."
+  },
+  "conclusion": "Incomplete performance acceptance. The first 8K pair has a similar central GPU interval, but the candidate has a higher full mean and tail fraction. The stopped experiment does not establish a stable compute regression or prove performance parity."
+}

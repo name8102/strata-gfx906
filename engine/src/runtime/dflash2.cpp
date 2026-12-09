@@ -1,6 +1,7 @@
 #include "dflash2.hpp"
 
 #include "strata/core/native_head.hpp"
+#include "strata/diagnostics/operator_trace.hpp"
 #include "strata/core/tap_plan.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 #include "strata/model/qwen4/model_view.hpp"
@@ -88,6 +89,11 @@ Dflash2Decoder::Dflash2Decoder(const std::string& pack, const std::string& vocab
         subset_head_ = subset_q4_head(model.head, g.n_embd, vocab);
         std::fprintf(stderr, "DFlash2: %zu-token Q4_0 draft head\n", vocab.size());
     }
+    diagnostics::TraceOperators trace(model.trace_operators, "draft-bind");
+    diagnostics::operator_dispatch("dflash2 taps=%zu style=%s input=f32 draft-weights=planar-q4/q8 activations=int8/f32-scale accum=i32/f32 attention=gfx906-fdot2/f32 head-type=%d vocabulary=%s context=epoch-tagged-ring window<=8 graph=joined-two-stream confidence=unchanged",
+                                   layers_.size(), block_input ? "block-input" : "output",
+                                   subset_head_ ? static_cast<int>(quant::Type::Q4_0) : model.head.type(),
+                                   subset_head_ ? "subset-q4_0" : "full");
     if (!draft_.bind_raw([embed](const int32_t* ids, int n, float* out, cudaStream_t stream) {
             embed->gather_dev(ids, n, out, stream);
         }, subset_head_ ? subset_head_->base() : model.head.weights(),

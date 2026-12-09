@@ -1,0 +1,1823 @@
+{
+  "arm": "control",
+  "case": "8192-draft",
+  "round": 1,
+  "steady": true,
+  "argv": [
+    "/data/llm-reference/strata-quant.nHRf5W/build/strata",
+    "--pack",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+    "--native",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+    "--ple-gguf",
+    "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+    "--expert-profile",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+    "--max-context",
+    "262144",
+    "--kv-resident",
+    "32768",
+    "--vram-reserve-mib",
+    "448",
+    "--tokens-file",
+    "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+    "--max-new",
+    "512",
+    "--draft-model",
+    "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+    "--window-width",
+    "8",
+    "--draft-conf",
+    "0.55",
+    "--draft-vocab",
+    "/data/llm-reference/strata-http.AM67IYet/terminal/data/draft_vocab.bin",
+    "--rocblas-tuning",
+    "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+    "--state-fingerprint",
+    "--decode-timing"
+  ],
+  "env": {},
+  "executable": {
+    "path": "/data/llm-reference/strata-quant.nHRf5W/build/strata",
+    "sha256": "a3fe1e3d5157f68eaf278de8a014a69eb131a4ed38f751f1e0cfb62262e7dd49"
+  },
+  "inputs": {
+    "--tokens-file": {
+      "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+      "sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"
+    },
+    "--draft-model": {
+      "path": "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+      "sha256": "d6676db4a3979dc9ab930a7caec7c83928e9063f259180e05d90ca2d3b48e629"
+    },
+    "--draft-vocab": {
+      "path": "/data/llm-reference/strata-http.AM67IYet/terminal/data/draft_vocab.bin",
+      "sha256": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91"
+    },
+    "--rocblas-tuning": {
+      "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+    }
+  },
+  "returncode": 0,
+  "process_seconds": 32.623596364981495,
+  "raw_stdout": "prefill gemm: rocBLAS tuning enabled (40 rows, 33 with a solution, gfx906, rocBLAS 5.5.0.cd957402309)\nnative dense: blk.3.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.3.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.7.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.7.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.11.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.11.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.15.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.15.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.19.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.19.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.23.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.23.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.27.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.27.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.31.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.31.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.35.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.35.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.39.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.39.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: packed 80 Q8_0 matrices for decode (+85.0 MiB)\nnative dense: packed 40 Q8_0 matrices in-place (42.5 MiB, +0.0 MiB VRAM)\nDFlash2: 106299-token Q4_0 draft head\n[strata] memory: 210.5 GiB of the ZFS ARC is counted as available RAM (ZFS gives it back when programs need it; #5519)\nstrata generate: expert arena read through the file cache (buffered (not Windows))\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nDecode window: pos=8192 width=8 proposed=7 accepted=7 committed=8 draft_ms=2.3880 verify_ms=52.5736 commit_ms=1.5532\nDecode window: pos=8200 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.1998 verify_ms=20.2742 commit_ms=0.8055\nDecode window: pos=8202 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4483 verify_ms=19.5038 commit_ms=0.4798\nDecode window: pos=8204 width=3 proposed=2 accepted=2 committed=3 draft_ms=3.2091 verify_ms=24.0366 commit_ms=0.8521\nDecode window: pos=8207 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4120 verify_ms=19.0164 commit_ms=0.4819\nDecode window: pos=8209 width=3 proposed=2 accepted=1 committed=2 draft_ms=2.5617 verify_ms=23.1539 commit_ms=0.5954\nDecode window: pos=8211 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4989 verify_ms=19.4052 commit_ms=0.4634\nDecode window: pos=8213 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4490 verify_ms=16.0662 commit_ms=0.0000\nDecode window: pos=8214 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.5135 verify_ms=23.0953 commit_ms=0.5419\nDecode window: pos=8217 width=3 proposed=2 accepted=1 committed=2 draft_ms=2.5229 verify_ms=23.1321 commit_ms=0.4865\nDecode window: pos=8219 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.6168 verify_ms=19.1425 commit_ms=0.5132\nDecode window: pos=8221 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4353 verify_ms=16.0844 commit_ms=0.0000\nDecode window: pos=8222 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.5070 verify_ms=19.0145 commit_ms=0.4123\nDecode window: pos=8223 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5266 verify_ms=16.1144 commit_ms=0.0000\nDecode window: pos=8224 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.3073 verify_ms=16.0782 commit_ms=0.0000\nDecode window: pos=8225 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.4870 verify_ms=19.1434 commit_ms=0.4322\nDecode window: pos=8226 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.5004 verify_ms=19.0680 commit_ms=0.4767\nDecode window: pos=8228 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4761 verify_ms=18.9477 commit_ms=0.4720\nDecode window: pos=8230 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.5233 verify_ms=18.8290 commit_ms=0.4850\nDecode window: pos=8232 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5379 verify_ms=16.2533 commit_ms=0.0000\nDecode window: pos=8233 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.3500 verify_ms=18.9735 commit_ms=0.4577\nDecode window: pos=8235 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4723 verify_ms=16.1535 commit_ms=0.0000\nDecode window: pos=8236 width=4 proposed=3 accepted=3 committed=4 draft_ms=2.5094 verify_ms=27.6476 commit_ms=1.0076\nDecode window: pos=8240 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.3965 verify_ms=18.6842 commit_ms=0.4789\nDecode window: pos=8242 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.5383 verify_ms=23.1544 commit_ms=0.5519\nDecode window: pos=8245 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4839 verify_ms=16.0774 commit_ms=0.0000\nDecode window: pos=8246 width=3 proposed=2 accepted=0 committed=1 draft_ms=2.3147 verify_ms=22.3474 commit_ms=0.4694\nDecode window: pos=8247 width=3 proposed=2 accepted=1 committed=2 draft_ms=2.5169 verify_ms=22.7174 commit_ms=0.5053\nDecode window: pos=8249 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.5720 verify_ms=18.6656 commit_ms=0.4389\nDecode window: pos=8251 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4553 verify_ms=22.0593 commit_ms=1.0064\nDecode window: pos=8253 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4030 verify_ms=21.1426 commit_ms=0.4753\nDecode window: pos=8255 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.5376 verify_ms=18.6523 commit_ms=0.4303\nDecode window: pos=8256 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.5696 verify_ms=18.8015 commit_ms=0.4593\nDecode window: pos=8258 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4389 verify_ms=15.9779 commit_ms=0.0000\nDecode window: pos=8259 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.3605 verify_ms=16.0589 commit_ms=0.0000\nDecode window: pos=8260 width=5 proposed=4 accepted=3 committed=4 draft_ms=2.4948 verify_ms=31.0267 commit_ms=0.9434\nDecode window: pos=8264 width=8 proposed=7 accepted=4 committed=5 draft_ms=2.3954 verify_ms=43.3653 commit_ms=0.6805\nDecode window: pos=8269 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.5112 verify_ms=22.4592 commit_ms=0.5491\nDecode window: pos=8272 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4548 verify_ms=18.8854 commit_ms=0.4645\nDecode window: pos=8274 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.4687 verify_ms=22.7459 commit_ms=0.5508\nDecode window: pos=8277 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.6052 verify_ms=18.7268 commit_ms=0.4736\nDecode window: pos=8278 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4856 verify_ms=16.1722 commit_ms=0.0000\nDecode window: pos=8279 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.3629 verify_ms=22.3735 commit_ms=0.5521\nDecode window: pos=8282 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4902 verify_ms=15.9499 commit_ms=0.0000\nDecode window: pos=8283 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.2547 verify_ms=22.2695 commit_ms=0.5513\nDecode window: pos=8286 width=4 proposed=3 accepted=3 committed=4 draft_ms=2.4033 verify_ms=26.7521 commit_ms=0.6113\nDecode window: pos=8290 width=4 proposed=3 accepted=3 committed=4 draft_ms=2.4941 verify_ms=26.7487 commit_ms=0.6107\nDecode window: pos=8294 width=5 proposed=4 accepted=4 committed=5 draft_ms=2.5086 verify_ms=31.0405 commit_ms=0.7061\nDecode window: pos=8299 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4308 verify_ms=18.9935 commit_ms=0.4614\nDecode window: pos=8301 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4311 verify_ms=15.9238 commit_ms=0.0000\nDecode window: pos=8302 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.3473 verify_ms=18.7569 commit_ms=0.3853\nDecode window: pos=8303 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4533 verify_ms=15.9515 commit_ms=0.0000\nDecode window: pos=8304 width=5 proposed=4 accepted=0 committed=1 draft_ms=2.3088 verify_ms=31.3081 commit_ms=0.4698\nDecode window: pos=8305 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.4765 verify_ms=22.3317 commit_ms=0.5469\nDecode window: pos=8308 width=8 proposed=7 accepted=5 committed=6 draft_ms=2.5045 verify_ms=42.8782 commit_ms=0.8567\nDecode window: pos=8314 width=6 proposed=5 accepted=3 committed=4 draft_ms=2.4567 verify_ms=35.0081 commit_ms=0.9237\nDecode window: pos=8318 width=5 proposed=4 accepted=4 committed=5 draft_ms=2.3721 verify_ms=30.6094 commit_ms=0.6830\nDecode window: pos=8323 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4223 verify_ms=15.8294 commit_ms=0.0000\nDecode window: pos=8324 width=4 proposed=3 accepted=3 committed=4 draft_ms=2.4645 verify_ms=27.2408 commit_ms=0.7386\nDecode window: pos=8328 width=4 proposed=3 accepted=1 committed=2 draft_ms=2.4618 verify_ms=27.0159 commit_ms=0.4786\nDecode window: pos=8330 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5573 verify_ms=16.0691 commit_ms=0.0000\nDecode window: pos=8331 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4743 verify_ms=18.7873 commit_ms=0.5994\nDecode window: pos=8333 width=4 proposed=3 accepted=3 committed=4 draft_ms=2.5544 verify_ms=27.3705 commit_ms=0.6068\nDecode window: pos=8337 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.5027 verify_ms=19.0190 commit_ms=0.4352\nDecode window: pos=8339 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4564 verify_ms=16.0126 commit_ms=0.0000\nDecode window: pos=8340 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.3624 verify_ms=18.7093 commit_ms=0.4610\nDecode window: pos=8342 width=3 proposed=2 accepted=1 committed=2 draft_ms=2.4667 verify_ms=22.5768 commit_ms=0.4893\nDecode window: pos=8344 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4718 verify_ms=18.7812 commit_ms=0.4784\nDecode window: pos=8346 width=2 proposed=1 accepted=1 committed=2 draft_ms=8.2848 verify_ms=19.2550 commit_ms=0.4893\nDecode window: pos=8348 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.3988 verify_ms=18.6716 commit_ms=0.3886\nDecode window: pos=8349 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.5038 verify_ms=23.3045 commit_ms=0.5542\nDecode window: pos=8352 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5768 verify_ms=16.1198 commit_ms=0.0000\nDecode window: pos=8353 width=3 proposed=2 accepted=0 committed=1 draft_ms=2.4698 verify_ms=24.2035 commit_ms=0.5321\nDecode window: pos=8354 width=4 proposed=3 accepted=2 committed=3 draft_ms=2.2908 verify_ms=27.2709 commit_ms=0.5418\nDecode window: pos=8357 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4806 verify_ms=18.7267 commit_ms=0.4879\nDecode window: pos=8359 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4629 verify_ms=15.9785 commit_ms=0.0000\nDecode window: pos=8360 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.3498 verify_ms=18.9037 commit_ms=0.3920\nDecode window: pos=8361 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4440 verify_ms=19.1352 commit_ms=0.4764\nDecode window: pos=8363 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4309 verify_ms=16.0926 commit_ms=0.0000\nDecode window: pos=8364 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.4861 verify_ms=18.8954 commit_ms=0.5195\nDecode window: pos=8365 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5810 verify_ms=16.0792 commit_ms=0.0000\nDecode window: pos=8366 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.3309 verify_ms=15.9997 commit_ms=0.0000\nDecode window: pos=8367 width=4 proposed=3 accepted=3 committed=4 draft_ms=2.4668 verify_ms=27.4759 commit_ms=0.6247\nDecode window: pos=8371 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5847 verify_ms=16.0218 commit_ms=0.0000\nDecode window: pos=8372 width=2 proposed=1 accepted=0 committed=1 draft_ms=3.8098 verify_ms=19.2094 commit_ms=0.4922\nDecode window: pos=8373 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5626 verify_ms=16.1056 commit_ms=0.0000\nDecode window: pos=8374 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4105 verify_ms=15.9774 commit_ms=0.0000\nDecode window: pos=8375 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.3684 verify_ms=18.8913 commit_ms=0.4772\nDecode window: pos=8377 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4377 verify_ms=18.9166 commit_ms=0.4547\nDecode window: pos=8379 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.4459 verify_ms=23.3037 commit_ms=0.5546\nDecode window: pos=8382 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.4612 verify_ms=22.8967 commit_ms=0.5393\nDecode window: pos=8385 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5047 verify_ms=16.0088 commit_ms=0.0000\nDecode window: pos=8386 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5066 verify_ms=16.1146 commit_ms=0.0000\nDecode window: pos=8387 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.3536 verify_ms=16.0458 commit_ms=0.0000\nDecode window: pos=8388 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.5221 verify_ms=23.4367 commit_ms=0.5538\nDecode window: pos=8391 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4860 verify_ms=19.5434 commit_ms=0.4591\nDecode window: pos=8393 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4685 verify_ms=16.1803 commit_ms=0.0000\nDecode window: pos=8394 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4734 verify_ms=19.0588 commit_ms=0.4904\nDecode window: pos=8396 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.5264 verify_ms=18.8500 commit_ms=0.4121\nDecode window: pos=8397 width=4 proposed=3 accepted=3 committed=4 draft_ms=2.5556 verify_ms=28.2252 commit_ms=0.6133\nDecode window: pos=8401 width=3 proposed=2 accepted=1 committed=2 draft_ms=2.4854 verify_ms=23.2021 commit_ms=0.4798\nDecode window: pos=8403 width=3 proposed=2 accepted=1 committed=2 draft_ms=2.5380 verify_ms=24.2899 commit_ms=0.4962\nDecode window: pos=8405 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.5513 verify_ms=19.4926 commit_ms=0.4761\nDecode window: pos=8407 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4826 verify_ms=16.0569 commit_ms=0.0000\nDecode window: pos=8408 width=3 proposed=2 accepted=0 committed=1 draft_ms=2.4686 verify_ms=23.0428 commit_ms=0.4799\nDecode window: pos=8409 width=3 proposed=2 accepted=0 committed=1 draft_ms=2.4911 verify_ms=23.0873 commit_ms=0.4742\nDecode window: pos=8410 width=3 proposed=2 accepted=2 committed=3 draft_ms=2.4286 verify_ms=23.3940 commit_ms=0.5476\nDecode window: pos=8413 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.6159 verify_ms=16.0682 commit_ms=0.0000\nDecode window: pos=8414 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4796 verify_ms=19.5368 commit_ms=0.4581\nDecode window: pos=8416 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.4505 verify_ms=19.0066 commit_ms=0.4526\nDecode window: pos=8418 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.4450 verify_ms=19.3261 commit_ms=0.4328\nDecode window: pos=8419 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.4095 verify_ms=16.1561 commit_ms=0.0000\nDecode window: pos=8420 width=1 proposed=0 accepted=0 committed=1 draft_ms=2.5084 verify_ms=16.0644 commit_ms=0.0000\nDecode window: pos=8421 width=3 proposed=2 accepted=1 committed=2 draft_ms=2.3481 verify_ms=23.8711 commit_ms=0.4773\nDecode window: pos=8423 width=2 proposed=1 accepted=1 committed=2 draft_ms=2.5770 verify_ms=19.3677 commit_ms=0.5457\nDecode window: pos=8425 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.5329 verify_ms=19.1868 commit_ms=0.4153\nDecode window: pos=8426 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.4806 verify_ms=19.1490 commit_ms=0.3855\nDecode window: pos=8427 width=2 proposed=1 accepted=0 committed=1 draft_ms=2.5008 verify_ms=19.5804 commit_ms=0.5278\nDecode window: pos=8428 width=7 proposed=6 accepted=2 committed=3 draft_ms=2.5575 verify_ms=42.6264 commit_ms=0.9100\nLoaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts\nPlanned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes\nGenerated tokens: 42 467 3621 12 22 17 24 20 271 1919 1228 3150 16661 314 264 1546 1248 8240 314 25766 3955 4105 14336 494 264 8097 33761 13 561 4105 12771 13418 6600 279 2128 11 440 874 40171 1196 18641 5759 11 91496 31639 11 466 65826 59015 11316 7832 13 561 33761 7701 6973 310 12805 25292 12103 3665 11 2583 6775 13505 4105 1040 328 2573 5662 1288 328 70 8082 1288 328 66 209037 1288 328 5296 1288 321 328 12610 9090 1288 430 1575 430 3558 3665 1040 328 66 17936 1288 328 438 20932 1288 328 861 16612 1288 321 328 10495 1288 321 1852 466 1576 4105 1040 328 18718 1288 328 16606 1288 328 10399 4024 1288 328 25770 1288 328 57508 1288 328 337 7744 1288 328 1329 1288 328 71813 1288 321 328 48998 1149 271 760 3150 1503 524 4833 310 19392 21716 1928 303 264 8343 5357 13 1049 1189 8418 430 264 8204 1228 364 3992 3983 11 264 3817 11304 6157 9856 11 466 264 26388 10031 1429 364 27502 286 1414 8427 5757 13 561 13398 7731 314 3299 11125 321 279 18682 314 18890 4052 279 1414 557 7658 11767 2586 4598 1056 22687 539 264 3611 3049 13 11116 5839 709 4816 310 381 7984 264 3349 7867 314 56127 11 3238 12 46262 84999 1414 364 52652 7262 9602 13 248046\nPrompt with first Window and draft context: 8192 new tokens, 0 reused, in 6.46424 s\nGenerated 239 tokens in 2.86964 s (83.2857 tok/s), 119 windows\nDFlash2 accepted 120/168 proposed tokens (71.4286%)\nEffective state: ec78853f0c2562c\n",
+  "hardware_samples": [
+    {
+      "t": 0.0007301379810087383,
+      "vram": "10944512",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 0.1512852999730967,
+      "vram": "10956800",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 0.30234753497643396,
+      "vram": "235741184",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 0.45337924995692447,
+      "vram": "235741184",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 0.6044133239774965,
+      "vram": "1112006656",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1004000000"
+    },
+    {
+      "t": 0.755480142950546,
+      "vram": "1112006656",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1345000000"
+    },
+    {
+      "t": 0.9065175209543668,
+      "vram": "1112006656",
+      "temp": "44000",
+      "power": null,
+      "sclk": "875000000"
+    },
+    {
+      "t": 1.0575273369904608,
+      "vram": "1112006656",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1199000000"
+    },
+    {
+      "t": 1.2086566099897027,
+      "vram": "1112006656",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1112000000"
+    },
+    {
+      "t": 1.3597122599603608,
+      "vram": "1112006656",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 1.510714765987359,
+      "vram": "1112006656",
+      "temp": "43000",
+      "power": null,
+      "sclk": "1018000000"
+    },
+    {
+      "t": 1.6619867259869352,
+      "vram": "1112006656",
+      "temp": "43000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 1.8130529189947993,
+      "vram": "1111957504",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 1.9662739179912023,
+      "vram": "1391374336",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 2.1171926879906096,
+      "vram": "1698086912",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 2.2680634139687754,
+      "vram": "1966985216",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 2.4189841019688174,
+      "vram": "2298867712",
+      "temp": "43000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 2.5699955499731004,
+      "vram": "2487922688",
+      "temp": "43000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 2.721021650999319,
+      "vram": "2487922688",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 2.872129450959619,
+      "vram": "2487922688",
+      "temp": "43000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 3.0232165759662166,
+      "vram": "2487922688",
+      "temp": "42000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 3.174311038979795,
+      "vram": "2489913344",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.3253595139831305,
+      "vram": "2489913344",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.4763348269625567,
+      "vram": "2907381760",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.6273040079977363,
+      "vram": "2908069888",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 3.778358389972709,
+      "vram": "2908069888",
+      "temp": "43000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 3.929328200989403,
+      "vram": "2908069888",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 4.079936520953197,
+      "vram": "2908069888",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 4.230476244993042,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 4.380953850981314,
+      "vram": "2908069888",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 4.531416771991644,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 4.681898665963672,
+      "vram": "2908069888",
+      "temp": "43000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 4.832341862958856,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 4.982809623994399,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 5.133264926960692,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 5.28428039199207,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 5.435205514950212,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 5.586131157993805,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 5.737065022985917,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 5.8879913029959425,
+      "vram": "2908069888",
+      "temp": "42000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 6.039008230960462,
+      "vram": "2908069888",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 6.190032203972805,
+      "vram": "3171004416",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 6.341045740991831,
+      "vram": "3351703552",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 6.492021262994967,
+      "vram": "3351703552",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 6.64301689498825,
+      "vram": "3351703552",
+      "temp": "41000",
+      "power": null,
+      "sclk": "930000000"
+    },
+    {
+      "t": 6.79402377398219,
+      "vram": "3351703552",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 6.945021151972469,
+      "vram": "3351703552",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1145000000"
+    },
+    {
+      "t": 7.096165289985947,
+      "vram": "3347468288",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 7.247279810952023,
+      "vram": "3347369984",
+      "temp": "42000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 7.398545767995529,
+      "vram": "3347251200",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 7.549624396953732,
+      "vram": "3347156992",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 7.700717906001955,
+      "vram": "3347046400",
+      "temp": "41000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 7.851807989994995,
+      "vram": "3346931712",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 8.003060363989789,
+      "vram": "3346817024",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 8.15389051195234,
+      "vram": "3346661376",
+      "temp": "41000",
+      "power": null,
+      "sclk": "887000000"
+    },
+    {
+      "t": 8.304689121956471,
+      "vram": "3346579456",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 8.45579372899374,
+      "vram": "3346468864",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 8.60708003496984,
+      "vram": "3346280448",
+      "temp": "41000",
+      "power": null,
+      "sclk": "929000000"
+    },
+    {
+      "t": 8.758164106984623,
+      "vram": "3346223104",
+      "temp": "41000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 8.909279899962712,
+      "vram": "3346096128",
+      "temp": "41000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 9.060370045946911,
+      "vram": "3345920000",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 9.211555998947006,
+      "vram": "3345752064",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 9.362610776966903,
+      "vram": "3345682432",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 9.513670850952622,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 9.664757247956004,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 9.81584907596698,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 9.967089351965114,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 10.11817600397626,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 10.26927564496873,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 10.420392309955787,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 10.571529385983013,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 10.722536258981563,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 10.873581577965524,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 11.024642987991683,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 11.1757284499472,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 11.326832551974803,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 11.478144922992215,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 11.629233333980665,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 11.780339143995661,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 11.931498999998439,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 12.082541876996402,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 12.233526905998588,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 12.384559518948663,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 12.535531887959223,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 12.686567201977596,
+      "vram": "3345530880",
+      "temp": "41000",
+      "power": null,
+      "sclk": "861000000"
+    },
+    {
+      "t": 12.837560163985472,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 12.988606764993165,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "1128000000"
+    },
+    {
+      "t": 13.139689058996737,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 13.290774416993372,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 13.441886017972138,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 13.593134352995548,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 13.744212857971434,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 13.895313015964348,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 14.046411259972956,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 14.197574953956064,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 14.34861958399415,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 14.499715150974225,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 14.650824946002103,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 14.801919265999459,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 14.953146401967388,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 15.104228166979738,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 15.255324578960426,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 15.406420114974026,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 15.5575428379816,
+      "vram": "3345530880",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 15.7085881549865,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 15.8596743059461,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 16.010765719984192,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 16.16186342999572,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 16.31314120895695,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 16.46433965599863,
+      "vram": "3345530880",
+      "temp": "39000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 16.615389635961037,
+      "vram": "15454527488",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 16.766483889950905,
+      "vram": "15454527488",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 16.91748138598632,
+      "vram": "15454527488",
+      "temp": "40000",
+      "power": null,
+      "sclk": "1699000000"
+    },
+    {
+      "t": 17.068297637975775,
+      "vram": "15454527488",
+      "temp": "40000",
+      "power": null,
+      "sclk": "1628000000"
+    },
+    {
+      "t": 17.219165421964135,
+      "vram": "15454527488",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1699000000"
+    },
+    {
+      "t": 17.37013809895143,
+      "vram": "15454527488",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1699000000"
+    },
+    {
+      "t": 17.521103832987137,
+      "vram": "15454527488",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 17.672096894995775,
+      "vram": "15454527488",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 17.82310850499198,
+      "vram": "15454527488",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 17.97411381697748,
+      "vram": "15454527488",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 18.125136750983074,
+      "vram": "15521624064",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 18.276189420954324,
+      "vram": "15521624064",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 18.427110206976067,
+      "vram": "15521624064",
+      "temp": "41000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 18.578144168946892,
+      "vram": "16274415616",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 18.729239902982954,
+      "vram": "16274415616",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 18.880330375977792,
+      "vram": "16274415616",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 19.031407929956913,
+      "vram": "16274415616",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 19.182397930999286,
+      "vram": "16274415616",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 19.333514979982283,
+      "vram": "16274415616",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 19.484562561963685,
+      "vram": "16274415616",
+      "temp": "41000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 19.6363080109586,
+      "vram": "16274415616",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 19.787388024968095,
+      "vram": "16278806528",
+      "temp": "40000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 19.93840211594943,
+      "vram": "16322129920",
+      "temp": "40000",
+      "power": null,
+      "sclk": "859000000"
+    },
+    {
+      "t": 20.089521977002732,
+      "vram": "16348733440",
+      "temp": "40000",
+      "power": null,
+      "sclk": "921000000"
+    },
+    {
+      "t": 20.240521626954433,
+      "vram": "16531349504",
+      "temp": "40000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 20.391559547977522,
+      "vram": "16623824896",
+      "temp": "41000",
+      "power": null,
+      "sclk": "1536000000"
+    },
+    {
+      "t": 20.542503706994466,
+      "vram": "16623824896",
+      "temp": "42000",
+      "power": null,
+      "sclk": "1303000000"
+    },
+    {
+      "t": 20.693290827970486,
+      "vram": "16623865856",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1230000000"
+    },
+    {
+      "t": 20.84417932498036,
+      "vram": "16623865856",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1253000000"
+    },
+    {
+      "t": 20.995132088952232,
+      "vram": "16623865856",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1201000000"
+    },
+    {
+      "t": 21.146165078971535,
+      "vram": "16623865856",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1284000000"
+    },
+    {
+      "t": 21.29713732894743,
+      "vram": "16623865856",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1178000000"
+    },
+    {
+      "t": 21.448145794973243,
+      "vram": "16623865856",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1219000000"
+    },
+    {
+      "t": 21.599147271947004,
+      "vram": "16623865856",
+      "temp": "45000",
+      "power": null,
+      "sclk": "1146000000"
+    },
+    {
+      "t": 21.750146456994116,
+      "vram": "16623865856",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1270000000"
+    },
+    {
+      "t": 21.901129867997952,
+      "vram": "16623865856",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1184000000"
+    },
+    {
+      "t": 22.052099198976066,
+      "vram": "16623865856",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1327000000"
+    },
+    {
+      "t": 22.203144615981728,
+      "vram": "16623865856",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1251000000"
+    },
+    {
+      "t": 22.354185197968036,
+      "vram": "16623865856",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1454000000"
+    },
+    {
+      "t": 22.505142717971466,
+      "vram": "16623865856",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1187000000"
+    },
+    {
+      "t": 22.656117427977733,
+      "vram": "16623865856",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1283000000"
+    },
+    {
+      "t": 22.80721438594628,
+      "vram": "16623865856",
+      "temp": "46000",
+      "power": null,
+      "sclk": "1194000000"
+    },
+    {
+      "t": 22.958157191984355,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1446000000"
+    },
+    {
+      "t": 23.109185939945746,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1101000000"
+    },
+    {
+      "t": 23.260115281969775,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1361000000"
+    },
+    {
+      "t": 23.411194004002027,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1175000000"
+    },
+    {
+      "t": 23.56215323897777,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1354000000"
+    },
+    {
+      "t": 23.71316449099686,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "979000000"
+    },
+    {
+      "t": 23.864204119949136,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1298000000"
+    },
+    {
+      "t": 24.015118012961466,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1131000000"
+    },
+    {
+      "t": 24.166146792995278,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1295000000"
+    },
+    {
+      "t": 24.31721865700092,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1181000000"
+    },
+    {
+      "t": 24.46818656596588,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1429000000"
+    },
+    {
+      "t": 24.619212427001912,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1252000000"
+    },
+    {
+      "t": 24.770173548953608,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1373000000"
+    },
+    {
+      "t": 24.92133095295867,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1086000000"
+    },
+    {
+      "t": 25.07217221299652,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1419000000"
+    },
+    {
+      "t": 25.223173158999998,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1139000000"
+    },
+    {
+      "t": 25.374213916948065,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1310000000"
+    },
+    {
+      "t": 25.52517470199382,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1145000000"
+    },
+    {
+      "t": 25.676150949962903,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1292000000"
+    },
+    {
+      "t": 25.82720692397561,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1176000000"
+    },
+    {
+      "t": 25.978178974997718,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1225000000"
+    },
+    {
+      "t": 26.12921386898961,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1109000000"
+    },
+    {
+      "t": 26.280237031984143,
+      "vram": "16623865856",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1134000000"
+    },
+    {
+      "t": 26.43119597696932,
+      "vram": "16623865856",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1702000000"
+    },
+    {
+      "t": 26.58218396396842,
+      "vram": "16479113216",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1653000000"
+    },
+    {
+      "t": 26.733196088986006,
+      "vram": "16422772736",
+      "temp": "47000",
+      "power": null,
+      "sclk": "1556000000"
+    },
+    {
+      "t": 26.884196062979754,
+      "vram": "16422772736",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1242000000"
+    },
+    {
+      "t": 27.03524324396858,
+      "vram": "16422772736",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1612000000"
+    },
+    {
+      "t": 27.186246039986145,
+      "vram": "16422772736",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1439000000"
+    },
+    {
+      "t": 27.337191941973288,
+      "vram": "16422772736",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1656000000"
+    },
+    {
+      "t": 27.488215635996312,
+      "vram": "16422772736",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1443000000"
+    },
+    {
+      "t": 27.63919704,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1537000000"
+    },
+    {
+      "t": 27.79024517198559,
+      "vram": "16422772736",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1424000000"
+    },
+    {
+      "t": 27.94123610499082,
+      "vram": "16422772736",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1492000000"
+    },
+    {
+      "t": 28.092294256959576,
+      "vram": "16422772736",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1154000000"
+    },
+    {
+      "t": 28.24326671398012,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1560000000"
+    },
+    {
+      "t": 28.394220610964112,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1674000000"
+    },
+    {
+      "t": 28.545264415966813,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1588000000"
+    },
+    {
+      "t": 28.696261493954808,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1619000000"
+    },
+    {
+      "t": 28.84722197498195,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1595000000"
+    },
+    {
+      "t": 28.99827220197767,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1567000000"
+    },
+    {
+      "t": 29.14922357798787,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1562000000"
+    },
+    {
+      "t": 29.300216695002746,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1330000000"
+    },
+    {
+      "t": 29.451267148950137,
+      "vram": "16422772736",
+      "temp": "49000",
+      "power": null,
+      "sclk": "1493000000"
+    },
+    {
+      "t": 29.60224171896698,
+      "vram": "16422780928",
+      "temp": "48000",
+      "power": null,
+      "sclk": "1206000000"
+    },
+    {
+      "t": 29.753368098987266,
+      "vram": "15951622144",
+      "temp": "47000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 29.90435276197968,
+      "vram": "15951622144",
+      "temp": "46000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 30.05536541098263,
+      "vram": "15951622144",
+      "temp": "45000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 30.206409413949586,
+      "vram": "15131602944",
+      "temp": "45000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 30.357412671961356,
+      "vram": "15131602944",
+      "temp": "46000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 30.508426361950114,
+      "vram": "15131602944",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 30.659414885973092,
+      "vram": "3022647296",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 30.810391730978154,
+      "vram": "3022647296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 30.961365080962423,
+      "vram": "3022647296",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 31.11308319197269,
+      "vram": "3022647296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "858000000"
+    },
+    {
+      "t": 31.264255124959163,
+      "vram": "3022647296",
+      "temp": "45000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 31.415253720944747,
+      "vram": "3022647296",
+      "temp": "45000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 31.56627503299387,
+      "vram": "3022647296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 31.717270334949717,
+      "vram": "3022647296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "856000000"
+    },
+    {
+      "t": 31.868306115968153,
+      "vram": "3022647296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 32.019359410973266,
+      "vram": "3022647296",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 32.17040827096207,
+      "vram": "2603327488",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    },
+    {
+      "t": 32.32143039494986,
+      "vram": "2385223680",
+      "temp": "44000",
+      "power": null,
+      "sclk": "1578000000"
+    },
+    {
+      "t": 32.472410707967356,
+      "vram": "12242944",
+      "temp": "44000",
+      "power": null,
+      "sclk": "857000000"
+    }
+  ],
+  "peak_sampled_vram_bytes": 16623865856,
+  "state": "ec78853f0c2562c",
+  "tokens": [
+    42,
+    467,
+    3621,
+    12,
+    22,
+    17,
+    24,
+    20,
+    271,
+    1919,
+    1228,
+    3150,
+    16661,
+    314,
+    264,
+    1546,
+    1248,
+    8240,
+    314,
+    25766,
+    3955,
+    4105,
+    14336,
+    494,
+    264,
+    8097,
+    33761,
+    13,
+    561,
+    4105,
+    12771,
+    13418,
+    6600,
+    279,
+    2128,
+    11,
+    440,
+    874,
+    40171,
+    1196,
+    18641,
+    5759,
+    11,
+    91496,
+    31639,
+    11,
+    466,
+    65826,
+    59015,
+    11316,
+    7832,
+    13,
+    561,
+    33761,
+    7701,
+    6973,
+    310,
+    12805,
+    25292,
+    12103,
+    3665,
+    11,
+    2583,
+    6775,
+    13505,
+    4105,
+    1040,
+    328,
+    2573,
+    5662,
+    1288,
+    328,
+    70,
+    8082,
+    1288,
+    328,
+    66,
+    209037,
+    1288,
+    328,
+    5296,
+    1288,
+    321,
+    328,
+    12610,
+    9090,
+    1288,
+    430,
+    1575,
+    430,
+    3558,
+    3665,
+    1040,
+    328,
+    66,
+    17936,
+    1288,
+    328,
+    438,
+    20932,
+    1288,
+    328,
+    861,
+    16612,
+    1288,
+    321,
+    328,
+    10495,
+    1288,
+    321,
+    1852,
+    466,
+    1576,
+    4105,
+    1040,
+    328,
+    18718,
+    1288,
+    328,
+    16606,
+    1288,
+    328,
+    10399,
+    4024,
+    1288,
+    328,
+    25770,
+    1288,
+    328,
+    57508,
+    1288,
+    328,
+    337,
+    7744,
+    1288,
+    328,
+    1329,
+    1288,
+    328,
+    71813,
+    1288,
+    321,
+    328,
+    48998,
+    1149,
+    271,
+    760,
+    3150,
+    1503,
+    524,
+    4833,
+    310,
+    19392,
+    21716,
+    1928,
+    303,
+    264,
+    8343,
+    5357,
+    13,
+    1049,
+    1189,
+    8418,
+    430,
+    264,
+    8204,
+    1228,
+    364,
+    3992,
+    3983,
+    11,
+    264,
+    3817,
+    11304,
+    6157,
+    9856,
+    11,
+    466,
+    264,
+    26388,
+    10031,
+    1429,
+    364,
+    27502,
+    286,
+    1414,
+    8427,
+    5757,
+    13,
+    561,
+    13398,
+    7731,
+    314,
+    3299,
+    11125,
+    321,
+    279,
+    18682,
+    314,
+    18890,
+    4052,
+    279,
+    1414,
+    557,
+    7658,
+    11767,
+    2586,
+    4598,
+    1056,
+    22687,
+    539,
+    264,
+    3611,
+    3049,
+    13,
+    11116,
+    5839,
+    709,
+    4816,
+    310,
+    381,
+    7984,
+    264,
+    3349,
+    7867,
+    314,
+    56127,
+    11,
+    3238,
+    12,
+    46262,
+    84999,
+    1414,
+    364,
+    52652,
+    7262,
+    9602,
+    13,
+    248046
+  ],
+  "archive": "/data/llm-reference/strata-model.LSIB1OpQ/records/control-8192-draft-1.json"
+}

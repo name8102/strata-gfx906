@@ -24,17 +24,12 @@
 #include <cstdlib>
 #include <cstring>
 
-#if (!defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)) || defined(STRATA_HIP_GFX906)
 #define STRATA_PATTN_BUILT 1   // CUDA STRATA_EXPERIMENTAL_SM60 and AMD MI50/MI60 STRATA_HIP_GFX906 builds
 #include <cuda_fp16.h>
-#else
-#define STRATA_PATTN_BUILT 0
-#endif
 
 namespace strata::kernels {
 
 
-#if STRATA_PATTN_BUILT
 namespace {
 
 constexpr int HD = 256;
@@ -137,7 +132,6 @@ __device__ __forceinline__ float dot8(const float (&k8)[8], const float4& qa, co
 template <bool Fast>
 struct QPack { float4 lo, hi; };
 
-#if defined(STRATA_HIP_GFX906)
 template <> struct QPack<true> { __half2 v[4]; };
 
 // Query packing is shared by all chunks of a query, not repeated in every CTA.
@@ -150,7 +144,6 @@ __global__ void __launch_bounds__(256) ps_pack_query_kernel(const float* __restr
     p[i] = {{__floats2half2_rn(lo.x, lo.y), __floats2half2_rn(lo.z, lo.w),
              __floats2half2_rn(hi.x, hi.y), __floats2half2_rn(hi.z, hi.w)}};
 }
-#endif
 
 template <bool Fast>
 struct ScoreRow {
@@ -158,7 +151,6 @@ struct ScoreRow {
     __device__ __forceinline__ ScoreRow(const int8_t* k, float sc, int lane) { dequant8(k, sc, lane, k8); }
     __device__ __forceinline__ float eval(const QPack<Fast>& q) const { return dot8(k8, q.lo, q.hi); }
 };
-#if defined(STRATA_HIP_GFX906)
 template <> struct ScoreRow<true> {
     __half2 v[4];
     float scale;
@@ -181,7 +173,6 @@ template <> struct ScoreRow<true> {
     }
 };
 
-#endif
 
 template <int UNR, bool Fast>
 __device__ __forceinline__ void score_chunk_x(const QPack<Fast> (&queries)[G], const int8_t (*sk)[HD],
@@ -450,7 +441,6 @@ __global__ void __launch_bounds__(64) ps_value_d4_kernel(QsaAttnPools p, const i
     }
 }
 
-#if defined(STRATA_HIP_GFX906)
 // A wave owns a subset of the chunks and folds against the same global softmax
 // maximum. Workgroups process four chunks concurrently and reduce their PV sums once.
 __global__ void __launch_bounds__(256, 2) ps_value_waves_kernel(QsaAttnPools p, const int32_t* __restrict__ steps,
@@ -554,10 +544,8 @@ __global__ void __launch_bounds__(256, 2) ps_value_waves_kernel(QsaAttnPools p, 
         __syncthreads();
     }
 }
-#endif
 
 bool pattn_device_ok() {
-#if defined(STRATA_HIP_GFX906)
     static int ok[64] = {};
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { cudaGetLastError(); return false; }
@@ -569,20 +557,6 @@ bool pattn_device_ok() {
         ok[dev] = yes ? 1 : -1;
     }
     return ok[dev] > 0;
-#else
-    static int cc[64] = {};
-    int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { cudaGetLastError(); return false; }
-    if (cc[dev] == 0) {
-        int major = 0;
-        if (cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) != cudaSuccess) {
-            cudaGetLastError();
-            return false;
-        }
-        cc[dev] = major;
-    }
-    return cc[dev] == 6;
-#endif
 }
 
 }  // namespace
@@ -606,12 +580,8 @@ bool qsa_pattn_batch_any_arch(const float* q, const QsaAttnPools& pools, const i
     const float scale = 1.0f / sqrtf((float) HD);
     if (n_chunks > NCM) return false;   // a longer selection keeps the usual path
     // the scratch holds the blocks of one batch of queries (probabilities, rows, m and l of every chunk), evenly split
-#if defined(STRATA_HIP_GFX906)
     constexpr bool fdot2 = true;
     const uint64_t packed_q = fdot2 ? (uint64_t) s.n_head * (HD / 8) * (sizeof(QPack<true>) / sizeof(float)) : 0;
-#else
-    const uint64_t packed_q = 0;
-#endif
     const uint64_t block_q = (uint64_t) s.n_head_kv * (uint64_t) n_chunks * PS_BLK;
     const uint64_t per_q = block_q + packed_q;
     const int64_t max_batch = (int64_t) (scratch_floats / per_q);
@@ -626,7 +596,6 @@ bool qsa_pattn_batch_any_arch(const float* q, const QsaAttnPools& pools, const i
         const int32_t* ib = ids + (size_t) t0 * cap;
         const int32_t* sb = steps + (size_t) t0 * kStepCount;
         float* out = attn + (size_t) t0 * s.n_head * HD;
-#if defined(STRATA_HIP_GFX906)
         if (fdot2) {
             auto* packed = reinterpret_cast<QPack<true>*>(scratch + (size_t) nb * block_q);
             const size_t count = (size_t) nb * s.n_head * (HD / 8);
@@ -636,7 +605,6 @@ bool qsa_pattn_batch_any_arch(const float* q, const QsaAttnPools& pools, const i
             ps_value_waves_kernel<<<g2, 256, 0, st>>>(pools, sb, scratch, (int) s.n_head_kv, n_chunks, out);
             continue;
         }
-#endif
         ps_score_x_kernel<1><<<g1, THREADS, 0, st>>>(qb, pools, ib, sb, (int) s.n_head_kv, (int) s.page_size, scale,
                                                      scratch, n_chunks, (int) cap);
         ps_value_d4_kernel<<<g2, 64, 0, st>>>(pools, sb, scratch, (int) s.n_head_kv, n_chunks, out);
@@ -654,11 +622,5 @@ bool qsa_pattn_batch_any_arch(const float* q, const QsaAttnPools& pools, const i
     return true;
 }
 
-#else  // not the experimental sm_60 CUDA build
-bool qsa_pattn_batch(const float*, const QsaAttnPools&, const int32_t*, const int32_t*, int64_t, const QsaShapes&,
-                     float*, uint64_t, float*, int64_t, void*) { return false; }
-bool qsa_pattn_batch_any_arch(const float*, const QsaAttnPools&, const int32_t*, const int32_t*, int64_t, const QsaShapes&,
-                              float*, uint64_t, float*, int64_t, void*) { return false; }
-#endif
 
 }  // namespace strata::kernels

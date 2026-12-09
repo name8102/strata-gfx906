@@ -1,0 +1,186 @@
+{
+  "archive": "/data/llm-reference/strata-model.LSIB1OpQ",
+  "argv": [
+    "/nix/store/9xdayymn5yh1c98hg12d13d3ir0sxd4x-cmake-4.4.4/bin/ctest",
+    "--test-dir",
+    "/data/llm-reference/strata-model.LSIB1OpQ/build",
+    "--output-on-failure",
+    "--output-junit",
+    "/data/llm-reference/strata-model.LSIB1OpQ/operator-tests-final.xml"
+  ],
+  "env": {
+    "LD_LIBRARY_PATH": "/data/llm-reference/build/bin"
+  },
+  "tests": [
+    {
+      "name": "quant_selftest",
+      "seconds": 0.0161406,
+      "status": "run",
+      "failure": null,
+      "stdout": "quant_selftest: best isa avx2, default contract avx2 (avx=1 avx2=1 avx512=1 vnni=0 neon=0)\nquant_selftest: 66 dot kernels, 9 activation kernels checked, 0 failures -> PASS\n"
+    },
+    {
+      "name": "sk_tier_test",
+      "seconds": 0.0268049,
+      "status": "run",
+      "failure": null,
+      "stdout": "sk_tier_test: avx2 yes, avx512+vnni no; dispatcher says 'avx2'\nsk_tier_test: PASS\n"
+    },
+    {
+      "name": "gemm_dequant_side_parity",
+      "seconds": 4.29843,
+      "status": "run",
+      "failure": null,
+      "stdout": "  busy 0      type 12 N 10240 K 2560 (sliced): bitwise equal\n  busy 0      type 14 N  2560 K 6144 (sliced): bitwise equal\n  busy 0      type 12 N  6144 K 2560 (sliced): bitwise equal\n  busy 0      type 14 N  3072 K 2560: bitwise equal\n  busy 0      type 12 N  2560 K 4096: bitwise equal\n  busy 0      type 13 N  2560 K 2560: bitwise equal\n  busy 0      type 12 N   512 K 2560: bitwise equal\n  busy 0      type 14 N 12288 K 2560 (sliced): bitwise equal\n  busy 20000  type 12 N 10240 K 2560 (sliced): bitwise equal\n  busy 20000  type 14 N  2560 K 6144 (sliced): bitwise equal\n  busy 20000  type 12 N  6144 K 2560 (sliced): bitwise equal\n  busy 20000  type 14 N  3072 K 2560: bitwise equal\n  busy 20000  type 12 N  2560 K 4096: bitwise equal\n  busy 20000  type 13 N  2560 K 2560: bitwise equal\n  busy 20000  type 12 N   512 K 2560: bitwise equal\n  busy 20000  type 14 N 12288 K 2560 (sliced): bitwise equal\ngemm_dequant_side_parity: OK\n"
+    },
+    {
+      "name": "gfx906_router_f32_output",
+      "seconds": 0.610371,
+      "status": "run",
+      "failure": null,
+      "stdout": "gfx906 router accumulator and FP32 output: OK\n"
+    },
+    {
+      "name": "gfx906_raw_sliced_f32",
+      "seconds": 0.6324,
+      "status": "run",
+      "failure": null,
+      "stdout": ""
+    },
+    {
+      "name": "gfx906_raw_sliced_f16",
+      "seconds": 0.672995,
+      "status": "run",
+      "failure": null,
+      "stdout": ""
+    },
+    {
+      "name": "gfx906_gr_upmix_parity",
+      "seconds": 4.72315,
+      "status": "run",
+      "failure": null,
+      "stdout": "ok   T=1      bitwise  mixed max |diff| / max |value| 0.00e+00, rel RMS 0.00e+00, BF16 / FP16 images differing 0.0000% / 0.0000%; vs FP64 (sampled): cuBLAS + mix 6.46e-04, fused 6.46e-04\nok   T=7      bitwise  mixed max |diff| / max |value| 0.00e+00, rel RMS 0.00e+00, BF16 / FP16 images differing 0.0000% / 0.0000%; vs FP64 (sampled): cuBLAS + mix 8.28e-04, fused 8.28e-04\nok   T=16     bitwise  mixed max |diff| / max |value| 0.00e+00, rel RMS 0.00e+00, BF16 / FP16 images differing 0.0000% / 0.0000%; vs FP64 (sampled): cuBLAS + mix 9.19e-04, fused 9.19e-04\nok   T=31     bitwise  mixed max |diff| / max |value| 0.00e+00, rel RMS 0.00e+00, BF16 / FP16 images differing 0.0000% / 0.0000%; vs FP64 (sampled): cuBLAS + mix 8.89e-04, fused 8.89e-04\nok   T=32     bitwise  mixed max |diff| / max |value| 0.00e+00, rel RMS 0.00e+00, BF16 / FP16 images differing 0.0000% / 0.0000%; vs FP64 (sampled): cuBLAS + mix 7.78e-04, fused 7.78e-04\nok   T=33     bitwise  mixed max |diff| / max |value| 0.00e+00, rel RMS 0.00e+00, BF16 / ...\n[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
+    },
+    {
+      "name": "gfx906_gdn_wy_parity",
+      "seconds": 2.64791,
+      "status": "run",
+      "failure": null,
+      "stdout": "T=256 quad2c         0.409 ms, rel RMS output 0 state 0\nT=256 WY             0.292 ms, rel RMS output 0.0004933 state 0.0004205\nT=257 quad2c         0.412 ms, rel RMS output 0 state 0\nT=257 WY             0.349 ms, rel RMS output 0.0004949 state 0.0004221\nT=2048 quad2c         2.998 ms, rel RMS output 0 state 0\nT=2048 WY             2.172 ms, rel RMS output 0.0005445 state 0.0004689\nT=8192 quad2c        12.220 ms, rel RMS output 0 state 0\nT=8192 WY             8.007 ms, rel RMS output 0.0005516 state 0.000468\n"
+    },
+    {
+      "name": "kv_host_dma_parity",
+      "seconds": 0.78519,
+      "status": "run",
+      "failure": null,
+      "stdout": "kv_host_dma_parity: device 0 AMD Radeon Pro VII (sm_90)\nfp16 chunk p0 0 T 999 array 0: host rows differing 0, read-back rows differing 0, all-zero rows 0, slot pools equal: ok\nfp16 chunk p0 0 T 999 array 1: host rows differing 0, read-back rows differing 0, all-zero rows 0, slot pools equal: ok\nfp16 chunk p0 999 T 1 array 0: host rows differing 0, read-back rows differing 0, all-zero rows 0, slot pools equal: ok\nfp16 chunk p0 999 T 1 array 1: host rows differing 0, read-back rows differing 0, all-zero rows 0, slot pools equal: ok\nfp16 chunk p0 1000 T 2045 array 0: host rows differing 0, read-back rows differing 0, all-zero rows 0, slot pools equal: ok\nfp16 chunk p0 1000 T 2045 array 1: host rows differing 0, read-back rows differing 0, all-zero rows 0, slot pools equal: ok\nfp16 chunk p0 3045 T 1003 array 0: host rows differing 0, read-back rows differing 0, all-zero rows 0, slot pools equal: ok\nfp16 chunk p0 3045 T 1003 array 1: host rows differing 0, read-back rows differing 0, all-zero rows 0, slot pools eq...\n[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
+    },
+    {
+      "name": "gfx906_expert_i8",
+      "seconds": 1.05746,
+      "status": "run",
+      "failure": null,
+      "stdout": "H15 double reference relative RMS 2.910e-05\nIQ3_XXS/IQ2_XXS: 5 plans, worst relative RMS vs Q8_1 6.986e-03\nH15 double reference relative RMS 3.148e-05\nIQ3_XXS/IQ2_XS: 5 plans, worst relative RMS vs Q8_1 7.055e-03\nH15 double reference relative RMS 2.993e-05\nIQ3_XXS/IQ3_XXS: 5 plans, worst relative RMS vs Q8_1 6.910e-03\nH15 double reference relative RMS 3.068e-05\nIQ3_XXS/IQ3_S: 5 plans, worst relative RMS vs Q8_1 7.072e-03\nH15 double reference relative RMS 3.154e-05\nIQ3_XXS/IQ2_S: 5 plans, worst relative RMS vs Q8_1 7.053e-03\nIQ3_XXS/IQ4_NL: 5 plans, worst relative RMS vs Q8_1 1.908e-03\nIQ3_XXS/Q2_0: 5 plans, worst relative RMS vs Q8_1 2.053e-03\n"
+    },
+    {
+      "name": "gfx906_operator_probe",
+      "seconds": 1.66761,
+      "status": "run",
+      "failure": null,
+      "stdout": "device=AMD Radeon Pro VII arch=gfx906:sramecc+:xnack- wave=64\nRESULT kind=mmvq dtype=iq2_xxs N=640 K=2560 T=1 us=8.265590 dequant_rel2=0 rel2=0.0036591151\nRESULT kind=mmvq dtype=iq2_xxs N=640 K=2560 T=4 us=11.118391 dequant_rel2=0 rel2=0.0036311999\nRESULT kind=mmvq dtype=iq2_xxs N=640 K=2560 T=8 us=15.923179 dequant_rel2=0 rel2=0.0037569346\nRESULT kind=mmvq dtype=iq2_xs N=640 K=2560 T=1 us=8.523200 dequant_rel2=0 rel2=0.003836604\nRESULT kind=mmvq dtype=iq2_xs N=640 K=2560 T=4 us=11.505600 dequant_rel2=0 rel2=0.0036229068\nRESULT kind=mmvq dtype=iq2_xs N=640 K=2560 T=8 us=16.667190 dequant_rel2=0 rel2=0.0037278964\nRESULT kind=mmvq dtype=iq3_xxs N=640 K=2560 T=1 us=8.332800 dequant_rel2=0 rel2=0.0037825537\nRESULT kind=mmvq dtype=iq3_xxs N=640 K=2560 T=4 us=11.230390 dequant_rel2=0 rel2=0.0037072209\nRESULT kind=mmvq dtype=iq3_xxs N=640 K=2560 T=8 us=15.894390 dequant_rel2=0 rel2=0.0038033266\nRESULT kind=mmvq dtype=iq3_s N=640 K=2560 T=1 us=8.681600 dequant_rel2=0 rel2=0.0037618514\nRESULT kind=mmvq dtype=iq3_s N=6...\n[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
+    },
+    {
+      "name": "gfx906_expert_q8",
+      "seconds": 6.68952,
+      "status": "run",
+      "failure": null,
+      "stdout": "device=AMD Radeon Pro VII arch=gfx906:sramecc+:xnack- wave=64\nRESULT kind=expert dtype=iq2_xs/iq4_nl G=10 H=2560 FF=640 T=1 bytes=18688000 us=117.895949 rel2=0.010331931\nRESULT kind=expert dtype=iq2_xs/iq4_nl G=10 H=2560 FF=640 T=4 bytes=18688000 us=358.207798 rel2=0.01016933\nRESULT kind=expert dtype=iq3_xxs/iq4_nl G=10 H=2560 FF=640 T=1 bytes=21760000 us=90.432000 rel2=0.010534096\nRESULT kind=expert dtype=iq3_xxs/iq4_nl G=10 H=2560 FF=640 T=4 bytes=21760000 us=149.839950 rel2=0.010523406\nRESULT kind=expert dtype=iq3_s/iq4_nl G=10 H=2560 FF=640 T=1 bytes=23296000 us=92.896003 rel2=0.010461995\nRESULT kind=expert dtype=iq3_s/iq4_nl G=10 H=2560 FF=640 T=4 bytes=23296000 us=143.471944 rel2=0.01044627\nRESULT kind=expert dtype=iq2_xxs/q2_0 G=10 H=2560 FF=640 T=1 bytes=13056000 us=111.495948 rel2=0.010946538\nRESULT kind=expert dtype=iq2_xxs/q2_0 G=10 H=2560 FF=640 T=4 bytes=13056000 us=336.855841 rel2=0.0106744\nRESULT kind=expert dtype=iq2_s/q2_0 G=10 H=2560 FF=640 T=1 bytes=15104000 us=84.607947 rel2=0.0095418201\nR...\n[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
+    },
+    {
+      "name": "gdn_window_parity",
+      "seconds": 1.03207,
+      "status": "run",
+      "failure": null,
+      "stdout": "  modulo vs interleave head pairing          yes  (142.03% apart)\n  decay before vs after the update           yes  (76.95% apart)\n\n  o vs reference                             rel 2.001e-07\n  state (read via (S,h_v,S)) vs reference    rel 3.736e-08\n  gate=beta=0 from a zero state is a no-op   yes\n\n  conv weight layout is observable           yes  (182.5% apart)\n  conv out vs reference                      rel 2.477e-08\n  conv state slide (mapped) vs reference     rel 0.000e+00\n\n  eps on sum vs on mean is observable        yes  (1031.4% apart)\n  l2_norm vs reference                       rel 0.000e+00\n\n  out norm (rms * ssm_norm * sigmoid z)      rel 2.026e-09\n  sigmoid vs SiLU on the gate is observable  yes  (86.78% apart)\n\n  gdn_ab_multi T=1..8 == fused_gdn_ab        bitwise (8 cases)\n  gdn_step_norm_multi T=1..8 == single-token bitwise (79 cases)\n  gdn_commit_layers == per-layer commit      bitwise (8 cases, 5 layers)\n\ngdn: 0 failures\n"
+    },
+    {
+      "name": "hc_window_parity",
+      "seconds": 2.93385,
+      "status": "run",
+      "failure": null,
+      "stdout": "  per-stream RMSNorm vs whole-stack        yes  (89.6091% apart, floor 5.000%)\n  /hc inside the silu vs outside           yes  (8.1439% apart, floor 5.000%)\n  SiLU on lo / sigmoid on gate, swapped    yes  (91.4869% apart, floor 5.000%)\n  mean over streams vs sum                 yes  (300.0000% apart, floor 50.000%)\n  BF16 vs FP32 activation contracts        yes  (0.1028% apart, floor 0.010%)\n\n  mixed vs reference                       worst 2.924e-08 (mean |ref| 0.2105)\n  inject vs reference                      rel 2.845e-08\n  FP32 activations vs reference: pass (mixed 7.782e-08, inject 1.138e-07)\n  restoring default activation contract: byte-identical\n  weight orientation is observable         yes (56.9% apart)\n  null w_inject writes nothing             yes\n  zero injection -> plain residual add     yes (worst rel 5.948e-08)\n  1*sigmoid vs 2*sigmoid is observable     yes (readings 50% apart, kernel within 4.36e-07)\n  every stream adds the same block output  yes (worst rel 8.733e-08)\n\n  real dims 2560/4/320 ...\n[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
+    },
+    {
+      "name": "qsa_select_long_parity",
+      "seconds": 4.73398,
+      "status": "run",
+      "failure": null,
+      "stdout": "qsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa_select_long_parity on AMD Radeon Pro VII: production capacity dispatch\nqsa_select_long_parity: 193 cases, 0 differ -> PASS\n"
+    },
+    {
+      "name": "qsa_pattn_parity",
+      "seconds": 1.11918,
+      "status": "run",
+      "failure": null,
+      "stdout": "qsa_pattn_parity on device 0 (AMD Radeon Pro VII, 9.0)\nqsa_pattn_parity: 468 cases, 0 differ, 19644888 nonzero output values in all -> PASS\npattn error: normalized RMS 0.000286707, peak abs 0.0023939 (reference peak 3.96681)\n"
+    },
+    {
+      "name": "qsa_decode_parity",
+      "seconds": 1.07459,
+      "status": "run",
+      "failure": null,
+      "stdout": "qsa_pattn_parity on device 0 (AMD Radeon Pro VII, 9.0)\nqsa_pattn_parity: 468 cases, 0 differ, 19644888 nonzero output values in all -> PASS\npattn error: normalized RMS 0.000285631, peak abs 0.00240159 (reference peak 3.96681)\n"
+    },
+    {
+      "name": "dflash2_q4_parity",
+      "seconds": 3.63771,
+      "status": "run",
+      "failure": null,
+      "stdout": "n_in  2560 mats 1 rows    64 cols 1: max |kernel - cpu| 3.81e-07 of 5.11 (7.4e-08)  ok\nn_in  2560 mats 1 rows    64 cols 2: max |kernel - cpu| 3.81e-07 of 5.11 (7.4e-08)  ok\nn_in  2560 mats 1 rows    64 cols 3: max |kernel - cpu| 4.54e-07 of 5.77 (7.9e-08)  ok\nn_in  2560 mats 1 rows    64 cols 5: max |kernel - cpu| 4.54e-07 of 6.1 (7.4e-08)  ok\nn_in  2560 mats 1 rows    64 cols 8: max |kernel - cpu| 6.31e-07 of 6.91 (9.1e-08)  ok\nn_in  2560 mats 2 rows    64 cols 1: max |kernel - cpu| 6.61e-07 of 6.77 (9.8e-08)  ok\nn_in  2560 mats 2 rows    64 cols 2: max |kernel - cpu| 6.61e-07 of 6.77 (9.8e-08)  ok\nn_in  2560 mats 2 rows    64 cols 3: max |kernel - cpu| 6.61e-07 of 6.77 (9.8e-08)  ok\nn_in  2560 mats 2 rows    64 cols 5: max |kernel - cpu| 6.61e-07 of 6.77 (9.8e-08)  ok\nn_in  2560 mats 2 rows    64 cols 8: max |kernel - cpu| 6.61e-07 of 6.77 (9.8e-08)  ok\nn_in  2560 mats 3 rows  4096 cols 1: max |kernel - cpu| 7.06e-07 of 7.92 (8.9e-08)  ok\nn_in  2560 mats 3 rows  4096 cols 2: max |kernel - cpu| 8.4e-07 of 7...\n[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
+    },
+    {
+      "name": "route_resident_parity",
+      "seconds": 0.480108,
+      "status": "run",
+      "failure": null,
+      "stdout": "route_resident_parity: 240 cases, 205 with swaps (2004 swaps), 0 mismatches, weights within 0 ulp\nroute_resident_parity OK\n"
+    },
+    {
+      "name": "conversation_cache_test",
+      "seconds": 0.538638,
+      "status": "run",
+      "failure": null,
+      "stdout": "conversation_cache_test: 14408 checks passed\n"
+    },
+    {
+      "name": "conversation_file_test",
+      "seconds": 3.31946,
+      "status": "run",
+      "failure": null,
+      "stdout": "conversation_file_test: 225 checks passed\n"
+    },
+    {
+      "name": "conversation_copy_test",
+      "seconds": 0.505447,
+      "status": "run",
+      "failure": null,
+      "stdout": "strata conversation copy: device buffer: device=1 accessible=1\nstrata conversation copy: pinned buffer: device=0 accessible=1\nstrata conversation copy: heap buffer: device=0 accessible=0\nstrata conversation copy: device -> device ok\nstrata conversation copy: device -> pinned ok\nstrata conversation copy: device -> heap ok\nstrata conversation copy: pinned -> device ok\nstrata conversation copy: pinned -> pinned ok\nstrata conversation copy: pinned -> heap ok\nstrata conversation copy: heap -> device ok\nstrata conversation copy: heap -> pinned ok\nstrata conversation copy: heap -> heap ok\nstrata conversation copy: 165 checks passed\n"
+    },
+    {
+      "name": "window_rule_test",
+      "seconds": 0.0411603,
+      "status": "run",
+      "failure": null,
+      "stdout": "window_rule_test\n  DFlash2 + cost rule, no min-p, no conf: the full cap (was 1)                   ok\n  DFlash2 + cost rule + --spec-min-p 0.5: stops at the weak draft (was 1)        ok\n  DFlash2 + cost rule + --draft-conf 0.35: the chain product rule (0.9*0.8*0.3=0.216) ok\n  first window: left to the caller (it sets 1 / merge_T after)                   ok\n  MTP + cost rule: the chain's rows                                              ok\n  MTP + cost rule: clamped to the cap                                            ok\n  MTP + min-p 0.5: the first weak draft ends the window                          ok\n  MTP, no rule: the full cap                                                     ok\n  no MTP (serve): one row unless a lookup fires                                  ok\n  9216 inputs: 9105 identical, 111 differ (DFlash2 + cost rule, no --draft-conf), 0 differ elsewhere\n  default path unchanged: no input outside the buggy case changes its window     ok\n  the buggy case does change (the test sees it)              ...\n[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
+    },
+    {
+      "name": "rocblas_tuning_layout",
+      "seconds": 0.00209406,
+      "status": "run",
+      "failure": null,
+      "stdout": ""
+    }
+  ],
+  "all_passed": true,
+  "limits": "Synthetic operator checks, not an independent whole-model accuracy reference. The extra library path loads the existing independent ggml oracle."
+}
