@@ -222,6 +222,7 @@ struct SavedConversation {
     std::vector<ConversationKv> kv; // main layers followed by the draft layer
     std::vector<uint8_t> draft_context; // optional Workstation DFlash2 image
     std::vector<float> next_logits;     // prediction after the last committed token
+    std::vector<int32_t> image_grid;     // width, height for each entry in live.imgs
     bool cvec = true;
 #ifdef STRATA_WITH_LOOP
     uint64_t loop_key = 0; // looped adapter execution mode key (0 = stock, 1 = T=1 bypass, >=2 = looped config hash)
@@ -242,7 +243,8 @@ struct SavedConversation {
 
     size_t bytes() const {
         size_t n = live.bytes() + checkpoints.capacity() * sizeof(ConversationCheckpoint) +
-                   kv.capacity() * sizeof(ConversationKv) + draft_context.capacity() + next_logits.capacity() * sizeof(float);
+                   kv.capacity() * sizeof(ConversationKv) + draft_context.capacity() +
+                   next_logits.capacity() * sizeof(float) + image_grid.capacity() * sizeof(int32_t);
         for (const auto& s : stage_images) n += s.bytes();
         for (const auto& c : checkpoints) n += c.bytes();
         for (const auto& k : kv) n += k.bytes();

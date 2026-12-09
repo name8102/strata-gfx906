@@ -1,4 +1,5 @@
 #include "serve.hpp"
+#include "vision_input.hpp"
 
 #include "strata/runtime/engine.hpp"
 
@@ -11,7 +12,9 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdlib>
 #include <deque>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -61,7 +64,7 @@ struct Input {
                     continue;
                 }
                 if (text.empty()) continue;
-                if (text.starts_with("GEN ")) cancel = std::make_shared<std::atomic<bool>>(false);
+                if (text.starts_with("GEN ") || text.starts_with("GENI ")) cancel = std::make_shared<std::atomic<bool>>(false);
                 const bool quit = text == "QUIT";
                 {
                     std::lock_guard lock(mutex);
@@ -91,9 +94,12 @@ struct Input {
 };
 
 template <class T>
-T number(std::string_view s) {
+T number(std::string_view s, int base = 10) {
     T result{};
-    const auto [end, ec] = std::from_chars(s.data(), s.data()+s.size(), result);
+    const auto [end, ec] = [&] {
+        if constexpr (std::is_floating_point_v<T>) return std::from_chars(s.data(), s.data()+s.size(), result);
+        else return std::from_chars(s.data(), s.data()+s.size(), result, base);
+    }();
     if (ec != std::errc{} || end != s.data()+s.size()) throw std::invalid_argument("invalid GEN number");
     if constexpr (std::is_floating_point_v<T>)
         if (!std::isfinite(result)) throw std::invalid_argument("non-finite GEN number");
@@ -109,12 +115,14 @@ std::string_view take(std::string_view& rest, char delimiter) {
 
 struct Request {
     std::vector<int32_t> ids;
+    std::vector<uint64_t> image_keys;
+    std::string embeddings;
     int max_new;
     bool checkpoint = true;
     kernels::SamplerParams sampling;
 };
 
-Request parse(std::string_view line, int64_t context) {
+Request parse(std::string_view line, int64_t context, bool vision) {
     Request r;
     r.max_new = number<int>(take(line, ' '));
     if (r.max_new <= 0 || r.max_new >= context) throw std::invalid_argument("invalid output budget");
@@ -123,6 +131,7 @@ Request parse(std::string_view line, int64_t context) {
     s.top_p = 1;
     while (line.find(' ') != line.npos) {
         auto word = take(line, ' ');
+        if (vision && word.find('=') == word.npos) { r.embeddings = word; break; }
         const auto key = take(word, '=');
         if (key == "temperature") s.temperature = number<float>(word);
         else if (key == "top_p") s.top_p = number<float>(word);
@@ -134,8 +143,17 @@ Request parse(std::string_view line, int64_t context) {
         else if (key == "penalty_last_n") s.penalty_last_n = number<int>(word);
         else if (key == "seed") s.seed = number<uint64_t>(word);
         else if (key == "ckpt" && word == "0") r.checkpoint = false;
+        else if (vision && key == "img_keys") {
+            if (!r.image_keys.empty()) throw std::invalid_argument("repeated image keys");
+            do {
+                const auto comma = word.find(',');
+                r.image_keys.push_back(number<uint64_t>(take(word, ','), 16));
+                if (comma == word.npos) break;
+            } while (true);
+        }
         else throw std::invalid_argument("unsupported GEN option");
     }
+    if (vision && r.embeddings.empty()) throw std::invalid_argument("missing image embeddings path");
     if (s.temperature < 0 || s.top_p < 0 || s.top_p > 1 || s.min_p < 0 || s.min_p > 1 ||
         s.top_k < 0 || s.penalty_repeat <= 0 || s.penalty_last_n < 0)
         throw std::invalid_argument("invalid sampling settings");
@@ -165,20 +183,25 @@ int serve(runtime::InferenceEngine& engine, int width, double draft_confidence) 
     const auto& info = engine.load_info();
     auto input = std::make_shared<Input>();
     std::thread reader([input] { input->read(); });
-    std::cout << "INFO engine=workstation kv=int8 expert_slots=" << info.resident_experts
+    std::cout << "INFO engine=workstation kv=int8 images=1 expert_slots=" << info.resident_experts
               << " expert_total=" << info.total_experts << "\nREADY " << info.context_cells << " stop\n" << std::flush;
+    const char* dump_logits = std::getenv("STRATA_DUMP_FIRST_LOGITS");
+    size_t dump_index = 0;
     Line line;
     while (input->next(line) && line.text != "QUIT") {
         auto rest = std::string_view(line.text);
         const auto command = take(rest, ' ');
         try {
-            if (command == "GEN" && line.cancel) {
-                const auto request = parse(rest, info.context_cells);
+            if ((command == "GEN" || command == "GENI") && line.cancel) {
+                const bool vision = command == "GENI";
+                const auto request = parse(rest, info.context_cells, vision);
+                const auto images = vision ? read_vision_input(request.embeddings, request.ids, info.embedding_width, request.image_keys)
+                                           : std::vector<model::qwen4::ImageInput>{};
                 using std::cout;
                 const auto start = Clock::now();
                 auto last = start;
                 int64_t resumed = 0;
-                const runtime::GenerationEvents events{
+                runtime::GenerationEvents events{
                     .cancelled = [&] { return line.cancel->load(); },
                     .resumed = [&](int64_t n) { resumed = n; last = Clock::now(); cout << "RESUME " << n << '\n' << std::flush; },
                     .prompt_progress = [&](int64_t n) {
@@ -187,18 +210,25 @@ int serve(runtime::InferenceEngine& engine, int width, double draft_confidence) 
                         last = Clock::now();
                     },
                     .token = [&](int32_t id) { cout << "T " << id << '\n' << std::flush; },
+                    .first_logits = {},
+                };
+                if (dump_logits) events.first_logits = [&](std::span<const float> logits) {
+                    std::ofstream file(std::string(dump_logits) + "." + std::to_string(dump_index++), std::ios::binary);
+                    if (!file.write(reinterpret_cast<const char*>(logits.data()), logits.size_bytes()))
+                        throw std::runtime_error("cannot write first logits");
                 };
                 const auto& s = request.sampling;
                 int64_t turn_prefix = 0;
                 // Qwen4's template ends with its assistant header. A raw
                 // token prompt does not need a checkpoint at an older turn.
                 constexpr int32_t im_start = 248045;
-                if (request.checkpoint && request.ids.size() > 2048) {
+                if (request.checkpoint && (request.ids.size() > 2048 || (vision && request.ids.size() >= 16))) {
                     const auto last = std::find(request.ids.rbegin(), request.ids.rbegin()+16, im_start);
                     if (last != request.ids.rbegin()+16) turn_prefix = last.base()-request.ids.begin()-1;
                 }
                 const auto result = engine.generate(request.ids, request.max_new, width, draft_confidence, true, events,
-                                                    s.temperature > 0 || s.penalty_last_n > 0 ? &s : nullptr, turn_prefix);
+                                                    s.temperature > 0 || s.penalty_last_n > 0 ? &s : nullptr,
+                                                    turn_prefix, images);
                 const char* finish = result.finish == Generation::Finish::stop ? "stop" :
                                      result.finish == Generation::Finish::cancelled ? "cancel" : "length";
                 cout << "DONE " << result.tokens.size() << ' ' << request.ids.size() << ' ' << result.prefill_seconds*1000

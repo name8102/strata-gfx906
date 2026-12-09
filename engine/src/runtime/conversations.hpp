@@ -1,6 +1,7 @@
 #pragma once
 
 #include "strata/core/conversation_file.hpp"
+#include "strata/model/qwen4/input.hpp"
 
 #include <span>
 
@@ -20,12 +21,13 @@ public:
     // Select the deepest complete state that prefixes the requested tokens.
     // Park the current state if another conversation needs the device binding.
     bool select(state::ResidentSequence& sequence, const core::ModelGeometry& geometry,
-                const std::vector<int32_t>& prompt);
+                const std::vector<int32_t>& prompt, std::span<const model::qwen4::ImageGrid> grids = {});
     size_t save(const std::string& path, state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     size_t restore(const std::string& path, state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     void checkpoint(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
-    void invalidate_live_reuse() { cache_.limit_reuse(0); next_logits.clear(); checkpoints_.clear(); }
+    void invalidate_live_reuse() { cache_.limit_reuse(0); next_logits.clear(); checkpoints_.clear(); images.clear(); }
     std::vector<float> next_logits;
+    std::vector<model::qwen4::ImageGrid> images;
 
 private:
     const core::SessionFileIdentity& identity();

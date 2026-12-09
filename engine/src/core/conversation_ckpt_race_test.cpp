@@ -9,6 +9,7 @@
 // (it cannot pass while the other owns the buffer) makes the hook's wait time out after 1.5 s, and the test goes on.
 // Without STRATA_CKPT_ASYNC=1, or without a card, the test is skipped (77).
 #include "strata/core/conversation_snapshot.hpp"
+#include "strata/core/session.hpp"
 #include "conversation_copy.hpp"
 #include <cuda_runtime.h>
 

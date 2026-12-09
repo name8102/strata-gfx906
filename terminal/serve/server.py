@@ -3950,8 +3950,11 @@ def engine_args(cfg: dict, exe: str | None = None, *, announce: bool = True) -> 
     if cfg.get("runtime") == "workstation":
         # This runtime owns its device plan and drafter. Do not apply the old
         # engine's model-dependent flags to the CLI used by --serve.
-        if cfg.get("parallel", 1) != 1 or layer_split_of(cfg) or cfg.get("vision"):
-            raise ValueError("the Workstation runtime takes one GPU and text requests")
+        if cfg.get("parallel", 1) != 1 or layer_split_of(cfg):
+            raise ValueError("the Workstation runtime takes one inference GPU")
+        vision = cfg.get("vision") or {}
+        if vision.get("gpu") or vision.get("elastic"):
+            raise ValueError("the Workstation runtime uses an independent CPU vision reader")
         return user_args.merge(list(cfg["args"]), user_args.capture(cfg))
     if qwen4_kind.is_strata_build(cfg) and not cfg.get(qwen4_kind.SPLIT_MARK):        # a .strata build runs on the standalone strata-q4-lite: its own, short flag list (an unknown flag is exit 2)
         return qwen4_kind.strata_engine_args(cfg, exe, announce=announce)
@@ -10103,6 +10106,8 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         for line in card_roles_lines(cfg):             # the card roles: said first; every card Off stops here, before anything touches a card
             print(line, flush=True)
         if cfg.get("vision"):
+            if cfg.get("runtime") == "workstation":
+                engine_args(cfg, announce=False)  # Refuse GPU placement before the reader starts.
             elastic = cfg["vision"].get("elastic") is True
             print("the vision encoder starts with the first picture (elastic) ..." if elastic else
                   "loading the vision encoder ..." if not lazy else

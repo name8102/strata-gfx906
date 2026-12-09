@@ -143,7 +143,8 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
                                     state::ResidentSequence& sequence, core::ArenaExpertSource& source,
                                     core::ExpertCache& cache, void* compute,
                                     model::qwen4::TargetTaps taps, int64_t first_tap, bool return_logits,
-                                    const std::function<bool(int64_t)>& stop_after_chunk) {
+                                    const std::function<bool(int64_t)>& stop_after_chunk,
+                                    std::span<const model::qwen4::ImageInput> images) {
     using namespace model::qwen4;
     const auto& g = m.geometry;
     const auto capacity = sequence.capacity();
@@ -194,6 +195,7 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
         if (stage_pages) stage.load(0, sequence.qsa(0).host_cpu, pos);
         check(hipMemcpyAsync(device_tokens, batch.data(), rows * sizeof(int32_t), hipMemcpyHostToDevice, stream), "upload tokens");
         m.embed.gather_dev(device_tokens, rows, embedding, stream);
+        if (!images.empty()) overlay_embeddings(embedding, pos, rows, g.n_embd, images, stream);
         prefill::gr_broadcast(embedding, chunk.residual, rows, stream);
         for (int64_t t = 0; t < rows; ++t) kernels::qsa_step_fill(steps.data() + t * kernels::kStepCount, pos + t, shapes);
         check(hipMemcpyAsync(qsa.steps, steps.data(), rows * kernels::kStepCount * sizeof(int32_t), hipMemcpyHostToDevice, stream),

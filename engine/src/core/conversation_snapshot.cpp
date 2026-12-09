@@ -838,7 +838,7 @@ bool swap_ranges_valid(const ConversationSwapPlan& plan, const uint8_t* scratch,
 } // namespace
 
 bool conversation_kv_swap_prepare(ConversationSwapPlan& plan, SavedConversation& incoming,
-                                  const SessionState& ss, const ModelGeometry& g,
+                                  const ConversationSequence& ss, const ModelGeometry& g,
                                   const QsaState* draft, int64_t active_tokens, std::string& error) {
 #if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL)
     (void) plan; (void) incoming; (void) ss; (void) g; (void) draft; (void) active_tokens;

@@ -3,11 +3,21 @@
 #include "strata/core/conversation_cache.hpp"
 #include "strata/core/conversation_file.hpp"
 #include "strata/core/layer.hpp"
+#include "strata/state/sequence.hpp"
+
+#ifndef STRATA_WORKSTATION
 #include "strata/core/session.hpp"
+#endif
 
 #include <string>
 
 namespace strata::core {
+
+#ifdef STRATA_WORKSTATION
+using ConversationSequence = SequenceState;
+#else
+using ConversationSequence = SessionState;
+#endif
 
 // Caller synchronizes the device before saving, and after restoring all layers.
 // include_index is false for the draft layer (its attention has no indexer).
@@ -52,10 +62,10 @@ bool conversation_kv_part_sizes(const QsaState& state, const ModelGeometry& g, i
 // Disk sessions: the read limits this session can ever restore - its geometry and layer range, at most
 // min(max_tokens, its cells) tokens, `max_checkpoints` checkpoints, the exact running-state sizes and the K/V part
 // sizes at that many tokens - so session_file_read refuses an oversized or foreign file before it allocates.
-bool conversation_session_read_limits(SessionReadLimits& limits, const SessionState& session, const ModelGeometry& g,
+bool conversation_session_read_limits(SessionReadLimits& limits, const ConversationSequence& session, const ModelGeometry& g,
                                       const QsaState& draft, uint64_t max_tokens, uint64_t max_checkpoints,
                                       std::string& error);
-bool conversation_session_read_limits(SessionReadLimits& limits, const SessionState& session, const ModelGeometry& g,
+bool conversation_session_read_limits(SessionReadLimits& limits, const ConversationSequence& session, const ModelGeometry& g,
                                       const QsaState* draft, uint64_t max_tokens, uint64_t max_checkpoints,
                                       std::string& error);
 
@@ -67,11 +77,11 @@ bool conversation_state_sizes(const ModelGeometry& g, ConversationStateSizes& si
 /// The same for one session's layer carve (#216): `gdn` covers its `gdn_alloc` rows; the per-QSA-layer sizes
 /// apply to each owned state [qsa_ord0, qsa_ord0 + qsa_alloc).  Rejects an inconsistent carve.  Checkpoints,
 /// snapshots and their validation all use this: a session saves and restores only the state it owns.
-bool conversation_session_sizes(const ModelGeometry& g, const SessionState& session, ConversationStateSizes& sizes,
+bool conversation_session_sizes(const ModelGeometry& g, const ConversationSequence& session, ConversationStateSizes& sizes,
                                 std::string& error);
-bool conversation_checkpoint_validate(const ConversationCheckpoint& checkpoint, const SessionState& session,
+bool conversation_checkpoint_validate(const ConversationCheckpoint& checkpoint, const ConversationSequence& session,
                                       const ModelGeometry& g, std::string& error);
-bool conversation_checkpoint_save(ConversationCheckpoint& checkpoint, const SessionState& session,
+bool conversation_checkpoint_save(ConversationCheckpoint& checkpoint, const ConversationSequence& session,
                                   const ModelGeometry& g, std::string& error);
 /// STRATA_CKPT_ASYNC=1 (CUDA, opt-in): conversation_checkpoint_save copies the GDN state into a device staging buffer
 /// and moves it into the checkpoint's host vector on a background thread (the PCIe copy overlaps what follows: the
@@ -108,12 +118,12 @@ size_t conversation_park_vram_release_all();
 /// conversation_park_join, unless every K/V layer of `image` has its slot (the restore then reads no host buffer
 /// the background copy could still be filling; a layer that falls back to the host joins for itself).
 void conversation_park_join_for(const SavedConversation& image);
-bool conversation_checkpoint_restore(const ConversationCheckpoint& checkpoint, SessionState& session,
+bool conversation_checkpoint_restore(const ConversationCheckpoint& checkpoint, ConversationSequence& session,
                                      const ModelGeometry& g, std::string& error);
 // conversation_checkpoint_save(from) + conversation_checkpoint_restore(to) of `ids` without a host image, for two
 // sessions carved alike on the same device; the caller synchronizes the device before (as for the restore).
 // `queued`: the copies are only queued (the private copy stream), and the caller synchronizes the device after too.
-bool conversation_checkpoint_copy(const SessionState& from, SessionState& to, const std::vector<int32_t>& ids,
+bool conversation_checkpoint_copy(const ConversationSequence& from, ConversationSequence& to, const std::vector<int32_t>& ids,
                                   const ModelGeometry& g, std::string& error, bool queued = false);
 
 struct ConversationView {
@@ -125,10 +135,10 @@ struct ConversationView {
     uint64_t loop_key = 0;
 #endif
 };
-bool conversation_snapshot_bytes(const ConversationView& view, const SessionState& session,
+bool conversation_snapshot_bytes(const ConversationView& view, const ConversationSequence& session,
                                  const ModelGeometry& g, const QsaState& draft, size_t& bytes, std::string& error);
 bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const ConversationView& view,
-                                         const SessionState& session, const ModelGeometry& g,
+                                         const ConversationSequence& session, const ModelGeometry& g,
                                          const QsaState& draft, size_t& bytes, std::string& error);
 // The capture estimate includes retained capacity and transient segment directories;
 // only estimate - reuse.bytes() requires additional physical RAM. Capture consumes
@@ -136,19 +146,19 @@ bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const
 // Caller admits the estimate before invoking capture. Allocation failures propagate
 // to the RAM policy; the active session is never modified by capture.
 bool conversation_snapshot_save(SavedConversation& image, const ConversationView& view,
-                                const SessionState& session, const ModelGeometry& g,
+                                const ConversationSequence& session, const ModelGeometry& g,
                                 const QsaState& draft, std::string& error,
                                 ConversationKvReuse reuse = {}, size_t* reused_bytes = nullptr);
 // Disk save without capturing the K/V on the host: `meta` gets everything but the K/V (running state copied,
 // checkpoints as given by the view), `sources` one streamed source per QSA layer then the draft.  Caller has
 // synchronized and must not run the session until the file is written.
 bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionKvSource>& sources,
-                                   const ConversationView& view, const SessionState& session,
+                                   const ConversationView& view, const ConversationSequence& session,
                                    const ModelGeometry& g, const QsaState& draft, std::string& error);
 bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionKvSource>& sources,
-                                   const ConversationView& view, const SessionState& session,
+                                   const ConversationView& view, const ConversationSequence& session,
                                    const ModelGeometry& g, const QsaState* draft, std::string& error);
-bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& session,
+bool conversation_snapshot_validate(const SavedConversation& image, const ConversationSequence& session,
                                     const ModelGeometry& g, const QsaState& draft, std::string& error);
 /// #2409: true when a restore (or a copy) on CUDA device `device` from the calling thread creates no copy stream: this
 /// thread has one for the card or a finished thread left one in the pool. A restore writes into buffers that exist
@@ -174,7 +184,7 @@ struct ConversationSwapPlan {
 // The two estimates count shared incoming segments only once, including their
 // actual capacity and the temporary directory needed for any growth.
 bool conversation_snapshot_swap_prepare(ConversationSwapPlan& plan, SavedConversation& incoming,
-                                        const ConversationView& active, const SessionState& session,
+                                        const ConversationView& active, const ConversationSequence& session,
                                         const ModelGeometry& g, const QsaState* draft, size_t block_bytes,
                                         std::string& error);
 enum class ConversationSwap { unavailable, swapped, transfer_failed };
@@ -184,13 +194,13 @@ enum class ConversationSwap { unavailable, swapped, transfer_failed };
 // park/restore path. transfer_failed must end the request/process, never retry.
 ConversationSwap conversation_snapshot_swap(ConversationSwapPlan& plan, SavedConversation& incoming,
                                             SavedConversation& outgoing, const ConversationView& active,
-                                            SessionState& session, const ModelGeometry& g, size_t block_bytes,
+                                            ConversationSequence& session, const ModelGeometry& g, size_t block_bytes,
                                             const std::function<bool(size_t, size_t)>& ready, std::string& error);
 
 // Internal K/V half of the whole-session operation; the state half owns the
 // allocation, synchronization, rollback and running-state restore.
 bool conversation_kv_swap_prepare(ConversationSwapPlan& plan, SavedConversation& incoming,
-                                  const SessionState& session, const ModelGeometry& g,
+                                  const ConversationSequence& session, const ModelGeometry& g,
                                   const QsaState* draft, int64_t active_tokens, std::string& error);
 bool conversation_kv_swap_reserve(ConversationSwapPlan& plan, uint8_t* scratch, size_t block_bytes,
                                   bool& transfer_failed, std::string& error);
@@ -204,40 +214,40 @@ void conversation_kv_swap_publish(ConversationSwapPlan& plan, SavedConversation&
 enum class ConversationRestore { restored, invalid, transfer_failed };
 // Invalid images are rejected before any CUDA call/write. Transfer failure may
 // leave partial state: caller MUST NOT continue inference from that session.
-ConversationRestore conversation_snapshot_restore(const SavedConversation& image, SessionState& session,
+ConversationRestore conversation_snapshot_restore(const SavedConversation& image, ConversationSequence& session,
                                                    const ModelGeometry& g, const QsaState& draft,
                                                    std::string& error);
 // The K/V of the image's first `upto` tokens (main layers and the draft layer), not its running state: the caller
 // mounts a checkpoint taken at `upto`.  For a checkpoint of a parked conversation that a new conversation starts
 // with, while the parked one stays where it is (ConversationCache::borrows).  Same failure contract as above.
 ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,
-                                                          SessionState& session, const ModelGeometry& g,
+                                                          ConversationSequence& session, const ModelGeometry& g,
                                                           const QsaState& draft, std::string& error);
 
 // The same with `draft == nullptr`: an image WITHOUT the draft layer's K/V (kv holds the session's own QSA layers
 // only).  A layer split's later stages park this way; the draft ring is saved once, with the first stage's image.
 // An image is validated and restored with the same kind of call it was saved with (a K/V layer count mismatch is
 // rejected as invalid).
-bool conversation_snapshot_bytes(const ConversationView& view, const SessionState& session, const ModelGeometry& g,
+bool conversation_snapshot_bytes(const ConversationView& view, const ConversationSequence& session, const ModelGeometry& g,
                                  const QsaState* draft, size_t& bytes, std::string& error);
 bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const ConversationView& view,
-                                         const SessionState& session, const ModelGeometry& g, const QsaState* draft,
+                                         const ConversationSequence& session, const ModelGeometry& g, const QsaState* draft,
                                          size_t& bytes, std::string& error);
 // `storage` (optional, STRATA_CKPT_POOL): dropped checkpoints whose vectors the image's running state and checkpoint
 // copies go into (their pages are in: no fresh pages to fault); the ones not used are left in it.
 // `moved` (optional): checkpoints the caller drops after this, moved into the image after the copies of the view's
 // (the image holds the same checkpoints as with all of them in the view; nothing is copied for these)
-bool conversation_snapshot_save(SavedConversation& image, const ConversationView& view, const SessionState& session,
+bool conversation_snapshot_save(SavedConversation& image, const ConversationView& view, const ConversationSequence& session,
                                 const ModelGeometry& g, const QsaState* draft, std::string& error,
                                 ConversationKvReuse reuse = {}, size_t* reused_bytes = nullptr,
                                 std::vector<ConversationCheckpoint>* storage = nullptr,
                                 std::vector<ConversationCheckpoint>* moved = nullptr);
-bool conversation_snapshot_validate(const SavedConversation& image, const SessionState& session,
+bool conversation_snapshot_validate(const SavedConversation& image, const ConversationSequence& session,
                                     const ModelGeometry& g, const QsaState* draft, std::string& error);
-ConversationRestore conversation_snapshot_restore(const SavedConversation& image, SessionState& session,
+ConversationRestore conversation_snapshot_restore(const SavedConversation& image, ConversationSequence& session,
                                                    const ModelGeometry& g, const QsaState* draft, std::string& error);
 ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,
-                                                          SessionState& session, const ModelGeometry& g,
+                                                          ConversationSequence& session, const ModelGeometry& g,
                                                           const QsaState* draft, std::string& error);
 
 } // namespace strata::core

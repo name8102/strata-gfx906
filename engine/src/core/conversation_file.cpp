@@ -688,6 +688,7 @@ void put_checkpoint(Out& o, const ConversationCheckpoint& c) {
 
 constexpr uint64_t kDraftContextMagic = 0x3158544332464444ull;
 constexpr uint64_t kNextLogitsMagic = 0x31535449474f4c4eull;  // NLOGITS1
+constexpr uint64_t kImageGridMagic = 0x31444952474d4951ull;   // QIMGRID1
 
 void put_payload(Out& o, const SavedConversation& s, const std::vector<SessionKvSource>* sources = nullptr) {
     for (int64_t g : s.geometry) o.i64(g);
@@ -716,6 +717,7 @@ void put_payload(Out& o, const SavedConversation& s, const std::vector<SessionKv
 #endif
     if (!s.draft_context.empty()) { o.u64(kDraftContextMagic); o.vec(s.draft_context); }
     if (!s.next_logits.empty()) { o.u64(kNextLogitsMagic); o.vec(s.next_logits); }
+    if (!s.image_grid.empty()) { o.u64(kImageGridMagic); o.vec(s.image_grid); }
 }
 
 // ---- parsing: every count is checked against the bytes left and the caller's limits before anything is allocated
@@ -818,10 +820,16 @@ bool get_payload(In& in, SavedConversation& s) {
         if (!in.left) return true;
         if (!in.u64(magic)) return false;
     }
-    if (magic != kNextLogitsMagic || !in.limits.next_logits_count)
+    if (magic == kNextLogitsMagic && in.limits.next_logits_count) {
+        if (!in.vec(s.next_logits, in.limits.next_logits_count) || s.next_logits.size() != in.limits.next_logits_count)
+            return in.fail("invalid prediction size");
+        if (!in.left) return true;
+        if (!in.u64(magic)) return false;
+    }
+    if (magic != kImageGridMagic || !in.limits.max_image_grid_values)
         return in.fail("unsupported trailing session payload");
-    return in.vec(s.next_logits, in.limits.next_logits_count) &&
-           (s.next_logits.size() == in.limits.next_logits_count || in.fail("invalid prediction size"));
+    return in.vec(s.image_grid, in.limits.max_image_grid_values) &&
+           (s.image_grid.size() == 2*s.live.imgs.size() || in.fail("invalid image grid size"));
 }
 
 bool has_stage_parts(const SavedConversation& s) {
@@ -1102,6 +1110,7 @@ uint64_t session_read_max_file_bytes(const SessionReadLimits& l) {
     }
     if (l.max_draft_context_bytes) n = sat_add(n, sat_add(16, l.max_draft_context_bytes));
     if (l.next_logits_count) n = sat_add(n, sat_add(16, sat_mul(l.next_logits_count, sizeof(float))));
+    if (l.max_image_grid_values) n = sat_add(n, sat_add(16, sat_mul(l.max_image_grid_values, sizeof(int32_t))));
     return std::min(n, l.max_file_bytes);
 }
 

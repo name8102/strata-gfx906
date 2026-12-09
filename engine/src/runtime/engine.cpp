@@ -148,6 +148,29 @@ void InferenceEngine::validate_prompt(std::span<const int32_t> tokens) const {
         throw std::invalid_argument("token is outside the vocabulary");
 }
 
+std::vector<model::qwen4::ImageGrid> InferenceEngine::validate_images(std::span<const int32_t> prompt,
+        std::span<const model::qwen4::ImageInput> images) const {
+    std::vector<model::qwen4::ImageGrid> grids;
+    int64_t end = 0;
+    for (const auto& image : images) {
+        const auto& g = image.grid;
+        if (g.start < end || g.width < 1 || g.height < 1 || g.end() >= static_cast<int64_t>(prompt.size()) ||
+            image.embeddings.size() != static_cast<uint64_t>((g.end()-g.start)*model_->geometry.n_embd) ||
+            !std::all_of(prompt.begin()+g.start, prompt.begin()+g.end(), [](int32_t id) { return id == model::qwen4::image_pad; }))
+            throw std::invalid_argument("image embeddings must match a Qwen4 image token run followed by text");
+        end = g.end();
+        grids.push_back(g);
+    }
+    return grids;
+}
+
+void InferenceEngine::bind_image_positions() {
+    active_positions_ = nullptr;
+    if (conversations_->images.empty()) return;
+    if (!image_positions_) image_positions_ = std::make_unique<model::qwen4::ImagePositions>(info_.context_cells);
+    active_positions_ = image_positions_->upload(conversations_->images, execution_->stream);
+}
+
 void InferenceEngine::require_committed_window() const {
     if ((window_ && window_->pending()) || (greedy_window_ && greedy_window_->pending()))
         throw std::logic_error("commit or reject the pending Window first");
@@ -160,6 +183,7 @@ void InferenceEngine::bind_sequence() {
 
 void InferenceEngine::discard_sequence() {
     conversations_->invalidate_live_reuse();
+    active_positions_ = nullptr;
     if (drafter_) drafter_->clear_context();
     window_.reset();
     greedy_window_.reset();
@@ -173,16 +197,21 @@ void InferenceEngine::start_sequence(std::span<const int32_t> tokens) {
     validate_prompt(tokens);
     require_committed_window();
     conversations_->invalidate_live_reuse();
+    active_positions_ = nullptr;
     if (sequence_) sequence_->clear(execution_->stream);
     else bind_sequence();
     if (drafter_) drafter_->clear_context();
 }
 
-std::vector<float> InferenceEngine::append_prompt(std::span<const int32_t> tokens) {
+std::vector<float> InferenceEngine::append_prompt(std::span<const int32_t> tokens,
+        std::span<const model::qwen4::ImageInput> images) {
     if (tokens.empty()) return {};
+    const model::qwen4::RotaryBinding positions(active_positions_);
+    const auto start = sequence_->committed();
+    const bool has_image_rows = !images.empty() && images.back().grid.end() > start;
     // Small extensions do not need a workspace loan or a DMA of the prefix
     // into prompt staging. Let the resident Window fetch only its selections.
-    if (tokens.size() <= 64) {
+    if (tokens.size() <= 64 && !has_image_rows) {
         std::span<const float> logits;
         while (!tokens.empty()) {
             const auto rows = tokens.first(std::min<size_t>(max_window, tokens.size()));
@@ -196,7 +225,8 @@ std::vector<float> InferenceEngine::append_prompt(std::span<const int32_t> token
         const auto last = logits.last(model_->geometry.n_vocab);
         return {last.begin(), last.end()};
     }
-    return executor::run_chunk_major(tokens, model_->view(), *sequence_, experts_->source, experts_->cache, execution_->stream);
+    return executor::run_chunk_major(tokens, model_->view(), *sequence_, experts_->source, experts_->cache,
+                                     execution_->stream, {}, 0, true, {}, images);
 }
 
 std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
@@ -211,18 +241,22 @@ std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
     }
 }
 
-std::vector<float> InferenceEngine::prefill_reusing(const std::vector<int32_t>& tokens, int64_t& reused) {
+std::vector<float> InferenceEngine::prefill_reusing(const std::vector<int32_t>& tokens, int64_t& reused,
+        std::span<const model::qwen4::ImageInput> images) {
     validate_prompt(tokens);
+    auto grids = validate_images(tokens, images);
     require_committed_window();
     bind_sequence();
     try {
-        if (!conversations_->select(*sequence_, model_->geometry, tokens)) {
+        if (!conversations_->select(*sequence_, model_->geometry, tokens, grids)) {
             if (sequence_->committed()) sequence_->clear(execution_->stream);
             if (drafter_) drafter_->clear_context();
         }
         reused = sequence_->committed();
+        conversations_->images = std::move(grids);
+        bind_image_positions();
         if (reused == static_cast<int64_t>(tokens.size())) return {};
-        auto logits = append_prompt(std::span(tokens).subspan(reused));
+        auto logits = append_prompt(std::span(tokens).subspan(reused), images);
         conversations_->next_logits = logits;
         return logits;
     } catch (...) {
@@ -241,16 +275,26 @@ size_t InferenceEngine::restore_session(const std::string& path) {
     require_committed_window();
     bind_sequence();
     try {
-        return conversations_->restore(path, *sequence_, model_->geometry);
+        const auto bytes = conversations_->restore(path, *sequence_, model_->geometry);
+        bind_image_positions();
+        return bytes;
     } catch (...) {
         discard_sequence();
         throw;
     }
 }
 
+void InferenceEngine::prepare_generation(int max_width) {
+    if (max_width < 1 || max_width > max_window) throw std::invalid_argument("invalid generation window width");
+    bind_sequence();
+    generation_window();
+    if (max_width > 1 && drafter_) drafter_->prepare(max_width);
+}
+
 Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
                                      bool reuse_prefix, const GenerationEvents& events,
-                                     const kernels::SamplerParams* sampling, int64_t turn_prefix) {
+                                     const kernels::SamplerParams* sampling, int64_t turn_prefix,
+                                     std::span<const model::qwen4::ImageInput> images) {
     if (max_new < 1 || max_width < 1 || max_width > max_window || !std::isfinite(draft_confidence) ||
         draft_confidence < 0 || draft_confidence > 1 || prompt.size() + max_new > static_cast<size_t>(info_.context_cells))
         throw std::invalid_argument("invalid generation limits or sequence exceeds resident capacity");
@@ -261,13 +305,14 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
     auto* draft = max_width > 1 ? drafter_.get() : nullptr;
     const auto cancelled = [&] { return events.cancelled && events.cancelled(); };
     validate_prompt(prompt);
+    auto grids = validate_images(prompt, images);
     require_committed_window();
     try {
         const auto prompt_start = Clock::now();
         if (reuse_prefix) {
             bind_sequence();
             const std::vector<int32_t> ids(prompt.begin(), prompt.end());
-            if (conversations_->select(*sequence_, model_->geometry, ids)) result.reused = sequence_->committed();
+            if (conversations_->select(*sequence_, model_->geometry, ids, grids)) result.reused = sequence_->committed();
             else start_sequence(prompt);
         } else start_sequence(prompt);
         auto& prediction = conversations_->next_logits;
@@ -276,6 +321,9 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             start_sequence(prompt);
             result.reused = 0;
         }
+        conversations_->images = std::move(grids);
+        bind_image_positions();
+        const model::qwen4::RotaryBinding positions(active_positions_);
         if (events.resumed) events.resumed(result.reused);
         auto progress = [&](int64_t position) {
             result.prompt_read = position - result.reused;
@@ -296,21 +344,17 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         const auto stream = execution_->stream;
         const auto view = model_->view();
         const int64_t last = prompt.size()-1;
-        const auto bind_greedy = [&]() -> executor::WindowExecutor& {
-            if (!greedy_window_)
-                greedy_window_ = std::make_unique<executor::WindowExecutor>(view, *sequence_, experts_->cache, stream, graph_, true,
-                                            drafter_ ? drafter_->window_taps() : model::qwen4::TargetTaps{});
-            return *greedy_window_;
-        };
         // Leave the final prompt token for the target's pick and the first
         // draft round. Short extensions use the same Window as decode.
         const bool exact = result.reused > last;
         if (!exact) prediction.clear();
         // The template can re-encode the assistant turn on a tool result or
         // edited retry. Capture the running state before its short header.
-        const bool checkpoint = !exact && turn_prefix > 0 && turn_prefix >= result.reused && turn_prefix <= last;
+        const bool checkpoint = !exact && turn_prefix > 0 && turn_prefix >= result.reused && turn_prefix <= last &&
+                                (images.empty() || images.back().grid.end() <= turn_prefix);
         const auto bulk_end = checkpoint ? turn_prefix : last;
-        if (bulk_end - result.reused > 64) {
+        const bool has_image_rows = !images.empty() && images.back().grid.end() > result.reused;
+        if (bulk_end - result.reused > 64 || has_image_rows) {
             const auto count = draft ? std::min<int64_t>(bulk_end - result.reused, Dflash2Decoder::prefill_rows) : 0;
             const auto first = bulk_end-count;
             std::unique_ptr<core::DeviceArena> taps;
@@ -322,13 +366,13 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             }
             executor::run_chunk_major(prompt.subspan(result.reused, bulk_end - result.reused), view,
                                       *sequence_, experts_->source, experts_->cache, stream,
-                                      prefill_taps, first, false, progress);
+                                      prefill_taps, first, false, progress, images);
             if (sequence_->committed() != bulk_end || cancelled()) return cancel_prefill();
             if (count) draft->context(prefill_taps.rows, count, first);
         }
         const auto prompt_tail = [&](int64_t end) {
             for (auto first = sequence_->committed(); first < end;) {
-                auto& target = bind_greedy();
+                auto& target = generation_window();
                 const auto rows = prompt.subspan(first, std::min<int64_t>(max_window, end-first));
                 target.pick(rows, rows.size() == 1);
                 if (rows.size() > 1) target.commit(rows.size());
@@ -344,7 +388,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         }
         if (!prompt_tail(last)) return cancel_prefill();
         const auto penalty_from = kernels::penalty_window_from(last, kernels::penalty_counts_prompt(std::getenv("STRATA_PENALTY_PROMPT")));
-        auto& target = bind_greedy();
+        auto& target = generation_window();
         const auto sample = [&](int row, int64_t position, std::span<const int32_t> history,
                                 std::span<const float> saved = {}) {
             auto params = sampling ? *sampling : kernels::SamplerParams{};
@@ -360,6 +404,10 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             anchor = target.pick(prompt.last(1), true).front();
             if (sampling) anchor = sample(0, last, sequence_->tokens().subspan(penalty_from));
             progress(sequence_->committed());
+        }
+        if (events.first_logits) {
+            if (exact) events.first_logits(prediction);
+            else events.first_logits(target.read_logits(0));
         }
         result.prefill_seconds = seconds(prompt_start);
         const auto decode_start = Clock::now();
@@ -438,6 +486,13 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
     }
 }
 
+executor::WindowExecutor& InferenceEngine::generation_window() {
+    if (!greedy_window_)
+        greedy_window_ = std::make_unique<executor::WindowExecutor>(model_->view(), *sequence_, experts_->cache,
+                            execution_->stream, graph_, true, drafter_ ? drafter_->window_taps() : model::qwen4::TargetTaps{});
+    return *greedy_window_;
+}
+
 executor::WindowExecutor& InferenceEngine::window() {
     if (!sequence_) throw std::logic_error("start the sequence with Prefill before decoding");
     if (!window_)
@@ -447,6 +502,7 @@ executor::WindowExecutor& InferenceEngine::window() {
 
 std::span<const float> InferenceEngine::decode(int32_t token) {
     try {
+        const model::qwen4::RotaryBinding positions(active_positions_);
         const auto logits = window().append(token);
         conversations_->next_logits.assign(logits.begin(), logits.end());
         return logits;
@@ -458,11 +514,13 @@ std::span<const float> InferenceEngine::decode(int32_t token) {
 }
 
 std::span<const float> InferenceEngine::verify(std::span<const int32_t> tokens) {
+    const model::qwen4::RotaryBinding positions(active_positions_);
     return window().verify(tokens);
 }
 
 void InferenceEngine::commit(int accepted) {
     try {
+        const model::qwen4::RotaryBinding positions(active_positions_);
         window().commit(accepted);
         if (accepted) conversations_->next_logits = window().read_logits(accepted-1);
     } catch (...) {
@@ -666,7 +724,7 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     engine->info_ = {device.name, g.n_layers, canonical_bytes + model.dense.allocated_bytes() + model.head.weight_bytes(),
                      model.ple.rows(), plan.sequence.bytes(), plan.sequence.host_bytes(), config.context_cells,
                      plan.sequence.resident_cells(), experts.cache.resident(),
-                     g.n_layers * g.n_expert};
+                     g.n_layers * g.n_expert, g.n_embd};
     return engine;
 }
 

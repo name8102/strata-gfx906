@@ -1,6 +1,7 @@
 // Host-only validation fixtures. CUDA is linked but must never be initialized:
 // invalid restores must return before the first CUDA call or destination write.
 #include "strata/core/conversation_snapshot.hpp"
+#include "strata/core/session.hpp"
 #include "strata/core/conversation_memory.hpp"
 #include "strata/kernels/kv_q4.hpp"
 

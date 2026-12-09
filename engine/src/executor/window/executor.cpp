@@ -7,6 +7,7 @@
 #include "strata/core/weights.hpp"
 #include "strata/kernels/cpu/expert_layout.hpp"
 #include "strata/kernels/iq_kernels.hpp"
+#include "strata/kernels/mrope.hpp"
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/kernels/native_qsa_indexer.hpp"
 #include "strata/kernels/ngram.hpp"
@@ -14,6 +15,7 @@
 #include "strata/kernels/sampler.hpp"
 #include "strata/kernels/shared_expert.hpp"
 #include "strata/kernels/verify_kernels.hpp"
+#include "strata/model/qwen4/input.hpp"
 #include "strata/model/qwen4/model_view.hpp"
 #include "strata/model/qwen4/window.hpp"
 #include "strata/prefill/kernels.hpp"
@@ -94,14 +96,14 @@ struct WindowExecutor::Impl {
     std::vector<float> embedding, logits;
     std::vector<int32_t> q_positions, k_positions, index_positions;
     std::array<int32_t, T> tokens;
-    // Width and the selection variant key the compute graphs. Commit is
-    // independent of the selection variant.
+    // Rotary kernels capture either a null pointer (text) or the fixed
+    // image-position table. Commit does not depend on the selection width tier.
     const bool graph, greedy;
     const TargetTaps taps;
     std::array<int32_t, T> picks;
-    std::array<WindowGraph, 2> self_graphs;
-    std::array<std::array<WindowGraph, T>, 2> verify_graphs;
-    std::array<WindowGraph, T> commit_graphs;
+    std::array<WindowGraph, 4> self_graphs;
+    std::array<std::array<WindowGraph, T>, 4> verify_graphs;
+    std::array<std::array<WindowGraph, T>, 2> commit_graphs;
     bool pending = false;
     int width = 0;
 
@@ -133,6 +135,7 @@ struct WindowExecutor::Impl {
             if (timing) clock_gettime(CLOCK_MONOTONIC, &start);
             // Capture commands only. No synthetic position or uninitialized
             // KV is ever consumed during startup.
+            const RotaryBinding text_positions(nullptr);
             width = 1;
             self_graphs[1].capture(stream, [&] { record(true, true); });
             for (width = 1; width <= T; ++width)
@@ -292,7 +295,8 @@ struct WindowExecutor::Impl {
             if (self_commit) upload(b.row.keep, &keep, sizeof(keep));
             const bool long_select = !sequence.streamed() || pos + width >= kLongSelectAt;
             if (graph) {
-                auto& executable = self_commit ? self_graphs[long_select] : verify_graphs[long_select][width-1];
+                const auto variant = 2*(mrope_table() != nullptr) + long_select;
+                auto& executable = self_commit ? self_graphs[variant] : verify_graphs[variant][width-1];
                 executable.replay(stream, [&] { record(self_commit, long_select); });
             } else {
                 record(self_commit, long_select);
@@ -395,7 +399,7 @@ void WindowExecutor::commit(int accepted) {
             m.upload(m.b.row.keep, &keep, sizeof(keep));
             m.upload(m.b.ple_keep, &ple_keep, sizeof(ple_keep));
             m.upload(m.b.commit_positions, positions, m.width*sizeof(int32_t));
-            if (m.graph) m.commit_graphs[m.width-1].replay(m.stream, [&] { m.record_commit(); });
+            if (m.graph) m.commit_graphs[mrope_table() != nullptr][m.width-1].replay(m.stream, [&] { m.record_commit(); });
             else m.record_commit();
             check(hipStreamSynchronize(m.stream), "commit Window prefix");
         } catch (...) {

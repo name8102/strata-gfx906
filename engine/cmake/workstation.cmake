@@ -170,7 +170,7 @@ add_library(strata_runtime_resources STATIC EXCLUDE_FROM_ALL
   src/core/conversation_state.cpp src/core/conversation_snapshot.cpp)
 target_compile_options(strata_runtime_resources PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(strata_runtime_resources PUBLIC strata_kernels strata_kernels_cpu)
-add_executable(strata-runtime EXCLUDE_FROM_ALL src/app/main.cpp src/app/serve.cpp src/runtime/engine.cpp
+add_executable(strata-runtime EXCLUDE_FROM_ALL src/app/main.cpp src/app/serve.cpp src/app/vision_input.cpp src/runtime/engine.cpp
   src/runtime/dflash2.cpp src/runtime/conversations.cpp src/core/dflash2.cpp)
 # Bind the drafter to this runtime's borrowed targets, without the legacy
 # multi-device head binding or session dispatcher.
@@ -180,7 +180,7 @@ target_link_options(strata-runtime PRIVATE -Wl,--gc-sections)
 target_link_libraries(strata-runtime PRIVATE strata_qwen4_execution Threads::Threads)
 
 add_library(strata_qwen4_execution STATIC EXCLUDE_FROM_ALL src/model/qwen4/chunk_attention.cpp src/model/qwen4/chunk_ple.cpp
-  src/model/qwen4/window.cpp src/model/qwen4/output.cpp src/executor/window/executor.cpp
+  src/model/qwen4/window.cpp src/model/qwen4/output.cpp src/model/qwen4/input.cpp src/executor/window/executor.cpp
   src/executor/prefill/chunk_major.cpp src/executor/prefill/chunk_workspace.cpp src/executor/prefill/chunk_experts.cpp
   src/executor/prefill/expert_loan.cpp src/state/resident_sequence.cpp)
 target_link_libraries(strata_qwen4_execution PUBLIC strata_prompt_math strata_runtime_resources)

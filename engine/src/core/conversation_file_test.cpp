@@ -378,6 +378,15 @@ int main() {
               session_file_read(prediction_path, id, restored, n, error, draft_limits) &&
               restored.next_logits == meta.next_logits && restored.draft_context.empty(),
               "prediction round trip without DFlash2 context");
+        meta.image_grid = {3, 2};
+        check(session_file_write(prediction_path, meta, sources, id, written, error), "write image grid with prediction");
+        check(!session_file_read(prediction_path, id, restored, n, error, draft_limits), "image grid requires opt-in");
+        draft_limits.max_image_grid_values = 1;
+        check(!session_file_read(prediction_path, id, restored, n, error, draft_limits), "image grid obeys its size limit");
+        draft_limits.max_image_grid_values = 2;
+        check(session_file_read(prediction_path, id, restored, n, error, draft_limits) &&
+              restored.image_grid == meta.image_grid && restored.live.imgs == meta.live.imgs,
+              "image grid and live image identity round trip");
         // a failing source leaves no file
         auto broken = sources;
         broken[1].read = [](size_t, size_t, void*, size_t) { return false; };

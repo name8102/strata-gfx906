@@ -1,6 +1,7 @@
 #pragma once
 
 #include "strata/kernels/sampler.hpp"
+#include "strata/model/qwen4/input.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -43,6 +44,7 @@ struct LoadInfo {
     int64_t resident_kv_cells = 0;
     int64_t resident_experts = 0;
     int64_t total_experts = 0;
+    int64_t embedding_width = 0;
 };
 
 struct GenerationEvents {
@@ -50,6 +52,7 @@ struct GenerationEvents {
     std::function<void(int64_t)> resumed;
     std::function<void(int64_t)> prompt_progress;
     std::function<void(int32_t)> token;
+    std::function<void(std::span<const float>)> first_logits;
 };
 
 struct Generation {
@@ -71,11 +74,14 @@ public:
     InferenceEngine(const InferenceEngine&) = delete;
     InferenceEngine& operator=(const InferenceEngine&) = delete;
     const LoadInfo& load_info() const;
+    // Allocate the fixed generation binding and capture the long graphs before serving requests.
+    void prepare_generation(int max_width);
     // Starts a cold sequence and returns the final prompt row's logits.
     std::vector<float> prefill(std::span<const int32_t> tokens);
     // Append only the suffix of the best matching committed prefix. An exact
     // match has no new logits. `reused` includes RAM/SSD and live prefixes.
-    std::vector<float> prefill_reusing(const std::vector<int32_t>& tokens, int64_t& reused);
+    std::vector<float> prefill_reusing(const std::vector<int32_t>& tokens, int64_t& reused,
+                                       std::span<const model::qwen4::ImageInput> images = {});
     size_t save_session(const std::string& path);
     size_t restore_session(const std::string& path);
     int64_t committed() const;
@@ -85,7 +91,8 @@ public:
     void commit(int accepted);
     Generation generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
                         bool reuse_prefix = false, const GenerationEvents& events = {},
-                        const kernels::SamplerParams* sampling = nullptr, int64_t turn_prefix = 0);
+                        const kernels::SamplerParams* sampling = nullptr, int64_t turn_prefix = 0,
+                        std::span<const model::qwen4::ImageInput> images = {});
     // Diagnostic only: hash the effective sequence, not spare or rejected rows.
     uint64_t state_fingerprint() const;
     uint64_t draft_context_fingerprint() const;
@@ -96,7 +103,11 @@ private:
     friend class EngineBuilder;
     InferenceEngine();
     executor::WindowExecutor& window();
-    std::vector<float> append_prompt(std::span<const int32_t> tokens);
+    executor::WindowExecutor& generation_window();
+    std::vector<float> append_prompt(std::span<const int32_t> tokens, std::span<const model::qwen4::ImageInput> images = {});
+    std::vector<model::qwen4::ImageGrid> validate_images(std::span<const int32_t> prompt,
+        std::span<const model::qwen4::ImageInput> images) const;
+    void bind_image_positions();
     void start_sequence(std::span<const int32_t> prompt);
     void validate_prompt(std::span<const int32_t> prompt) const;
     void bind_sequence();
@@ -112,6 +123,8 @@ private:
     std::unique_ptr<state::ResidentSequence> sequence_;
     std::unique_ptr<ExecutionContext> execution_;
     std::unique_ptr<Dflash2Decoder> drafter_;
+    std::unique_ptr<model::qwen4::ImagePositions> image_positions_;
+    const int32_t* active_positions_ = nullptr;
     std::unique_ptr<executor::WindowExecutor> window_;
     std::unique_ptr<executor::WindowExecutor> greedy_window_;
     std::unique_ptr<ConversationStore> conversations_;
