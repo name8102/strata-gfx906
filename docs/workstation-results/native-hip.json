@@ -1,0 +1,59 @@
+{
+  "source": {
+    "control": "043f05566",
+    "candidate": "c4e5330638eb6a338a75c95df49ecd73aaa3a80b",
+    "control_sha256": "68593bbcc6e4054494b930134573f1c3426c7bba1f37bb2bfc2d63744412846e",
+    "candidate_sha256": "2d71f2246e65c257b70072e398cf5c5259753177e059ef35f2b15cc0cfd86253"
+  },
+  "configuration": {
+    "gpu": "single MI50 gfx906",
+    "power_cap_w": 125,
+    "rocm": "7.14.0",
+    "rocblas": "5.5.0.cd957402309",
+    "model": "Abliterated Qwen4-35B-A3B GSQ-RCO IQ3_XXS, BF16 PLE",
+    "kv": "INT8",
+    "context": 262144,
+    "kv_resident_cells": 32768,
+    "prefill_chunk": 8192,
+    "input_archive": "/data/llm-reference/gfx906-next.5KhBYpmt/",
+    "reference_archive": "/data/llm-reference/runs/"
+  },
+  "fixed_tokens": {
+    "independent_reference_precision": "FP32",
+    "calibration": {
+      "rows": 256,
+      "fresh_control": {"mean_kld": 0.06919278579206654, "p99_kld": 0.8252832318022781},
+      "candidate": {"mean_kld": 0.062457058886071955, "p99_kld": 0.4119943054073935}
+    },
+    "heldout_prose": {
+      "rows": 128,
+      "archived_control": {"mean_kld": 0.01643, "p99_kld": 0.078},
+      "candidate": {"mean_kld": 0.01858275564793043, "p99_kld": 0.10173420766164132}
+    },
+    "heldout_code_math": {
+      "rows": 128,
+      "archived_control": {"mean_kld": 0.01723, "p99_kld": 0.127},
+      "candidate": {"mean_kld": 0.013671629732952262, "p99_kld": 0.10629018071454684}
+    },
+    "committed_prefix": {"positions_checked": 64, "t1_vs_t8_bitwise_equal": 64, "forced_rejection_vs_t8_bitwise_equal": 64},
+    "pitch_isolation": {
+      "control_logits_sha256": "1b05162ded512be9716cda7f7f4778767421148b8b5e599e4cc520f81f316f10",
+      "native_with_physical_pitch_logits_sha256": "83acb1ecba6739458f9d8c68dae1c026709a679ca42f3895586dddc17215feee",
+      "native_with_legacy_compact_solution_control_logits_sha256": "1b05162ded512be9716cda7f7f4778767421148b8b5e599e4cc520f81f316f10",
+      "notes": "The fresh control matched the archived flag-on logits. The diagnostic V2 table restored only the prior compact-output solution selection in the first native build; it is not a runtime compatibility mode."
+    }
+  },
+  "router_dispatch": {
+    "shape_t_n_k": [8191, 256, 2048],
+    "ldc_fp32": 256,
+    "mode": "default-f32-out",
+    "replay_bitwise_equal": true,
+    "captured_run_logits_bitwise_equal_to_uncaptured_run": true,
+    "preselection_scores_sha256": "981621338822ad594ccc8355a3b02a73eb7f74693963c4fffb663bf07b1d9168"
+  },
+  "tests": {
+    "workstation_ctest_passed": 13,
+    "http_host_unittest_passed": 25,
+    "synthetic_disk_snapshot_checks_passed": 212
+  }
+}

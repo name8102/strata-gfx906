@@ -2,7 +2,7 @@
 
 ## 1. 决策与范围
 
-本设计以 `workstation@b3d651b2e` 为源码基线，以 `043f05566` 启用 `STRATA_GFX906_ROUTER_F32=1` 为计算基线。此前的 [执行层调查](WORKSTATION-EXECUTION.md) 和 [数值交接](WORKSTATION-NUMERICS.md) 是事实依据。本文件确定架构和迁移范围，取代前一份调查报告中渐进式重构的实施建议。
+本设计以 `workstation@b3d651b2e` 为源码基线，以 `043f05566` 启用 `STRATA_GFX906_ROUTER_F32=1` 为计算基线。此前的 [执行层调查](https://github.com/name8102/strata-gfx906/blob/2b98845a317dd4f056d4c5336f2532aee7d71c02/docs/WORKSTATION-EXECUTION.md) 和 [数值交接](WORKSTATION-NUMERICS.md) 是事实依据。本文件确定架构和迁移范围，取代前一份调查报告中渐进式重构的实施建议。
 
 采用**选择性迁移、重建主引擎组织结构**的方式。优先完成 Workstation 实际需要的能力，复用现有成熟 GPU 内核、量化实现、异构内存管理及会话恢复算法；不要求完整移植 Strata 的全部功能。当前没有生产部署需求，可以直接重组或重写不合理的上层代码，不要求所有旧构建目标在开发过程中持续可用。
 
@@ -30,7 +30,7 @@
 - [core/verify.cpp](../engine/src/core/verify.cpp#L1686)：7,053 行，record_window 同时组装模型计算、驻留路由、异步依赖，Verifier 又持有 Graph、批处理、提交、流水线。
 - [prefill/gemm.cu](../engine/src/prefill/gemm.cu)、[gemm.hpp](../engine/include/strata/prefill/gemm.hpp)：GEMM、转换、库选择、调优及 scratch 所有权混合，输出 pitch 没有正确进入调优身份。
 - [core/session.hpp](../engine/include/strata/core/session.hpp#L31)：SessionState 持久状态与旧单 token 执行器 scratch、残差、pinned handoff 混合。
-- [engine/CMakeLists.txt](../engine/CMakeLists.txt#L95)、[HIP 构建](../engine/cmake/backends/hip.cmake)：STRATA_HIP_GFX906 强制开启 STRATA_ENABLE_CUDA，创建 CUDA::cudart / CUDA::cublas 的 HIP 替身。两套 HIP 兼容目录及构建入口导致后端身份、能力和架构混淆。
+- [基线 HIP 构建](https://github.com/name8102/strata-gfx906/blob/2b98845a317dd4f056d4c5336f2532aee7d71c02/engine/cmake/backends/hip.cmake)：STRATA_HIP_GFX906 强制开启 STRATA_ENABLE_CUDA，创建 CUDA::cudart / CUDA::cublas 的 HIP 替身。两套 HIP 兼容目录及构建入口导致后端身份、能力和架构混淆。
 - [core/layer.cpp](../engine/src/core/layer.cpp)：部分计算路径动态按字符串查找权重角色，不适合作为新的统一计算模型。
 
 ## 3. 目标架构与依赖
@@ -167,7 +167,7 @@ DeviceCapabilities、ComputePolicy 和具体执行绑定在初始化形成；配
 
 ## 8. 真实 dispatch 取证
 
-随着相关算子迁移直接加入有限采样，不另建完整诊断执行器。复用 WORKSTATION-EXECUTION.md 的 fixture/trace 方案及现有 NixOS 参考工具。
+随着相关算子迁移直接加入有限采样，不另建完整诊断执行器。复用基线执行层调查的 fixture/trace 方案及现有 NixOS 参考工具。
 
 - Dense：操作数实际 bytes、pitch、compute/output 类型、solution/fallback、epilogue 前后结果。
 - MoE：mixed、Q8 codes/scales、route/row map、真实融合 Gate/Up、SwiGLU、H15 codes/scales、Down。

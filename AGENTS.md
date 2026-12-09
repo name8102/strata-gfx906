@@ -4,7 +4,7 @@
 
 ## Workstation branch
 
-Use `origin/workstation` in `name8102/strata-gfx906` for Workstation changes. `community` is the source remote; do not push there. The Workstation baseline starts at `57471502` plus the integrated gfx906 changes and the selective FP32 Prefill router. See [the numerical baseline and validation inputs](docs/WORKSTATION-NUMERICS.md) and the Workstation access instructions in the NixOS repository. The MI50 experiments use the 125 W cap, archived fixed token sequences, and a separate development binary. Do not deploy the development branch or start the production service as part of a test. The T5810-specific workflow below describes the community fork and does not apply to Workstation.
+Use `origin/workstation-refactor` in `name8102/strata-gfx906` for the Workstation migration. Do not push to `community`. Use `043f05566` with the FP32 Prefill Router as the control. See [the validation inputs](docs/WORKSTATION-NUMERICS.md) and the Workstation access instructions in the NixOS repository. Run MI50 tests at 125 W with a separate development binary. Do not deploy it or start the production service. The T5810 workflow below applies to the community fork only.
 
 ## Community fork background
 
