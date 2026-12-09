@@ -5,7 +5,7 @@
 // the sliced path, which keeps the serial form) is executed twice from the same inputs: once serially, once with the side
 // stream.  Every output must be identical bit for bit.  Also a run with a long queue of compute work ahead of each GEMM, so
 // the side dequant really overlaps it.  Exit 77 without a CUDA device.
-#include "strata/prefill/gemm.hpp"
+#include "strata/ops/projection.hpp"
 #include "strata/kernels/dequant_bf16.hpp"
 
 #include <cuda_fp16.h>
@@ -69,7 +69,7 @@ int router_output_precision() {
         !ok(cudaMalloc((void**) &dy, got.size() * 4), "router Y") ||
         !ok(cudaMemcpy(dx, x.data(), x.size() * 2, cudaMemcpyHostToDevice), "copy X") ||
         !ok(cudaMemcpy(dw, w.data(), w.size() * 2, cudaMemcpyHostToDevice), "copy W")) return 1;
-    strata::prefill::Gemm gemm;
+    strata::ops::Projection gemm;
     std::string err;
     if (!gemm.init(nullptr, N * K, err) || !gemm.f16_raw_capable()) {
         std::printf("FAIL: requires gfx906 raw FP16 output: %s\n", err.c_str());
@@ -125,7 +125,7 @@ int raw_sliced_precision(const char* mode) {
     fill_f16<<<(T * K + 255) / 256, 256, 0, stream>>>((__half*) x, T * K, 17u, 1.0f);
     {
         using strata::ops::Accumulator;
-        strata::prefill::Gemm gemm(nullptr, half_accum ? Accumulator::f16 : Accumulator::f32);
+        strata::ops::Projection gemm(nullptr, half_accum ? Accumulator::f16 : Accumulator::f32);
         std::string err;
         if (!gemm.init(stream, CAPACITY * K, err) || !gemm.set_dequant_side(side, err)) {
             std::fprintf(stderr, "%s\n", err.c_str());
@@ -181,7 +181,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
     if (!ok(cudaStreamCreate(&st), "stream")) return 1;
     const int64_t T = 512;
     const int64_t scratch_elems = 2560LL * 4096;   // 6144 x 2560 does not fit: the sliced path
-    strata::prefill::Gemm gemm;
+    strata::ops::Projection gemm;
     std::string err;
     if (!gemm.init(st, scratch_elems, err)) { std::printf("FAIL: %s\n", err.c_str()); return 1; }
     uint16_t* scratch2 = nullptr;

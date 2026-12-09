@@ -46,7 +46,7 @@ Result run_halves(void* arena, uint64_t bytes, const strata::executor::ChunkWork
                   const strata::kernels::RopeScaling& rope, hipStream_t stream) {
     using namespace strata;
     state::ResidentSequence sequence(state::ResidentSequenceLayout(g, 33024), stream);
-    prefill::Gemm gemm;
+    ops::Projection gemm;
     auto chunk = workspace.bind(arena, bytes, stream, gemm);
     auto* d_tokens = workspace.tokens(arena);
     auto* embedding = workspace.embedding(arena);

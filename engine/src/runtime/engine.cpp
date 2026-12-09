@@ -106,9 +106,11 @@ struct InferenceEngine::Model {
     kernels::PleWeights ple_weights;
     model::qwen4::HeadWeights head_weights{};
     std::vector<int32_t> stop_ids;
+    std::vector<ops::BoundExpertWeights> expert_weights;
+    bool trace_operators = false;
 
     model::qwen4::ModelView view() {
-        return {geometry, weights, embed, head, ple, ple_constants, rope, ple_weights, head_weights};
+        return {geometry, weights, embed, head, ple, ple_constants, rope, ple_weights, head_weights, expert_weights, trace_operators};
     }
 };
 
@@ -626,6 +628,7 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     exec.gemm_config = config.gemm;
     exec.gemm = backend::hip::bind_gemm(exec.stream, &exec.gemm_config);
     auto& model = *(engine->model_ = std::make_unique<InferenceEngine::Model>());
+    model.trace_operators = config.diagnostics.trace_operators;
     auto& g = model.geometry;
     const auto shards = gguf_split_paths(config.model);
     std::string err;
@@ -654,9 +657,16 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     const auto& layout = kernels::cpu::expert_layout();
     if (!layout.native || layout.fmt.size() != static_cast<size_t>(g.n_layers))
         throw std::runtime_error("a native Qwen4 expert pack is required");
-    for (const auto& f : layout.fmt)
-        if (!kernels::native_expert_supported(f.gu_type, f.d_type, f.n_embd, f.n_ff))
-            throw std::runtime_error("expert pack contains a format that the GPU cannot run");
+    model.expert_weights.reserve(g.n_layers);
+    for (const auto& f : layout.fmt) {
+        if (f.n_embd != g.n_embd || f.n_ff != g.n_ff ||
+            !kernels::native_expert_supported(f.gu_type, f.d_type, f.n_embd, f.n_ff))
+            throw std::runtime_error("expert pack contains a format or shape that the GPU cannot run");
+        const auto w = kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
+        if (w.up_off != f.up_off || w.down_off != f.down_off || w.bytes != f.bytes)
+            throw std::runtime_error("native expert kernel layout does not match the pack");
+        model.expert_weights.push_back({w, kernels::native_expert_i8_supported(w)});
+    }
 
     std::set<std::string> skip;
     if (!core::NativeDense::served_names(shards, true, skip, err) ||

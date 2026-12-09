@@ -105,36 +105,7 @@ __global__ void kernel(const int8_t* __restrict__ qs, const half* __restrict__ d
     }
 }
 
-// One workgroup per SM would leave too few rows in flight on a 48-SM die; four per SM is what Pascal measured best,
-// and six per SM measured best on Volta's 80 SMs (STRATA_Q8_SM60_BPS overrides it).
-inline int blocks_per_sm() {
-    static const int env = [] {
-        const char* e = std::getenv("STRATA_Q8_SM60_BPS");
-        return e ? std::atoi(e) : 0;
-    }();
-    if (env > 0) return env;
-#if !defined(__HIPCC__)
-    static int cache[64] = {};
-    int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) {
-        cudaGetLastError();
-        return 4;
-    }
-    if (cache[dev] == 0) {
-        int major = 0, minor = 0;
-        if (cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess &&
-            cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, dev) == cudaSuccess) {
-            cache[dev] = ::strata::cc_of(major, minor) == 70 ? 6 : 4;
-        } else {
-            cudaGetLastError();
-            return 4;
-        }
-    }
-    return cache[dev];
-#else
-    return 4;
-#endif
-}
+inline constexpr int blocks_per_sm() { return 4; }
 
 inline int sm_count() {
     static int cache[64] = {};

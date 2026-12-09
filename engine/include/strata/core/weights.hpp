@@ -28,6 +28,7 @@
 #pragma once
 
 #include "strata/model/qwen4/weights.hpp"
+#include "strata/ops/matrix.hpp"
 
 #include <cstdint>
 #include <map>
@@ -98,7 +99,12 @@ struct WeightRef {
     const void* native_data = nullptr;
     void* native_q8_1 = nullptr;
     int native_type = -1;
-    uint64_t native_bytes = 0;   ///< the size of `native_data`'s payload (BW-5: the L2 prefetch of the next layer's weights)
+    uint64_t native_bytes = 0;
+    ops::WeightLayout native_layout = ops::WeightLayout::gguf_rows;
+    const void* native_split_copy = nullptr;
+    ops::QuantWeightRows native_rows() const {
+        return {native_data, native_type, ne1, ne0, ne1 > 0 ? native_bytes / ne1 : 0, native_layout, native_split_copy};
+    }
     /// S23 experiment (STRATA_HC_Q8=1): a hyper-connection projection's Q8_0 bytes as the GGUF stores them, owned by
     /// NativeDense, for the verify window's read (every other path keeps the pack's BF16 `data`)
     const void* hc_q8 = nullptr;

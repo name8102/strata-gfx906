@@ -1,6 +1,5 @@
 // src/kernels/cuda/kq_dense_gfx906.cuh - Layer-2 Strata dispatcher for MI50 (gfx906) dense decode MMVQ.
 //
-// Opt-in via STRATA_KQ_DENSE_GFX906=1 (default OFF; default kernels stay byte-identical).
 // Delegates all GGUF LDS-staging, sdot4 dot math, and persistent MMVQ kernels to the standalone
 // Layer-1 portable hardware kit in include/gfx906_kit/gfx906_gguf_dot.cuh.
 #pragma once
@@ -28,18 +27,7 @@ inline int cu_count() {
     return cache[dev];
 }
 
-inline int blocks_per_cu() {
-    static const int env = [] {
-        const char* v = std::getenv("STRATA_KQ_DENSE_GFX906_BPCU");
-        const int x = v ? std::atoi(v) : 0;
-        return x > 0 ? x : 4;
-    }();
-    return env;
-}
-
-inline constexpr int mode() { return 1; }
-
-inline bool enabled() { return mode() > 0; }
+inline constexpr int blocks_per_cu() { return 4; }
 
 template <int TYPE>
 inline bool tuned_select(int n_out) {
@@ -56,11 +44,11 @@ inline bool tuned_select(int n_out) {
 
 template <int TYPE>
 inline bool launch(const void* w, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
-    const int m = mode();
-    if (m <= 0) return false;
-    if (m == 1 && !tuned_select<TYPE>(n_out)) return false;
-    return gfx906::gguf::launch_mmvq<TYPE>(w, x_q8_1, y, n_in, n_out, ncols,
-                                           cu_count() * blocks_per_cu(), static_cast<hipStream_t>(stream));
+    if (!tuned_select<TYPE>(n_out)) return false;
+    const bool launched = gfx906::gguf::launch_mmvq<TYPE>(w, x_q8_1, y, n_in, n_out, ncols,
+                                                         cu_count() * blocks_per_cu(), static_cast<hipStream_t>(stream));
+    if (launched) diagnostics::operator_dispatch("mmvq implementation=gguf-lds-dot4");
+    return launched;
 }
 
 }  // namespace kq906

@@ -77,7 +77,6 @@ set(kernel_sources
   src/kernels/cuda/sampler.cu
   src/kernels/cuda/s2_gemv_q8.cu
   src/kernels/cuda/s2_expert_grouped.cu
-  src/kernels/cuda/shared_expert.cu
   src/kernels/cuda/gr.cu
   src/kernels/cuda/gdn.cu
   src/kernels/cuda/qsa.cu
@@ -114,35 +113,22 @@ set(kernel_sources
   src/kernels/cuda/dflash2.cu
   src/kernels/cuda/iq_kernels.cu
   src/kernels/cuda/rdna_gr.cu
-  src/kernels/cuda/rdna_mmvq.cu
   src/kernels/cuda/megakernel_gdn.cu
   src/kernels/cuda/vhead_bitplane.cu
-  src/kernels/cuda/dense_i8_tc.cu
-  src/kernels/cuda/nvfp4_decode_sm120_absent.cpp
   src/kernels/ngram.cpp src/ngram/ple_reader.cpp src/platform/direct_file.cpp)
 strata_hip_sources(${kernel_sources})
 add_library(strata_kernels STATIC ${kernel_sources})
 target_include_directories(strata_kernels PRIVATE third_party/ggml)
-target_link_libraries(strata_kernels PUBLIC strata_core roc::hipblas)
+target_link_libraries(strata_kernels PUBLIC strata_core strata_quant roc::hipblas)
 
 set_source_files_properties(src/core/vmm.cpp PROPERTIES COMPILE_DEFINITIONS STRATA_USE_HIP=1)
 
-set(prompt_kernels src/prefill/moe_fused.cu src/prefill/moe_fused_iq.cu
-  src/prefill/moe_fused_iq_q36.cu src/prefill/moe_helpers.cu src/prefill/moe_f16_kq.cu
-  src/prefill/moe_p1a.cu src/prefill/mmq_absent.cpp src/prefill/moe_fp4_tc_absent.cpp
-  src/prefill/dense_fp4_tc_absent.cpp src/prefill/moe_fp8_mxf_tc_absent.cpp)
-strata_hip_sources(${prompt_kernels})
-add_library(strata_pf_own STATIC ${prompt_kernels})
-target_include_directories(strata_pf_own PRIVATE third_party/ggml)
-target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
-target_link_libraries(strata_pf_own PUBLIC strata_quant strata_hip_runtime)
-
-set(prompt_math_sources src/ops/projection.cpp src/prefill/gemm.cu src/prefill/kernels.cu
+set(prompt_math_sources src/ops/projection.cpp src/ops/projection_gemm.cu src/ops/moe.cpp src/ops/shared_expert.cu src/prefill/kernels.cu
   src/prefill/gdn_chunk.cu src/prefill/gdn_wy_gfx906.cu src/backend/hip/rocblas_gemm.cpp)
 strata_hip_sources(${prompt_math_sources})
 add_library(strata_prompt_math STATIC ${prompt_math_sources})
 target_compile_definitions(strata_prompt_math PUBLIC STRATA_PREFILL_FUSED=1)
-target_link_libraries(strata_prompt_math PUBLIC strata_kernels strata_pf_own roc::hipblas PRIVATE roc::rocblas)
+target_link_libraries(strata_prompt_math PUBLIC strata_kernels strata_quant roc::hipblas PRIVATE roc::rocblas)
 
 add_library(strata_runtime_resources STATIC
   src/core/expert_source.cpp src/core/expert_cache.cpp
@@ -190,6 +176,17 @@ if(STRATA_BUILD_TESTS)
   workstation_test(gfx906_gr_upmix_parity src/prefill/gr_upmix_parity.cu strata_prompt_math --max-t 8192)
   workstation_test(gfx906_gdn_wy_parity tests/hip/gdn_wy_parity.cpp strata_prompt_math)
   workstation_test(kv_host_dma_parity src/prefill/kv_host_dma_parity.cpp strata_prompt_math)
+  workstation_test(gfx906_expert_i8 tests/hip/gfx906_expert_i8.cpp strata_prompt_math)
+  set(STRATA_GGML_ORACLE_ROOT "" CACHE PATH "Independent ggml prefix for the optional operator oracle")
+  if(STRATA_GGML_ORACLE_ROOT)
+    find_path(ggml_oracle_include ggml.h PATHS "${STRATA_GGML_ORACLE_ROOT}/include" NO_DEFAULT_PATH REQUIRED)
+    find_library(ggml_oracle_library ggml-base PATHS "${STRATA_GGML_ORACLE_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+    workstation_test(gfx906_operator_probe tests/hip/operator_probe.cpp strata_prompt_math mmvq)
+    target_include_directories(gfx906_operator_probe PRIVATE "${ggml_oracle_include}")
+    target_link_libraries(gfx906_operator_probe PRIVATE "${ggml_oracle_library}")
+    add_test(NAME gfx906_expert_q8 COMMAND gfx906_operator_probe expert)
+    set_tests_properties(gfx906_expert_q8 PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+  endif()
   workstation_test(route_resident_parity src/kernels/route_resident_parity.cu strata_kernels)
   workstation_test(conversation_cache_test src/core/conversation_cache_test.cpp strata_hip_runtime)
   add_executable(conversation_file_test src/core/conversation_file_test.cpp src/core/conversation_file.cpp)

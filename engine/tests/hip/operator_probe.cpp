@@ -1,11 +1,12 @@
-// Synthetic Strata operators on MI50. CPU oracle is the pinned ggml dequantizer,
+// Synthetic Strata operators on MI50. CPU oracle is an independent ggml dequantizer,
 // NOT Strata's own GPU dequantizer. Timings are warm-cache HIP graphs, not tok/s.
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
 #include "ggml.h"
 #include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/native_mmvq.hpp"
-#include "strata/prefill/gemm.hpp"
+#include "strata/ops/projection.hpp"
+#include "strata/ops/moe.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -17,6 +18,7 @@
 #include <vector>
 
 namespace sk = strata::kernels;
+namespace ops = strata::ops;
 static void ck(hipError_t e,const char* s){if(e!=hipSuccess)throw std::runtime_error(std::string(s)+": "+hipGetErrorString(e));}
 #define HIP(x) ck((x),#x)
 struct Buffer {
@@ -85,16 +87,19 @@ static void mmvq(hipStream_t s,int type,int n,int k,int t){
     sk::iq_dequant_f32(type,dw.p,(int64_t)n*k,df.as<float>(),s);HIP(hipStreamSynchronize(s));
     std::vector<float> gotf(wf.size());HIP(hipMemcpy(gotf.data(),df.p,gotf.size()*4,hipMemcpyDeviceToHost));double de=rel2(gotf,wf);
     if(de>1e-6)throw std::runtime_error(std::string(ggml_type_name((ggml_type)type))+" dequant oracle mismatch "+std::to_string(de));
-    sk::native_quantize_q8_1(dx.as<float>(),dq.p,k,t,s);
-    auto op=[&]{sk::native_mmvq(type,dw.p,dq.p,dy.as<float>(),k,n,t,s);};op();HIP(hipStreamSynchronize(s));
+    const auto input=ops::Q8Rows::compact(dq.as<uint8_t>(),t,k);
+    ops::quantize_for_projection({dx.as<float>(),t,k,k},ops::Q8Output::compact(dq.as<uint8_t>(),t,k),s);
+    const ops::QuantWeightRows weight{dw.p,type,n,k,ggml_row_size((ggml_type)type,k)};
+    auto op=[&]{ops::project(input,weight,{dy.as<float>(),t,n,n},s);};op();HIP(hipStreamSynchronize(s));
     std::vector<float> got(ref.size());HIP(hipMemcpy(got.data(),dy.p,got.size()*4,hipMemcpyDeviceToHost));double e=rel2(got,ref);
     if(e>2e-2)throw std::runtime_error(std::string(ggml_type_name((ggml_type)type))+" MMVQ oracle mismatch "+std::to_string(e));
     double us=bench(s,op);
     std::printf("RESULT kind=mmvq dtype=%s N=%d K=%d T=%d us=%.6f dequant_rel2=%.8g rel2=%.8g\n",ggml_type_name((ggml_type)type),n,k,t,us,de,e);
 }
-static void expert(hipStream_t s,int type,int t,int down_type=GGML_TYPE_IQ4_NL){
-    constexpr int H=2560,FF=640,G=10;const int entries=G*t;
+static void expert(hipStream_t s,int type,int t,int down_type=GGML_TYPE_IQ4_NL,bool window=false){
+    const int H=window?2048:2560,FF=window?512:640,G=10,entries=G*t;
     auto L=sk::native_expert_layout(type,down_type,H,FF);
+    L.decode_window=window;
     std::vector<unsigned char> blob(L.bytes*G);std::vector<float> ref((size_t)entries*H);
     auto x=activations(H*t,7);
     for(int g=0;g<G;++g){
@@ -113,8 +118,12 @@ static void expert(hipStream_t s,int type,int t,int down_type=GGML_TYPE_IQ4_NL){
     for(int i=0;i<entries;++i){di[i]=i;ti[i]=i%t;}
     HIP(hipMemcpy(dp.p,ptr.data(),G*8,hipMemcpyHostToDevice));HIP(hipMemcpy(starts.p,st.data(),(G+1)*4,hipMemcpyHostToDevice));HIP(hipMemcpy(groups.p,&ng,4,hipMemcpyHostToDevice));
     HIP(hipMemcpy(dst.p,di.data(),entries*4,hipMemcpyHostToDevice));HIP(hipMemcpy(tok.p,ti.data(),entries*4,hipMemcpyHostToDevice));
-    sk::quantize_q8_1_rows(dx.as<float>(),t,H,dq.p,s);
-    auto op=[&]{sk::native_expert_grouped(L,dp.as<unsigned long long>(),starts.as<int32_t>(),groups.as<int32_t>(),dst.as<int32_t>(),tok.as<int32_t>(),G,entries,dq.p,scratch.p,dy.as<float>(),s);};
+    const auto q8=ops::Q8Output::compact(dq.as<uint8_t>(),t,H);
+    if(window) ops::quantize_for_projection({dx.as<float>(),t,H,H},q8,s);
+    else ops::quantize_expert_input({dx.as<float>(),t,H,H},q8,s);
+    const ops::ExpertBatch batch{dp.as<unsigned long long>(),starts.as<int32_t>(),groups.as<int32_t>(),dst.as<int32_t>(),tok.as<int32_t>(),G,entries};
+    auto op=[&]{ops::routed_experts(L,batch,ops::Q8Rows::compact(dq.as<uint8_t>(),t,H),
+                                   {scratch.p,sk::native_expert_scratch_bytes(entries,FF)},{dy.as<float>(),entries,H,H},s);};
     op();HIP(hipStreamSynchronize(s));std::vector<float> got(ref.size());HIP(hipMemcpy(got.data(),dy.p,got.size()*4,hipMemcpyDeviceToHost));double e=rel2(got,ref);
     if(e>3e-2)throw std::runtime_error(std::string(ggml_type_name((ggml_type)type))+" expert oracle mismatch "+std::to_string(e));
     double us=bench(s,op,20);
@@ -126,7 +135,7 @@ static void gemm(hipStream_t s,bool bf,int t,int n,int k){
     auto dc=[&](uint16_t v){if(bf){uint32_t bits=(uint32_t)v<<16;float f;std::memcpy(&f,&bits,4);return f;}__half h;std::memcpy(&h,&v,2);return __half2float(h);};
     for(size_t i=0;i<x.size();++i){xb[i]=cv(x[i]);x[i]=dc(xb[i]);}for(size_t i=0;i<w.size();++i){wb[i]=cv(w[i]);w[i]=dc(wb[i]);}
     Buffer dx(xb.size()*2),dw(wb.size()*2),dy((size_t)t*n*4);HIP(hipMemcpy(dx.p,xb.data(),xb.size()*2,hipMemcpyHostToDevice));HIP(hipMemcpy(dw.p,wb.data(),wb.size()*2,hipMemcpyHostToDevice));
-    strata::prefill::Gemm g;std::string err;if(!g.init(s,1,err))throw std::runtime_error("Gemm init: "+err);
+    strata::ops::Projection g;std::string err;if(!g.init(s,1,err))throw std::runtime_error("Gemm init: "+err);
     auto op=[&]{if(bf)g.bf16(dx.as<uint16_t>(),dw.as<uint16_t>(),dy.as<float>(),t,n,k);else g.f16(dx.as<uint16_t>(),dw.as<uint16_t>(),dy.as<float>(),t,n,k);};
     op();HIP(hipStreamSynchronize(s));std::vector<float> got((size_t)t*n);HIP(hipMemcpy(got.data(),dy.p,got.size()*4,hipMemcpyDeviceToHost));
     for(float v:got)if(!std::isfinite(v))throw std::runtime_error("nonfinite Gemm output");
@@ -148,7 +157,7 @@ static void native_gemm(hipStream_t stream, int type, int n, int k, int t) {
     Buffer dw(packed.size()), dx(activations_f16.size() * sizeof(__half)), dy(size_t(t) * n * sizeof(float));
     HIP(hipMemcpy(dw.p, packed.data(), packed.size(), hipMemcpyHostToDevice));
     HIP(hipMemcpy(dx.p, activations_f16.data(), activations_f16.size() * sizeof(__half), hipMemcpyHostToDevice));
-    strata::prefill::Gemm gemm;
+    strata::ops::Projection gemm;
     std::string error;
     if (!gemm.init(stream, int64_t(n) * k, error)) throw std::runtime_error("Gemm init: " + error);
     auto op = [&] { gemm.native(dx.as<uint16_t>(), type, dw.p, dy.as<float>(), t, n, k); };
@@ -190,6 +199,10 @@ int main(int argc,char** argv){
             for(int type:{GGML_TYPE_IQ2_XS,GGML_TYPE_IQ3_XXS,GGML_TYPE_IQ3_S})for(int t:{1,4})expert(s,type,t);
             // The actual GSQ-RCO IQ2_XS file mixes these gate/up types with Q2_0 down.
             for(int type:{GGML_TYPE_IQ2_XXS,GGML_TYPE_IQ2_S,GGML_TYPE_IQ1_M})for(int t:{1,4})expert(s,type,t,GGML_TYPE_Q2_0);
+            for(int t:{1,8}){
+                expert(s,GGML_TYPE_IQ2_XXS,t,GGML_TYPE_IQ3_S,true);
+                expert(s,GGML_TYPE_IQ3_S,t,GGML_TYPE_IQ3_S,true);
+            }
         }else if(mode=="bf16"||mode=="f16"){
             for(int t:{1,32,128,512})gemm(s,mode=="bf16",t,2560,2560);
         }else if(mode=="native"){

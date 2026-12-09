@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strata/ops/matrix.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -40,6 +41,10 @@ public:
     int device() const { return device_; }
     /// Bytes of one vocabulary row.
     size_t row_bytes() const { return n_out_ > 0 ? (size_t) (bytes_ / (uint64_t) n_out_) : 0; }
+    ops::QuantWeightRows projection_weights() const {
+        return {weights_, type_, n_out_, n_in_, row_bytes(),
+                split_copy_ ? ops::WeightLayout::gguf_with_q8_split : ops::WeightLayout::gguf_rows, split_copy_};
+    }
     /// Exact 2-stage bit-plane LM head handle (Q8_0 / Q6_K on sm_80+; nullptr if unavailable or disabled).
     strata::kernels::BitplaneHeadHandle* bitplane() const { return bitplane_; }
     /// 50/50 P2P output head split across primary `device()` and `peer_device()` (STRATA_PEER_HEAD_SPLIT=1).
@@ -50,12 +55,13 @@ public:
     int max_split_t() const { return max_split_t_; }
     const void* peer_weights() const { return peer_weights_; }
     bool gather_rows(const int32_t* vocab_host, int64_t n_rows, int dst_dev, uint8_t* dst, std::string& err) const;
-    void run_verify_split(const void* xq, void* xil, float* head_logits_dev0, int h0, int HT, bool use_il,
+    void run_verify_split(const void* xq, float* head_logits_dev0, int h0, int HT,
                           void* arg_scratch0, int32_t* m_out_row, uint32_t* m_nf_row, void* stream0) const;
     void materialize_logits(float* head_logits_dev0, int T, void* stream0) const;
 
 private:
     void* weights_ = nullptr;
+    const int8_t* split_copy_ = nullptr;
     void* host_ = nullptr;   // the pinned host buffer weights_ aliases when the head did not fit in VRAM
     void* scratch_ = nullptr;
     strata::kernels::BitplaneHeadHandle* bitplane_ = nullptr;
@@ -69,7 +75,7 @@ private:
     void* peer_stream_ = nullptr;
     void* ev_in_ = nullptr;
     void* ev_done_ = nullptr;
-    uint8_t *peer_xq_ = nullptr, *peer_xil_ = nullptr;
+    uint8_t* peer_xq_ = nullptr;
     float* peer_logits_ = nullptr;
     uint8_t* peer_arg_scratch_ = nullptr;
     float *max_val0_ = nullptr, *max_val1_ = nullptr, *peer_max_val_ = nullptr;

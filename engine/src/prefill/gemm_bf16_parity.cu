@@ -8,7 +8,7 @@
 // path's shapes: the hyper-connection down / up projections, the router and indexer rows, the PLE value matrix, a T
 // large enough to slice the activations, beta = 1 accumulation (the bf16x2 low parts) and an output row stride wider
 // than N.  --bench adds the time of each against the cuBLAS BF16 product.
-#include "strata/prefill/gemm.hpp"
+#include "strata/ops/projection.hpp"
 
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
 
     cudaStream_t st = nullptr;
     if (!ok_or(cudaStreamCreate(&st), "stream")) return 1;
-    strata::prefill::Gemm gemm;
+    strata::ops::Projection gemm;
     std::string err;
     if (!gemm.init(st, 0, err)) { std::printf("FAIL: %s\n", err.c_str()); return 1; }
     cublasHandle_t h = nullptr;

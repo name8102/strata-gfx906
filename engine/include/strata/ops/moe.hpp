@@ -1,0 +1,61 @@
+#pragma once
+
+#include "strata/kernels/iq_kernels.hpp"
+#include "strata/ops/matrix.hpp"
+#include "strata/ops/quantized_rows.hpp"
+
+namespace strata::ops {
+
+// The tables are device data produced by the executor. For each group, its
+// blob contains Gate, Up and Down GGUF matrices, in that order. Each entry
+// reads input[token[entry]] and writes output[destination[entry]]. Bounds are
+// local to this launch, not to the whole layer.
+struct ExpertBatch {
+    const unsigned long long* blobs;
+    const int32_t* starts;
+    const int32_t* groups;
+    const int32_t* destination;
+    const int32_t* token;
+    int64_t group_capacity, entry_capacity;
+};
+
+struct ExpertScratch { void* data; size_t bytes; };
+
+// Quantization is explicit: Prefill's sparse fallback and Window both read
+// Q8_1, but keep their original quantizers (different FP16 sum rounding).
+// The tiled Prefill path uses FP32-scale INT8, then H15 for IQ Down or INT8
+// otherwise. Both paths use INT32 block dots, FP32 scaled sums and FP32 output.
+ActivationFormat prompt_expert_input(const BoundExpertWeights& weights, int64_t entries, int64_t experts);
+void quantize_expert_input(F32Rows input, Q8Output output, void* stream);
+void quantize_expert_input(F32Rows input, QuantizedRows<ActivationFormat::i8, true> output, void* stream);
+void routed_experts(const ExpertWeights& weights, ExpertBatch batch, Q8Rows input,
+                    ExpertScratch scratch, F32Output output, void* stream);
+void routed_experts(const ExpertWeights& weights, ExpertBatch batch, I8Rows input,
+                    ExpertScratch scratch, F32Output output, void* stream);
+
+struct SharedExpertWeights {
+    QuantWeightRows gate, up, down;
+    BF16Rows scale; // One gate logit per token, not one per output channel.
+};
+struct SharedExpertScratch {
+    F32Output gate, up, scale;
+    Q8Output hidden;
+};
+void shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWeights& weights,
+                   const SharedExpertScratch& scratch, F32Output output, void* stream);
+
+// Window outputs are already in token-major, then rank order.
+void combine_experts(F32Rows routed, F32Rows route_weights, F32Rows shared, F32Output output, void* stream);
+
+// Prefill writes the routed products in expert order. These device indices
+// map a token-major route to its row in the grouped output.
+struct GroupedReduction {
+    F32Rows routed;
+    F32Rows route_weights;
+    const int32_t* row_for_route;
+    const float* shared_gate_logits;
+};
+void combine_experts(GroupedReduction routes, F32Rows shared, F32Output output, void* stream);
+void combine_experts(GroupedReduction routes, F16Rows shared, F32Output output, void* stream);
+
+}  // namespace strata::ops

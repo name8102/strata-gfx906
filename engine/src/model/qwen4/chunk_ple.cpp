@@ -2,7 +2,7 @@
 
 #include "strata/core/weights.hpp"
 #include "strata/kernels/native_ple_postops.hpp"
-#include "strata/prefill/gemm.hpp"
+#include "strata/ops/projection.hpp"
 #include "strata/prefill/kernels.hpp"
 
 #include <stdexcept>
@@ -44,7 +44,7 @@ kernels::PleWeights bind_ple(const core::WeightTable& weights) {
 }
 
 void ple_chunk(const kernels::PleWeights& w, const core::ModelGeometry& g, int64_t rows,
-               const float* embedding, float* history, ChunkAttention& x, prefill::Gemm& gemm) {
+               const float* embedding, float* history, ChunkAttention& x, ops::Projection& gemm) {
     const auto n = g.n_embd, d = g.hc_dim();
     auto* stream = gemm.stream();
     // PLE runs before either attention half, so the attention workspace is idle.

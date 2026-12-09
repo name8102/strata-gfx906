@@ -81,7 +81,7 @@ bool igpu_fused_prompt_default(const char* gcn_arch, bool integrated, bool windo
 /// gfx1031 / gfx1032, Linux and Windows: rocBLAS has tuned kernels for FP16 in / FP16 out only there); off everywhere else (gfx11 and gfx12 cards, the integrated
 /// gfx103x APUs, every other part).  RX 6700 XT (gfx1031, ROCm 10.1, IQ2_XS, 16 prompts of 2K, 64 forced tokens, truth = the exact FP32 products): KL to the truth
 /// 0.00549 against the old default's 0.00621 (ratio 0.883 [0.829, 0.948]; first token 1.010 [0.672, 1.941]), prompts 11-14 % faster; 8K not measured.
-/// STRATA_HIP_PROMPT_F16=0 keeps the old route.  Inline: src/prefill/gemm.cu uses it without linking arch_defaults.cpp.
+/// STRATA_HIP_PROMPT_F16=0 keeps the old route.
 inline bool prompt_f16_resolve(const char* env, const char* gcn_arch, bool integrated, bool windows) {
     if (env != nullptr) return env[0] == '1';
     if (integrated) return !windows && strata::kernels::gfx_arch_is(gcn_arch, "gfx1103");

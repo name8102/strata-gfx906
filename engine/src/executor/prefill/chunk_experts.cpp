@@ -1,12 +1,12 @@
 #include "strata/executor/prefill/chunk_experts.hpp"
 
 #include "strata/core/device.hpp"
+#include "strata/diagnostics/operator_trace.hpp"
 #include "strata/core/expert_cache.hpp"
 #include "strata/core/expert_source.hpp"
 #include "strata/kernels/cpu/expert_layout.hpp"
-#include "strata/kernels/i8_expert_rule.hpp"
-#include "strata/prefill/gemm.hpp"
-#include "strata/prefill/i8_group.hpp"
+#include "strata/ops/projection.hpp"
+#include "expert_group.hpp"
 #include "strata/prefill/kernels.hpp"
 
 #include <hip/hip_runtime_api.h>
@@ -18,7 +18,7 @@
 
 namespace strata::executor {
 namespace {
-namespace groups = prefill::i8grp;
+namespace groups = expert_group;
 
 void check(hipError_t status, const char* operation) {
     if (status != hipSuccess) throw std::runtime_error(std::string(operation) + ": " + hipGetErrorString(status));
@@ -36,7 +36,6 @@ uint64_t ChunkExperts::staging_bytes(const kernels::cpu::ExpertLayout& layout) {
 
 struct ChunkExperts::Impl {
     core::ModelGeometry g;
-    const kernels::cpu::ExpertLayout& layout;
     core::ArenaExpertSource& source;
     core::ExpertCache& cache;
     const int64_t limit;
@@ -50,8 +49,8 @@ struct ChunkExperts::Impl {
 
     Impl(const core::ModelGeometry& geometry, int64_t rows, const kernels::cpu::ExpertLayout& ex_layout,
          core::ArenaExpertSource& ex_source, core::ExpertCache& ex_cache, int64_t resident_slots, void* stream)
-        : g(geometry), layout(ex_layout), source(ex_source), cache(ex_cache), limit(resident_slots), routes(rows * g.n_expert_used),
-          stride(staging_stride(layout)), staging(ChunkExperts::staging_bytes(layout)),
+        : g(geometry), source(ex_source), cache(ex_cache), limit(resident_slots), routes(rows * g.n_expert_used),
+          stride(staging_stride(ex_layout)), staging(ChunkExperts::staging_bytes(ex_layout)),
           compute(static_cast<hipStream_t>(stream)), counts(g.n_expert), offsets(g.n_expert), next(g.n_expert) {
         order.reserve(g.n_expert);
     }
@@ -93,8 +92,8 @@ void ChunkExperts::initialize(const model::qwen4::ChunkMoe& moe) {
           "upload identity expert rows");
 }
 
-void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights, int64_t rows,
-                       model::qwen4::ChunkAttention& x, model::qwen4::ChunkMoe& moe, prefill::Gemm& gemm) {
+void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights, const ops::BoundExpertWeights& expert_weights, int64_t rows,
+                       model::qwen4::ChunkAttention& x, model::qwen4::ChunkMoe& moe, ops::Projection& gemm) {
     using namespace kernels;
     auto& m = *impl_;
     const auto& g = m.g;
@@ -128,16 +127,20 @@ void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights,
           "upload expert token groups");
     check(hipMemcpyAsync(moe.row_for_route, row_for_route, entries * sizeof(int32_t), hipMemcpyHostToDevice, m.compute),
           "upload inverse expert row map");
-    const auto& f = m.layout.fmt[layer];
-    const auto fmt = native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
-    if (fmt.up_off != f.up_off || fmt.down_off != f.down_off || fmt.bytes != f.bytes)
-        throw std::runtime_error("native expert kernel layout does not match the pack");
+    if (diagnostics::active_operator_trace) {
+        diagnostics::operator_dispatch("expert routes tokens=%lld top_k=%lld active_experts=%zu (expert id/start/count follows)",
+                                       (long long) rows, (long long) g.n_expert_used, m.order.size());
+        for (int32_t id : m.order)
+            diagnostics::operator_dispatch("expert id=%d start=%d count=%d", id, m.offsets[id], m.counts[id]);
+    }
+    const auto& fmt = expert_weights.layout;
     const auto ng = (m.order.size() + groups::kGroupMax - 1) / groups::kGroupMax;
-    const auto floor = native_expert_i8_few_rows_limit();
-    const bool few = !native_expert_i8_prompt(fmt, floor > 0 ? kI8MinGroupEntries : entries / ng) ||
-                     i8_fewrows_takes(floor, entries, m.order.size());
-    if (few) quantize_q8_1_rows(x.mixed, rows, g.n_embd, moe.activation, m.compute);
-    else native_expert_i8_quantize(x.mixed, rows, g.n_embd, moe.activation, m.compute);
+    const auto format = ops::prompt_expert_input(expert_weights, entries, m.order.size());
+    const ops::F32Rows input{x.mixed, rows, g.n_embd, g.n_embd};
+    if (format == ops::ActivationFormat::q8_1)
+        ops::quantize_expert_input(input, ops::Q8Output::compact(moe.activation, rows, g.n_embd), m.compute);
+    else
+        ops::quantize_expert_input(input, ops::QuantizedRows<ops::ActivationFormat::i8, true>::compact(moe.activation, rows, g.n_embd), m.compute);
 
     for (size_t group = 0; group < ng; ++group) {
         const int buffer = group & 1;
@@ -163,11 +166,23 @@ void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights,
             check(hipEventRecord(m.ready[buffer], m.copy), "publish staged expert group");
             check(hipStreamWaitEvent(m.compute, m.ready[buffer], 0), "wait for staged expert group");
         }
-        if (!groups::run(fmt, record, m.order.data(), m.offsets.data(), m.counts.data(),
-                         [&](const void* src, size_t bytes) { return native_expert_i8_put_record(moe.group_record, src, bytes, m.compute); },
-                         moe.group_record, moe.identity, moe.grouped_tokens, moe.activation, moe.expert_scratch, 2 * g.n_ff,
-                         moe.down_rows, g.n_embd, m.compute, nullptr, nullptr, few, entries * 2 * g.n_ff * sizeof(float)))
-            throw std::runtime_error("could not launch grouped routed experts");
+        const auto group_batch = record.publish(m.order, m.offsets, m.counts, moe.group_record, moe.identity,
+                                                moe.grouped_tokens, m.compute);
+        const auto r0 = group_batch.first_row;
+        const auto nr = group_batch.rows.entry_capacity;
+        const ops::F32Output down{moe.down_rows + r0 * g.n_embd, nr, g.n_embd, g.n_embd};
+        const auto scratch_stride = 2 * g.n_ff * sizeof(float);
+        if (format == ops::ActivationFormat::q8_1) {
+            const ops::ExpertScratch scratch{moe.expert_scratch, entries * scratch_stride};
+            if (native_expert_scratch_bytes(nr, g.n_ff) > scratch.bytes)
+                throw std::runtime_error("expert scratch is too small for Q8_1");
+            ops::routed_experts(fmt, group_batch.rows, ops::Q8Rows::compact(moe.activation, rows, g.n_embd), scratch, down, m.compute);
+        } else {
+            const ops::ExpertScratch scratch{moe.expert_scratch + r0 * 2 * g.n_ff, nr * scratch_stride};
+            if (native_expert_i8_scratch_bytes(fmt, nr, group_batch.rows.group_capacity) > scratch.bytes)
+                throw std::runtime_error("expert scratch is too small for INT8");
+            ops::routed_experts(fmt, group_batch.rows, ops::I8Rows::compact(moe.activation, rows, g.n_embd), scratch, down, m.compute);
+        }
         if (copied) check(hipEventRecord(m.free[buffer], m.compute), "release staged expert group after last read");
     }
     model::qwen4::finish_experts(g, rows, shared_half, x, moe, m.compute);

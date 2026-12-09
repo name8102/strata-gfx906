@@ -5,7 +5,8 @@
 #include "strata/kernels/qsa_pattn.hpp"
 #include "strata/kernels/qsa_prompt_attn.hpp"
 #include "strata/kernels/qsa_select.hpp"
-#include "strata/prefill/gemm.hpp"
+#include "strata/ops/projection.hpp"
+#include "strata/ops/moe.hpp"
 #include "strata/prefill/kernels.hpp"
 #include "strata/state/resident_sequence.hpp"
 
@@ -37,9 +38,9 @@ const float* f32(const LayerWeights& layer, Role role) {
 }
 
 void native_projection(const core::WeightRef& w, const uint16_t* input, float* output, int64_t rows,
-                       bool half_output, int64_t half_pitch, prefill::Gemm& gemm) {
+                       bool half_output, int64_t half_pitch, ops::Projection& gemm) {
     if (!w.native_data) throw std::runtime_error("expected resident GGUF blocks for a projection");
-    const ops::GgufRows weight{w.native_data, w.native_type, w.ne1, w.ne0, w.native_bytes / w.ne1};
+    const auto weight = w.native_rows();
     const ops::F16Rows x{input, rows, w.ne0, w.ne0};
     if (half_output)
         gemm.project(x, weight, ops::F16Output{reinterpret_cast<uint16_t*>(output), rows, w.ne1, half_pitch});
@@ -48,7 +49,7 @@ void native_projection(const core::WeightRef& w, const uint16_t* input, float* o
 }
 
 const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
-                        int half, ChunkAttention& x, prefill::Gemm& gemm) {
+                        int half, ChunkAttention& x, ops::Projection& gemm) {
     using namespace prefill;
     const auto role = [half](Role r) { return hc_role(half, r); };
     auto* stream = gemm.stream();
@@ -82,7 +83,7 @@ const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& 
 }  // namespace
 
 void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
-                        float* recurrence, float* convolution, ChunkAttention& x, prefill::Gemm& gemm) {
+                        float* recurrence, float* convolution, ChunkAttention& x, ops::Projection& gemm) {
     using namespace prefill;
     auto* stream = gemm.stream();
     const float eps = static_cast<float>(g.rms_eps);
@@ -133,7 +134,7 @@ void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
 
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& g, int64_t pos,
                         int64_t rows, int64_t capacity, const state::ResidentQsa& state,
-                        const kernels::RopeScaling& rope, ChunkAttention& x, ChunkQsa& qsa, prefill::Gemm& gemm,
+                        const kernels::RopeScaling& rope, ChunkAttention& x, ChunkQsa& qsa, ops::Projection& gemm,
                         const kernels::QsaAttnPools* stage) {
     using namespace prefill;
     using namespace kernels;
@@ -239,7 +240,7 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
 }
 
 void route_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
-                 ChunkAttention& x, ChunkMoe& moe, prefill::Gemm& gemm) {
+                 ChunkAttention& x, ChunkMoe& moe, ops::Projection& gemm) {
     const auto* input = hc_read(weights, g, rows, 1, x, gemm);
     const auto* router = bf16(weights, Role::Router);
     const ops::BF16Rows weight_rows{router, g.n_expert, g.n_embd, g.n_embd};
@@ -253,7 +254,7 @@ void route_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int6
 }
 
 bool shared_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
-                   ChunkAttention& x, prefill::Gemm& gemm) {
+                   ChunkAttention& x, ops::Projection& gemm) {
     using namespace prefill;
     const auto& gate = weight(weights, Role::SharedGate);
     const auto& up = weight(weights, Role::SharedUp);
@@ -279,13 +280,15 @@ bool shared_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int
 
 void finish_experts(const core::ModelGeometry& g, int64_t rows, bool shared_half,
                     ChunkAttention& x, const ChunkMoe& moe, void* stream) {
-    using namespace prefill;
+    const auto n = g.n_embd, k = g.n_expert_used;
+    const ops::GroupedReduction routes{{moe.down_rows, rows * k, n, n}, {moe.weights, rows, k, k},
+                                        moe.row_for_route, x.down};
+    const ops::F32Output output{x.output, rows, n, n};
     if (shared_half)
-        moe_combine4_f16shared(moe.down_rows, moe.row_for_route, moe.weights, reinterpret_cast<const uint16_t*>(x.convolved),
-                              x.down, x.output, rows, stream, nullptr, false);
+        ops::combine_experts(routes, ops::F16Rows{reinterpret_cast<const uint16_t*>(x.convolved), rows, n, 2 * n}, output, stream);
     else
-        moe_combine(moe.down_rows, moe.row_for_route, moe.weights, x.convolved, x.down, x.output, rows, stream);
-    gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+        ops::combine_experts(routes, ops::F32Rows{x.convolved, rows, n, n}, output, stream);
+    prefill::gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
 }
 
 }  // namespace strata::model::qwen4

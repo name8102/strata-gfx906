@@ -21,16 +21,24 @@ struct MatrixView {
 
 using F16Rows = MatrixView<FloatFormat::f16>;
 using BF16Rows = MatrixView<FloatFormat::bf16>;
+using F32Rows = MatrixView<FloatFormat::f32>;
 using F16Output = MatrixView<FloatFormat::f16, true>;
 using F32Output = MatrixView<FloatFormat::f32, true>;
 
-// GGUF rows have a block format, not an activation or arithmetic type.
-struct GgufRows {
+enum class WeightLayout { gguf_rows, q8_split, gguf_with_q8_split };
+
+// The format defines the logical GGUF block width, codes and scales. Split
+// Q8_0 stores the same codes and FP16 scales in two contiguous planes; its
+// logical row size is not a physical row pitch. gguf_with_q8_split means
+// data points to the GGUF rows and the loader bound a separate split copy.
+struct QuantWeightRows {
     const void* data;
     int ggml_type;
     int64_t rows;
     int64_t columns;
     size_t row_bytes;
+    WeightLayout layout = WeightLayout::gguf_rows;
+    const void* split_copy = nullptr; // Only for gguf_with_q8_split.
 };
 
 enum class Accumulator { f16, f32 };

@@ -1,4 +1,4 @@
-// cublas_v2.h for a STRATA_ENABLE_HIP build: the cuBLAS names src/prefill/gemm.cu and src/qwen35/q36_engine.cu
+// cublas_v2.h for a STRATA_ENABLE_HIP build: the cuBLAS names src/ops/projection_gemm.cu and src/qwen35/q36_engine.cu
 // use, on hipBLAS.
 #pragma once
 #include "strata_hip.h"

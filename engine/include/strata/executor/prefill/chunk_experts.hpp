@@ -1,6 +1,7 @@
 #pragma once
 
 #include "strata/model/qwen4/chunk_attention.hpp"
+#include "strata/ops/expert_weights.hpp"
 
 #include <memory>
 
@@ -19,8 +20,8 @@ public:
     ChunkExperts& operator=(const ChunkExperts&) = delete;
 
     void initialize(const model::qwen4::ChunkMoe& moe);
-    void run(int64_t layer, const model::qwen4::LayerWeights& weights, int64_t rows,
-             model::qwen4::ChunkAttention& chunk, model::qwen4::ChunkMoe& moe, prefill::Gemm& gemm);
+    void run(int64_t layer, const model::qwen4::LayerWeights& weights, const ops::BoundExpertWeights& expert_weights, int64_t rows,
+             model::qwen4::ChunkAttention& chunk, model::qwen4::ChunkMoe& moe, ops::Projection& gemm);
 
 private:
     struct Impl;

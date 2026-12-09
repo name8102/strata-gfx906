@@ -11,7 +11,7 @@
 #include <hipblaslt/hipblaslt.h>
 
 #include "strata/kernels/bf16_bits.hpp"
-#include "strata/prefill/gemm.hpp"
+#include "strata/ops/projection.hpp"
 #include "hipblaslt_tuning.hpp"
 
 #include <algorithm>
@@ -55,7 +55,7 @@ uint16_t encode(float value, bool bf16) {
     return bits;
 }
 
-bool run_case(strata::prefill::Gemm& gemm, hipblasHandle_t blas, hipStream_t stream, bool bf16, int t, int n,
+bool run_case(strata::ops::Projection& gemm, hipblasHandle_t blas, hipStream_t stream, bool bf16, int t, int n,
               int k, int ldy, int output_offset, float beta, uint32_t seed) {
     std::mt19937 rng(seed);
     std::uniform_real_distribution<float> dist(-0.25f, 0.25f);
@@ -171,7 +171,7 @@ int main() {
     bool ok = true;
     {
         std::string init_error;
-        strata::prefill::Gemm gemm;
+        strata::ops::Projection gemm;
         if (!gemm.init((void*) stream, 0, init_error)) {
             std::fprintf(stderr, "Gemm init failed: %s\n", init_error.c_str());
             HIP_CHECK(hipStreamDestroy(stream));

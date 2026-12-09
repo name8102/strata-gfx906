@@ -23,7 +23,7 @@ constexpr auto usage =
     "                      [--save-session FILE] [--restore-session FILE] [--check-resume FILE]\n"
     "                      [--interleave-file FILE --session-cache-mib MIB] [--extend-file FILE] [--vision-embeddings FILE]\n"
     "                      [--serve [--window-width 1..8] [--draft-model PACK --draft-vocab FILE --draft-conf P --draft-tap STYLE]]\n"
-    "                      [--rocblas-tuning PATH] [--trace-gemm] [--gemm-fixture PREFIX --gemm-fixture-shape T,N,K,LDC]\n"
+    "                      [--rocblas-tuning PATH] [--trace-gemm] [--trace-operators] [--gemm-fixture PREFIX --gemm-fixture-shape T,N,K,LDC]\n"
     "                      [--kv-stats] [--decode-timing] [--dump-first-logits PREFIX]\n"
     "Read whitespace-separated token IDs. Generate greedy tokens, or write committed fixed-token logits as FP32.\n";
 
@@ -80,6 +80,10 @@ Command parse(int argc, char** argv) {
         else if (option == "--decode-timing") config.diagnostics.decode_timing = true;
         else if (option == "--dump-first-logits") command.dump_first_logits = value();
         else if (option == "--trace-gemm") config.gemm.diagnostics.trace = true;
+        else if (option == "--trace-operators") {
+            config.diagnostics.trace_operators = true;
+            config.gemm.diagnostics.trace = true;
+        }
         else if (option == "--gemm-fixture") config.gemm.diagnostics.fixture_prefix = value();
         else if (option == "--gemm-fixture-shape") {
             auto text = value();

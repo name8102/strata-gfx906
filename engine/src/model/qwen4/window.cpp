@@ -1,20 +1,18 @@
 #include "strata/model/qwen4/window.hpp"
 
 #include "strata/core/weights.hpp"
-#include "strata/kernels/bf16_gemv.hpp"
 #include "strata/kernels/elementwise.hpp"
 #include "strata/kernels/fused_gr.hpp"
 #include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/kv_q8.hpp"
 #include "strata/kernels/native_gr_postops.hpp"
-#include "strata/kernels/native_mmvq.hpp"
-#include "strata/kernels/native_moe.hpp"
+#include "strata/ops/projection.hpp"
+#include "strata/quant/types.hpp"
 #include "strata/kernels/native_ple_postops.hpp"
 #include "strata/kernels/native_qsa.hpp"
 #include "strata/kernels/native_qsa_indexer.hpp"
 #include "strata/kernels/native_rope.hpp"
 #include "strata/kernels/qsa_select.hpp"
-#include "strata/kernels/shared_expert.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 
 #include <array>
@@ -34,9 +32,14 @@ template <class T> const T* data(const LayerWeights& weights, Role role) {
     return static_cast<const T*>(get(weights, role).data);
 }
 
-void project(const core::WeightRef& weights, const void* activations, float* output, int width, void* stream) {
+void project(const core::WeightRef& weights, const uint8_t* activations, float* output, int width, void* stream) {
     if (!weights.native_data) throw std::runtime_error("Window projection requires native GGUF blocks");
-    native_mmvq(weights.native_type, weights.native_data, activations, output, weights.ne0, weights.ne1, width, stream);
+    ops::project(ops::Q8Rows::compact(activations, width, weights.ne0), weights.native_rows(),
+                 {output, width, weights.ne1, weights.ne1}, stream);
+}
+
+void quantize(const float* input, uint8_t* output, int64_t columns, int width, void* stream) {
+    ops::quantize_for_projection({input, width, columns, columns}, ops::Q8Output::compact(output, width, columns), stream);
 }
 
 void read_hc(const LayerWeights& weights, const core::ModelGeometry& g, int half, WindowRows& x, void* stream) {
@@ -56,7 +59,7 @@ void read_hc(const LayerWeights& weights, const core::ModelGeometry& g, int half
         a.mixed = x.mixed + t * g.n_embd;
     }
     fused_gr_read_multi(args.data(), x.width, x.norm_scratch, stream);
-    native_quantize_q8_1(x.mixed, x.activation, g.n_embd, x.width, stream);
+    quantize(x.mixed, x.activation, g.n_embd, x.width, stream);
 }
 
 void write_hc(const core::ModelGeometry& g, const WindowRows& x, void* stream) {
@@ -65,8 +68,7 @@ void write_hc(const core::ModelGeometry& g, const WindowRows& x, void* stream) {
 }
 
 void bf16_project(const float* x, const uint16_t* w, float* y, int n_in, int n_out, int width, void* stream) {
-    if (width == 1) bf16_gemv_fp32_mmvf(x, w, y, n_in, n_out, stream);
-    else bf16_gemv_fp32_mmvf_multi(x, n_in, w, y, n_out, n_in, n_out, width, stream);
+    ops::project({x, width, n_in, n_in}, {w, n_out, n_in, n_in}, {y, width, n_out, n_out}, stream);
 }
 
 }  // namespace
@@ -94,7 +96,7 @@ void window_gdn(const LayerWeights& w, const core::ModelGeometry& g, float* recu
     gdn_step_norm_multi(recurrence, x.wide_b, g.ssm_conv_channels, x.gate, x.beta, x.value_a,
                         data<float>(w, Role::GdnNorm), g.rms_eps, x.value_b, g.ssm_k_heads, g.ssm_v_heads,
                         x.width, self_commit ? x.keep : nullptr, stream);
-    native_quantize_q8_1(x.value_b, x.activation, g.ssm_value_dim, x.width, stream);
+    quantize(x.value_b, x.activation, g.ssm_value_dim, x.width, stream);
     project(get(w, Role::GdnOutput), x.activation, x.output, x.width, stream);
     write_hc(g, x, stream);
 }
@@ -158,44 +160,35 @@ void window_qsa(const LayerWeights& w, const core::ModelGeometry& g, int64_t con
         kv_stream_resolve(st.map, pools, st.host, kKvInt8, x.selected, x.steps, x.width, x.selection_capacity, s, stream);
     qsa_decode_attn_batch(q, pools, x.selected, x.steps, x.selection_capacity, s, x.attn_scratch, x.value_b, x.width, stream);
     native_qsa_gate_apply(x.value_b, full_q, x.value_b, x.width * s.n_head, s.head_dim, stream);
-    native_quantize_q8_1(x.value_b, x.activation, s.n_head * s.head_dim, x.width, stream);
+    quantize(x.value_b, x.activation, s.n_head * s.head_dim, x.width, stream);
     project(get(w, Role::QsaOutput), x.activation, x.output, x.width, stream);
     write_hc(g, x, stream);
 }
 
-void window_moe(const LayerWeights& w, const core::ModelGeometry& g, const WindowExperts& experts,
-                WindowRows& x, void* stream) {
-    using namespace kernels;
+void window_router_scores(const LayerWeights& w, const core::ModelGeometry& g, WindowRows& x, void* stream) {
     read_hc(w, g, 1, x, stream);
+    bf16_project(x.mixed, data<uint16_t>(w, Role::Router), x.scores, g.n_embd, g.n_expert, x.width, stream);
+}
+
+void window_moe(const LayerWeights& w, const core::ModelGeometry& g, const ops::ExpertWeights& layout,
+                ops::ExpertBatch batch, WindowRows& x, void* stream) {
     const auto k = g.n_expert_used;
     const auto entries = x.width * k;
-    bf16_project(x.mixed, data<uint16_t>(w, Role::Router), x.scores, g.n_embd, g.n_expert, x.width, stream);
-    route_and_plan_256x8(x.scores, x.ids, x.route_weights, x.width, experts.slots, experts.cache_base, experts.slot_offsets,
-                         0, x.plan, entries, stream, nullptr, true);
-    auto layout = native_expert_layout(experts.gu_type, experts.down_type, g.n_embd, g.n_ff);
-    layout.decode_window = true;
-    const auto ptr_off = (4 + entries + 1 + 2 * entries + 1) & ~1ll;
-    const auto* starts = x.plan + 4;
-    const auto* dst = starts + entries + 1;
-    const auto* src = dst + entries;
-    const auto* pointers = reinterpret_cast<const unsigned long long*>(x.plan + ptr_off);
-    native_expert_grouped(layout, pointers, starts, x.plan, dst, src, entries, entries, x.activation, x.expert_scratch, x.parts, stream, 0);
+    ops::routed_experts(layout, batch, ops::Q8Rows::compact(x.activation, x.width, g.n_embd),
+                        {x.expert_scratch, native_expert_scratch_bytes(entries, g.n_ff)},
+                        {x.parts, entries, g.n_embd, g.n_embd}, stream);
 
     const auto& gate = get(w, Role::SharedGate);
     const auto& up = get(w, Role::SharedUp);
     const auto& down = get(w, Role::SharedDown);
-    NativeSharedWeights shared;
-    shared.gate_type = gate.native_type;
-    shared.up_type = up.native_type;
-    shared.down_type = down.native_type;
-    shared.gate_data = gate.native_data;
-    shared.up_data = up.native_data;
-    shared.down_data = down.native_data;
-    shared.q8_1 = x.shared_activation;
-    shared_expert_multi(x.width, x.mixed, nullptr, shared, data<uint16_t>(w, Role::SharedScale), x.wide_a, x.wide_b,
-                        x.gate, x.shared, g.n_embd, g.n_ff, stream, x.activation);
-    if (x.width == 1) native_moe_combine(x.parts, x.route_weights, x.shared, x.output, g.n_embd, k, stream);
-    else native_moe_combine_multi(x.parts, x.route_weights, x.shared, x.output, g.n_embd, k, x.width, stream);
+    ops::shared_expert({x.mixed, x.width, g.n_embd, g.n_embd}, ops::Q8Rows::compact(x.activation, x.width, g.n_embd),
+                       {gate.native_rows(), up.native_rows(), down.native_rows(),
+                        {data<uint16_t>(w, Role::SharedScale), 1, g.n_embd, g.n_embd}},
+                       {{x.wide_a, x.width, g.n_ff, g.n_ff}, {x.wide_b, x.width, g.n_ff, g.n_ff},
+                        {x.gate, x.width, 1, 1}, ops::Q8Output::compact(x.shared_activation, x.width, g.n_ff)},
+                       {x.shared, x.width, g.n_embd, g.n_embd}, stream);
+    ops::combine_experts({x.parts, entries, g.n_embd, g.n_embd}, {x.route_weights, x.width, k, k},
+                         {x.shared, x.width, g.n_embd, g.n_embd}, {x.output, x.width, g.n_embd, g.n_embd}, stream);
     write_hc(g, x, stream);
 }
 
@@ -205,8 +198,10 @@ void window_ple(const kernels::PleWeights& w, const core::ModelGeometry& g,
     if (w.key_bf16)
         bf16_project(embedding, w.key_bf16, x.wide_a, g.n_embd, g.hc_dim(), x.width, stream);
     else {
-        native_quantize_q8_1(embedding, x.activation, g.n_embd, x.width, stream);
-        native_mmvq(w.key_native_type, w.key_native_data, x.activation, x.wide_a, g.n_embd, g.hc_dim(), x.width, stream);
+        quantize(embedding, x.activation, g.n_embd, x.width, stream);
+        ops::project(ops::Q8Rows::compact(x.activation, x.width, g.n_embd),
+                     {w.key_native_data, w.key_native_type, g.hc_dim(), g.n_embd, quant::row_bytes(w.key_native_type, g.n_embd)},
+                     {x.wide_a, x.width, g.hc_dim(), g.hc_dim()}, stream);
     }
     bf16_project(embedding, w.value_bf16, x.output, g.n_embd, g.n_embd, x.width, stream);
     if (snapshots) {

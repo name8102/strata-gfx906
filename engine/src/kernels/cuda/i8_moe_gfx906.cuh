@@ -45,7 +45,7 @@ __global__ void __launch_bounds__(I8MoeThreads, 2)
 moe_iq_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restrict__ grp_start,
               const int32_t* __restrict__ n_groups, const int32_t* __restrict__ tile_off,
               const int32_t* __restrict__ ent_idx, const void* __restrict__ input,
-              void* __restrict__ h, float* __restrict__ out, NativeExpertLayout L) {
+              void* __restrict__ h, float* __restrict__ out, ops::ExpertWeights L) {
     using S = MoeLds<T, GU, KS, GlobalGrid>;
     static_assert(sizeof(S) <= I8MoeLdsBudget, "two IQ MoE tiles must fit in one CU's LDS");
     constexpr int NT = I8MoeThreads, Rows = I8MoeN, BM = I8MoeM, Lanes = I8MoeLanes;
@@ -247,5 +247,4 @@ void moe_iq_launch(const I8Args& a, cudaStream_t s) {
         moe_iq_kernel<T, false, Fast, KS, global_grid><<<grid, I8MoeThreads, 0, s>>>(a.grp_ptr, a.grp_start, a.n_groups, a.tile_off,
             a.ent_dst, a.hq, nullptr, a.out, a.L);
     }
-    i8_note_launch(GU, 9, 0);
 }

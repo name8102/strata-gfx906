@@ -3,17 +3,16 @@
 #include "graph.hpp"
 
 #include "strata/core/expert_cache.hpp"
+#include "strata/diagnostics/operator_trace.hpp"
 #include "strata/core/native_head.hpp"
 #include "strata/core/weights.hpp"
-#include "strata/kernels/cpu/expert_layout.hpp"
 #include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/mrope.hpp"
-#include "strata/kernels/native_mmvq.hpp"
+#include "strata/ops/projection.hpp"
 #include "strata/kernels/native_qsa_indexer.hpp"
 #include "strata/kernels/ngram.hpp"
 #include "strata/kernels/qsa_select.hpp"
 #include "strata/kernels/sampler.hpp"
-#include "strata/kernels/shared_expert.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 #include "strata/model/qwen4/input.hpp"
 #include "strata/model/qwen4/model_view.hpp"
@@ -73,7 +72,8 @@ Buffers bind(const core::ModelGeometry& g, int64_t capacity, int64_t slots, void
     WindowRows row{f(T*d), f(T*n), f(T*d), f(T*g.hc_lr), f(T*g.hc), f(T*g.hc), f(T*n),
                    f(T*wide), f(T*wide), f(T*wide), f(T*value), f(T*value), f(T*g.ssm_v_heads), f(T*g.ssm_v_heads),
                    f(T*s.idx_dim), f(T*s.idx_n_head*s.idx_dim), f(T*max_score), f(T*n), f(T*k*n),
-                   b(T*act_cols/32*36), b(T*n/32*36), b(native_expert_scratch_bytes(T*k, g.n_ff)),
+                   b(T*ops::activation_row_bytes(ops::ActivationFormat::q8_1, act_cols)),
+                   b(T*ops::activation_row_bytes(ops::ActivationFormat::q8_1, n)), b(native_expert_scratch_bytes(T*k, g.n_ff)),
                    i(T*kStepCount), i(T*s.n_head), i(T*s.n_head_kv), i(T*s.idx_n_head), i(1), i(T*select), i(T*k),
                    i(8*T*k+16), i(qsa_topk_multi_scratch_ints(T)), f(T*k), f(T*qsa_decode_attn_scratch_floats(select, s)), select};
     const auto gc = T * g.n_gdn_layers() * g.ssm_conv_channels;
@@ -113,7 +113,6 @@ struct WindowExecutor::Impl {
           expert_base(cache.device_slot(0)),
           embedding(T*g.n_embd), logits(T*g.n_vocab), q_positions(T*g.n_head),
           k_positions(T*g.n_head_kv), index_positions(T*g.idx_q_heads), graph(use_graph), greedy(use_greedy), taps(target_taps) {
-        shared_expert_set_native_bf16(true);
         if (g.n_expert != 256 || g.n_expert_used != 8 || !route_and_plan_256x8_supported())
             throw std::runtime_error("this Window requires the gfx906 256-by-8 resident Router");
         std::vector<int32_t> residency(g.n_layers * g.n_expert);
@@ -168,14 +167,15 @@ struct WindowExecutor::Impl {
     }
 
     void record(bool self_commit, bool long_select) const {
+        diagnostics::TraceOperators trace(model.trace_operators, graph ? "window-capture" : "window-eager");
         const auto s = core::qsa_shapes(g);
-        const auto& layout = cpu::expert_layout();
         auto row = b.row;
         row.width = width;
         model.embed.gather_dev(b.tokens, width, b.embedding, stream);
         prefill::gr_broadcast(b.embedding, row.residual, width, stream);
         int64_t gdn = 0, qsa = 0;
         for (int64_t layer = 0; layer < g.n_layers; ++layer) {
+            trace.layer(layer);
             if (layer == 1) {
                 auto* history = sequence.ple_history();
                 if (!self_commit) {
@@ -207,17 +207,35 @@ struct WindowExecutor::Impl {
                 ++gdn;
             }
             taps.capture(layer, true, row.mixed, g.n_embd, 1, width, stream);
-            const auto& f = layout.fmt[layer];
-            window_moe(w, g, {b.residency + layer*g.n_expert, expert_base, b.offsets, f.gu_type, f.d_type}, row, stream);
+            window_router_scores(w, g, row, stream);
+            const auto entries = width * g.n_expert_used;
+            route_and_plan_256x8(row.scores, row.ids, row.route_weights, width, b.residency + layer*g.n_expert,
+                                 expert_base, b.offsets, 0, row.plan, entries, stream, nullptr, true);
+            auto weights = model.experts[layer].layout;
+            weights.decode_window = true;
+            // The resident branch of the device plan stores the count, bounds,
+            // route destination and source token arrays before its blob pointers.
+            const auto* starts = row.plan + 4;
+            const auto* dst = starts + entries + 1;
+            const auto* src = dst + entries;
+            const auto ptr_off = (5 + 3 * entries + 1) & ~1ll;
+            const auto* blobs = reinterpret_cast<const unsigned long long*>(row.plan + ptr_off);
+            diagnostics::operator_dispatch("window route=resident-fused experts=%lld top_k=%lld entries=%lld plan=groups/starts/dst/src/blobs",
+                                           (long long) g.n_expert, (long long) g.n_expert_used, (long long) entries);
+            window_moe(w, g, weights, {blobs, starts, row.plan, dst, src, entries, entries}, row, stream);
             taps.capture(layer, false, row.residual, g.n_embd, g.hc, width, stream);
         }
+        trace.layer(-1);
         window_head_mix(model.head_weights, g, row.residual, row.norm_scratch, row.low, row.scales, row.mixed, width, stream);
         if (width == 1) {
             std::string err;
             if (!model.head.run(row.mixed, b.logits, stream, err)) throw std::runtime_error(err);
         } else {
-            native_quantize_q8_1(row.mixed, row.activation, g.n_embd, width, stream);
-            native_mmvq(model.head.type(), model.head.weights(), row.activation, b.logits, g.n_embd, g.n_vocab, width, stream);
+            ops::quantize_for_projection({row.mixed, width, g.n_embd, g.n_embd},
+                                         ops::Q8Output::compact(row.activation, width, g.n_embd), stream);
+            ops::project(ops::Q8Rows::compact(row.activation, width, g.n_embd),
+                         model.head.projection_weights(),
+                         {b.logits, width, g.n_vocab, g.n_vocab}, stream);
         }
         if (greedy) {
             SamplerParams sampler;

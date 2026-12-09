@@ -5,7 +5,7 @@
 
 #include <cstdint>
 
-namespace strata::prefill { class Gemm; }
+namespace strata::ops { class Projection; }
 namespace strata::state { struct ResidentQsa; }
 namespace strata::kernels { struct QsaAttnPools; struct RopeScaling; }
 
@@ -38,7 +38,7 @@ struct ChunkAttention {
 // Attention half for a recurrent layer. The convolution ring and recurrence
 // are sequence-owned; every other write goes to the active chunk.
 void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t rows,
-                        float* recurrence, float* convolution, ChunkAttention& chunk, prefill::Gemm& gemm);
+                        float* recurrence, float* convolution, ChunkAttention& chunk, ops::Projection& gemm);
 
 struct ChunkQsa {
     float* index_key;
@@ -55,7 +55,7 @@ struct ChunkQsa {
 
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& geometry,
                         int64_t position, int64_t rows, int64_t capacity, const state::ResidentQsa& state,
-                        const kernels::RopeScaling& rope, ChunkAttention& chunk, ChunkQsa& qsa, prefill::Gemm& gemm,
+                        const kernels::RopeScaling& rope, ChunkAttention& chunk, ChunkQsa& qsa, ops::Projection& gemm,
                         const kernels::QsaAttnPools* stage = nullptr);
 
 struct ChunkMoe {
@@ -71,9 +71,9 @@ struct ChunkMoe {
 };
 
 void route_chunk(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t rows,
-                 ChunkAttention& chunk, ChunkMoe& moe, prefill::Gemm& gemm);
+                 ChunkAttention& chunk, ChunkMoe& moe, ops::Projection& gemm);
 bool shared_chunk(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t rows,
-                   ChunkAttention& chunk, prefill::Gemm& gemm);
+                   ChunkAttention& chunk, ops::Projection& gemm);
 void finish_experts(const core::ModelGeometry& geometry, int64_t rows, bool shared_half,
                     ChunkAttention& chunk, const ChunkMoe& moe, void* stream);
 

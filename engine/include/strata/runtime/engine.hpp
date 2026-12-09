@@ -22,6 +22,7 @@ class ConversationStore;
 struct DiagnosticsConfig {
     bool kv_stats = false;
     bool decode_timing = false;
+    bool trace_operators = false;
 };
 
 struct EngineConfig {

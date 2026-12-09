@@ -50,7 +50,6 @@ void NativeHead::unload() {
         if (peer_stream_) cudaStreamDestroy((cudaStream_t) peer_stream_);
         if (peer_weights_) cudaFree(peer_weights_);
         if (peer_xq_) cudaFree(peer_xq_);
-        if (peer_xil_) cudaFree(peer_xil_);
         if (peer_logits_) cudaFree(peer_logits_);
         if (peer_arg_scratch_) cudaFree(peer_arg_scratch_);
         if (peer_max_val_) cudaFree(peer_max_val_);
@@ -66,14 +65,12 @@ void NativeHead::unload() {
         if (max_val1_) cudaFree(max_val1_);
         if (max_idx1_) cudaFree(max_idx1_);
         if (nf1_) cudaFree(nf1_);
-        if (weights_) strata::kernels::native_q6_k_unpack(weights_);
         if (weights_) strata::kernels::native_q8_0_sm60_release(weights_);
         if (scratch_) cudaFree(scratch_);
         if (host_) cudaFreeHost(host_);   // the mapped-host fallback (weights_ is its device alias)
         else if (weights_) cudaFree(weights_);
         (void) cudaGetLastError();
     } else {
-        if (weights_) strata::kernels::native_q6_k_unpack(weights_);
         if (weights_) strata::kernels::native_q8_0_sm60_release(weights_);
         if (scratch_) cudaFree(scratch_);
         if (host_) cudaFreeHost(host_);
@@ -81,11 +78,12 @@ void NativeHead::unload() {
     }
     scratch_ = nullptr;
     weights_ = nullptr;
+    split_copy_ = nullptr;
     host_ = nullptr;
     peer_device_ = -1;
     split_rows0_ = split_rows1_ = max_split_t_ = 0;
     peer_weights_ = peer_stream_ = ev_in_ = ev_done_ = nullptr;
-    peer_xq_ = peer_xil_ = peer_arg_scratch_ = nullptr;
+    peer_xq_ = peer_arg_scratch_ = nullptr;
     peer_logits_ = max_val0_ = max_val1_ = peer_max_val_ = nullptr;
     max_idx0_ = max_idx1_ = peer_max_idx_ = nullptr;
     nf1_ = peer_nf_ = nullptr;
@@ -132,7 +130,7 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
         const char* sp = std::getenv("STRATA_PEER_HEAD_SPLIT");
         const char* np = std::getenv("STRATA_PEER_NO_P2P");
         if (sp != nullptr && std::atoi(sp) != 0 && peer_device >= 0 && peer_device != dev0 && dev0 >= 0 && !ask_host &&
-            !strata::kernels::native_q6_k_packed_enabled() && !(tensor->type == 8 && std::getenv("STRATA_Q8_SM60") != nullptr) &&
+            !(tensor->type == 8 && std::getenv("STRATA_Q8_SM60") != nullptr) &&
             n_out >= 2 && !(np != nullptr && std::atoi(np) != 0)) {
             int p01 = 0, p10 = 0;
             cudaDeviceCanAccessPeer(&p01, dev0, peer_device);
@@ -172,7 +170,6 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
                               cudaStreamCreateWithFlags(&ps, cudaStreamNonBlocking) == cudaSuccess &&
                               cudaEventCreateWithFlags(&edone, cudaEventDisableTiming) == cudaSuccess &&
                               cudaMalloc((void**) &peer_xq_, strata::kernels::native_q8_1_bytes((int) n_in, qcols)) == cudaSuccess &&
-                              cudaMalloc((void**) &peer_xil_, strata::kernels::native_q8_1_il_bytes((int) n_in, std::max(4, qcols))) == cudaSuccess &&
                               cudaMalloc((void**) &peer_logits_, (size_t) max_st * (size_t) rows1 * sizeof(float)) == cudaSuccess &&
                               cudaMalloc((void**) &peer_arg_scratch_, strata::kernels::argmax_rows_scratch_bytes(max_st)) == cudaSuccess &&
                               cudaMalloc((void**) &peer_max_val_, (size_t) max_st * sizeof(float)) == cudaSuccess &&
@@ -222,7 +219,7 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
         cudaError_t status = ask_host ? cudaErrorMemoryAllocation : cudaMalloc(&weights, bytes);
         bool discrete = false;
         { int d = 0; cudaDeviceProp pr{}; if (cudaGetDevice(&d) == cudaSuccess && cudaGetDeviceProperties(&pr, d) == cudaSuccess) discrete = strata::spill_allowed(strata::kSpillMetalBuild, pr.integrated != 0); else (void) cudaGetLastError(); }
-        if (status != cudaSuccess && discrete && std::getenv("STRATA_HEAD_HOST_OFF") == nullptr && !strata::kernels::native_q6_k_packed_enabled()) {
+        if (status != cudaSuccess && discrete && std::getenv("STRATA_HEAD_HOST_OFF") == nullptr) {
             (void) cudaGetLastError();
             void* hp = nullptr;
             void* dp = nullptr;
@@ -259,12 +256,9 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
         n_in_ = (int) n_in;
         n_out_ = (int) n_out;
         type_ = (int) tensor->type;
-        if (type_ == 14 && strata::kernels::native_q6_k_packed_enabled())   // STRATA_Q6_PACKED=1
-            strata::kernels::native_q6_k_pack(weights_, n_in_, n_out_, "output head");
-        if (type_ == 8)   // STRATA_Q8_SM60=1 (a no-op otherwise); the MTP draft head reads the same matrix
-            strata::kernels::native_q8_0_sm60_pack(weights_, n_in_, n_out_, "output head");
-        if (host_ == nullptr && (type_ == 8 || type_ == 14) && strata::kernels::vhead_bitplane_enabled() &&
-            !(type_ == 14 && strata::kernels::native_q6_k_packed_enabled())) {
+        if (type_ == 8 && strata::kernels::native_q8_0_sm60_pack(weights_, n_in_, n_out_, "output head"))
+            strata::kernels::native_q8_0_packed_lookup(weights_, &split_copy_, nullptr, nullptr, nullptr);
+        if (host_ == nullptr && (type_ == 8 || type_ == 14) && strata::kernels::vhead_bitplane_enabled()) {
             size_t free_b = 0, total_b = 0;
             // Require >= 1.5 GiB VRAM headroom so small-VRAM cards keep their expert slots.
             if (cudaMemGetInfo(&free_b, &total_b) == cudaSuccess && free_b > (1536ull << 20)) {
@@ -284,7 +278,6 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
             mf::instance().path("head", "output.weight", true,
                                 host_ != nullptr ? "held in mapped pinned host memory (short of VRAM or STRATA_HEAD_HOST)" : "held in VRAM",
                                 std::string("type ") + strata::gguf_type_name((uint32_t) type_) +
-                                    (type_ == 14 && strata::kernels::native_q6_k_packed_enabled() ? ", repacked (STRATA_Q6_PACKED)" : "") +
                                     (type_ == 8 && std::getenv("STRATA_Q8_SM60") != nullptr ? ", repacked (STRATA_Q8_SM60)" : ""));
         }
         return true;
@@ -295,7 +288,7 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
 }
 
 bool NativeHead::to_host(std::string& err) {
-    if (is_split() || weights_ == nullptr || host_ != nullptr || (type_ == 14 && strata::kernels::native_q6_k_packed_enabled()) || (type_ == 8 && std::getenv("STRATA_Q8_SM60") != nullptr)) return false;   // (repacked/split stays in VRAM)
+    if (is_split() || weights_ == nullptr || host_ != nullptr || split_copy_) return false;   // (repacked/split stays in VRAM)
     if (bitplane_) { strata::kernels::vhead_bitplane_destroy(bitplane_); bitplane_ = nullptr; }
     { int d = 0; cudaDeviceProp pr{}; if (cudaGetDevice(&d) != cudaSuccess || cudaGetDeviceProperties(&pr, d) != cudaSuccess || !strata::spill_allowed(strata::kSpillMetalBuild, pr.integrated != 0)) { (void) cudaGetLastError(); return false; } }   // (Q6_K / Q8_0 may be repacked in place: those stay)
     void* hp = nullptr;
@@ -433,7 +426,7 @@ bool NativeHead::gather_rows(const int32_t* vocab_host, int64_t n_rows, int dst_
     return true;
 }
 
-void NativeHead::run_verify_split(const void* xq, void* xil, float* head_logits_dev0, int h0, int HT, bool use_il,
+void NativeHead::run_verify_split(const void* xq, float* head_logits_dev0, int h0, int HT,
                                   void* arg_scratch0, int32_t* m_out_row, uint32_t* m_nf_row, void* stream0) const {
     if (!is_split() || HT <= 0) throw std::runtime_error("run_verify_split: split head not active");
     auto cs0 = static_cast<cudaStream_t>(stream0);
@@ -446,13 +439,7 @@ void NativeHead::run_verify_split(const void* xq, void* xil, float* head_logits_
         ck_cuda(cudaStreamWaitEvent(ps, (cudaEvent_t) ev_in_, 0), "split head peer wait");
         ck_cuda(cudaMemcpyAsync(peer_xq_, xq, q8_bytes, cudaMemcpyDefault, ps), "split head peer xq");
         float* const pl = peer_logits_ + (size_t) h0 * (size_t) split_rows1_;
-        const bool il1 = use_il && strata::kernels::native_mmvq_il_supported(type_, HT, split_rows1_);
-        if (il1) {
-            if (HT >= 2) strata::kernels::native_q8_1_interleave(peer_xq_, peer_xil_, n_in_, HT, ps);
-            strata::kernels::native_mmvq_il(type_, peer_weights_, peer_xq_, peer_xil_, pl, n_in_, split_rows1_, HT, ps);
-        } else {
-            strata::kernels::native_mmvq(type_, peer_weights_, peer_xq_, pl, n_in_, split_rows1_, HT, ps);
-        }
+        strata::kernels::native_mmvq(type_, peer_weights_, peer_xq_, pl, n_in_, split_rows1_, HT, ps);
         strata::kernels::argmax_rows_val_idx(pl, HT, split_rows1_, split_rows0_, peer_arg_scratch_, peer_max_val_,
                                              peer_max_idx_, ps);
         if (m_nf_row != nullptr)
@@ -469,13 +456,7 @@ void NativeHead::run_verify_split(const void* xq, void* xil, float* head_logits_
     }
 
     float* const hl0 = head_logits_dev0 + (size_t) h0 * (size_t) split_rows0_;
-    const bool il0 = use_il && strata::kernels::native_mmvq_il_supported(type_, HT, split_rows0_);
-    if (il0) {
-        if (HT >= 2) strata::kernels::native_q8_1_interleave(xq, xil, n_in_, HT, cs0);
-        strata::kernels::native_mmvq_il(type_, weights_, xq, xil, hl0, n_in_, split_rows0_, HT, cs0);
-    } else {
-        strata::kernels::native_mmvq(type_, weights_, xq, hl0, n_in_, split_rows0_, HT, cs0);
-    }
+    strata::kernels::native_mmvq(type_, weights_, xq, hl0, n_in_, split_rows0_, HT, cs0);
     strata::kernels::argmax_rows_val_idx(hl0, HT, split_rows0_, 0, arg_scratch0, max_val0_, max_idx0_, cs0);
     if (m_nf_row != nullptr)
         strata::kernels::logits_nonfinite_rows(hl0, HT, split_rows0_, m_nf_row, cs0);

@@ -1,3 +1,4 @@
+#include "strata/diagnostics/operator_trace.hpp"
 #include "strata/executor/prefill/chunk_major.hpp"
 
 #include "strata/core/device.hpp"
@@ -171,7 +172,8 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     executor::ExpertSlotLoan loan(cache, backing, workspace.bytes() + stage_bytes, stream);
     KvStaging stage(shapes, stage_pages, g.n_qsa_layers(), kv_timing);
     stage.bind(static_cast<uint8_t*>(loan.base()) + workspace.bytes(), stream);
-    prefill::Gemm gemm(gemm_binding);
+    diagnostics::TraceOperators trace(m.trace_operators, "prefill");
+    ops::Projection gemm(gemm_binding);
     auto chunk = workspace.bind(loan.base(), loan.capacity(), stream, gemm);
     auto qsa = workspace.qsa(loan.base());
     auto moe = workspace.moe(loan.base());
@@ -207,6 +209,7 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
         else chunk_taps.rows = nullptr;
         int64_t qsa_ordinal = 0, gdn_ordinal = 0;
         for (int64_t layer = 0; layer < g.n_layers; ++layer) {
+            trace.layer(layer);
             if (gemm_binding) gemm.trace_layer(layer);
             if (layer == 1) {
                 std::string err;
@@ -239,7 +242,7 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
             }
             if (chunk_taps.rows) chunk_taps.capture(layer, true, chunk.mixed + tap_start*g.n_embd,
                                                     g.n_embd, 1, rows-tap_start, stream);
-            grouped.run(layer, weights, rows, chunk, moe, gemm);
+            grouped.run(layer, weights, m.experts[layer], rows, chunk, moe, gemm);
             if (chunk_taps.rows) chunk_taps.capture(layer, false, chunk.residual + tap_start*g.hc_dim(),
                                                     g.n_embd, g.hc, rows-tap_start, stream);
         }

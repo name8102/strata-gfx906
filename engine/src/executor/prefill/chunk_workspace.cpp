@@ -2,7 +2,7 @@
 
 #include "strata/core/layout.hpp"
 #include "strata/kernels/qsa_decode_attn.hpp"
-#include "strata/prefill/i8_group.hpp"
+#include "expert_group.hpp"
 #include "strata/prefill/kernels.hpp"
 
 #include <stdexcept>
@@ -67,8 +67,8 @@ ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64
     take(GroupTokens, routes * sizeof(int32_t));
     take(RouteRows, routes * sizeof(int32_t));
     take(Identity, routes * sizeof(int32_t));
-    take(Activation, rows * (g.n_embd / 32) * 36);
-    take(GroupRecord, prefill::i8grp::kRecBytes);
+    take(Activation, rows * ops::activation_row_bytes(ops::ActivationFormat::i8, g.n_embd));
+    take(GroupRecord, expert_group::kRecBytes);
     take(ExpertScratch, routes * 2 * g.n_ff * sizeof(float));
     take(DownRows, routes * g.n_embd * sizeof(float));
     take(DenseScratch, kDenseElements * sizeof(uint16_t));
@@ -76,7 +76,7 @@ ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64
 }
 
 model::qwen4::ChunkAttention ChunkWorkspace::bind(void* base, uint64_t capacity, void* stream,
-                                                  prefill::Gemm& gemm) const {
+                                                  ops::Projection& gemm) const {
     if (!base || capacity < bytes_ || reinterpret_cast<uintptr_t>(base) % 256)
         throw std::invalid_argument("prefill workspace does not fit its aligned arena");
     const auto f = [&](Buffer b) { return at<float>(base, offsets_[b]); };

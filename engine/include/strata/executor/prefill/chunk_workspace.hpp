@@ -1,7 +1,7 @@
 #pragma once
 
 #include "strata/model/qwen4/chunk_attention.hpp"
-#include "strata/prefill/gemm.hpp"
+#include "strata/ops/projection.hpp"
 
 namespace strata::executor {
 
@@ -11,7 +11,7 @@ class ChunkWorkspace {
 public:
     ChunkWorkspace(const core::ModelGeometry& geometry, int64_t rows, int64_t sequence_capacity);
     uint64_t bytes() const { return bytes_; }
-    model::qwen4::ChunkAttention bind(void* base, uint64_t capacity, void* stream, prefill::Gemm& gemm) const;
+    model::qwen4::ChunkAttention bind(void* base, uint64_t capacity, void* stream, ops::Projection& gemm) const;
     model::qwen4::ChunkQsa qsa(void* base) const;
     model::qwen4::ChunkMoe moe(void* base) const;
     int32_t* tokens(void* base) const;

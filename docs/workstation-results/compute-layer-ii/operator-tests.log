@@ -1,0 +1,163 @@
+UpdateCTestConfiguration  from :/data/llm-reference/strata-quant.nHRf5W/build/DartConfiguration.tcl
+Test project /data/llm-reference/strata-quant.nHRf5W/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 3
+    Start  3: gemm_dequant_side_parity
+
+3: Test command: /data/llm-reference/strata-quant.nHRf5W/build/gemm_dequant_side_parity
+3: Working Directory: /data/llm-reference/strata-quant.nHRf5W/build
+3: Test timeout computed to be: 300
+3:   busy 0      type 12 N 10240 K 2560 (sliced): bitwise equal
+3:   busy 0      type 14 N  2560 K 6144 (sliced): bitwise equal
+3:   busy 0      type 12 N  6144 K 2560 (sliced): bitwise equal
+3:   busy 0      type 14 N  3072 K 2560: bitwise equal
+3:   busy 0      type 12 N  2560 K 4096: bitwise equal
+3:   busy 0      type 13 N  2560 K 2560: bitwise equal
+3:   busy 0      type 12 N   512 K 2560: bitwise equal
+3:   busy 0      type 14 N 12288 K 2560 (sliced): bitwise equal
+3:   busy 20000  type 12 N 10240 K 2560 (sliced): bitwise equal
+3:   busy 20000  type 14 N  2560 K 6144 (sliced): bitwise equal
+3:   busy 20000  type 12 N  6144 K 2560 (sliced): bitwise equal
+3:   busy 20000  type 14 N  3072 K 2560: bitwise equal
+3:   busy 20000  type 12 N  2560 K 4096: bitwise equal
+3:   busy 20000  type 13 N  2560 K 2560: bitwise equal
+3:   busy 20000  type 12 N   512 K 2560: bitwise equal
+3:   busy 20000  type 14 N 12288 K 2560 (sliced): bitwise equal
+3: gemm_dequant_side_parity: OK
+1/8 Test  #3: gemm_dequant_side_parity .........   Passed    4.58 sec
+test 4
+    Start  4: gfx906_router_f32_output
+
+4: Test command: /data/llm-reference/strata-quant.nHRf5W/build/gemm_dequant_side_parity "--gfx906-router-f32"
+4: Working Directory: /data/llm-reference/strata-quant.nHRf5W/build
+4: Test timeout computed to be: 10000000
+4: gfx906 router accumulator and FP32 output: OK
+2/8 Test  #4: gfx906_router_f32_output .........   Passed    0.61 sec
+test 5
+    Start  5: gfx906_raw_sliced_f32
+
+5: Test command: /data/llm-reference/strata-quant.nHRf5W/build/gemm_dequant_side_parity "--gfx906-raw-sliced" "f32"
+5: Working Directory: /data/llm-reference/strata-quant.nHRf5W/build
+5: Test timeout computed to be: 120
+3/8 Test  #5: gfx906_raw_sliced_f32 ............   Passed    0.63 sec
+test 6
+    Start  6: gfx906_raw_sliced_f16
+
+6: Test command: /data/llm-reference/strata-quant.nHRf5W/build/gemm_dequant_side_parity "--gfx906-raw-sliced" "f16"
+6: Working Directory: /data/llm-reference/strata-quant.nHRf5W/build
+6: Test timeout computed to be: 120
+4/8 Test  #6: gfx906_raw_sliced_f16 ............   Passed    0.66 sec
+test 10
+    Start 10: gfx906_expert_i8
+
+10: Test command: /data/llm-reference/strata-quant.nHRf5W/build/gfx906_expert_i8
+10: Working Directory: /data/llm-reference/strata-quant.nHRf5W/build
+10: Test timeout computed to be: 300
+10: H15 double reference relative RMS 2.910e-05
+10: IQ3_XXS/IQ2_XXS: 5 plans, worst relative RMS vs Q8_1 6.986e-03
+10: H15 double reference relative RMS 3.148e-05
+10: IQ3_XXS/IQ2_XS: 5 plans, worst relative RMS vs Q8_1 7.055e-03
+10: H15 double reference relative RMS 2.993e-05
+10: IQ3_XXS/IQ3_XXS: 5 plans, worst relative RMS vs Q8_1 6.910e-03
+10: H15 double reference relative RMS 3.068e-05
+10: IQ3_XXS/IQ3_S: 5 plans, worst relative RMS vs Q8_1 7.072e-03
+10: H15 double reference relative RMS 3.154e-05
+10: IQ3_XXS/IQ2_S: 5 plans, worst relative RMS vs Q8_1 7.053e-03
+10: IQ3_XXS/IQ4_NL: 5 plans, worst relative RMS vs Q8_1 1.908e-03
+10: IQ3_XXS/Q2_0: 5 plans, worst relative RMS vs Q8_1 2.053e-03
+5/8 Test #10: gfx906_expert_i8 .................   Passed    1.06 sec
+test 11
+    Start 11: gfx906_operator_probe
+
+11: Test command: /data/llm-reference/strata-quant.nHRf5W/build/gfx906_operator_probe "mmvq"
+11: Working Directory: /data/llm-reference/strata-quant.nHRf5W/build
+11: Test timeout computed to be: 300
+11: device=AMD Radeon Pro VII arch=gfx906:sramecc+:xnack- wave=64
+11: RESULT kind=mmvq dtype=iq2_xxs N=640 K=2560 T=1 us=8.281600 dequant_rel2=0 rel2=0.0036591151
+11: RESULT kind=mmvq dtype=iq2_xxs N=640 K=2560 T=4 us=11.126400 dequant_rel2=0 rel2=0.0036311999
+11: RESULT kind=mmvq dtype=iq2_xxs N=640 K=2560 T=8 us=16.044780 dequant_rel2=0 rel2=0.0037569346
+11: RESULT kind=mmvq dtype=iq2_xs N=640 K=2560 T=1 us=8.507200 dequant_rel2=0 rel2=0.003836604
+11: RESULT kind=mmvq dtype=iq2_xs N=640 K=2560 T=4 us=11.529599 dequant_rel2=0 rel2=0.0036229068
+11: RESULT kind=mmvq dtype=iq2_xs N=640 K=2560 T=8 us=16.670400 dequant_rel2=0 rel2=0.0037278964
+11: RESULT kind=mmvq dtype=iq3_xxs N=640 K=2560 T=1 us=8.336000 dequant_rel2=0 rel2=0.0037825537
+11: RESULT kind=mmvq dtype=iq3_xxs N=640 K=2560 T=4 us=11.222399 dequant_rel2=0 rel2=0.0037072209
+11: RESULT kind=mmvq dtype=iq3_xxs N=640 K=2560 T=8 us=15.883200 dequant_rel2=0 rel2=0.0038033266
+11: RESULT kind=mmvq dtype=iq3_s N=640 K=2560 T=1 us=8.670400 dequant_rel2=0 rel2=0.0037618514
+11: RESULT kind=mmvq dtype=iq3_s N=640 K=2560 T=4 us=11.379200 dequant_rel2=0 rel2=0.0036188533
+11: RESULT kind=mmvq dtype=iq3_s N=640 K=2560 T=8 us=15.918390 dequant_rel2=0 rel2=0.0037236819
+11: RESULT kind=mmvq dtype=iq2_s N=640 K=2560 T=1 us=9.454400 dequant_rel2=0 rel2=0.0037278253
+11: RESULT kind=mmvq dtype=iq2_s N=640 K=2560 T=4 us=12.489600 dequant_rel2=0 rel2=0.0036998778
+11: RESULT kind=mmvq dtype=iq2_s N=640 K=2560 T=8 us=17.259200 dequant_rel2=0 rel2=0.003808944
+11: RESULT kind=mmvq dtype=iq1_m N=640 K=2560 T=1 us=6.148800 dequant_rel2=0 rel2=0.0036074809
+11: RESULT kind=mmvq dtype=iq1_m N=640 K=2560 T=4 us=9.838400 dequant_rel2=0 rel2=0.0037262905
+11: RESULT kind=mmvq dtype=iq1_m N=640 K=2560 T=8 us=15.337600 dequant_rel2=0 rel2=0.0036991463
+11: RESULT kind=mmvq dtype=iq4_xs N=640 K=2560 T=1 us=5.702400 dequant_rel2=0 rel2=0.0038594718
+11: RESULT kind=mmvq dtype=iq4_xs N=640 K=2560 T=4 us=9.604800 dequant_rel2=0 rel2=0.0037830013
+11: RESULT kind=mmvq dtype=iq4_xs N=640 K=2560 T=8 us=13.913600 dequant_rel2=0 rel2=0.0037634316
+11: RESULT kind=mmvq dtype=iq4_nl N=640 K=2560 T=1 us=6.115200 dequant_rel2=0 rel2=0.0037281274
+11: RESULT kind=mmvq dtype=iq4_nl N=640 K=2560 T=4 us=8.516800 dequant_rel2=0 rel2=0.0038229837
+11: RESULT kind=mmvq dtype=iq4_nl N=640 K=2560 T=8 us=11.598400 dequant_rel2=0 rel2=0.0037416839
+11: RESULT kind=mmvq dtype=q2_0 N=640 K=2560 T=1 us=5.803200 dequant_rel2=0 rel2=0.0044019151
+11: RESULT kind=mmvq dtype=q2_0 N=640 K=2560 T=4 us=9.070400 dequant_rel2=0 rel2=0.0041204349
+11: RESULT kind=mmvq dtype=q2_0 N=640 K=2560 T=8 us=13.945600 dequant_rel2=0 rel2=0.0038917913
+11: RESULT kind=mmvq dtype=iq4_nl N=2560 K=640 T=1 us=5.174400 dequant_rel2=0 rel2=0.0036616802
+11: RESULT kind=mmvq dtype=iq4_nl N=2560 K=640 T=4 us=6.976000 dequant_rel2=0 rel2=0.0037213063
+11: RESULT kind=mmvq dtype=iq4_nl N=2560 K=640 T=8 us=9.320000 dequant_rel2=0 rel2=0.0037315415
+11: RESULT kind=mmvq dtype=q2_0 N=2560 K=640 T=1 us=8.283200 dequant_rel2=0 rel2=0.0035655605
+11: RESULT kind=mmvq dtype=q2_0 N=2560 K=640 T=4 us=12.918400 dequant_rel2=0 rel2=0.0036855495
+11: RESULT kind=mmvq dtype=q2_0 N=2560 K=640 T=8 us=22.816000 dequant_rel2=0 rel2=0.0037042736
+11: PASS: independent synthetic operator oracle (no real model)
+6/8 Test #11: gfx906_operator_probe ............   Passed    1.62 sec
+test 12
+    Start 12: gfx906_expert_q8
+
+12: Test command: /data/llm-reference/strata-quant.nHRf5W/build/gfx906_operator_probe "expert"
+12: Working Directory: /data/llm-reference/strata-quant.nHRf5W/build
+12: Test timeout computed to be: 300
+12: device=AMD Radeon Pro VII arch=gfx906:sramecc+:xnack- wave=64
+12: RESULT kind=expert dtype=iq2_xs/iq4_nl G=10 H=2560 FF=640 T=1 bytes=18688000 us=119.807994 rel2=0.010331931
+12: RESULT kind=expert dtype=iq2_xs/iq4_nl G=10 H=2560 FF=640 T=4 bytes=18688000 us=360.671997 rel2=0.01016933
+12: RESULT kind=expert dtype=iq3_xxs/iq4_nl G=10 H=2560 FF=640 T=1 bytes=21760000 us=91.975999 rel2=0.010534096
+12: RESULT kind=expert dtype=iq3_xxs/iq4_nl G=10 H=2560 FF=640 T=4 bytes=21760000 us=152.167952 rel2=0.010523406
+12: RESULT kind=expert dtype=iq3_s/iq4_nl G=10 H=2560 FF=640 T=1 bytes=23296000 us=94.423997 rel2=0.010461995
+12: RESULT kind=expert dtype=iq3_s/iq4_nl G=10 H=2560 FF=640 T=4 bytes=23296000 us=146.159947 rel2=0.01044627
+12: RESULT kind=expert dtype=iq2_xxs/q2_0 G=10 H=2560 FF=640 T=1 bytes=13056000 us=112.264001 rel2=0.010946538
+12: RESULT kind=expert dtype=iq2_xxs/q2_0 G=10 H=2560 FF=640 T=4 bytes=13056000 us=341.783953 rel2=0.0106744
+12: RESULT kind=expert dtype=iq2_s/q2_0 G=10 H=2560 FF=640 T=1 bytes=15104000 us=88.856000 rel2=0.0095418201
+12: RESULT kind=expert dtype=iq2_s/q2_0 G=10 H=2560 FF=640 T=4 bytes=15104000 us=149.023998 rel2=0.010210703
+12: RESULT kind=expert dtype=iq1_m/q2_0 G=10 H=2560 FF=640 T=1 bytes=11776000 us=88.999999 rel2=0.0088433152
+12: RESULT kind=expert dtype=iq1_m/q2_0 G=10 H=2560 FF=640 T=4 bytes=11776000 us=238.191938 rel2=0.0095206837
+12: RESULT kind=expert dtype=iq2_xxs/iq3_s G=10 H=2048 FF=512 T=1 bytes=9912320 us=65.871948 rel2=0.0099086671
+12: RESULT kind=expert dtype=iq3_s/iq3_s G=10 H=2048 FF=512 T=1 bytes=13516800 us=50.591999 rel2=0.010363244
+12: RESULT kind=expert dtype=iq2_xxs/iq3_s G=10 H=2048 FF=512 T=8 bytes=9912320 us=172.616005 rel2=0.0099376399
+12: RESULT kind=expert dtype=iq3_s/iq3_s G=10 H=2048 FF=512 T=8 bytes=13516800 us=142.175996 rel2=0.010482934
+12: PASS: independent synthetic operator oracle (no real model)
+7/8 Test #12: gfx906_expert_q8 .................   Passed    6.74 sec
+test 13
+    Start 13: route_resident_parity
+
+13: Test command: /data/llm-reference/strata-quant.nHRf5W/build/route_resident_parity
+13: Working Directory: /data/llm-reference/strata-quant.nHRf5W/build
+13: Test timeout computed to be: 300
+13: route_resident_parity: 240 cases, 205 with swaps (2004 swaps), 0 mismatches, weights within 0 ulp
+13: route_resident_parity OK
+8/8 Test #13: route_resident_parity ............   Passed    0.44 sec
+
+The following tests passed:
+	gemm_dequant_side_parity
+	gfx906_router_f32_output
+	gfx906_raw_sliced_f32
+	gfx906_raw_sliced_f16
+	gfx906_expert_i8
+	gfx906_operator_probe
+	gfx906_expert_q8
+	route_resident_parity
+
+100% tests passed out of 8
+
+Total Test time (real) =  16.36 sec

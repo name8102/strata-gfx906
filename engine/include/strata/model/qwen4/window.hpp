@@ -3,6 +3,7 @@
 #include "strata/core/geometry.hpp"
 #include "strata/kernels/ple.hpp"
 #include "strata/model/qwen4/weights.hpp"
+#include "strata/ops/moe.hpp"
 #include "strata/state/resident_sequence.hpp"
 
 namespace strata::model::qwen4 {
@@ -21,14 +22,6 @@ struct WindowRows {
     int width = 1;
 };
 
-struct WindowExperts {
-    const int32_t* slots;
-    const uint8_t* cache_base;
-    const unsigned long long* slot_offsets;
-    int gu_type;
-    int down_type;
-};
-
 void window_gdn(const LayerWeights& weights, const core::ModelGeometry& geometry, float* recurrence, float* convolution,
                 WindowRows& rows, bool self_commit, void* stream);
 void window_gdn_commit(const LayerWeights& weights, const core::ModelGeometry& geometry, float* recurrence,
@@ -36,8 +29,10 @@ void window_gdn_commit(const LayerWeights& weights, const core::ModelGeometry& g
 void window_qsa(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t context,
                 const state::ResidentQsa& state, const kernels::RopeScaling& rope, WindowRows& rows,
                 bool long_select, void* stream);
-void window_moe(const LayerWeights& weights, const core::ModelGeometry& geometry, const WindowExperts& experts,
-                WindowRows& rows, void* stream);
+void window_router_scores(const LayerWeights& weights, const core::ModelGeometry& geometry,
+                          WindowRows& rows, void* stream);
+void window_moe(const LayerWeights& weights, const core::ModelGeometry& geometry, const ops::ExpertWeights& layout,
+                ops::ExpertBatch batch, WindowRows& rows, void* stream);
 void window_ple(const kernels::PleWeights& weights, const core::ModelGeometry& geometry,
                 const float* embedding, float* history, float* snapshots, WindowRows& rows, void* stream);
 const float* window_index_norm(const LayerWeights& weights);

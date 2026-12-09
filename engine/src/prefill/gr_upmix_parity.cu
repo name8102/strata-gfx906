@@ -7,7 +7,7 @@
 //   gr_upmix_parity            the checks (T = 1 .. 32768)
 //   gr_upmix_parity --bench    and the timings of the pair and the fused kernel at T = 2048 / 8192 / 32768
 #include "strata/core/geometry.hpp"
-#include "strata/prefill/gemm.hpp"
+#include "strata/ops/projection.hpp"
 #include "strata/prefill/kernels.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 
@@ -68,7 +68,7 @@ float from_f16(uint16_t h) {
     float f = e == 0 ? std::ldexp((float) m, -24) : std::ldexp((float) (m | 0x400u), (int) e - 25);
     return (h & 0x8000u) ? -f : f;
 }
-bool run_upmix(strata::prefill::Gemm& gm, float* gated, const uint16_t* lo, const uint16_t* wu, const float* r, const float* rs,
+bool run_upmix(strata::ops::Projection& gm, float* gated, const uint16_t* lo, const uint16_t* wu, const float* r, const float* rs,
                const float* w, float* mixed, uint16_t* bf, uint16_t* h, int64_t t, void* st) {
 #if defined(STRATA_HIP_GFX906)
     if (is_gfx906) {
@@ -149,7 +149,7 @@ double exact_mixed(const Inputs& in, int64_t t, int d) {
     return s / HC;
 }
 
-int check(strata::prefill::Gemm& gm, cudaStream_t st, float* gated, int64_t T, uint32_t seed) {
+int check(strata::ops::Projection& gm, cudaStream_t st, float* gated, int64_t T, uint32_t seed) {
     constexpr bool f16 = false;
     Inputs in(T, seed, f16);
     Outputs ref(T), got(T);
@@ -217,7 +217,7 @@ float median(std::vector<float> v) {
     return v[v.size() / 2];
 }
 
-void bench(strata::prefill::Gemm& gm, cudaStream_t st, float* gated, int64_t T) {
+void bench(strata::ops::Projection& gm, cudaStream_t st, float* gated, int64_t T) {
     Inputs in(T, 7);
     Outputs o(T);
     cudaEvent_t e0, e1;
@@ -291,7 +291,7 @@ int main(int argc, char** argv) {
     }
     cudaStream_t st = nullptr;
     if (!ck(cudaStreamCreate(&st), "stream")) return 1;
-    strata::prefill::Gemm gm;
+    strata::ops::Projection gm;
     std::string err;
     if (!gm.init(st, (D + Tmax) * LR, err)) { std::printf("FAIL: %s\n", err.c_str()); return 1; }
     float* gated = dalloc<float>((size_t) Tmax * D);

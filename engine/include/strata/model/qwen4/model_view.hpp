@@ -3,6 +3,9 @@
 #include "strata/core/geometry.hpp"
 #include "strata/kernels/ple.hpp"
 #include "strata/model/qwen4/output.hpp"
+#include "strata/ops/expert_weights.hpp"
+
+#include <span>
 
 namespace strata::core { class NativeEmbed; class NativeHead; class WeightTable; }
 namespace strata::kernels { class PleTable; struct PleConsts; struct RopeScaling; }
@@ -21,6 +24,8 @@ struct ModelView {
     const kernels::RopeScaling& rope;
     const kernels::PleWeights& ple_weights;
     HeadWeights head_weights;
+    std::span<const ops::BoundExpertWeights> experts;
+    bool trace_operators;
 };
 
 }  // namespace strata::model::qwen4

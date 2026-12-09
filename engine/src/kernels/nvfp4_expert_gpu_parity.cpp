@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: nvfp4_expert_gpu_parity pack/experts.bin [layer expert ...]\n"); return 2; }
     constexpr int64_t N = 2560, FF = 640;
     constexpr int T = 8;
-    const k::NativeExpertLayout L = k::native_expert_layout(40, 40, N, FF);
+    const strata::ops::ExpertWeights L = k::native_expert_layout(40, 40, N, FF);
     const size_t layer_bytes = 512 * L.bytes;          // L.bytes counts the 16-byte tail
     std::vector<int> picks;
     for (int i = 2; i + 1 < argc; i += 2) { picks.push_back(std::atoi(argv[i])); picks.push_back(std::atoi(argv[i + 1])); }
