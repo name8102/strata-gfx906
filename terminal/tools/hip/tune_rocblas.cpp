@@ -14,7 +14,7 @@
 //   cmake --build build-hip --target tune_rocblas
 //   ./build-hip/tune_rocblas --tuning-out tools/hip/<arch>-rocblas-<version>.txt
 //
-// Defaults: the engine's 14 FP16 dense shapes at T = 256 ... 16384 (--tokens); --case T,N,K,ldy adds one shape.
+// Defaults: the engine's 14 FP16 dense shapes at T = 256 ... 16384 (--tokens); --case T,N,K,ldc adds one shape.
 #define ROCBLAS_BETA_FEATURES_API
 #include <hip/hip_runtime.h>
 #include <hip/hip_fp16.h>
@@ -47,7 +47,7 @@ struct Buffer {
     Buffer& operator=(const Buffer&) = delete;
 };
 
-struct Shape { int t, n, k, ldy; };
+struct Shape { int t, n, k, ldc; };
 struct Options {
     std::vector<Shape> shapes;
     std::vector<int> tokens{256, 512, 768, 1024, 1536, 2048, 4096, 8192, 10240, 12288, 14336, 16384};
@@ -82,8 +82,8 @@ int positive(const std::string& s, const char* label) {
     return (int) v;
 }
 void usage(const char* p) {
-    std::printf("Usage: %s [--case T,N,K,ldy]... [--tokens T1,T2,...] [--compute f32|f16] [--min-gain 1.05] [--tuning-out PATH]\n", p);
-    std::printf("Defaults: the engine's 14 FP16 dense shapes (N K ldy as the engine calls them) at T = 256 ... 16384.\n");
+    std::printf("Usage: %s [--case T,N,K,ldc]... [--tokens T1,T2,...] [--compute f32|f16] [--min-gain 1.05] [--tuning-out PATH]\n", p);
+    std::printf("Defaults: the engine's 14 FP16 dense shapes (physical ldc in FP16 elements) at T = 256 ... 16384.\n");
 }
 Options options(int argc, char** argv) {
     Options o;
@@ -96,9 +96,9 @@ Options options(int argc, char** argv) {
         if (a == "-h" || a == "--help") { usage(argv[0]); std::exit(0); }
         else if (a == "--case") {
             const auto f = csv(next());
-            if (f.size() != 4) { std::fprintf(stderr, "--case expects T,N,K,ldy\n"); std::exit(2); }
-            const Shape s{positive(f[0], "T"), positive(f[1], "N"), positive(f[2], "K"), positive(f[3], "ldy")};
-            if (s.ldy < s.n) { std::fprintf(stderr, "ldy must be >= N\n"); std::exit(2); }
+            if (f.size() != 4) { std::fprintf(stderr, "--case expects T,N,K,ldc\n"); std::exit(2); }
+            const Shape s{positive(f[0], "T"), positive(f[1], "N"), positive(f[2], "K"), positive(f[3], "ldc")};
+            if (s.ldc < s.n) { std::fprintf(stderr, "ldc must be >= N\n"); std::exit(2); }
             o.shapes.push_back(s); o.explicit_shapes = true;
         } else if (a == "--tokens") {
             o.tokens.clear();
@@ -115,15 +115,13 @@ Options options(int argc, char** argv) {
     }
     if (!o.explicit_shapes) {
         // Qwen3.8-Flash-Next's dense FP16 products, prompt_f16() on (the hc read, GDN and QSA projections, the router
-        // and the shared expert).  N K ldy as the engine calls Gemm (STRATA_ROCBLAS_VERBOSE=1 lists every (T,N,K,ldy) it
-        // meets): ldy = N except ssm_alpha / ssm_beta, which bf16_proj writes interleaved into one buffer (ldy = 2 * 48 =
-        // 96) - a table row for 48 2560 48 never matches them.  The buckets go to 16384, the chunk `--prefill 16384`
-        // reads (on gfx1030 rocBLAS's own pick for the GDN gate, N=6144 K=2560, is 1.8x off its best at T=16384 only).
+        // and the shared expert). The defaults use the half image of float rows, so the physical pitch
+        // is two times the float pitch listed here. Explicit --case entries already give the physical pitch.
         const int nkl[][3] = {{10240, 2560, 10240}, {12288, 2560, 12288}, {6144, 2560, 6144}, {2560, 6144, 2560},
                               {2560, 640, 2560}, {2560, 2560, 2560}, {640, 2560, 640}, {512, 2560, 512},
                               {128, 2560, 128}, {48, 2560, 96}, {320, 10240, 320}, {10240, 320, 10240},
                               {4, 10240, 4}, {1, 2560, 1}};
-        for (const auto& p : nkl) for (int t : o.tokens) o.shapes.push_back({t, p[0], p[1], p[2]});
+        for (const auto& p : nkl) for (int t : o.tokens) o.shapes.push_back({t, p[0], p[1], 2 * p[2]});
     }
     return o;
 }
@@ -139,11 +137,11 @@ float time_ms(hipStream_t stream, hipEvent_t a, hipEvent_t b, const std::functio
     return ms / reps;
 }
 
-// The candidate's FP16 output against the default kernel's, over the N x T results; the rest of each 2*ldy-half column
+// The candidate's FP16 output against the default kernel's, over the N x T results; the rest of each ldc-half column
 // (what the engine's widen_rows_f16 does not cover) must still hold the canary.
 Err compare(const std::vector<uint16_t>& ref, const std::vector<uint16_t>& got, const Shape& s) {
     Err e; long double d2 = 0, r2 = 0; float max_ref = 0;
-    const size_t ldc = (size_t) s.ldy * 2;
+    const size_t ldc = (size_t) s.ldc;
     for (int col = 0; col < s.t; ++col) {
         for (int row = 0; row < s.n; ++row) {
             const float r = f16_value(ref[col * ldc + row]), g = f16_value(got[col * ldc + row]);
@@ -177,7 +175,7 @@ int main(int argc, char** argv) {
     std::vector<Row> rows;
     for (size_t ci = 0; ci < o.shapes.size(); ++ci) {
         const Shape& s = o.shapes[ci];
-        const size_t na = (size_t) s.n * s.k, nb = (size_t) s.t * s.k, ldc = (size_t) s.ldy * 2, nc = ldc * s.t;
+        const size_t na = (size_t) s.n * s.k, nb = (size_t) s.t * s.k, ldc = (size_t) s.ldc, nc = ldc * s.t;
         std::vector<uint16_t> ha(na), hb(nb), canary(nc, CANARY);
         std::mt19937 rng(0x5A17C3u + (uint32_t) ci * 0x10001u);
         std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
@@ -191,7 +189,7 @@ int main(int argc, char** argv) {
         const void* alpha_p = o.f16_compute ? (const void*) &alpha_h : (const void*) &alpha_f;
         const void* beta_p = o.f16_compute ? (const void*) &beta_h : (const void*) &beta_f;
         const rocblas_datatype compute_dt = o.f16_compute ? rocblas_datatype_f16_r : rocblas_datatype_f32_r;
-        // the engine's call (Gemm::f16_inplace / gfx906 f16_impl): C[N x T] = W^T . X, FP16 out, ldc = 2 * ldy halves
+        // the engine's call (Gemm::f16_inplace / gfx906 f16_impl): C[N x T] = W^T . X, FP16 out, ldc in half elements
         auto gemm = [&](rocblas_gemm_algo algo, int32_t sol) {
             return rocblas_gemm_ex(h, rocblas_operation_transpose, rocblas_operation_none, s.n, s.t, s.k, alpha_p,
                                    da.p, rocblas_datatype_f16_r, s.k, db.p, rocblas_datatype_f16_r, s.k, beta_p, dc.p,
@@ -206,7 +204,7 @@ int main(int argc, char** argv) {
         std::vector<uint16_t> ref(nc);
         HIP_CHECK(hipMemcpy(ref.data(), dc.p, nc * 2, hipMemcpyDeviceToHost));
         const Err self = compare(ref, ref, s);
-        std::printf("case T=%d N=%d K=%d ldy=%d default_ms=%.4f default_padding_writes=%zu\n", s.t, s.n, s.k, s.ldy,
+        std::printf("case T=%d N=%d K=%d ldc=%d default_ms=%.4f default_padding_writes=%zu\n", s.t, s.n, s.k, s.ldc,
                     default_ms, self.padding_writes);
 
         rocblas_int count = 0;
@@ -218,7 +216,7 @@ int main(int argc, char** argv) {
                                                  rocblas_gemm_algo_solution_index, 0, list, n);
         };
         if (solutions(nullptr, &count) != rocblas_status_success || count <= 0) {
-            std::printf("no_solutions T=%d N=%d K=%d ldy=%d\n", s.t, s.n, s.k, s.ldy);
+            std::printf("no_solutions T=%d N=%d K=%d ldc=%d\n", s.t, s.n, s.k, s.ldc);
             continue;
         }
         std::vector<rocblas_int> ids(count);
@@ -263,14 +261,14 @@ int main(int argc, char** argv) {
             if (e.ok && ms < best_ms) { best = id; best_ms = ms; }
         }
         if (std::isfinite(best_ms) && default_ms / best_ms >= o.min_gain) {
-            std::printf("best T=%d N=%d K=%d ldy=%d solution=%d ms=%.4f default_ms=%.4f gain=%.2f\n", s.t, s.n, s.k, s.ldy,
+            std::printf("best T=%d N=%d K=%d ldc=%d solution=%d ms=%.4f default_ms=%.4f gain=%.2f\n", s.t, s.n, s.k, s.ldc,
                         (int) best, best_ms, default_ms, default_ms / best_ms);
             rows.push_back({s, true, (int) best, default_ms, best_ms});
         } else {
             // written too: the engine applies a row to the token counts nearest its bucket, and a `default` row keeps
             // a neighbouring bucket's solution from reaching token counts where the default kernel measured best
-            std::printf("keep_default T=%d N=%d K=%d ldy=%d (%zu solutions; best %.4f ms vs default %.4f)\n", s.t, s.n, s.k,
-                        s.ldy, quick.size(), best_ms, default_ms);
+            std::printf("keep_default T=%d N=%d K=%d ldc=%d (%zu solutions; best %.4f ms vs default %.4f)\n", s.t, s.n, s.k,
+                        s.ldc, quick.size(), best_ms, default_ms);
             rows.push_back({s, false, 0, default_ms, best_ms});
         }
     }
@@ -280,12 +278,12 @@ int main(int argc, char** argv) {
         if (!f) { std::fprintf(stderr, "cannot write tuning output: %s\n", o.tuning_out.c_str()); return 2; }
         const char* row_type = o.f16_compute ? "f16c" : "f16o";
         f << "# rocBLAS solution indices for the prompt path's FP16-out GEMMs; valid for this architecture and rocBLAS build only\n";
-        f << "# rows: type N K ldy T solution   (f16o: FP32 compute; f16c: FP16 compute on gfx906)\n";
+        f << "# rows: type N K ldc T solution   (f16o: FP32 compute; f16c: FP16 compute on gfx906)\n";
         f << "# solution: rocBLAS's solution index, or `default` where its own choice measured best at that bucket\n";
-        f << "STRATA_ROCBLAS_TUNING_V1 " << arch << " " << ver << "\n";
+        f << "STRATA_ROCBLAS_TUNING_V2 " << arch << " " << ver << "\n";
         size_t tuned = 0;
         for (const auto& r : rows) {
-            f << row_type << " " << r.s.n << " " << r.s.k << " " << r.s.ldy << " " << r.s.t << " ";
+            f << row_type << " " << r.s.n << " " << r.s.k << " " << r.s.ldc << " " << r.s.t << " ";
             if (r.tuned) { f << r.solution << "   # " << r.default_ms << " ms -> " << r.best_ms << " ms\n"; ++tuned; }
             else f << "default   # " << r.default_ms << " ms\n";
         }

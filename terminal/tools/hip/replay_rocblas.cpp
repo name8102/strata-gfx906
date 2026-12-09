@@ -38,13 +38,14 @@ void load(Device& dev, const char* path, size_t n) {
 int main(int argc, char** argv) try {
     if (argc != 10) {
         std::cerr << "Usage: replay_rocblas T N K LDC MODE SOLUTION X.f16 W.f16 OUT\n"
-                     "MODE: default-f16c, tuned-f16c, default-f16o, or default-f32-out.\n";
+                     "MODE: default-f16c, tuned-f16c, default-f16o, tuned-f16o, or default-f32-out.\n";
         return 2;
     }
     const int t = std::stoi(argv[1]), n = std::stoi(argv[2]), k = std::stoi(argv[3]), ldc = std::stoi(argv[4]);
     const std::string mode = argv[5];
-    const bool tuned = mode == "tuned-f16c", f16 = tuned || mode == "default-f16c", f32_out = mode == "default-f32-out";
-    if (t <= 0 || n <= 0 || k <= 0 || ldc < n || (!f16 && !f32_out && mode != "default-f16o"))
+    const bool tuned = mode == "tuned-f16c" || mode == "tuned-f16o";
+    const bool f16 = mode == "tuned-f16c" || mode == "default-f16c", f32_out = mode == "default-f32-out";
+    if (t <= 0 || n <= 0 || k <= 0 || ldc < n || (!f16 && !f32_out && !tuned && mode != "default-f16o"))
         throw std::invalid_argument("invalid dimensions or mode");
     const int solution = tuned ? std::stoi(argv[6]) : 0;
     hipDeviceProp_t prop{};

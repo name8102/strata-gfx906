@@ -9,10 +9,14 @@
 
 namespace gfx906 {
 
-// 32-bit ballot scoped strictly to the caller's 32-lane half of a physical wave64.
+inline constexpr unsigned physical_wave_lanes = 64;
+inline constexpr unsigned logical_group_lanes = 32;
+static_assert(physical_wave_lanes == 2 * logical_group_lanes);
+
+// Use the hardware lane ID, not threadIdx.x: a wave can span rows of a 2D/3D block.
 static __device__ __forceinline__ unsigned int ballot32(int pred) {
     const unsigned long long b = __ballot(pred);
-    return static_cast<unsigned int>(b >> (__lane_id() & 32u));
+    return static_cast<unsigned int>(b >> (__lane_id() & logical_group_lanes));
 }
 
 // Logical 32-lane XOR exchange on physical wave64:

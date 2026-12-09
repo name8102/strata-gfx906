@@ -68,15 +68,7 @@
 #include <tuple>
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
-#include "rocblas_tuning.hpp"
-#include "strata/core/amd_community.hpp"
-#include <hip/hip_runtime_api.h>
-#include <rocblas/rocblas.h>
-#include <filesystem>
-#include <map>
-#include <string>
-#include <system_error>
-#include <tuple>
+#include "rocblas_gemm.hpp"
 #endif
 
 #if defined(__HIPCC__)
@@ -546,162 +538,6 @@ bool try_hipblaslt(void* opaque_state, strata::prefill::hipblaslt::InputType typ
 }
 #endif
 
-#if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
-// The rocBLAS solution table of f16_inplace (STRATA_ROCBLAS_TUNING: a table file, or a directory holding
-// <arch>-rocblas-<version>.txt for this card and rocBLAS build; src/prefill/rocblas_tuning.hpp).  rocBLAS's own
-// pick for some shapes is up to 6x slower than the best kernel it holds for them (gfx1030: tools/hip/tune_rocblas.cpp).
-struct RocBlasState {
-    rocblas_handle handle = nullptr;
-    strata::prefill::rocblas_tuning::Table table;
-    struct Pick { bool tuned = false; int solution = 0; int refusals = 0; };
-    std::map<std::tuple<int, int, int, int, int>, Pick> cache;   // (T, N, K, ldy, f16c) -> the solution to run, or the default
-    uint64_t tuned_launches = 0;
-    uint64_t fallbacks = 0;
-
-    ~RocBlasState() {
-        if (std::getenv("STRATA_ROCBLAS_VERBOSE")) {
-            std::fprintf(stderr, "prefill gemm: rocBLAS tuning summary tuned_launches=%llu fallbacks=%llu\n",
-                         (unsigned long long) tuned_launches, (unsigned long long) fallbacks);
-        }
-        if (handle) rocblas_destroy_handle(handle);
-    }
-};
-
-std::unique_ptr<RocBlasState> create_rocblas_state(void* stream) {
-    const char* path = std::getenv("STRATA_ROCBLAS_TUNING");
-    if (!path || !*path) return nullptr;
-    auto state = std::make_unique<RocBlasState>();
-    if (rocblas_create_handle(&state->handle) != rocblas_status_success) {
-        std::fprintf(stderr, "prefill gemm: rocBLAS handle creation failed; its default kernels run\n");
-        return nullptr;
-    }
-    rocblas_set_stream(state->handle, (hipStream_t) stream);
-    char version[128] = {0};
-    if (rocblas_get_version_string(version, sizeof version) != rocblas_status_success) {
-        std::fprintf(stderr, "prefill gemm: rocBLAS version query failed; its default kernels run\n");
-        return nullptr;
-    }
-    int device = 0;
-    hipDeviceProp_t properties{};
-    if (hipGetDevice(&device) != hipSuccess || hipGetDeviceProperties(&properties, device) != hipSuccess) {
-        std::fprintf(stderr, "prefill gemm: HIP device query failed; rocBLAS's default kernels run\n");
-        return nullptr;
-    }
-    std::string arch(properties.gcnArchName);
-    if (const auto suffix = arch.find(':'); suffix != std::string::npos) arch.resize(suffix);
-    std::filesystem::path file(path);
-    std::error_code ec;
-    if (std::filesystem::is_directory(file, ec)) {
-        // the table of this card and this rocBLAS build (its version string, trailing dots dropped)
-        std::string tag(version);
-        while (!tag.empty() && tag.back() == '.') tag.pop_back();
-        file /= arch + "-rocblas-" + tag + ".txt";
-    }
-    // The community-made tables (strata/core/amd_community.hpp) load only with STRATA_AMD_COMMUNITY_TUNING on (the default).
-    if (!strata::amd_community::rocblas_table_allowed(arch, version)) {
-        std::fprintf(stderr, "prefill gemm: the rocBLAS table for %s / %s is community-made and STRATA_AMD_COMMUNITY_TUNING=0; "
-                             "rocBLAS's default kernels run\n", arch.c_str(), version);
-        return nullptr;
-    }
-    std::string error;
-    if (!state->table.load(file.string(), arch, version, error)) {
-        std::fprintf(stderr, "prefill gemm: %s (%s); rocBLAS's default kernels run\n", error.c_str(),
-                     file.string().c_str());
-        return nullptr;
-    }
-    // rocBLAS loads its kernel library on the first product through a handle; a solution-index call before that
-    // fails (rocblas_status_internal_error) although the index is valid.  One tiny default product opens it.
-    {
-        uint16_t* tiny = nullptr;
-        if (hipMalloc(&tiny, 4 * 64 * 64 * 2) == hipSuccess) {
-            const float one = 1.0f, zero = 0.0f;
-            (void) rocblas_gemm_ex(state->handle, rocblas_operation_transpose, rocblas_operation_none, 64, 64, 64, &one,
-                                   tiny, rocblas_datatype_f16_r, 64, tiny + 64 * 64, rocblas_datatype_f16_r, 64, &zero,
-                                   tiny + 2 * 64 * 64, rocblas_datatype_f16_r, 128, tiny + 2 * 64 * 64,
-                                   rocblas_datatype_f16_r, 128, rocblas_datatype_f32_r, rocblas_gemm_algo_standard, 0, 0);
-#if defined(STRATA_HIP_GFX906)
-            {
-                const __half h1 = __float2half(1.0f), h0 = __float2half(0.0f);
-                (void) rocblas_gemm_ex(state->handle, rocblas_operation_transpose, rocblas_operation_none, 64, 64, 64, &h1,
-                                       tiny, rocblas_datatype_f16_r, 64, tiny + 64 * 64, rocblas_datatype_f16_r, 64, &h0,
-                                       tiny + 2 * 64 * 64, rocblas_datatype_f16_r, 128, tiny + 2 * 64 * 64,
-                                       rocblas_datatype_f16_r, 128, rocblas_datatype_f16_r, rocblas_gemm_algo_standard, 0, 0);
-            }
-#endif
-            (void) hipStreamSynchronize((hipStream_t) stream);
-            (void) hipFree(tiny);
-        }
-    }
-    size_t tuned_rows = 0;
-    for (const auto& row : state->table.rows()) tuned_rows += row.tuned ? 1 : 0;
-    std::fprintf(stderr, "prefill gemm: rocBLAS tuning enabled (%zu rows, %zu with a solution, %s, rocBLAS %s)\n",
-                 state->table.rows().size(), tuned_rows, arch.c_str(), version);
-    return state;
-}
-
-// Gemm::f16_inplace's product through the table's solution for its shape.  False when the shape has no row, or the
-// launch was refused (then the default kernel runs, and for that shape from now on).
-bool try_rocblas_f16o(void* opaque_state, const uint16_t* X, const uint16_t* W, void* Y, int64_t T, int64_t N,
-                      int64_t K, int64_t ldy, bool f16_compute = false, bool raw_f16 = false) {
-    auto* state = static_cast<RocBlasState*>(opaque_state);
-    if (!state || T <= 0 || N <= 0 || K <= 0 || T > INT_MAX || N > INT_MAX || K > INT_MAX || ldy > INT_MAX / 2) return false;
-    const auto key = std::make_tuple((int) T, (int) N, (int) K, (int) ldy, f16_compute ? 1 : 0);
-    auto it = state->cache.find(key);
-    if (it == state->cache.end()) {
-        RocBlasState::Pick pick;
-        if (const auto* row = state->table.closest((int) N, (int) K, (int) ldy, (int) T, f16_compute); row && row->tuned) {
-            pick.tuned = true;
-            pick.solution = row->solution;
-        }
-        if (std::getenv("STRATA_ROCBLAS_VERBOSE")) {
-            if (pick.tuned)
-                std::fprintf(stderr, "prefill gemm: rocBLAS %s solution %d for T=%lld N=%lld K=%lld ldy=%lld\n",
-                             f16_compute ? "f16c" : "f16o", pick.solution, (long long) T, (long long) N, (long long) K, (long long) ldy);
-            else
-                std::fprintf(stderr, "prefill gemm: rocBLAS %s default kernel; no row for T=%lld N=%lld K=%lld ldy=%lld\n",
-                             f16_compute ? "f16c" : "f16o", (long long) T, (long long) N, (long long) K, (long long) ldy);
-        }
-        it = state->cache.emplace(key, pick).first;
-    }
-    if (!it->second.tuned) return false;
-    rocblas_status status = rocblas_status_internal_error;
-    const int ldc_h = raw_f16 ? (int) ldy : (int) (2 * ldy);
-    if (f16_compute) {
-        const __half h1 = __float2half(1.0f), h0 = __float2half(0.0f);
-        status = rocblas_gemm_ex(
-            state->handle, rocblas_operation_transpose, rocblas_operation_none, (int) N, (int) T, (int) K, &h1, W,
-            rocblas_datatype_f16_r, (int) K, X, rocblas_datatype_f16_r, (int) K, &h0, Y, rocblas_datatype_f16_r,
-            ldc_h, Y, rocblas_datatype_f16_r, ldc_h, rocblas_datatype_f16_r,
-            rocblas_gemm_algo_solution_index, it->second.solution, 0);
-    } else {
-        const float one = 1.0f, zero = 0.0f;
-        status = rocblas_gemm_ex(
-            state->handle, rocblas_operation_transpose, rocblas_operation_none, (int) N, (int) T, (int) K, &one, W,
-            rocblas_datatype_f16_r, (int) K, X, rocblas_datatype_f16_r, (int) K, &zero, Y, rocblas_datatype_f16_r,
-            ldc_h, Y, rocblas_datatype_f16_r, ldc_h, rocblas_datatype_f32_r,
-            rocblas_gemm_algo_solution_index, it->second.solution, 0);
-    }
-    if (status == rocblas_status_success) {
-        ++state->tuned_launches;
-        return true;
-    }
-    // A refusal writes nothing (the default kernel runs now).  The first one can be rocBLAS still setting up for the
-    // kernel (its device workspace: seen as invalid_value once, success after); a solution refused three times is
-    // dropped for this shape.
-    ++state->fallbacks;
-    if (++it->second.refusals >= 3) {
-        std::fprintf(stderr, "prefill gemm: rocBLAS solution %d refused (status %d) for T=%lld N=%lld K=%lld ldy=%lld "
-                             "three times; the default kernel runs for this shape\n", it->second.solution, (int) status,
-                     (long long) T, (long long) N, (long long) K, (long long) ldy);
-        it->second.tuned = false;
-    } else if (std::getenv("STRATA_ROCBLAS_VERBOSE")) {
-        std::fprintf(stderr, "prefill gemm: rocBLAS solution %d refused (status %d) for T=%lld N=%lld K=%lld ldy=%lld; "
-                             "the default kernel this time\n", it->second.solution, (int) status, (long long) T,
-                     (long long) N, (long long) K, (long long) ldy);
-    }
-    return false;
-}
-#endif
 
 }  // namespace
 
@@ -785,7 +621,7 @@ Gemm::~Gemm() {
     delete static_cast<HipLtState*>(hipblaslt_state_);
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
-    delete static_cast<RocBlasState*>(rocblas_state_);
+    rocblas_backend::destroy(static_cast<rocblas_backend::Tuning*>(rocblas_state_));
 #endif
 #if !defined(__HIPCC__) && defined(STRATA_CUBLASLT_MXFP8)
     delete static_cast<strata::prefill::mxfp8::State*>(mxfp8_state_);
@@ -821,7 +657,7 @@ bool Gemm::init_external(void* stream, uint16_t* scratch, int64_t scratch_elems,
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws_bytes).release();
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
-    rocblas_state_ = create_rocblas_state(stream).release();
+    rocblas_state_ = rocblas_backend::create((hipStream_t) stream);
 #endif
     return true;
 }
@@ -901,7 +737,7 @@ bool Gemm::init(void* stream, int64_t scratch_elems, std::string& err) {
     hipblaslt_state_ = create_hipblaslt_state(workspace_, ws).release();
 #endif
 #if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
-    rocblas_state_ = create_rocblas_state(stream).release();
+    rocblas_state_ = rocblas_backend::create((hipStream_t) stream);
 #endif
     if (scratch_elems > 0) {
         if (const cudaError_t e = cudaMalloc((void**) &scratch_, (size_t) scratch_elems * 2); e != cudaSuccess) {
@@ -1285,11 +1121,13 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
         if (beta != 0.0f) { std::fprintf(stderr, "prefill gemm: an accumulating BF16 GEMM on the FP16 prompt path\n"); std::exit(1); }
         const int64_t rows = std::min<int64_t>(N, scratch_elems_ / K);
         if (rows <= 0) { std::fprintf(stderr, "prefill gemm: scratch too small for K=%lld\n", (long long) K); std::exit(1); }
+        acquire_primary_scratch();
         for (int64_t r0 = 0; r0 < N; r0 += rows) {
             const int64_t n = std::min(rows, N - r0);
             bf16_to_f16_rows<<<1024, 256, 0, (cudaStream_t) stream_>>>(W + r0 * K, (__half*) scratch_, n * K);
             f16_inplace(X, scratch_, Y + r0, T, n, K, ldy);
         }
+        release_primary_scratch();
         return;
     }
 #if defined(STRATA_HIP_GFX906)
@@ -1327,12 +1165,14 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
         }
         if (x_f16) {   // No allocation is needed to fall back to the caller's dequantization scratch.
             const int64_t rows = scratch_elems_ / K;
+            if (rows <= 0) { std::fprintf(stderr, "prefill gemm: scratch too small for K=%lld\n", (long long) K); std::exit(1); }
+            acquire_primary_scratch();
             for (int64_t r = 0; r < N; r += rows) {
                 const int64_t n = std::min(rows, N - r);
                 bf16_to_f16_rows<<<1024, 256, 0, (cudaStream_t) stream_>>>(W + r * K, (__half*) scratch_, n * K);
                 f16_impl(X, scratch_, Y + r, T, n, K, ldy, beta, true, keep_f32);
             }
-            if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
+            release_primary_scratch();
             return;
         }
     }
@@ -1458,6 +1298,31 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
     STRATA_ABSORB_HIPBLAS_STICKY("cublasGemmEx");
 }
 
+#if defined(__HIPCC__)
+static void half_product(void* handle, [[maybe_unused]] void* stream, [[maybe_unused]] void* tuning, const uint16_t* X, const uint16_t* W,
+                         uint16_t* Y, int64_t T, int64_t N, int64_t K, int64_t ldc,
+                         bool half_accumulator, bool absorb_sticky, bool allow_solution = true) {
+#if defined(STRATA_ROCBLAS_AVAILABLE)
+    const rocblas_backend::Product product{X, W, Y, T, N, K, ldc, half_accumulator};
+    if (allow_solution && rocblas_backend::try_launch(static_cast<rocblas_backend::Tuning*>(tuning), (hipStream_t) stream, product)) return;
+#else
+    (void) allow_solution;
+#endif
+    const char* reason = half_accumulator ? "hipblasGemmEx f16c" : "hipblasGemmEx f16o";
+    const __half half_one = __float2half(1.0f), half_zero = __float2half(0.0f);
+    const float one = 1.0f, zero = 0.0f;
+    const void* alpha = half_accumulator ? static_cast<const void*>(&half_one) : &one;
+    const void* beta = half_accumulator ? static_cast<const void*>(&half_zero) : &zero;
+    ck(cublasGemmEx((cublasHandle_t) handle, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, alpha, W,
+                    CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, beta, Y, CUDA_R_16F, (int) ldc,
+                    half_accumulator ? CUBLAS_COMPUTE_16F : CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT), reason);
+    if (absorb_sticky) STRATA_ABSORB_HIPBLAS_STICKY(reason);
+#if defined(STRATA_ROCBLAS_AVAILABLE)
+    rocblas_backend::record_default((hipStream_t) stream, product);
+#endif
+}
+#endif
+
 #if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
 bool Gemm::hc_fp16_enabled() const {
     return !f16_io_ && hgemm_gfx906_mode() > 0;
@@ -1465,21 +1330,7 @@ bool Gemm::hc_fp16_enabled() const {
 
 void Gemm::hc_fp16_out(const uint16_t* X, const uint16_t* W, uint16_t* Y, int64_t T, int64_t N, int64_t K,
                        int64_t ldc, bool f16_compute) {
-#if defined(STRATA_ROCBLAS_AVAILABLE)
-    if (try_rocblas_f16o(rocblas_state_, X, W, reinterpret_cast<float*>(Y), T, N, K, ldc / 2, f16_compute)) return;
-#endif
-    if (f16_compute) {
-        const __half one = __float2half(1.0f), zero = __float2half(0.0f);
-        ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &one, W,
-                        CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &zero, Y, CUDA_R_16F, (int) ldc,
-                        CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT), "hipblasGemmEx (gfx906 HC)");
-    } else {
-        const float one = 1.0f, zero = 0.0f;
-        ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &one, W,
-                        CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &zero, Y, CUDA_R_16F, (int) ldc,
-                        CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT), "hipblasGemmEx (gfx906 HC)");
-    }
-    STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx (gfx906 HC)");
+    half_product(handle_, stream_, rocblas_state_, X, W, Y, T, N, K, ldc, f16_compute, true);
 }
 
 // [alpha; beta] is one row-major matrix. Convert both operands with the same saturation
@@ -1595,26 +1446,8 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
             said_h = true;
             std::fprintf(stderr, "prefill gemm: MI50 (gfx906) FP16-out GEMM + vectorized widen active (STRATA_HGEMM_GFX906=%d)\n", hm);
         }
-        const bool use_f16c = (hm == 2);
-        bool done = false;
-#if defined(STRATA_ROCBLAS_AVAILABLE)
-        done = try_rocblas_f16o(rocblas_state_, X, W, Y, T, N, K, ldy, use_f16c);
-#endif
-        if (!done) {
-            if (use_f16c) {
-                const __half ha1 = __float2half(1.0f), hb0 = __float2half(0.0f);
-                ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &ha1, W,
-                                CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &hb0, Y, CUDA_R_16F, (int) (2 * ldy),
-                                CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT),
-                   "hipblasGemmEx f16-compute (STRATA_HGEMM_GFX906=2)");
-            } else {
-                ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &fone, W,
-                                CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &fzero, Y, CUDA_R_16F, (int) (2 * ldy),
-                                CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
-                   "hipblasGemmEx f16-out (STRATA_HGEMM_GFX906)");
-            }
-            STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx (STRATA_HGEMM_GFX906)");
-        }
+        half_product(handle_, stream_, rocblas_state_, X, W, reinterpret_cast<uint16_t*>(Y), T, N, K, 2 * ldy,
+                     hm == 2, true);
         // gfx906-kit v0.2.0 launch_widen_rows_f16_inplace automatically picks vectorized uint4->float4
         // when aligned and N <= 16384, or safe reverse-order generic widen for narrow/unaligned shapes.
         gfx906::launch_widen_rows_f16_inplace(Y, T, N, ldy, (hipStream_t) stream_, chk, nf_ptr);
@@ -1689,6 +1522,10 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
        "cublasGemmEx f16");
 #endif
     STRATA_ABSORB_HIPBLAS_STICKY("cublasGemmEx f16");
+#if defined(__HIPCC__) && defined(STRATA_ROCBLAS_AVAILABLE)
+    if (keep_f32 && beta == 0.0f)
+        rocblas_backend::record_default((hipStream_t) stream_, {X, W, Y, T, N, K, ldy, false}, true);
+#endif
 }
 
 #if defined(STRATA_PREFILL_MMQ) && defined(__HIPCC__)
@@ -1763,17 +1600,8 @@ bool Gemm::native_mmq(const uint16_t* X, int type, const void* W, float* Y, int6
 #endif
 void Gemm::f16_inplace(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy) {
 #if defined(__HIPCC__)
-    const float one = 1.0f, zero = 0.0f;
-    bool done = false;
-#if defined(STRATA_ROCBLAS_AVAILABLE)
-    done = try_rocblas_f16o(rocblas_state_, X, W, Y, T, N, K, ldy);   // the table's kernel for this shape, if any
-#endif
-    if (!done) {
-        ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &one, W,
-                        CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &zero, Y, CUDA_R_16F, (int) (2 * ldy),
-                        CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
-           "cublasGemmEx f16 out");
-    }
+    half_product(handle_, stream_, rocblas_state_, X, W, reinterpret_cast<uint16_t*>(Y), T, N, K, 2 * ldy,
+                 false, false);
     static const bool dbg_nan = std::getenv("STRATA_DBG_NAN") != nullptr;
 #if defined(STRATA_HIP_GFX906)
     if (!dbg_nan && !g_f16_range_host_on && hgemm_gfx906_mode() > 0 &&
@@ -1797,8 +1625,62 @@ void Gemm::f16_inplace(const uint16_t* X, const uint16_t* W, float* Y, int64_t T
 #endif
 }
 
+static void scratch_dependency(cudaError_t status, const char* operation) {
+    if (status == cudaSuccess) return;
+    std::fprintf(stderr, "prefill gemm: %s: %s\n", operation, cudaGetErrorString(status));
+    std::exit(1);
+}
+
+void Gemm::acquire_primary_scratch() {
+    if (side_scratch_)
+        scratch_dependency(cudaStreamWaitEvent((cudaStream_t) stream_, (cudaEvent_t) side_ready_[0], 0),
+                           "wait for primary dequant producer");
+}
+
+void Gemm::release_primary_scratch() {
+    if (side_scratch_)
+        scratch_dependency(cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_),
+                           "release primary dequant scratch");
+}
+
+// A slice borrows the primary slot on the compute stream. A full matrix can be
+// produced on the side stream, but only after the previous reader releases it.
+template <typename Consume>
+void Gemm::dequant_rows(int type, const void* blocks, int64_t columns, int64_t inner, Consume consume) {
+    const int64_t capacity = scratch_elems_ / inner;
+    if (capacity <= 0) {
+        std::fprintf(stderr, "prefill gemm: scratch too small for K=%lld\n", (long long) inner);
+        std::exit(1);
+    }
+    if (columns > capacity) {
+        acquire_primary_scratch();
+        for (int64_t first = 0; first < columns; first += capacity) {
+            const int64_t count = std::min(columns - first, capacity);
+            strata::kernels::dequant_f16(type, blocks, first, count, inner, scratch_, stream_);
+            consume(scratch_, first, count, true);
+        }
+        release_primary_scratch();
+    } else if (side_scratch_) {
+        const int slot = side_cur_;
+        uint16_t* const dst = slot == 0 ? scratch_ : side_scratch_;
+        const auto side = (cudaStream_t) side_stream_, compute = (cudaStream_t) stream_;
+        const auto ready = (cudaEvent_t) side_ready_[slot], free = (cudaEvent_t) side_free_[slot];
+        scratch_dependency(cudaStreamWaitEvent(side, free, 0), "wait for the last dequant reader");
+        strata::kernels::dequant_f16(type, blocks, 0, columns, inner, dst, side_stream_);
+        scratch_dependency(cudaEventRecord(ready, side), "publish dequant scratch");
+        scratch_dependency(cudaStreamWaitEvent(compute, ready, 0), "wait for dequant scratch");
+        consume(dst, 0, columns, false);
+        scratch_dependency(cudaEventRecord(free, compute), "release dequant scratch");
+        side_cur_ ^= 1;
+    } else {
+        strata::kernels::dequant_f16(type, blocks, 0, columns, inner, scratch_, stream_);
+        consume(scratch_, 0, columns, false);
+    }
+}
+
 void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float* Y, int64_t T, int64_t N, int64_t K,
                   int64_t ldy, float beta, int64_t ldx) {
+    if (T <= 0 || N <= 0 || K <= 0) return;
 #ifdef STRATA_USE_HIP
     // S23 (opt-in STRATA_PF_PAD=1, with STRATA_PF_GEMM=1 on chunks of STRATA_PF_SWITCH_MIN_T+ tokens): the weight
     // dequantized into the scratch with row stride K + 64 halves, so no 4 KB-multiple stride camps on the memory
@@ -1954,38 +1836,10 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
         }
     }
 #endif
-    if (N * K > scratch_elems_) {
-        // Too large for the scratch at once: in row slices.
-        const int64_t rows = scratch_elems_ / K;
-        if (rows <= 0) { std::fprintf(stderr, "prefill gemm: scratch too small for K=%lld\n", (long long) K); std::exit(1); }
-        if (ldy <= 0) ldy = N;
-        for (int64_t r0 = 0; r0 < N; r0 += rows) {
-            const int64_t n = (N - r0 < rows) ? N - r0 : rows;
-            strata::kernels::dequant_f16(ggml_type, W_blocks, r0, n, K, scratch_, stream_);
-            f16_impl(X, scratch_, Y + r0, T, n, K, ldy, beta, true);
-        }
-        // the side stream's next dequant into scratch_ waits for these slices' reads and writes of it
-        if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
-        return;
-    }
-    if (side_scratch_) {
-        // STRATA_DEQUANT_SIDE: the dequant on the side stream, into the scratch the compute stream read last but one.
-        // free[cur] -> dequant -> ready[cur] -> GEMM -> free[cur] orders the dequant after the GEMM that last read
-        // this scratch and the GEMM after the dequant that filled it, so every read and write of a scratch is where
-        // the serial form had it - the same kernels, the same bits - and the dequant runs while the kernels queued
-        // ahead of this GEMM do.
-        uint16_t* const s = side_cur_ == 0 ? scratch_ : side_scratch_;
-        (void) cudaStreamWaitEvent((cudaStream_t) side_stream_, (cudaEvent_t) side_free_[side_cur_], 0);
-        strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, s, side_stream_);
-        (void) cudaEventRecord((cudaEvent_t) side_ready_[side_cur_], (cudaStream_t) side_stream_);
-        (void) cudaStreamWaitEvent((cudaStream_t) stream_, (cudaEvent_t) side_ready_[side_cur_], 0);
-        f16_impl(X, s, Y, T, N, K, ldy, beta, true);
-        (void) cudaEventRecord((cudaEvent_t) side_free_[side_cur_], (cudaStream_t) stream_);
-        side_cur_ ^= 1;
-        return;
-    }
-    strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, scratch_, stream_);
-    f16_impl(X, scratch_, Y, T, N, K, ldy, beta, true);
+    if (ldy <= 0) ldy = N;
+    dequant_rows(ggml_type, W_blocks, N, K, [&](const uint16_t* weight, int64_t first, int64_t count, bool) {
+        f16_impl(X, weight, Y + first, T, count, K, ldy, beta, true);
+    });
 }
 
 bool Gemm::f16_raw_capable() const {
@@ -2000,61 +1854,31 @@ void Gemm::f16_raw_impl(const uint16_t* X, const uint16_t* W, uint16_t* Y_f16, i
 #if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
     if (T <= 0 || N <= 0 || K <= 0) return;
     if (!ldc) ldc = N;
-    const int hm = hgemm_gfx906_mode();
-    const bool use_f16c = (hm == 2);
-    bool done = false;
-#if defined(STRATA_ROCBLAS_AVAILABLE)
-    done = try_rocblas_f16o(rocblas_state_, X, W, Y_f16, T, N, K, ldc == N ? N : ldc / 2, use_f16c, ldc == N);
-#endif
-    if (!done) {
-        if (use_f16c) {
-            const __half ha1 = __float2half(1.0f), hb0 = __float2half(0.0f);
-            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &ha1, W,
-                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &hb0, Y_f16, CUDA_R_16F, (int) ldc,
-                            CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT),
-               "hipblasGemmEx f16-raw (STRATA_HGEMM_GFX906=2)");
-        } else {
-            const float fone = 1.0f, fzero = 0.0f;
-            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) T, (int) K, &fone, W,
-                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &fzero, Y_f16, CUDA_R_16F, (int) ldc,
-                            CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT),
-               "hipblasGemmEx f16-raw (STRATA_HGEMM_GFX906)");
-        }
-        STRATA_ABSORB_HIPBLAS_STICKY("hipblasGemmEx f16-raw");
-    }
+    half_product(handle_, stream_, rocblas_state_, X, W, Y_f16, T, N, K, ldc, hgemm_gfx906_mode() == 2, true);
 #else
     (void) X; (void) W; (void) Y_f16; (void) T; (void) N; (void) K; (void) ldc;
 #endif
 }
 
 void Gemm::native_f16_out(const uint16_t* X, int ggml_type, const void* W_blocks, uint16_t* Y_f16, int64_t T, int64_t N, int64_t K, int64_t ldc) {
-    if (N * K > scratch_elems_) {
-        const int64_t rows = scratch_elems_ / K;
-        for (int64_t r0 = 0; r0 < N; r0 += rows) {
-            const int64_t n = (N - r0 < rows) ? N - r0 : rows;
-            strata::kernels::dequant_f16(ggml_type, W_blocks, r0, n, K, scratch_, stream_);
-            const __half ha1 = __float2half(1.0f), hb0 = __float2half(0.0f);
-            ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) n, (int) T, (int) K, &ha1, scratch_,
-                            CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &hb0, Y_f16 + r0, CUDA_R_16F, (int) (ldc ? ldc : N),
-                            CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT),
-               "hipblasGemmEx f16-raw sliced");
+    if (T <= 0 || N <= 0 || K <= 0) return;
+    if (ldc <= 0) ldc = N;
+    dequant_rows(ggml_type, W_blocks, N, K, [&](const uint16_t* weight, int64_t first, int64_t count, bool sliced) {
+        if (!sliced) {
+            f16_raw_impl(X, weight, Y_f16, T, count, K, ldc);
+            return;
         }
-        if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
-        return;
-    }
-    if (side_scratch_) {
-        uint16_t* const s = side_cur_ == 0 ? scratch_ : side_scratch_;
-        (void) cudaStreamWaitEvent((cudaStream_t) side_stream_, (cudaEvent_t) side_free_[side_cur_], 0);
-        strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, s, side_stream_);
-        (void) cudaEventRecord((cudaEvent_t) side_ready_[side_cur_], (cudaStream_t) side_stream_);
-        (void) cudaStreamWaitEvent((cudaStream_t) stream_, (cudaEvent_t) side_ready_[side_cur_], 0);
-        f16_raw_impl(X, s, Y_f16, T, N, K, ldc);
-        (void) cudaEventRecord((cudaEvent_t) side_free_[side_cur_], (cudaStream_t) stream_);
-        side_cur_ ^= 1;
-        return;
-    }
-    strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, scratch_, stream_);
-    f16_raw_impl(X, scratch_, Y_f16, T, N, K, ldc);
+#if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
+        // The slices are not a tuning-table shape, even when their pitch matches another product.
+        half_product(handle_, stream_, rocblas_state_, X, weight, Y_f16 + first, T, count, K, ldc,
+                     true, true, false);
+#else
+        const __half one = __float2half(1.0f), zero = __float2half(0.0f);
+        ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) count, (int) T, (int) K, &one, weight,
+                        CUDA_R_16F, (int) K, X, CUDA_R_16F, (int) K, &zero, Y_f16 + first, CUDA_R_16F, (int) ldc,
+                        CUBLAS_COMPUTE_16F, CUBLAS_GEMM_DEFAULT), "GemmEx f16-raw sliced");
+#endif
+    });
 }
 
 }  // namespace strata::prefill

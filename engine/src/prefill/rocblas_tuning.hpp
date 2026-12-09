@@ -22,7 +22,7 @@ namespace strata::prefill::rocblas_tuning {
 struct Row {
     int n = 0;
     int k = 0;
-    int ldy = 0;
+    int ldc = 0;         // physical output pitch, in FP16 elements
     int t_bucket = 0;
     bool f16_compute = false;   // false: f16o (FP32 compute); true: f16c (FP16 compute, gfx906)
     bool tuned = false;   // false: the default kernel measured best at this bucket (the row bounds its neighbours' reach)
@@ -40,6 +40,8 @@ public:
             return false;
         }
         bool saw_header = false;
+        bool legacy_pitch = false;
+        std::vector<Row> rows;
         std::string line;
         size_t line_number = 0;
         while (std::getline(input, line)) {
@@ -50,7 +52,8 @@ public:
             std::istringstream row(line.substr(first));
             if (!saw_header) {
                 std::string magic, arch, version, extra;
-                if (!(row >> magic >> arch >> version) || (row >> extra) || magic != "STRATA_ROCBLAS_TUNING_V1") {
+                if (!(row >> magic >> arch >> version) || (row >> extra) ||
+                    (magic != "STRATA_ROCBLAS_TUNING_V1" && magic != "STRATA_ROCBLAS_TUNING_V2")) {
                     err = "invalid rocBLAS tuning header at line " + std::to_string(line_number);
                     return false;
                 }
@@ -62,19 +65,20 @@ public:
                     err = "rocBLAS version mismatch: file=" + version + " runtime=" + expected_version;
                     return false;
                 }
-                arch_ = std::move(arch);
-                version_ = std::move(version);
+                legacy_pitch = magic == "STRATA_ROCBLAS_TUNING_V1";
                 saw_header = true;
                 continue;
             }
             std::string type, solution, extra;
             Row parsed;
-            if (!(row >> type >> parsed.n >> parsed.k >> parsed.ldy >> parsed.t_bucket >> solution) || (row >> extra) ||
-                (type != "f16o" && type != "f16c") || parsed.n <= 0 || parsed.k <= 0 || parsed.ldy < parsed.n ||
-                parsed.t_bucket <= 0) {
+            if (!(row >> type >> parsed.n >> parsed.k >> parsed.ldc >> parsed.t_bucket >> solution) || (row >> extra) ||
+                (type != "f16o" && type != "f16c") || parsed.n <= 0 || parsed.k <= 0 || parsed.ldc < parsed.n ||
+                parsed.t_bucket <= 0 || (legacy_pitch && parsed.ldc > INT_MAX / 2)) {
                 err = "invalid rocBLAS tuning row at line " + std::to_string(line_number);
                 return false;
             }
+            // V1 tuned the half image aliasing a float output, not a compact half matrix.
+            if (legacy_pitch) parsed.ldc *= 2;
             parsed.f16_compute = (type == "f16c");
             if (solution != "default") {
                 char* end = nullptr;
@@ -86,30 +90,33 @@ public:
                 parsed.tuned = true;
                 parsed.solution = (int) value;
             }
-            for (const auto& existing : rows_) {
+            for (const auto& existing : rows) {
                 if (existing.f16_compute == parsed.f16_compute && existing.n == parsed.n && existing.k == parsed.k &&
-                    existing.ldy == parsed.ldy && existing.t_bucket == parsed.t_bucket) {
+                    existing.ldc == parsed.ldc && existing.t_bucket == parsed.t_bucket) {
                     err = "duplicate rocBLAS tuning key at line " + std::to_string(line_number);
                     return false;
                 }
             }
-            rows_.push_back(parsed);
+            rows.push_back(parsed);
         }
         if (!saw_header) {
             err = "rocBLAS tuning file has no header";
             return false;
         }
+        arch_ = expected_arch;
+        version_ = expected_version;
+        rows_ = std::move(rows);
         return true;
     }
 
     /// The row of this shape whose token bucket is nearest to t (the smaller bucket on a tie); null when the shape
     /// has no row at all (never measured).  A `default` row says the default kernel measured best there, so a tuned
     /// neighbour's solution reaches no further than halfway to it.
-    const Row* closest(int n, int k, int ldy, int t, bool f16_compute = false) const {
+    const Row* closest(int n, int k, int ldc, int t, bool f16_compute = false) const {
         const Row* best = nullptr;
         int64_t best_distance = std::numeric_limits<int64_t>::max();
         for (const auto& row : rows_) {
-            if (row.f16_compute != f16_compute || row.n != n || row.k != k || row.ldy != ldy) continue;
+            if (row.f16_compute != f16_compute || row.n != n || row.k != k || row.ldc != ldc) continue;
             const int64_t distance = row.t_bucket >= t ? int64_t(row.t_bucket) - t : int64_t(t) - row.t_bucket;
             if (distance < best_distance || (distance == best_distance && row.t_bucket < best->t_bucket)) {
                 best = &row;

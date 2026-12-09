@@ -183,16 +183,16 @@ int main() {
         // row, a non-tile-multiple tail), the second with the output inside a larger buffer
         std::vector<const strata::prefill::rocblas_tuning::Row*> picked;
         for (const auto& row : table.rows()) {
-            if (!row.tuned) continue;
+            if (!row.tuned || row.ldc % 2 != 0 || row.ldc / 2 < row.n || row.f16_compute) continue;
             bool seen = false;
-            for (const auto* p : picked) seen = seen || (p->n == row.n && p->k == row.k && p->ldy == row.ldy);
+            for (const auto* p : picked) seen = seen || (p->n == row.n && p->k == row.k && p->ldc == row.ldc);
             if (!seen) picked.push_back(&row);
             if (picked.size() == 2) break;
         }
         uint32_t seed = 201;
         for (const auto* row : picked) {
-            ok &= run_case(gemm, blas, stream, row->t_bucket, row->n, row->k, row->ldy, 0, seed++);
-            ok &= run_case(gemm, blas, stream, std::max(1, row->t_bucket - 37), row->n, row->k, row->ldy, 7, seed++);
+            ok &= run_case(gemm, blas, stream, row->t_bucket, row->n, row->k, row->ldc / 2, 0, seed++);
+            ok &= run_case(gemm, blas, stream, std::max(1, row->t_bucket - 37), row->n, row->k, row->ldc / 2, 7, seed++);
             cases += 2;
         }
         HIPBLAS_CHECK(hipblasDestroy(blas));
