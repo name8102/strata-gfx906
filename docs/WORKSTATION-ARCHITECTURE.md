@@ -179,18 +179,17 @@ DeviceCapabilities、ComputePolicy 和具体执行绑定在初始化形成；配
 
 ## 9. 迁移实施顺序
 
-以下为固定实施方案，无需重新设计整体架构。允许按完整语义单元提交和连续实施，不要求每移动一个文件都跑整模。
+Build outward from the new runtime. Move the model code, state, and operator contracts together as each real execution path needs them. Keep the old executable for comparison only; do not route the new application through `engine_main`.
 
-| 阶段 | 实施与源码迁移 | 完成节点 |
-| --- | --- | --- |
-| 1. 构建、后端、数值基础 | 重建精简 HIP target；迁移当前 gfx906 GPU sources、必要 host runtime/quant；明确 wave 和 storage/pitch；拆分 gemm.cu 与 dequant producer；保留已测 tuned solutions | 新 HIP 构建不依赖 CUDA 身份，主要局部内核和真实 GEMM replay 可用 |
-| 2. 状态和资源 | 从 session.hpp/layer.hpp 抽取持久状态及执行视图；复用 expert_cache/source、pinned、KV、conversation_* 的有效组件；统一 carve；修正 scratch/PLE/graph 依赖 | 持久状态与临时资源分离，forced fallback/slot reuse、snapshot 和 graph binding 测试通过 |
-| 3. 模型与算子 | 从 prefill.cpp/run_impl、verify.cpp/record_window、core/layer.cpp 迁移 Qwen4 真实数学阶段及权重角色；复用 native_dense/head 和现有融合内核；接入算子 trace | Chunk-major 与 Window 共用角色/语义，Router 精度策略统一，真实算子回放可定位阶段误差 |
-| 4. 执行器 | 重建 chunk-major loop、专家调度、window execute/commit/graph；保留 8K chunk、流式专家及全驻留 Verify、DFlash2 taps | 固定 token 及 T1/Verify/rollback、首个窗口交接验证通过 |
-| 5. 运行时与入口 | 选择性迁移 generate.cpp 有效功能；共用 CLI/HTTP Runtime；迁移 DFlash2、ConversationStore、单卡规划及必要请求控制 | 当前完整 CLI/HTTP 工作负载、工具调用、长上下文与交错恢复可用 |
-| 6. 清理与整体回归 | 删除被替代路径及不可达依赖、旧构建入口、重复配置和实验原型；按需整理相关测试/benchmark | 单一新主引擎，代码和执行复杂度下降，性能与数值结果可复跑 |
-
-阶段内部先使真实功能跑通，再移除旧组件，不在最终分支长期维护旧主引擎和新主引擎。未迁移能力不作为重构阻塞项；不用为它们补齐空实现。可以保留无关独立工具，清理其是否属于主 target 的依赖。若真实数据证明现有组件已具备正确职责，则直接复用。
+| Stage | Checkpoint |
+| --- | --- |
+| 1. Save and compare the controls | Keep both binaries, build records, and commands. Compare the physical-pitch and compact diagnostic paths on the same 32K input. See the [Prefill controls](workstation-results/vertical-prefill.md). |
+| 2. Build the runtime | A new application can load the real Qwen4 model, bind its weights and assemble the single-device resources. |
+| 3. Run basic inference | Chunk-major Prefill and the T=1 Window complete on the new runtime. Compare fixed-token logits, valid state and the handoff. Measure 8K and 32K. |
+| 4. Run heterogeneous execution and DFlash2 | Exercise expert residency, loans, DMA, KV placement, graphs, and accepted-prefix commit. Verify the retained state after rejection. |
+| 5. Run the CLI and HTTP workloads | Share the engine between clients. Verify streaming, authentication, tool turns and interleaved session restore at 256K. |
+| 6. Complete operator evidence | Sample the actual MoE, QSA, GDN, HC, PLE and commit paths. Keep normal runs free of the sampling costs. |
+| 7. Remove the old runtime and recover performance | Keep one engine. Retune the products at their physical pitches. Compare numerics and workload performance with both saved controls. |
 
 ## 10. 验证与验收
 

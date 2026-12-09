@@ -158,6 +158,18 @@ target_link_libraries(strata_prefill PUBLIC strata_engine strata_pf_own roc::hip
 add_executable(strata src/program/generate.cpp)
 target_link_libraries(strata PRIVATE strata_prefill strata_spec)
 
+# Keep the development entry independent of the old execution and service targets.
+# The shared source and layer translation units still contain unused legacy paths.
+add_library(strata_runtime_resources STATIC EXCLUDE_FROM_ALL
+  src/core/layer.cpp src/core/expert_source.cpp src/core/expert_cache.cpp
+  src/core/native_dense.cpp src/core/native_head.cpp src/core/vmm.cpp
+  src/core/conversation_memory.cpp) # Host/cgroup budget used by ArenaExpertSource.
+target_compile_options(strata_runtime_resources PRIVATE -ffunction-sections -fdata-sections)
+target_link_libraries(strata_runtime_resources PUBLIC strata_kernels strata_kernels_cpu)
+add_executable(strata-runtime EXCLUDE_FROM_ALL src/app/main.cpp src/runtime/engine.cpp)
+target_link_options(strata-runtime PRIVATE -Wl,--gc-sections)
+target_link_libraries(strata-runtime PRIVATE strata_runtime_resources)
+
 add_executable(replay_rocblas EXCLUDE_FROM_ALL ../terminal/tools/hip/replay_rocblas.cpp)
 target_link_libraries(replay_rocblas PRIVATE hip::host roc::rocblas)
 add_executable(tune_rocblas EXCLUDE_FROM_ALL ../terminal/tools/hip/tune_rocblas.cpp)
