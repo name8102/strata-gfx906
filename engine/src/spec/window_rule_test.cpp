@@ -15,6 +15,13 @@
 
 using namespace strata::spec;
 
+constexpr int32_t proposals[] = {100, 201, 302, 403};
+constexpr int32_t all_match[] = {201, 302, 403};
+constexpr int32_t reject_middle[] = {201, 303, 403};
+static_assert(matching_prefix(proposals, nullptr, 1) == 1);
+static_assert(matching_prefix(proposals, all_match, 4) == 4);
+static_assert(matching_prefix(proposals, reject_middle, 4) == 2);
+
 namespace {
 int g_fail = 0;
 void check(bool ok, const char* what) {

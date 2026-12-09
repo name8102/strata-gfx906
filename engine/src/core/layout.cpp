@@ -138,6 +138,19 @@ std::string LayerView::name(const char* suffix) const {
     return "blk." + std::to_string(layer_) + "." + suffix;
 }
 
+bool WeightTable::bind_qwen4(const ModelGeometry& g, std::string& err) {
+    if (!check_all(*this, g, err)) return false;
+    std::vector<model::qwen4::LayerWeights> layers(static_cast<std::size_t>(g.n_layers));
+    for (int64_t l = 0; l < g.n_layers; ++l) {
+        const LayerView layer(*this, l);
+        auto& refs = layers[static_cast<std::size_t>(l)].refs;
+        for (std::size_t role = 0; role < refs.size(); ++role)
+            refs[role] = layer.get(model::qwen4::role_names[role]);
+    }
+    qwen4_.swap(layers);
+    return true;
+}
+
 bool check_layer(const WeightTable& table, const ModelGeometry& g, int64_t layer, std::string& err) {
     if (layer < 0 || layer >= g.n_layers) {
         err = "layer " + std::to_string(layer) + " is outside 0.." + std::to_string(g.n_layers - 1);

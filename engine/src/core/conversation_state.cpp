@@ -52,8 +52,8 @@ bool copy(void* dst, const void* src, size_t bytes, std::string& error, bool que
 
 // The session's carve (#216): `qsa_states` keeps global ordinals and holds the owned ones
 // [qsa_ord0, qsa_ord0 + qsa_alloc); `gdn_state` holds `gdn_alloc` rows. A whole-model session owns every layer.
-size_t owned_qsa(const SessionState& ss) { return (size_t) std::max<int64_t>(ss.qsa_alloc, 0); }
-const QsaState& owned(const SessionState& ss, size_t j) { return ss.qsa_states[(size_t) ss.qsa_ord0 + j]; }
+size_t owned_qsa(const SequenceState& ss) { return (size_t) std::max<int64_t>(ss.qsa_alloc, 0); }
+const QsaState& owned(const SequenceState& ss, size_t j) { return ss.qsa_states[(size_t) ss.qsa_ord0 + j]; }
 
 bool image_keys(const std::vector<ConversationImageKey>& images, size_t tokens) {
     int64_t previous = -1;
@@ -247,7 +247,7 @@ bool ckpt_gather_on() {
 #endif
 }
 // 1: the vectors are filled; 0: no buffers (the caller copies them one by one); -1: a copy failed (`error` set)
-int ckpt_gather_small(ConversationCheckpoint& c, const SessionState& ss, const ConversationStateSizes& z,
+int ckpt_gather_small(ConversationCheckpoint& c, const SequenceState& ss, const ConversationStateSizes& z,
                       size_t layers, std::string& error) {
     const size_t ple = c.ple.size(), tails = c.tails.size(), dead = c.dead.size(), block_pos = c.block_pos.size();
     const size_t total = ple + tails + dead + block_pos;

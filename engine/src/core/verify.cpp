@@ -127,6 +127,7 @@ bool window_taps(void* w, const std::vector<int>& layers, const float** tap_dev,
 #endif
 
 namespace strata::core {
+using model::qwen4::Role;
 namespace {
 
 constexpr float EPS = 1e-6f;
@@ -610,9 +611,9 @@ bool mapped(size_t bytes, void** h, void** d) {
 
 strata::kernels::QsaShapes shapes_of(const ModelGeometry& g) { return qsa_shapes(g); }
 
-const WeightRef* need(const LayerView& v, const char* suffix, std::string& err) {
-    const WeightRef* r = v.get(suffix);
-    if (r == nullptr && err.empty()) err = v.name(suffix) + " is missing";
+const WeightRef* need(const LayerView& v, Role role, std::string& err) {
+    const WeightRef* r = v.get(role);
+    if (r == nullptr && err.empty()) err = v.name(role) + " is missing";
     return r;
 }
 
@@ -1683,6 +1684,12 @@ void Verifier::set_loop_cd_in_thinking(bool in_thinking) {
 // so the CPU computes A's experts of layer l while the GPU runs B's mixer and router of layer l, and B's experts
 // while the GPU combines A and runs A's layer l+1.  B's mixer only needs A's mixer of the same layer (K/V, GDN
 // state), never A's experts, so nothing waits that did not wait before.  Every token's arithmetic is unchanged.
+bool Verifier::window_commits_inline(int width) const {
+    // Batch or pipelined windows need the commit fence even at width one.
+    return width == 1 && !always_publish_ && !batch_rec_ &&
+           !STRATA_QFUSE_BLOCKS_SELF_COMMIT() && one_token_self_commit();
+}
+
 bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
     using namespace strata::kernels;
     const ModelGeometry& g = *g_;
@@ -1702,8 +1709,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
     // a batch window is one group; a window past kVerifyMaxT tokens is always two (--lookup-max-t: each group holds
     // at most kVerifyMaxT, what the per-group kernels and the CPU experts take)
     const int G = ((split_ && T >= 2) || T > kVerifyMaxT) && !batch_rec_ ? 2 : 1;
-    // Pipelined windows must wait for the host verdict/snapshot fence before mutating state.
-    const bool self_commit = T == 1 && !always_publish_ && !batch_rec_ && !STRATA_QFUSE_BLOCKS_SELF_COMMIT() && one_token_self_commit();   // see Verifier::commit
+    const bool self_commit = window_commits_inline(T);
     static const bool dec_batch = [] { const char* v = std::getenv("STRATA_DEC_BATCH"); return v == nullptr || std::atoi(v) != 0; }();
     // A batch window's rows that belong to one slot (its token, then its proposals: --batch-mtp, the pipelined groups'
     // drafts) take the solo window's launches over that run: the K/V and indexer appends, the block scores, the top-k,
@@ -1960,13 +1966,13 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         }
 #endif
         const LayerView v(wt, l);
-        const char* pfx[2] = {"hc_attn_", "hc_ffn_"};
         const WeightRef *wn[2], *wd[2], *wu[2], *wi[2];
         for (int h = 0; h < 2; ++h) {
-            wn[h] = need(v, (std::string(pfx[h]) + "norm.weight").c_str(), err);
-            wd[h] = need(v, (std::string(pfx[h]) + "down.weight").c_str(), err);
-            wu[h] = need(v, (std::string(pfx[h]) + "up.weight").c_str(), err);
-            wi[h] = need(v, (std::string(pfx[h]) + "inject.weight").c_str(), err);
+            const auto hc = [h](Role role) { return model::qwen4::hc_role(h, role); };
+            wn[h] = need(v, hc(Role::AttnNorm), err);
+            wd[h] = need(v, hc(Role::AttnDown), err);
+            wu[h] = need(v, hc(Role::AttnUp), err);
+            wi[h] = need(v, hc(Role::AttnInject), err);
             if (!wn[h] || !wd[h] || !wu[h] || !wi[h]) return false;
         }
 #ifdef STRATA_WITH_LOOP
@@ -2155,14 +2161,14 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         try {
             if (!is_qsa_layer(g, l)) {
                 // ======================= GDN =======================
-                const WeightRef *wqkv = need(v, "attn_qkv.weight", err), *wg = need(v, "attn_gate.weight", err),
-                                *wout = need(v, "ssm_out.weight", err), *wa = need(v, "ssm_alpha.weight", err),
-                                *wb = need(v, "ssm_beta.weight", err), *wc = need(v, "ssm_conv1d.weight", err),
-                                *wnm = need(v, "ssm_norm.weight", err), *wdt = need(v, "ssm_dt.bias", err),
-                                *wsa = need(v, "ssm_a", err);
+                const WeightRef *wqkv = need(v, Role::GdnQkv, err), *wg = need(v, Role::GdnGate, err),
+                                *wout = need(v, Role::GdnOutput, err), *wa = need(v, Role::GdnAlpha, err),
+                                *wb = need(v, Role::GdnBeta, err), *wc = need(v, Role::GdnConv, err),
+                                *wnm = need(v, Role::GdnNorm, err), *wdt = need(v, Role::GdnDt, err),
+                                *wsa = need(v, Role::GdnA, err);
                 if (!wqkv || !wg || !wout || !wa || !wb || !wc || !wnm || !wdt || !wsa) return false;
-                if (!native_of(wqkv, v.name("attn_qkv.weight"), err) || !native_of(wg, v.name("attn_gate.weight"), err) ||
-                    !native_of(wout, v.name("ssm_out.weight"), err))
+                if (!native_of(wqkv, v.name(Role::GdnQkv), err) || !native_of(wg, v.name(Role::GdnGate), err) ||
+                    !native_of(wout, v.name(Role::GdnOutput), err))
                     return false;
 #ifdef STRATA_WITH_LOOP
                 const int64_t gi = stp.gdn_slot;
@@ -2391,14 +2397,14 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                                                    loop_adapter().has_lora(pass, l, LoopTarget::kQsaV) ||
                                                    loop_adapter().has_lora(pass, l, LoopTarget::kQsaO));
 #endif
-                const WeightRef *wik = need(v, "indexer.k_proj.weight", err), *wq = need(v, "attn_q.weight", err),
-                                *wk = need(v, "attn_k.weight", err), *wv = need(v, "attn_v.weight", err),
-                                *wo = need(v, "attn_output.weight", err), *wiq = need(v, "indexer.q_proj.weight", err),
-                                *wqn = need(v, "attn_q_norm.weight", err), *wkn = need(v, "attn_k_norm.weight", err),
-                                *wiqn = need(v, "indexer.q_norm.weight", err), *wikn = need(v, "indexer.k_norm.weight", err);
+                const WeightRef *wik = need(v, Role::IdxK, err), *wq = need(v, Role::QsaQ, err),
+                                *wk = need(v, Role::QsaK, err), *wv = need(v, Role::QsaV, err),
+                                *wo = need(v, Role::QsaOutput, err), *wiq = need(v, Role::IdxQ, err),
+                                *wqn = need(v, Role::QsaQNorm, err), *wkn = need(v, Role::QsaKNorm, err),
+                                *wiqn = need(v, Role::IdxQNorm, err), *wikn = need(v, Role::IdxKNorm, err);
                 if (!wik || !wq || !wk || !wv || !wo || !wiq || !wqn || !wkn || !wiqn || !wikn) return false;
-                if (!native_of(wq, v.name("attn_q.weight"), err) || !native_of(wk, v.name("attn_k.weight"), err) ||
-                    !native_of(wv, v.name("attn_v.weight"), err) || !native_of(wo, v.name("attn_output.weight"), err))
+                if (!native_of(wq, v.name(Role::QsaQ), err) || !native_of(wk, v.name(Role::QsaK), err) ||
+                    !native_of(wv, v.name(Role::QsaV), err) || !native_of(wo, v.name(Role::QsaOutput), err))
                     return false;
                 auto norm_rope_on = [&](float* data, const WeightRef* norm, int rows, int cols, const int32_t* pos,
                                         cudaStream_t sx) {
@@ -3030,16 +3036,16 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         }
         // the window's rows routed in 2 launches (one router GEMV reading the weight once, one
         // top-10) instead of 2 per token; every row's arithmetic is the single-token call's (STRATA_DEC_BATCH=0: old)
-        const WeightRef* w_router = v.get("ffn_gate_inp.weight");
+        const WeightRef* w_router = v.get(Role::Router);
 #ifdef STRATA_WITH_LOOP
         const bool has_gate_l = loop_on && loop_adapter().has_lora(pass, l, LoopTarget::kMoeGate);
 #endif
         // S26 STRATA_LFUSE=1: the shared expert's gate row rides in the router GEMV launch, its sigmoid + row scale
         // move into the combine, gate + up share one launch (all bitwise; resident combine path, 2-8 rows only)
 #ifdef STRATA_WITH_LOOP
-        const WeightRef* w_sgi = (!has_gate_l && lfuse_on(n) && g_lfuse_gate()) ? v.get("ffn_gate_inp_shexp.weight") : nullptr;
+        const WeightRef* w_sgi = (!has_gate_l && lfuse_on(n) && g_lfuse_gate()) ? v.get(Role::SharedScale) : nullptr;
 #else
-        const WeightRef* w_sgi = lfuse_on(n) && g_lfuse_gate() ? v.get("ffn_gate_inp_shexp.weight") : nullptr;
+        const WeightRef* w_sgi = lfuse_on(n) && g_lfuse_gate() ? v.get(Role::SharedScale) : nullptr;
 #endif
         bool sg_ready = false;
 #if defined(STRATA_Q4_OPT) || defined(STRATA_HIP_GFX906)
@@ -3205,11 +3211,11 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         stamp(l, 17, grp);
         bool qdedup = false;   // STRATA_VERIFY_QDEDUP took effect: the experts' q8_1 image of xm is already made
         {
-            const WeightRef *wgi = need(v, "ffn_gate_inp_shexp.weight", err), *wsg = need(v, "ffn_gate_shexp.weight", err),
-                            *wsu = need(v, "ffn_up_shexp.weight", err), *wsd = need(v, "ffn_down_shexp.weight", err);
+            const WeightRef *wgi = need(v, Role::SharedScale, err), *wsg = need(v, Role::SharedGate, err),
+                            *wsu = need(v, Role::SharedUp, err), *wsd = need(v, Role::SharedDown, err);
             if (!wgi || !wsg || !wsu || !wsd) return false;
-            if (!native_of(wsg, v.name("ffn_gate_shexp.weight"), err) || !native_of(wsu, v.name("ffn_up_shexp.weight"), err) ||
-                !native_of(wsd, v.name("ffn_down_shexp.weight"), err))
+            if (!native_of(wsg, v.name(Role::SharedGate), err) || !native_of(wsu, v.name(Role::SharedUp), err) ||
+                !native_of(wsd, v.name(Role::SharedDown), err))
                 return false;
             NativeSharedWeights nsw;
             nsw.gate_type = wsg->native_type; nsw.gate_data = wsg->native_data;
@@ -4069,7 +4075,7 @@ bool Verifier::capture_commit(std::string& err) {
             for (int64_t l = lb_; l < le_ && norms_ok; ++l)
                 if (!is_qsa_layer(g, l)) {
                     ++n_gdn;
-                    norms_ok = need(LayerView(*wt_, l), "ssm_norm.weight", err) != nullptr;
+                    norms_ok = need(LayerView(*wt_, l), Role::GdnNorm, err) != nullptr;
                 }
             if (!norms_ok) ok = false;
             else if (n_gdn > 0)
@@ -4093,7 +4099,7 @@ bool Verifier::capture_commit(std::string& err) {
             bool fits = true;
             for (int64_t l = lb_, qi = qsa_index; l < le_ && fits; ++l) {
                 if (!is_qsa_layer(g, l)) continue;
-                const WeightRef* wikn = need(LayerView(*wt_, l), "indexer.k_norm.weight", err);
+                const WeightRef* wikn = need(LayerView(*wt_, l), Role::IdxKNorm, err);
                 if (!wikn) { ok = false; fits = false; break; }
                 const QsaState& st = ss.qsa_states[qi];
                 if (nq >= QsaIndexerLayers::kMax || (mc >= 0 && st.max_cells != mc)) { fits = false; break; }
@@ -4136,7 +4142,7 @@ bool Verifier::capture_commit(std::string& err) {
                     ok = false;
                     break;
                 }
-                const WeightRef* wnm = need(v, "ssm_norm.weight", err);
+                const WeightRef* wnm = need(v, Role::GdnNorm, err);
                 if (!wnm) { ok = false; break; }
 #ifdef STRATA_WITH_LOOP
                 float* state = ss.gdn_state + (size_t) (gi - ss.gdn_ord0) * gdn_floats;
@@ -4167,7 +4173,7 @@ bool Verifier::capture_commit(std::string& err) {
 #else
                 const QsaState& st = ss.qsa_states[qsa_index];
 #endif
-                const WeightRef* wikn = need(v, "indexer.k_norm.weight", err);
+                const WeightRef* wikn = need(v, Role::IdxKNorm, err);
                 if (!wikn) { ok = false; break; }
 #ifdef STRATA_WITH_LOOP
                 copy_from_mapped(st.idx_tail, tail_snap_ + (size_t) qi * TS, TS, cs_);
@@ -5301,10 +5307,7 @@ bool Verifier::commit(int n_keep, std::string& err) {
     h_commit_[0] = n_keep;
     h_commit_[1] = n_keep - 1;
     for (int t = 0; t < max_t_; ++t) h_commit_[2 + t] = t < n_keep ? (int32_t) (last_pos0_ + t) : -1;
-    if (last_t_ == 1 && !always_publish_ && one_token_self_commit() && !STRATA_QFUSE_BLOCKS_SELF_COMMIT()) {
-        // a one-token window has advanced the state itself (record_window): no commit graph. (Not with STRATA_QFUSE: its windows
-        // do not self-commit, see `self_commit` there - skipping the commit here left the GDN state and the indexer tail one token behind.)
-    } else {
+    if (!window_commits_inline(last_t_)) {
         std::atomic_thread_fence(std::memory_order_seq_cst);
         // STRATA_COMMIT_TIMING=1 (measurement only): the commit graph's GPU time, from an event pair around it (read at the
         // next commit, when the pair has long completed); printed every 300 commits
@@ -5363,8 +5366,7 @@ bool Verifier::commit_deferred() const {
     return false;   // the Metal window keeps its own bookkeeping: never dropped
 #else
     if (last_t_ < 1) return false;
-    const bool self = last_t_ == 1 && !always_publish_ && one_token_self_commit() && !STRATA_QFUSE_BLOCKS_SELF_COMMIT();   // as commit() above
-    return !self && (next_ == nullptr || next_->commit_deferred());
+    return !window_commits_inline(last_t_) && (next_ == nullptr || next_->commit_deferred());
 #endif
 }
 
@@ -5514,7 +5516,7 @@ bool Verifier::capture_commit_batch(const int* rows, int S, int hbase, std::stri
         for (int64_t l = lb_; l < le_ && ok; ++l) {
             const LayerView v(*wt_, l);
             if (!is_qsa_layer(g, l)) {
-                const WeightRef* wnm = need(v, "ssm_norm.weight", err);
+                const WeightRef* wnm = need(v, Role::GdnNorm, err);
                 if (!wnm) { ok = false; break; }
                 // STRATA_BATCH_GDN_GROUPS=1: one-row groups (no --batch-mtp proposals) commit their recurrence
                 // in one launch for all slots; the conv commits stay per slot
@@ -5553,7 +5555,7 @@ bool Verifier::capture_commit_batch(const int* rows, int S, int hbase, std::stri
                                          cs_);
                 ++gdn_index;
             } else {
-                const WeightRef* wikn = need(v, "indexer.k_norm.weight", err);
+                const WeightRef* wikn = need(v, Role::IdxKNorm, err);
                 if (!wikn) { ok = false; break; }
                 for (int t = 0; t < S;) {
                     const int first = t;
@@ -5712,7 +5714,7 @@ bool Verifier::capture_deferred(const int* rows, int S, int hbase, std::string& 
             for (int64_t l = lb_; l < le_ && ok; ++l) {
                 const LayerView v(*wt_, l);
                 if (!is_qsa_layer(g, l)) {
-                    const WeightRef* wnm = need(v, "ssm_norm.weight", err);
+                    const WeightRef* wnm = need(v, Role::GdnNorm, err);
                     if (!wnm) { ok = false; break; }
                     for (int t = 0; t < S;) {
                         const int first = t;
@@ -5732,7 +5734,7 @@ bool Verifier::capture_deferred(const int* rows, int S, int hbase, std::string& 
                     }
                     ++gdn_index;
                 } else {
-                    const WeightRef* wikn = need(v, "indexer.k_norm.weight", err);
+                    const WeightRef* wikn = need(v, Role::IdxKNorm, err);
                     if (!wikn) { ok = false; break; }
                     for (int t = 0; t < S;) {
                         const int first = t;

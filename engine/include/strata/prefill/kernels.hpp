@@ -137,22 +137,13 @@ void moe_combine16(const uint16_t* Dm16, const int32_t* slot, const float* w, co
 void moe_combine4_f16shared(const float* Dm, const int32_t* slot, const float* w, const uint16_t* shared,
                             const float* sg, float* bo, int64_t T, void* stream, const float* row_sd,
                             bool dm16);
-/// Layer-major prefill (STRATA_PREFILL_LAYER_MAJOR=1): acc[t, :] = shared[t, :] * sigmoid(sg[t]) - the shared expert's
-/// part of moe_combine, written before the routed experts are known.
-void moe_shared_init(const float* shared, const float* sg, float* acc, int64_t T, void* stream);
-/// Layer-major prefill: one expert group's rows added into the super-chunk's accumulator, per token in a fixed order
-/// (deterministic, no atomics): for each u < n_u, acc[u_tok[u], :] += sum_{j in [u_off[u], u_off[u+1])} u_w[j] *
-/// Dm[u_rows[j], :].  The sum runs in the group's row order, not moe_combine's k order (FP32 rounding only).
-void moe_scatter_add(const float* Dm, const int32_t* u_tok, const int32_t* u_off, const int32_t* u_rows,
-                     const float* u_w, int64_t n_u, float* acc, void* stream);
 /// --peer-device's prompt share as sums: bo[t, :] = (sum over the k with slot[t, k] < rows_local of w[t, k] *
 /// D[slot[t, k], :], in k order) + peer[t, :] + shared[t, :] * sigmoid(sg[t]).  `peer` (the peer's per-token sums)
 /// may be mapped host memory.
 void moe_combine_peer(const float* D, const int32_t* slot, const float* w, const float* shared, const float* sg,
                       const float* peer, int64_t rows_local, float* bo, int64_t T, void* stream);
 /// sum[t, :] += wk[p] * rows[r, :] with p = pair[r], t = p / 10 (the routed pair's token), for n rows of ONE expert
-/// (no token twice: launches in a fixed expert order make the sums repeatable).  After eddoursul/Strata's
-/// moe_scatter_add (f8de703).
+/// (no token twice: launches in a fixed expert order make the sums repeatable).
 void peer_scatter_add(float* sum, const float* rows, const float* wk, const int32_t* pair, int64_t n, void* stream);
 /// The same for a group of experts in one launch (a token may recur): token tok[b] adds its rows list[start[b] ..
 /// start[b + 1]) in that order (the experts' order), row r at rows[r - r0]: bitwise the per-expert launches'.

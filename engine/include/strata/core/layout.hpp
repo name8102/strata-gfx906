@@ -51,6 +51,11 @@ public:
     int64_t layer() const { return layer_; }
     std::string name(const char* suffix) const;
     const WeightRef* get(const char* suffix) const { return table_->find(name(suffix)); }
+    const WeightRef* get(model::qwen4::Role role) const {
+        const auto* bound = table_->qwen4_layer(layer_);
+        return bound ? bound->get(role) : get(model::qwen4::name(role));
+    }
+    std::string name(model::qwen4::Role role) const { return name(model::qwen4::name(role)); }
 
 private:
     const WeightTable* table_;

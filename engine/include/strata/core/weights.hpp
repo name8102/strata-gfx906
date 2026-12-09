@@ -27,6 +27,8 @@
 // logits.  Python wrote the manifest and already parses it correctly.
 #pragma once
 
+#include "strata/model/qwen4/weights.hpp"
+
 #include <cstdint>
 #include <map>
 #include <set>
@@ -117,8 +119,20 @@ struct LoadReport {
     double upload_ms = 0.0;
 };
 
+struct ModelGeometry;
+
 class WeightTable {
 public:
+    WeightTable() = default;
+    WeightTable(WeightTable&&) = default;
+    WeightTable& operator=(WeightTable&&) = default;
+
+    // Bind after the pack and native dense projections have been loaded.
+    bool bind_qwen4(const ModelGeometry& geometry, std::string& err);
+    const model::qwen4::LayerWeights* qwen4_layer(int64_t layer) const {
+        return layer >= 0 && std::size_t(layer) < qwen4_.size() ? &qwen4_[std::size_t(layer)] : nullptr;
+    }
+
     /// The arena size the index asks for, readable WITHOUT loading anything - so a caller can size its
     /// `DeviceArena` before committing to the load, and a plan that cannot fit is refused at startup rather
     /// than halfway through a 5 GB upload.
@@ -161,6 +175,7 @@ public:
 private:
     friend class NativeDense;
     std::map<std::string, WeightRef> table_;
+    std::vector<model::qwen4::LayerWeights> qwen4_;
     LoadReport report_;
     std::string pack_dir_;
 };

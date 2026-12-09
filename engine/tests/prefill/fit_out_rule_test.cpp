@@ -46,7 +46,6 @@ int main() {
         c = on; c.one_gpu = false; CHECK(fo::scan_tail(c) == -1);                      // a split, a peer card, slots, head alias
         c = on; c.tail_loan = false; CHECK(fo::scan_tail(c) == -1);                    // STRATA_PREFILL_TAIL_LOAN=0
         c = on; c.equal_cut = false; CHECK(fo::scan_tail(c) == -1);                    // STRATA_PREFILL_EQUAL=0: today's count
-        c = on; c.small_path = true; CHECK(fo::scan_tail(c) == -1);                    // the small-card prompt path
         c = on; c.fused_at_chunk = false; CHECK(fo::scan_tail(c) == -1);               // no fused layout: no tail is carved
     }
     // with the equal cut off the chunk is today's whatever the tail-0 scan would find
@@ -65,21 +64,6 @@ int main() {
     CHECK(scan(6960, 0) == 24064);
     // 24 GB (about 13,178 slots): the 32,768 ceiling either way
     CHECK(scan(13178, -1) == 32768 && scan(13178, 0) == 32768);
-
-    // the band where a tail-0 count would cross the small-card line (chunk 8,192): 3,409-3,566 slots.  The small-card decision is
-    // taken on today's count (generate.cpp: the tail-0 scan runs after it, and only when the path was not taken), so a card there
-    // keeps the path it takes today.
-    for (int64_t slots : {3409, 3480, 3566}) {
-        const int64_t today = scan(slots, -1);
-        CHECK(today < 8192);              // today: the small-card path is chosen
-        CHECK(scan(slots, 0) >= 8192);    // a tail-0 count would have left it
-        fo::ScanCase c = on;
-        c.small_path = today < 8192;      // decided on today's count
-        CHECK(fo::scan_tail(c) == -1);
-        CHECK(fo::pick(today, scan(slots, 0), fo::scan_tail(c)) == today);
-    }
-    // just above the band the small-card path is not chosen today and the tail-0 count applies
-    CHECK(scan(3567, -1) >= 8192 || scan(3600, -1) >= 8192);
 
     // the request path's today's-cut fallback after a tail-0 scan: only at or below small_max (0.1.39's chunk, 8,192 here)
     CHECK(fo::today_cut_ok(-1, 10240, 8192));

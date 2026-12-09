@@ -25,13 +25,12 @@ struct ScanCase {
     bool one_gpu = false;         // no layer split, no peer card, one slot, no head alias
     bool tail_loan = false;       // STRATA_PREFILL_TAIL_LOAN not 0: a request's layout is carved with its own tail
     bool equal_cut = false;       // equal_cut::pick() gives the equal cut for one GPU (STRATA_PREFILL_EQUAL not 0)
-    bool small_path = false;      // the small-card prompt path was taken (decided on today's count)
     bool fused_at_chunk = false;  // today's chunk is a fused layout (Prefill::tail_matters), so a tail is carved at all
 };
 
 /// The tail the scan counts: 0 when no layout above small_max can carry a short tail, -1 (floor - 1, today) otherwise.
 constexpr int64_t scan_tail(const ScanCase& c) {
-    return c.auto_chunk && c.one_gpu && c.tail_loan && c.equal_cut && !c.small_path && c.fused_at_chunk ? 0 : -1;
+    return c.auto_chunk && c.one_gpu && c.tail_loan && c.equal_cut && c.fused_at_chunk ? 0 : -1;
 }
 
 /// The chunk the scan takes: the tail-0 scan's chunk when it counted tail 0 and found a larger one, today's otherwise.

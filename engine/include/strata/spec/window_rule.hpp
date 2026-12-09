@@ -8,10 +8,18 @@
 #pragma once
 
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <algorithm>
 
 namespace strata::spec {
+
+// Row zero is the anchor. Row i's target pick judges proposal i + 1.
+constexpr int matching_prefix(const int32_t* proposed, const int32_t* picks, int width) {
+    int keep = width > 0 ? 1 : 0;
+    while (keep < width && proposed[keep] == picks[keep - 1]) ++keep;
+    return keep;
+}
 
 struct WindowRuleIn {
     bool use_mtp = false;        ///< the MTP layer is loaded (a fallback beside DFlash2 counts)

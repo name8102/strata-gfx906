@@ -352,6 +352,7 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
     uint8_t* dst_base = (uint8_t*) arena_base;
     std::FILE* cur = nullptr;
     int cur_file = -1;
+    qwen4_.clear();
     table_.clear();
     report_ = LoadReport{};
     pack_dir_ = pack_dir;
