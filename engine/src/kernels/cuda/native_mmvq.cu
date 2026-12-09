@@ -1024,15 +1024,22 @@ struct Q6KTraits {
         r.d = w->d;
         return r;
     }
-    __device__ static float apply(const W& r, const Q81Block* __restrict__ x, int iqs) {
-        int u[2];
-        float d8[2];
+    struct X { int u[2]; float d8[2]; };
+    __device__ static X load_x(const Q81Block* __restrict__ x, int iqs, int bq8_offset) {
+        X v;
 #pragma unroll
         for (int i = 0; i < 2; ++i) {
-            u[i] = reinterpret_cast<const int*>(x[r.bq8_offset + 2 * i].qs)[iqs % 8];
-            d8[i] = __low2float(x[r.bq8_offset + 2 * i].ds);
+            const auto& q = x[bq8_offset + 2 * i];
+            v.u[i] = reinterpret_cast<const int*>(q.qs)[iqs % 8];
+            v.d8[i] = __low2float(q.ds);
         }
-        return q6_q8_dot_sc(r.vl, r.vh, u, r.sc0, r.sc1, r.d, d8);
+        return v;
+    }
+    __device__ static float apply_loaded(const W& r, const X& x) {
+        return q6_q8_dot_sc(r.vl, r.vh, x.u, r.sc0, r.sc1, r.d, x.d8);
+    }
+    __device__ static float apply(const W& r, const Q81Block* __restrict__ x, int iqs) {
+        return apply_loaded(r, load_x(x, iqs, r.bq8_offset));
     }
 };
 struct IQ4XSTraits {
@@ -1240,13 +1247,24 @@ __global__ void native_mmvq_wave_kernel(const typename F::Block* __restrict__ w,
     float tmp[NCOLS][R] = {};
     for (int kbx = lane / F::T; kbx < blocks_per_row; kbx += BPIW) {
         const int kby = kbx * F::KBY;
+        if constexpr (R == 2) {
+            // The paired head launch has full row tiles. Both rows use the same
+            // activation fragment; each weight fragment is loaded once for all tokens.
+            static_assert(std::is_same_v<F, Q6KTraits>);
+            const auto* wr = w + std::size_t(row0) * blocks_per_row + kbx;
+            const auto w0 = F::load(wr, kqs);
+            const auto w1 = F::load(wr + blocks_per_row, kqs);
 #pragma unroll
-        for (int i = 0; i < R; ++i) {
-            if (row0 + i < n_out) {
-                const typename F::W wv = F::load(w + std::size_t(row0 + i) * blocks_per_row + kbx, kqs);
-#pragma unroll
-                for (int j = 0; j < NCOLS; ++j) tmp[j][i] += F::apply(wv, x + std::size_t(j) * x_stride + kby, kqs);
+            for (int j = 0; j < NCOLS; ++j) {
+                const auto xj = F::load_x(x + std::size_t(j) * x_stride + kby, kqs, w0.bq8_offset);
+                tmp[j][0] += F::apply_loaded(w0, xj);
+                tmp[j][1] += F::apply_loaded(w1, xj);
             }
+        } else {
+            static_assert(R == 1);
+            const auto wv = F::load(w + std::size_t(row0) * blocks_per_row + kbx, kqs);
+#pragma unroll
+            for (int j = 0; j < NCOLS; ++j) tmp[j][0] += F::apply(wv, x + std::size_t(j) * x_stride + kby, kqs);
         }
     }
 #pragma unroll
@@ -1263,6 +1281,13 @@ template<typename F, int NCOLS>
 void wave_launch_n(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, cudaStream_t s) {
     const auto* w = static_cast<const typename F::Block*>(weights);
     const auto* x = static_cast<const Q81Block*>(x_q8_1);
+    if constexpr (std::is_same_v<F, Q6KTraits> && NCOLS >= 2 && NCOLS <= 8) {
+        if (n_in == 2048 && n_out == 248320) {
+            diagnostics::operator_dispatch("mmvq implementation=wave64-q6-head-pair");
+            native_mmvq_wave_kernel<F, NCOLS, 2><<<n_out / 8, 256, 0, s>>>(w, x, y, n_in, n_out);
+            return;
+        }
+    }
     constexpr int R = 1;
     const unsigned blocks = unsigned((std::size_t(n_out) + 4 * R - 1) / (4 * R));
     // This Qwen4 Q6_K projection benefits from loading both activation columns once per CTA.
