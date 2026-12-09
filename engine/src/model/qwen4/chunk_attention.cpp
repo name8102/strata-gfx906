@@ -2,6 +2,7 @@
 
 #include "strata/core/weights.hpp"
 #include "strata/diagnostics/operator_trace.hpp"
+#include "strata/diagnostics/tensor_fixture.hpp"
 #include "strata/kernels/native_qsa_indexer.hpp"
 #include "strata/kernels/qsa_pattn.hpp"
 #include "strata/kernels/qsa_select.hpp"
@@ -10,8 +11,14 @@
 #include "strata/prefill/kernels.hpp"
 #include "strata/state/resident_sequence.hpp"
 
+#include <hip/hip_runtime.h>
+
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <optional>
 #include <stdexcept>
+#include <vector>
 #include <string>
 
 namespace strata::model::qwen4 {
@@ -49,7 +56,8 @@ void native_projection(const core::WeightRef& w, const uint16_t* input, float* o
 }
 
 const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
-                        int half, ChunkAttention& x, ops::Projection& gemm) {
+                        int half, ChunkAttention& x, ops::Projection& gemm,
+                        const diagnostics::TensorFixture* fixture = nullptr) {
     using namespace prefill;
     const auto role = [half](Role r) { return hc_role(half, r); };
     auto* stream = gemm.stream();
@@ -81,8 +89,45 @@ const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& 
                                    half, (long long)rows, (long long)d, xn_half ? "f16" : "f32",
                                    half_up ? "f16" : "f32", (long long)(half_up ? 2*d : d),
                                    mixed_half ? "f16" : "bf16", (long long)n);
+    if (fixture) {
+        const auto count = std::min<int64_t>(16, rows), first = rows - count, r = g.hc_lr;
+        fixture->dump("hc-residual-in.f32", x.residual + first*d, count, d, d);
+        fixture->dump("hc-scale.f32", x.row_scale + first*g.hc, count, g.hc, g.hc);
+        fixture->dump(xn_half ? "hc-normalized.f16" : "hc-normalized.bf16", x.normalized + first*d, count, d, d);
+        fixture->dump("hc-down.f32", x.down + first*r, count, r, r);
+        fixture->dump("hc-silu.bf16", x.activated + first*r, count, r, r);
+        fixture->dump("hc-inject.f32", x.inject + first*g.hc, count, g.hc, g.hc);
+        if (half_up) fixture->dump("hc-up.f16", reinterpret_cast<const uint16_t*>(x.up) + first*2*d, count, d, 2*d);
+        else fixture->dump("hc-up.f32", x.up + first*d, count, d, d);
+    }
     return gemm.f16_raw_capable() ? x.mixed_half : mixed_bf16;
 }
+
+struct QsaFixture : diagnostics::TensorFixture {
+    using TensorFixture::TensorFixture;
+
+    void pools(const kernels::QsaAttnPools& pools, const kernels::QsaShapes& s, int64_t rows) const {
+        const auto pages = (rows + s.page_size - 1) / s.page_size;
+        std::vector<int32_t> table(pages);
+        check(hipMemcpyAsync(table.data(), pools.page_table, table.size() * sizeof(int32_t), hipMemcpyDeviceToHost, stream));
+        check(hipStreamSynchronize(stream));
+        const auto lo = *std::min_element(table.begin(), table.end());
+        const auto hi = *std::max_element(table.begin(), table.end());
+        // The diagnostic is limited to a cold chunk. Reject unexpected page
+        // mappings instead of copying unbounded or uninitialized device memory.
+        auto ordered = table;
+        std::sort(ordered.begin(), ordered.end());
+        if (lo != 0 || hi != pages - 1 || std::adjacent_find(ordered.begin(), ordered.end()) != ordered.end())
+            throw std::runtime_error("QSA fixture expects the cold chunk to occupy the first physical pages");
+        write("pages.i32", table);
+        const auto physical_rows = pages * s.n_head_kv * s.page_size;
+        dump("k.i8", pools.k_q, physical_rows, s.head_dim, s.head_dim);
+        dump("v.i8", pools.v_q, physical_rows, s.head_dim, s.head_dim);
+        const auto scales = s.head_dim / 64;
+        dump("k-scale.f16", pools.k_scale, physical_rows, scales, scales);
+        dump("v-scale.f16", pools.v_scale, physical_rows, scales, scales);
+    }
+};
 
 }  // namespace
 
@@ -139,7 +184,7 @@ void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& g, int64_t pos,
                         int64_t rows, int64_t capacity, const state::ResidentQsa& state,
                         const kernels::RopeScaling& rope, ChunkAttention& x, ChunkQsa& qsa, ops::Projection& gemm,
-                        const kernels::QsaAttnPools* stage) {
+                        const kernels::QsaAttnPools* stage, std::string_view fixture_path) {
     using namespace prefill;
     using namespace kernels;
     const auto s = core::qsa_shapes(g);
@@ -207,6 +252,21 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
     diagnostics::operator_dispatch("qsa rows=%lld q=f32 q-pitch=%lld index=f32 score=fdot2-f16/f32 tail=f32 score-pitch=%lld kv=int8/f16-scale attention=packed-fdot2/f32-or-chunk-fallback visible=steps rope=f32-fast-math",
                                    (long long)rows, (long long)q_cols, (long long)state.index_rows);
     const auto cap = qsa.selection_capacity;
+    std::optional<QsaFixture> fixture;
+    const auto sample = rows - std::min<int64_t>(8, rows);
+    if (!fixture_path.empty()) {
+        // Only copy fully populated selection rows. A short causal prefix leaves
+        // padding beyond kStepWidth in the selection workspace unwritten.
+        if (pos != 0 || sample + 1 < cap || rows % s.page_size != 0)
+            throw std::runtime_error("QSA fixture needs a cold chunk with complete pages and a full selection budget");
+        fixture.emplace(fixture_path, static_cast<hipStream_t>(stream));
+        fixture->dump("index-q.f32", qsa.index_query + sample * index_cols, rows - sample, index_cols, index_cols);
+        fixture->dump("index-k.f32", state.index_pooled, rows / s.idx_block, s.idx_dim, s.idx_dim);
+        fixture->dump("q.f32", q + sample * q_cols, rows - sample, q_cols, q_cols);
+        fixture->dump("k.f32", k, rows, kv_cols, kv_cols);
+        if (v_half) fixture->dump("v.f16", reinterpret_cast<const uint16_t*>(v), rows, kv_cols, 2 * kv_cols);
+        else fixture->dump("v.f32", v, rows, kv_cols, kv_cols);
+    }
     for (int64_t first = 0; first < rows; first += qsa.selection_batch) {
         const auto count = std::min(qsa.selection_batch, rows - first);
         int32_t last[kStepCount];
@@ -221,16 +281,37 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
             qsa_block_scores(state.index_pooled, state.index_dead, queries, steps,
                              count, state.index_rows, s, qsa.scores, stream, active);
         qsa_block_topk(qsa.scores, steps, count, state.index_rows, cap, s, qsa.selected + first * cap, stream, active);
+        if (fixture) {
+            for (auto row = std::max(first, sample); row < first + count; ++row) {
+                const auto name = "score-" + std::to_string(row) + ".f32";
+                const auto live = (row + 1) / s.idx_block;
+                fixture->dump(name.c_str(), qsa.scores + (row - first) * state.index_rows, 1, live, state.index_rows);
+            }
+        }
     }
     const auto pools = stage ? *stage : state.pools();
-    if (!qsa_pattn_batch(q, pools, qsa.selected, qsa.steps, cap, s, qsa.attention_scratch,
-                         qsa.attention_scratch_floats, attn, rows, stream)) {
+    const bool packed_attention = qsa_pattn_batch(q, pools, qsa.selected, qsa.steps, cap, s, qsa.attention_scratch,
+                                                   qsa.attention_scratch_floats, attn, rows, stream);
+    if (!packed_attention) {
         for (int64_t first = 0; first < rows; first += qsa.attention_batch) {
             const auto count = std::min(qsa.attention_batch, rows - first);
             qsa_decode_attn_batch(q + first * q_cols, pools, qsa.selected + first * cap,
                                    qsa.steps + first * kStepCount, cap, s, qsa.attention_scratch,
                                    attn + first * q_cols, count, stream);
         }
+    }
+    if (fixture) {
+        fixture->dump("selected.i32", qsa.selected + sample * cap, rows - sample, cap, cap);
+        fixture->dump("attention.f32", attn + sample * q_cols, rows - sample, q_cols, q_cols);
+        fixture->pools(pools, s, rows);
+        std::ofstream meta(fixture->path / "fixture.json");
+        meta << "{\"cells\":" << rows << ",\"first_query\":" << sample
+             << ",\"query_heads\":" << s.n_head << ",\"kv_heads\":" << s.n_head_kv << ",\"head_dim\":" << s.head_dim
+             << ",\"index_heads\":" << s.idx_n_head << ",\"index_dim\":" << s.idx_dim << ",\"block\":" << s.idx_block
+             << ",\"page\":" << s.page_size << ",\"cap\":" << cap << ",\"top_k_cells\":" << s.idx_top_k
+             << ",\"v_dtype\":\"" << (v_half ? "f16" : "f32") << "\",\"attention\":\""
+             << (packed_attention ? "packed" : "split-k") << "\"}\n";
+        if (!meta) throw std::runtime_error("cannot write QSA fixture metadata");
     }
     if (q_half)
         gate_attn_f16(attn, reinterpret_cast<const uint16_t*>(q_full), x.normalized_gdn_half, rows, stream, 0);
@@ -245,8 +326,8 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
 }
 
 void route_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
-                 ChunkAttention& x, ChunkMoe& moe, ops::Projection& gemm) {
-    const auto* input = hc_read(weights, g, rows, 1, x, gemm);
+                 ChunkAttention& x, ChunkMoe& moe, ops::Projection& gemm, const diagnostics::TensorFixture* fixture) {
+    const auto* input = hc_read(weights, g, rows, 1, x, gemm, fixture);
     const auto* router = bf16(weights, Role::Router);
     const ops::BF16Rows weight_rows{router, g.n_expert, g.n_embd, g.n_embd};
     const ops::F32Output scores{x.normalized_gdn, rows, g.n_expert, g.n_expert};

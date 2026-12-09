@@ -8,7 +8,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <random>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -40,9 +43,50 @@ double relative(const std::vector<float>& ref, const std::vector<float>& got) {
     }
     return std::sqrt(e / r);
 }
+
+std::vector<float> read_f32(const std::filesystem::path& path, size_t n) {
+    std::vector<float> x(n);
+    std::ifstream file(path, std::ios::binary);
+    if (!file.read(reinterpret_cast<char*>(x.data()), n * sizeof(float)) || file.peek() != EOF)
+        throw std::runtime_error("wrong replay input size: " + path.string());
+    return x;
 }
 
-int main(int argc, char** argv) {
+void write_f32(const std::filesystem::path& path, const std::vector<float>& x) {
+    std::ofstream file(path, std::ios::binary);
+    if (!file.write(reinterpret_cast<const char*>(x.data()), x.size() * sizeof(float)))
+        throw std::runtime_error("cannot write replay output: " + path.string());
+}
+
+// Reuse the actual WY kernel, with the same state layout as Prefill.
+// Separate prefix replay exposes block-end states without changing wy_scan.
+int replay(int tokens, const std::filesystem::path& input, const std::filesystem::path& output) {
+    if (tokens <= 0 || !std::filesystem::create_directory(output))
+        throw std::runtime_error("replay needs a positive token count and a new output directory");
+    Buffer h(size_t(tokens) * C), gate(size_t(tokens) * HV), beta(size_t(tokens) * HV);
+    Buffer y(size_t(tokens) * HV * S), state(S * HV * S);
+    h.upload(read_f32(input / "qkv.f32", h.n));
+    gate.upload(read_f32(input / "gate.f32", gate.n));
+    beta.upload(read_f32(input / "beta.f32", beta.n));
+    const auto initial = read_f32(input / "state.f32", state.n);
+    // Compare a few block boundaries, not a quadratic replay of a long prefix.
+    std::vector<int> prefixes;
+    for (auto t : {16, 32, tokens}) if (t <= tokens && (prefixes.empty() || t != prefixes.back())) prefixes.push_back(t);
+    for (int t : prefixes) {
+        state.upload(initial);
+        if (!P::gdn_wy_gfx906(state.data, h.data, gate.data, beta.data, y.data, t, nullptr))
+            throw std::runtime_error("WY replay dispatch unavailable");
+        check(cudaGetLastError());
+        check(cudaDeviceSynchronize());
+        write_f32(output / ("state-" + std::to_string(t) + ".f32"), state.download());
+    }
+    write_f32(output / "output.f32", y.download());
+    return 0;
+}
+}
+
+int main(int argc, char** argv) try {
+    if (argc == 5 && std::string_view(argv[1]) == "--replay") return replay(std::stoi(argv[2]), argv[3], argv[4]);
     bool dispatch_norm = false;
     std::vector<int> lens;
     for (int i = 1; i < argc; ++i) {
@@ -158,4 +202,7 @@ int main(int argc, char** argv) {
         check(cudaEventDestroy(a)); check(cudaEventDestroy(z));
     }
     return fails ? 1 : 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "%s\n", error.what());
+    return 2;
 }

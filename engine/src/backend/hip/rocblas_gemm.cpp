@@ -6,6 +6,7 @@
 #include <hip/hip_runtime.h>
 #include <rocblas/rocblas.h>
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <map>
@@ -36,7 +37,7 @@ struct GemmBinding {
 };
 
 GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config) {
-    if (!config || (config->tuning_table.empty() && !config->diagnostics.trace && config->diagnostics.fixture_prefix.empty()))
+    if (!config || (config->tuning_table.empty() && !config->diagnostics.trace && config->diagnostics.fixtures.empty()))
         return nullptr;
     auto state = std::make_unique<GemmBinding>();
     state->diagnostics = &config->diagnostics;
@@ -92,7 +93,7 @@ GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config) {
 void destroy_gemm(GemmBinding* binding) { delete binding; }
 
 void set_gemm_layer(GemmBinding* binding, int64_t layer) {
-    if (binding && (binding->diagnostics->trace || !binding->diagnostics->fixture_prefix.empty()))
+    if (binding && (binding->diagnostics->trace || !binding->diagnostics->fixtures.empty()))
         binding->layer = layer;
 }
 
@@ -117,12 +118,16 @@ static void record(const GemmDiagnostics& diagnostics, const Projection<Output>&
 template<class Output>
 static void capture(const GemmBinding& binding, hipStream_t stream, const Projection<Output>& p,
                     bool tuned, int solution) {
-    const auto& diagnostics = *binding.diagnostics;
-    if (diagnostics.fixture_prefix.empty() || diagnostics.captured ||
-        diagnostics.fixture_shape != std::array{p.y.rows, p.y.columns, p.x.columns, p.y.stride}) return;
+    const auto& fixtures = binding.diagnostics->fixtures;
+    if (fixtures.empty()) return;
+    const auto shape = std::array{p.y.rows, p.y.columns, p.x.columns, p.y.stride};
+    const auto fixture = std::find_if(fixtures.begin(), fixtures.end(), [&](const auto& f) {
+        return !f.captured && f.shape == shape && (f.layer < 0 || f.layer == binding.layer);
+    });
+    if (fixture == fixtures.end()) return;
     hipStreamCaptureStatus active;
     if (hipStreamIsCapturing(stream, &active) != hipSuccess || active != hipStreamCaptureStatusNone) return;
-    const auto& base = diagnostics.fixture_prefix;
+    const auto& base = fixture->prefix;
     for (const char* suffix : {".x.f16", ".w.f16", ".y", ".json"}) {
         if (std::filesystem::exists(base + suffix)) throw std::runtime_error("GEMM fixture already exists: " + base + suffix);
     }
@@ -156,7 +161,7 @@ static void capture(const GemmBinding& binding, hipStream_t stream, const Projec
          << (p.accumulator == ops::Accumulator::f16 ? "f16" : "f32") << "\", \"output\": \""
          << (elem == 4 ? "f32" : "f16") << "\"\n}\n";
     if (!meta) throw std::runtime_error("cannot write GEMM fixture metadata: " + base);
-    diagnostics.captured = true;
+    fixture->captured = true;
 }
 
 void record_default(GemmBinding* binding, hipStream_t stream, const FloatProjection& product) {

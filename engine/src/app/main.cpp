@@ -12,6 +12,8 @@
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -23,7 +25,8 @@ constexpr auto usage =
     "                      [--save-session FILE] [--restore-session FILE] [--check-resume FILE]\n"
     "                      [--interleave-file FILE --session-cache-mib MIB] [--extend-file FILE] [--vision-embeddings FILE]\n"
     "                      [--serve [--window-width 1..8] [--draft-model PACK --draft-vocab FILE --draft-conf P --draft-tap STYLE]]\n"
-    "                      [--rocblas-tuning PATH] [--trace-gemm] [--trace-operators] [--gemm-fixture PREFIX --gemm-fixture-shape T,N,K,LDC]\n"
+    "                      [--rocblas-tuning PATH] [--trace-gemm] [--trace-operators] [--gemm-fixture PREFIX --gemm-fixture-shape T,N,K,LDC[,L]]\n"
+    "                      [--qsa-fixture DIR --qsa-fixture-layer L] [--moe-fixture DIR --moe-fixture-layer L]\n"
     "                      [--kv-stats] [--decode-timing] [--dump-first-logits PREFIX]\n"
     "Read whitespace-separated token IDs. Generate greedy tokens, or write committed fixed-token logits as FP32.\n";
 
@@ -64,6 +67,8 @@ void write_logits(std::ofstream& out, std::span<const float> logits) {
 Command parse(int argc, char** argv) {
     Command command;
     auto& config = command.config;
+    std::vector<std::string_view> fixture_prefixes;
+    std::vector<strata::backend::hip::GemmFixture> fixtures;
     for (int i = 1; i < argc; ++i) {
         const std::string_view option = argv[i];
         const auto value = [&]() -> std::string_view {
@@ -84,20 +89,38 @@ Command parse(int argc, char** argv) {
             config.diagnostics.trace_operators = true;
             config.gemm.diagnostics.trace = true;
         }
-        else if (option == "--gemm-fixture") config.gemm.diagnostics.fixture_prefix = value();
+        else if (option == "--qsa-fixture") config.diagnostics.qsa_fixture = value();
+        else if (option == "--moe-fixture") config.diagnostics.moe_fixture = value();
+        else if (option == "--qsa-fixture-layer" || option == "--moe-fixture-layer") {
+            const auto text = value();
+            auto& layer = option == "--qsa-fixture-layer" ? config.diagnostics.qsa_fixture_layer : config.diagnostics.moe_fixture_layer;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), layer);
+            if (error != std::errc{} || end != text.data() + text.size() || layer < 0)
+                throw std::invalid_argument(std::string(option) + " requires a non-negative layer index");
+        }
+        else if (option == "--gemm-fixture") fixture_prefixes.emplace_back(value());
         else if (option == "--gemm-fixture-shape") {
             auto text = value();
-            auto& shape = config.gemm.diagnostics.fixture_shape;
-            for (size_t n = 0; n < shape.size(); ++n) {
+            auto& fixture = fixtures.emplace_back();
+            const auto invalid = [] { throw std::invalid_argument("--gemm-fixture-shape requires T,N,K,LDC[,L] in physical elements"); };
+            for (size_t n = 0; n < fixture.shape.size(); ++n) {
                 const auto comma = text.find(',');
                 const auto field = text.substr(0, comma);
-                const auto [end, error] = std::from_chars(field.data(), field.data() + field.size(), shape[n]);
-                if (error != std::errc{} || end != field.data() + field.size() || shape[n] <= 0 ||
-                    (comma == std::string_view::npos) != (n == shape.size() - 1))
-                    throw std::invalid_argument("--gemm-fixture-shape requires T,N,K,LDC in physical elements");
-                if (comma != std::string_view::npos) text.remove_prefix(comma + 1);
+                const auto [end, error] = std::from_chars(field.data(), field.data() + field.size(), fixture.shape[n]);
+                if (error != std::errc{} || end != field.data() + field.size() || fixture.shape[n] <= 0) invalid();
+                if (comma == std::string_view::npos) {
+                    if (n + 1 != fixture.shape.size()) invalid();
+                    text = {};
+                } else {
+                    text.remove_prefix(comma + 1);
+                    if (text.empty()) invalid();
+                }
             }
-            if (shape[3] < shape[1]) throw std::invalid_argument("GEMM fixture output stride is less than N");
+            if (!text.empty()) {
+                const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), fixture.layer);
+                if (error != std::errc{} || end != text.data() + text.size() || fixture.layer < 0) invalid();
+            }
+            if (fixture.shape[3] < fixture.shape[1]) throw std::invalid_argument("GEMM fixture output stride is less than N");
         }
         else if (option == "--tokens-file") command.tokens = value();
         else if (option == "--logits-file") command.logits = value();
@@ -157,8 +180,25 @@ Command parse(int argc, char** argv) {
             throw std::invalid_argument("unknown option: " + std::string(option));
         }
     }
-    if (config.gemm.diagnostics.fixture_prefix.empty() != (config.gemm.diagnostics.fixture_shape[0] == 0))
-        throw std::invalid_argument("--gemm-fixture and --gemm-fixture-shape must be used together");
+    const auto check_layer_fixture = [&](std::string_view kind, const std::string& path, int layer) {
+        if (path.empty() != (layer < 0) || (!path.empty() && (command.serve || command.tokens.empty() ||
+            command.logits.empty() || command.max_new || !command.restore.empty() || !command.interleave.empty())))
+            throw std::invalid_argument(std::string(kind) + " fixture requires a layer and a cold fixed-token logit run");
+    };
+    check_layer_fixture("QSA", config.diagnostics.qsa_fixture, config.diagnostics.qsa_fixture_layer);
+    check_layer_fixture("MoE", config.diagnostics.moe_fixture, config.diagnostics.moe_fixture_layer);
+    if (fixture_prefixes.size() != fixtures.size())
+        throw std::invalid_argument("--gemm-fixture and --gemm-fixture-shape must be used in pairs");
+    for (size_t i = 0; i < fixture_prefixes.size(); ++i) {
+        auto& request = fixtures[i];
+        request.prefix = fixture_prefixes[i];
+        if (request.prefix.empty()) throw std::invalid_argument("empty GEMM fixture prefix");
+        for (const auto& fixture : config.gemm.diagnostics.fixtures)
+            if (fixture.prefix == request.prefix || (fixture.shape == request.shape &&
+                (fixture.layer == request.layer || fixture.layer < 0 || request.layer < 0)))
+                throw std::invalid_argument("GEMM fixture prefixes and selectors must be unique");
+        config.gemm.diagnostics.fixtures.push_back(std::move(request));
+    }
     if (config.pack.empty() || config.model.empty() || config.ple.empty() || config.expert_profile.empty())
         throw std::invalid_argument("--pack, --native, --ple-gguf and --expert-profile are required");
     if (command.window_cycle && (command.serve || command.max_new || command.follow.empty() || command.width || command.reject_first))

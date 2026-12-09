@@ -233,7 +233,8 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
                         stage.load(qsa_ordinal + 1, sequence.qsa(qsa_ordinal + 1).host_cpu, pos);
                     input = &stage.consume(qsa_ordinal);
                 }
-                qsa_attention_half(weights, g, pos, rows, capacity, state, m.rope, chunk, qsa, gemm, input);
+                const auto fixture = pos == 0 && layer == m.qsa_fixture_layer ? m.qsa_fixture : std::string_view{};
+                qsa_attention_half(weights, g, pos, rows, capacity, state, m.rope, chunk, qsa, gemm, input, fixture);
                 if (stage_pages) stage.save(qsa_ordinal, state.host_cpu, pos, rows);
                 ++qsa_ordinal;
             } else {
@@ -242,7 +243,8 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
             }
             if (chunk_taps.rows) chunk_taps.capture(layer, true, chunk.mixed + tap_start*g.n_embd,
                                                     g.n_embd, 1, rows-tap_start, stream);
-            grouped.run(layer, weights, m.experts[layer], rows, chunk, moe, gemm);
+            const auto moe_fixture = pos == 0 && layer == m.moe_fixture_layer ? m.moe_fixture : std::string_view{};
+            grouped.run(layer, weights, m.experts[layer], rows, chunk, moe, gemm, moe_fixture);
             if (chunk_taps.rows) chunk_taps.capture(layer, false, chunk.residual + tap_start*g.hc_dim(),
                                                     g.n_embd, g.hc, rows-tap_start, stream);
         }

@@ -4,7 +4,9 @@
 #include "strata/model/qwen4/weights.hpp"
 
 #include <cstdint>
+#include <string_view>
 
+namespace strata::diagnostics { struct TensorFixture; }
 namespace strata::ops { class Projection; }
 namespace strata::state { struct ResidentQsa; }
 namespace strata::kernels { struct QsaAttnPools; struct RopeScaling; }
@@ -56,7 +58,7 @@ struct ChunkQsa {
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& geometry,
                         int64_t position, int64_t rows, int64_t capacity, const state::ResidentQsa& state,
                         const kernels::RopeScaling& rope, ChunkAttention& chunk, ChunkQsa& qsa, ops::Projection& gemm,
-                        const kernels::QsaAttnPools* stage = nullptr);
+                        const kernels::QsaAttnPools* stage = nullptr, std::string_view fixture_path = {});
 
 struct ChunkMoe {
     int32_t* experts;
@@ -71,7 +73,8 @@ struct ChunkMoe {
 };
 
 void route_chunk(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t rows,
-                 ChunkAttention& chunk, ChunkMoe& moe, ops::Projection& gemm);
+                 ChunkAttention& chunk, ChunkMoe& moe, ops::Projection& gemm,
+                 const diagnostics::TensorFixture* fixture = nullptr);
 bool shared_chunk(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t rows,
                    ChunkAttention& chunk, ops::Projection& gemm);
 void finish_experts(const core::ModelGeometry& geometry, int64_t rows, bool shared_half,

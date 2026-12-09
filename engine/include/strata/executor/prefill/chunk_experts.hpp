@@ -21,7 +21,8 @@ public:
 
     void initialize(const model::qwen4::ChunkMoe& moe);
     void run(int64_t layer, const model::qwen4::LayerWeights& weights, const ops::BoundExpertWeights& expert_weights, int64_t rows,
-             model::qwen4::ChunkAttention& chunk, model::qwen4::ChunkMoe& moe, ops::Projection& gemm);
+             model::qwen4::ChunkAttention& chunk, model::qwen4::ChunkMoe& moe, ops::Projection& gemm,
+             std::string_view fixture_path = {});
 
 private:
     struct Impl;

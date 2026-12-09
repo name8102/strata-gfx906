@@ -6,6 +6,7 @@
 #include "strata/ops/expert_weights.hpp"
 
 #include <span>
+#include <string_view>
 
 namespace strata::core { class NativeEmbed; class NativeHead; class WeightTable; }
 namespace strata::kernels { class PleTable; struct PleConsts; struct RopeScaling; }
@@ -26,6 +27,10 @@ struct ModelView {
     HeadWeights head_weights;
     std::span<const ops::BoundExpertWeights> experts;
     bool trace_operators;
+    std::string_view qsa_fixture;
+    int qsa_fixture_layer = -1;
+    std::string_view moe_fixture;
+    int moe_fixture_layer = -1;
 };
 
 }  // namespace strata::model::qwen4

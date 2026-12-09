@@ -95,10 +95,12 @@ struct InferenceEngine::Model {
     model::qwen4::HeadWeights head_weights{};
     std::vector<int32_t> stop_ids;
     std::vector<ops::BoundExpertWeights> expert_weights;
-    bool trace_operators = false;
+    DiagnosticsConfig diagnostics;
 
     model::qwen4::ModelView view() {
-        return {geometry, weights, embed, head, ple, ple_constants, rope, ple_weights, head_weights, expert_weights, trace_operators};
+        return {geometry, weights, embed, head, ple, ple_constants, rope, ple_weights, head_weights, expert_weights,
+                diagnostics.trace_operators, diagnostics.qsa_fixture, diagnostics.qsa_fixture_layer,
+                diagnostics.moe_fixture, diagnostics.moe_fixture_layer};
     }
 };
 
@@ -615,7 +617,14 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     exec.gemm_config = config.gemm;
     exec.gemm = backend::hip::bind_gemm(exec.stream, &exec.gemm_config);
     auto& model = *(engine->model_ = std::make_unique<InferenceEngine::Model>());
-    model.trace_operators = config.diagnostics.trace_operators;
+    model.diagnostics = config.diagnostics;
+    const auto fixture_layer = model.diagnostics.qsa_fixture_layer;
+    if (!model.diagnostics.qsa_fixture.empty() &&
+        (fixture_layer < 0 || fixture_layer >= model.geometry.n_layers || !core::is_qsa_layer(model.geometry, fixture_layer)))
+        throw std::invalid_argument("QSA fixture layer is not a QSA layer in this model");
+    if (!model.diagnostics.moe_fixture.empty() &&
+        (model.diagnostics.moe_fixture_layer < 0 || model.diagnostics.moe_fixture_layer >= model.geometry.n_layers))
+        throw std::invalid_argument("MoE fixture layer is out of range");
     auto& g = model.geometry;
     const auto shards = gguf_split_paths(config.model);
     std::string err;

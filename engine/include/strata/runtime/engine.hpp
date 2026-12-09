@@ -23,6 +23,10 @@ struct DiagnosticsConfig {
     bool kv_stats = false;
     bool decode_timing = false;
     bool trace_operators = false;
+    std::string qsa_fixture;
+    int qsa_fixture_layer = -1;
+    std::string moe_fixture;
+    int moe_fixture_layer = -1;
 };
 
 struct EngineConfig {

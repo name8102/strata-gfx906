@@ -2,6 +2,8 @@
 
 #include "strata/core/device.hpp"
 #include "strata/diagnostics/operator_trace.hpp"
+#include "strata/diagnostics/tensor_fixture.hpp"
+#include "strata/kernels/iq_kernels.hpp"
 #include "strata/core/expert_cache.hpp"
 #include "strata/core/expert_source.hpp"
 #include "strata/kernels/cpu/expert_layout.hpp"
@@ -13,6 +15,7 @@
 
 #include <algorithm>
 #include <numeric>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -93,14 +96,23 @@ void ChunkExperts::initialize(const model::qwen4::ChunkMoe& moe) {
 }
 
 void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights, const ops::BoundExpertWeights& expert_weights, int64_t rows,
-                       model::qwen4::ChunkAttention& x, model::qwen4::ChunkMoe& moe, ops::Projection& gemm) {
+                       model::qwen4::ChunkAttention& x, model::qwen4::ChunkMoe& moe, ops::Projection& gemm,
+                       std::string_view fixture_path) {
     using namespace kernels;
     auto& m = *impl_;
     const auto& g = m.g;
     const auto entries = rows * g.n_expert_used;
     auto* grouped = m.host + m.routes;
     auto* row_for_route = grouped + m.routes;
-    model::qwen4::route_chunk(weights, g, rows, x, moe, gemm);
+    std::optional<diagnostics::TensorFixture> fixture;
+    const auto sample = std::min<int64_t>(16, rows), first_sample = rows - sample;
+    const auto d = g.n_embd, f = g.n_ff, k = g.n_expert_used;
+    if (!fixture_path.empty()) fixture.emplace(fixture_path, m.compute);
+    model::qwen4::route_chunk(weights, g, rows, x, moe, gemm, fixture ? &*fixture : nullptr);
+    if (fixture) {
+        fixture->dump("router.f32", x.normalized_gdn + first_sample * g.n_expert, sample, g.n_expert, g.n_expert);
+        fixture->dump("input.f32", x.mixed + first_sample * d, sample, d, d);
+    }
     check(hipMemcpyAsync(m.host, moe.experts, entries * sizeof(int32_t), hipMemcpyDeviceToHost, m.compute), "read routed expert ids");
     check(hipEventRecord(m.routed, m.compute), "record routed expert ids");
     const bool shared_half = model::qwen4::shared_chunk(weights, g, rows, x, gemm);
@@ -142,6 +154,15 @@ void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights,
     else
         ops::quantize_expert_input(input, ops::QuantizedRows<ops::ActivationFormat::i8, true>::compact(moe.activation, rows, g.n_embd), m.compute);
 
+    const auto h_blocks = f / ops::kActivationBlock;
+    std::vector<ops::H15Block> sampled_h;
+    if (fixture) {
+        if (format != ops::ActivationFormat::i8 || !native_expert_i8_high_h(fmt))
+            throw std::runtime_error("MoE fixture needs the tiled INT8 and H15 path");
+        const auto x_bytes = ops::activation_row_bytes(format, d);
+        fixture->dump("input.i8", moe.activation + first_sample * x_bytes, sample, x_bytes, x_bytes);
+        sampled_h.resize(sample * k * h_blocks);
+    }
     for (size_t group = 0; group < ng; ++group) {
         const int buffer = group & 1;
         const size_t j0 = group * groups::kGroupMax, j1 = std::min(j0 + groups::kGroupMax, m.order.size());
@@ -182,10 +203,44 @@ void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights,
             if (native_expert_i8_scratch_bytes(fmt, nr, group_batch.rows.group_capacity) > scratch.bytes)
                 throw std::runtime_error("expert scratch is too small for INT8");
             ops::routed_experts(fmt, group_batch.rows, ops::I8Rows::compact(moe.activation, rows, g.n_embd), scratch, down, m.compute);
+            if (fixture) {
+                const auto* h = reinterpret_cast<const ops::H15Block*>(scratch.data);
+                for (auto i = first_sample * k; i < entries; ++i) {
+                    const auto row = row_for_route[i] - r0;
+                    if (row >= 0 && row < nr)
+                        check(hipMemcpyAsync(sampled_h.data() + (i - first_sample*k) * h_blocks, h + row * h_blocks,
+                                             h_blocks * sizeof(*h), hipMemcpyDeviceToHost, m.compute), "read fused H15 rows");
+                }
+            }
         }
         if (copied) check(hipEventRecord(m.free[buffer], m.compute), "release staged expert group after last read");
     }
     model::qwen4::finish_experts(g, rows, shared_half, x, moe, m.compute);
+    if (fixture) {
+        fixture->dump("experts.i32", moe.experts + first_sample*k, sample, k, k);
+        fixture->dump("weights.f32", moe.weights + first_sample*k, sample, k, k);
+        fixture->dump("combined.f32", x.output + first_sample*d, sample, d, d);
+        const auto r = g.hc_dim();
+        fixture->dump("hc-residual-out.f32", x.residual + first_sample*r, sample, r, r);
+        fixture->dump("shared-gate.f32", x.down + first_sample, sample, 1, 1);
+        if (shared_half)
+            fixture->dump("shared.f16", reinterpret_cast<const uint16_t*>(x.convolved) + first_sample*2*d, sample, d, 2*d);
+        else
+            fixture->dump("shared.f32", x.convolved + first_sample*d, sample, d, d);
+        std::vector<float> sampled_down(sample*k*d);
+        for (auto i = first_sample*k; i < entries; ++i)
+            check(hipMemcpyAsync(sampled_down.data() + (i-first_sample*k)*d, moe.down_rows + row_for_route[i]*d,
+                                 d * sizeof(float), hipMemcpyDeviceToHost, m.compute), "read routed Down rows");
+        check(hipStreamSynchronize(m.compute), "complete the MoE fixture");
+        fixture->write("h.h15", sampled_h);
+        fixture->write("down.f32", sampled_down);
+        std::ofstream meta(fixture->path / "fixture.json");
+        meta << "{\"layer\":" << layer << ",\"first\":" << first_sample << ",\"rows\":" << sample
+             << ",\"input\":" << d << ",\"hidden\":" << f << ",\"experts\":" << g.n_expert << ",\"routes\":" << k
+             << ",\"streams\":" << g.hc << ",\"hc_rank\":" << g.hc_lr << ",\"eps\":" << g.rms_eps
+             << ",\"shared_dtype\":\"" << (shared_half ? "f16" : "f32") << "\"}\n";
+        if (!meta) throw std::runtime_error("cannot write MoE fixture metadata");
+    }
 }
 
 }  // namespace strata::executor
