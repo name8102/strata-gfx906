@@ -132,7 +132,7 @@ class ControlNotify(unittest.TestCase):
     def engine(self):
         e = StrataEngine.__new__(StrataEngine)
         e.slot_cv, e.waiting, e.admitting = self.Cond(), 1, 0        # one other request is waiting
-        e.wait_lens, e.arrivals, e.ctl_epoch, e.ctl = [], __import__("collections").deque(maxlen=64), 0, threading.Lock()
+        e.wait_lens, e.ctl_epoch, e.ctl = [], 0, threading.Lock()
         e.proc, e.ended, e.starting = mock.Mock(**{"poll.return_value": None}), False, False
         return e
 

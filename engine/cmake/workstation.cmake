@@ -177,6 +177,11 @@ if(STRATA_BUILD_TESTS)
   add_test(NAME gfx906_router_f32_output COMMAND gemm_dequant_side_parity --gfx906-router-f32)
   set_tests_properties(gfx906_router_f32_output PROPERTIES SKIP_RETURN_CODE 77
     ENVIRONMENT "STRATA_HGEMM_GFX906=2;STRATA_ROCBLAS_TUNING=")
+  foreach(mode IN ITEMS 1 2)
+    add_test(NAME gfx906_raw_sliced_${mode} COMMAND gemm_dequant_side_parity --gfx906-raw-sliced)
+    set_tests_properties(gfx906_raw_sliced_${mode} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
+      ENVIRONMENT "STRATA_HGEMM_GFX906=${mode};STRATA_ROCBLAS_TUNING=")
+  endforeach()
   workstation_test(gfx906_gr_upmix_parity src/prefill/gr_upmix_parity.cu strata_prefill --max-t 8192)
   workstation_test(gfx906_gdn_wy_parity tests/hip/gdn_wy_parity.cpp strata_prefill)
   workstation_test(kv_host_dma_parity src/prefill/kv_host_dma_parity.cpp strata_prefill)
