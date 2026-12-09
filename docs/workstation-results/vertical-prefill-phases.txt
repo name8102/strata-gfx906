@@ -1,0 +1,48 @@
+
+=== control-1/engine.log ===
+strata generate: pre-filled 10240 of 10240 slots from the profile in 1.0 s (12304 MB/s); slot 0 verified
+strata generate: prefill 32767 tokens in 4 chunks, 23454.1 ms (1397.1 tok/s); experts streamed 9636 (9636 by DMA, host 100.1 ms), resident 14571, on the CPU 0 (share 0.00); PLE 48.3 ms
+
+=== control-2/engine.log ===
+strata generate: pre-filled 10240 of 10240 slots from the profile in 1.0 s (12274 MB/s); slot 0 verified
+strata generate: prefill 32767 tokens in 4 chunks, 23618.3 ms (1387.4 tok/s); experts streamed 9636 (9636 by DMA, host 111.1 ms), resident 14571, on the CPU 0 (share 0.00); PLE 48.4 ms
+
+=== native-1/engine.log ===
+strata generate: pre-filled 10240 of 10240 slots from the profile in 1.0 s (12327 MB/s); slot 0 verified
+strata generate: prefill 32767 tokens in 4 chunks, 23624.6 ms (1387.0 tok/s); experts streamed 9636 (9636 by DMA, host 87.8 ms), resident 14569, on the CPU 0 (share 0.00); PLE 48.6 ms
+
+=== native-2/engine.log ===
+strata generate: pre-filled 10240 of 10240 slots from the profile in 1.0 s (12209 MB/s); slot 0 verified
+strata generate: prefill 32767 tokens in 4 chunks, 23682.4 ms (1383.6 tok/s); experts streamed 9636 (9636 by DMA, host 119.7 ms), resident 14569, on the CPU 0 (share 0.00); PLE 48.6 ms
+
+=== legacy-pitch-1/engine.log ===
+strata generate: pre-filled 10240 of 10240 slots from the profile in 1.0 s (12367 MB/s); slot 0 verified
+strata generate: prefill 32767 tokens in 4 chunks, 23514.6 ms (1393.5 tok/s); experts streamed 9636 (9636 by DMA, host 121.1 ms), resident 14571, on the CPU 0 (share 0.00); PLE 48.4 ms
+
+=== legacy-pitch-2/engine.log ===
+strata generate: pre-filled 10240 of 10240 slots from the profile in 1.0 s (12157 MB/s); slot 0 verified
+strata generate: prefill 32767 tokens in 4 chunks, 23532.4 ms (1392.4 tok/s); experts streamed 9636 (9636 by DMA, host 97.9 ms), resident 14571, on the CPU 0 (share 0.00); PLE 48.4 ms
+
+=== http-control/engine.log ===
+prefill gemm: rocBLAS tuning summary tuned_launches=0 fallbacks=0
+strata prefill timing: 8187 tokens, GPU timeline 6147 ms, wall 6186 ms, host staging 69 ms: embed+steps 3 (0.0%) hc read 3 (0.0%) gdn 1046 (17.0%) qsa proj 393 (6.4%) qsa indexer 1 (0.0%) qsa select 44 (0.7%) qsa attn 616 (10.0%) router+shared 219 (3.6%) host grouping 17 (0.3%) gather 19 (0.3%) wait copy 4 (0.1%) dequant 10 (0.2%) gemm gate/up 1946 (31.7%) combine 57 (0.9%) ple 70 (1.1%) kv stage 0 (0.0%) gdn conv+gates 23 (0.4%) gdn recurrence 347 (5.6%) gdn out proj 345 (5.6%) hc write 88 (1.4%) hc read: down+silu 277 (4.5%) hc read: up 214 (3.5%) hc read: inject 323 (5.2%) hc read: mix 59 (1.0%) qsa: indexer gemms 23 (0.4%) qsa: norm/rope/kv append/q prep 2 (0.0%)
+strata serve: prompt 8192 tokens = 0 reused + 8192 read in 6495 ms (1261.2 tok/s), 128 generated in 1342 ms (95.4 tok/s), drafts accepted 77 of 101, 1 checkpoints
+strata prefill timing: 32763 tokens, GPU timeline 24277 ms, wall 24313 ms, host staging 121 ms: embed+steps 48 (0.2%) hc read 13 (0.1%) gdn 3955 (16.3%) qsa proj 1593 (6.6%) qsa indexer 2 (0.0%) qsa select 674 (2.8%) qsa attn 2684 (11.1%) router+shared 886 (3.6%) host grouping 50 (0.2%) gather 83 (0.3%) wait copy 21 (0.1%) dequant 47 (0.2%) gemm gate/up 7450 (30.7%) combine 149 (0.6%) ple 169 (0.7%) kv stage 39 (0.2%) gdn conv+gates 93 (0.4%) gdn recurrence 1190 (4.9%) gdn out proj 1330 (5.5%) hc write 364 (1.5%) hc read: down+silu 1061 (4.4%) hc read: up 815 (3.4%) hc read: inject 1227 (5.1%) hc read: mix 232 (1.0%) qsa: indexer gemms 91 (0.4%) qsa: norm/rope/kv append/q prep 9 (0.0%)
+strata serve: prompt 32768 tokens = 0 reused + 32768 read in 24692 ms (1327.1 tok/s), 128 generated in 1610 ms (79.5 tok/s), drafts accepted 54 of 85, 2 checkpoints
+prefill gemm: rocBLAS tuning summary tuned_launches=2255 fallbacks=0
+
+=== http-native/engine.log ===
+prefill gemm: rocBLAS tuning summary tuned_launches=0 fallbacks=0
+strata prefill timing: 8187 tokens, GPU timeline 7598 ms, wall 7637 ms, host staging 47 ms: embed+steps 3 (0.0%) hc read 3 (0.0%) gdn 1069 (14.1%) qsa proj 1539 (20.3%) qsa indexer 1 (0.0%) qsa select 60 (0.8%) qsa attn 595 (7.8%) router+shared 256 (3.4%) host grouping 14 (0.2%) gather 20 (0.3%) wait copy 3 (0.0%) dequant 9 (0.1%) gemm gate/up 1859 (24.5%) combine 38 (0.5%) ple 45 (0.6%) kv stage 0 (0.0%) gdn conv+gates 23 (0.3%) gdn recurrence 305 (4.0%) gdn out proj 353 (4.6%) hc write 88 (1.2%) hc read: down+silu 687 (9.0%) hc read: up 225 (3.0%) hc read: inject 323 (4.2%) hc read: mix 58 (0.8%) qsa: indexer gemms 21 (0.3%) qsa: norm/rope/kv append/q prep 2 (0.0%)
+strata serve: prompt 8192 tokens = 0 reused + 8192 read in 7938 ms (1032.1 tok/s), 128 generated in 1741 ms (73.5 tok/s), drafts accepted 54 of 70, 1 checkpoints
+strata prefill timing: 32763 tokens, GPU timeline 27958 ms, wall 27995 ms, host staging 160 ms: embed+steps 114 (0.4%) hc read 12 (0.0%) gdn 4275 (15.3%) qsa proj 3637 (13.0%) qsa indexer 2 (0.0%) qsa select 726 (2.6%) qsa attn 3213 (11.5%) router+shared 1044 (3.7%) host grouping 59 (0.2%) gather 108 (0.4%) wait copy 14 (0.0%) dequant 34 (0.1%) gemm gate/up 7665 (27.4%) combine 172 (0.6%) ple 170 (0.6%) kv stage 41 (0.1%) gdn conv+gates 92 (0.3%) gdn recurrence 1196 (4.3%) gdn out proj 1424 (5.1%) hc write 353 (1.3%) hc read: down+silu 1136 (4.1%) hc read: up 837 (3.0%) hc read: inject 1289 (4.6%) hc read: mix 248 (0.9%) qsa: indexer gemms 90 (0.3%) qsa: norm/rope/kv append/q prep 8 (0.0%)
+strata serve: prompt 32768 tokens = 0 reused + 32768 read in 28412 ms (1153.3 tok/s), 128 generated in 1666 ms (76.8 tok/s), drafts accepted 55 of 80, 2 checkpoints
+prefill gemm: rocBLAS tuning summary tuned_launches=1705 fallbacks=0
+
+=== http-legacy-pitch/engine.log ===
+prefill gemm: rocBLAS tuning summary tuned_launches=0 fallbacks=0
+strata prefill timing: 8187 tokens, GPU timeline 10704 ms, wall 10743 ms, host staging 64 ms: embed+steps 34 (0.3%) hc read 3 (0.0%) gdn 1073 (10.0%) qsa proj 439 (4.1%) qsa indexer 1 (0.0%) qsa select 43 (0.4%) qsa attn 693 (6.5%) router+shared 271 (2.5%) host grouping 16 (0.1%) gather 18 (0.2%) wait copy 3 (0.0%) dequant 9 (0.1%) gemm gate/up 6086 (56.9%) combine 39 (0.4%) ple 46 (0.4%) kv stage 0 (0.0%) gdn conv+gates 23 (0.2%) gdn recurrence 388 (3.6%) gdn out proj 448 (4.2%) hc write 106 (1.0%) hc read: down+silu 300 (2.8%) hc read: up 250 (2.3%) hc read: inject 335 (3.1%) hc read: mix 57 (0.5%) qsa: indexer gemms 22 (0.2%) qsa: norm/rope/kv append/q prep 2 (0.0%)
+strata serve: prompt 8192 tokens = 0 reused + 8192 read in 11084 ms (739.1 tok/s), 128 generated in 1365 ms (93.7 tok/s), drafts accepted 77 of 99, 1 checkpoints
+strata prefill timing: 32763 tokens, GPU timeline 26672 ms, wall 26708 ms, host staging 163 ms: embed+steps 62 (0.2%) hc read 11 (0.0%) gdn 4597 (17.2%) qsa proj 1722 (6.5%) qsa indexer 2 (0.0%) qsa select 713 (2.7%) qsa attn 3021 (11.3%) router+shared 873 (3.3%) host grouping 60 (0.2%) gather 68 (0.3%) wait copy 24 (0.1%) dequant 65 (0.2%) gemm gate/up 8131 (30.5%) combine 151 (0.6%) ple 182 (0.7%) kv stage 41 (0.2%) gdn conv+gates 93 (0.4%) gdn recurrence 1232 (4.6%) gdn out proj 1492 (5.6%) hc write 372 (1.4%) hc read: down+silu 1180 (4.4%) hc read: up 877 (3.3%) hc read: inject 1354 (5.1%) hc read: mix 249 (0.9%) qsa: indexer gemms 91 (0.3%) qsa: norm/rope/kv append/q prep 10 (0.0%)
+strata serve: prompt 32768 tokens = 0 reused + 32768 read in 27124 ms (1208.1 tok/s), 128 generated in 1734 ms (73.8 tok/s), drafts accepted 54 of 83, 2 checkpoints
+prefill gemm: rocBLAS tuning summary tuned_launches=2255 fallbacks=0
