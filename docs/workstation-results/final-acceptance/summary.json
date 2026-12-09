@@ -1,0 +1,1255 @@
+{
+  "schema_version": 1,
+  "branch": "workstation-refactor",
+  "source_commit": "645c44a7f3df8345c4b0fc428e97ec34dfbfb919",
+  "status": "passed",
+  "prior_validation": "../resources-state/summary.json",
+  "raw_artifact_directory": "/data/llm-reference/strata-acceptance.pb5WZmRg",
+  "executable": {
+    "path": "/data/llm-reference/strata-resources.gVyLbINw/build/strata",
+    "sha256": "ca7f31b29355b1c1c84139c8d3091c472bfc526a7036a9ccec282a1979c61393",
+    "source_verification": "The archived build source engine directory matches git archive of the source commit (diff -qr). HTTP uses terminal source from that same git archive."
+  },
+  "workload": {
+    "host": "Workstation",
+    "gpu": "AMD MI50 (reported as AMD Radeon Pro VII)",
+    "rocm": "7.14.0",
+    "rocblas": "5.5.0.cd957402309",
+    "power_cap_watts": 125,
+    "numa_node": 0,
+    "model_quantization": "GSQ-RCO IQ3_XXS",
+    "ple": "BF16",
+    "kv": "INT8",
+    "logical_context_tokens": 262144,
+    "resident_kv_tokens": 32768,
+    "prefill_chunk_tokens": 8192,
+    "resident_experts": 10240,
+    "total_experts": 10240,
+    "draft_head": "Q4_0, 106299 rows",
+    "sequence_device_bytes": 752026112,
+    "sequence_pinned_host_bytes": 2768240640,
+    "production_service_before_and_after": "inactive",
+    "power_cap_changed": false,
+    "deployment_performed": false,
+    "engine_argv": [
+      "--pack",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+      "--native",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "--ple-gguf",
+      "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+      "--expert-profile",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+      "--max-context",
+      "262144",
+      "--kv-resident",
+      "32768",
+      "--vram-reserve-mib",
+      "448",
+      "--draft-model",
+      "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+      "--window-width",
+      "8",
+      "--draft-conf",
+      "0.55",
+      "--session-cache-mib",
+      "8192",
+      "--draft-vocab",
+      "/data/llm-reference/strata-http.AM67IYet/terminal/data/draft_vocab.bin",
+      "--rocblas-tuning",
+      "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "--kv-stats",
+      "--decode-timing"
+    ]
+  },
+  "inputs": {
+    "sha256": {
+      "/data/llm-reference/strata-resources.gVyLbINw/build/strata": "ca7f31b29355b1c1c84139c8d3091c472bfc526a7036a9ccec282a1979c61393",
+      "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens": "0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660",
+      "/data/llm-reference/strata-long.lPGHfokx/suffix-24.tokens": "2224d008ec458e8e6868f3b6c3e183d2df7fdc2f1d791ed4dc25ac7c58424195",
+      "/data/llm-reference/strata-http.AM67IYet/terminal/data/draft_vocab.bin": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91",
+      "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+      "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack": "d6676db4a3979dc9ab930a7caec7c83928e9063f259180e05d90ca2d3b48e629",
+      "/nix/store/zqw9046d21d9k8m0nnhxvh8syg4y4yls-strata-gfx906-0.1.75.2-57471502-mi50.2/bin/strata-vision": "e31c31677e8bd202a3fbe313dcd0d5de2250e36eb3aedd82c362ce4af480f054",
+      "/data/models/qwen4-35b-a3b/source/Vision/mmproj-BF16.gguf": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e",
+      "/data/llm-reference/strata-acceptance.pb5WZmRg/fixed-follow.tokens": "57c08040b09919636b53b98a0e04ee15641181a202044fc6ad776ab86ecc0ede",
+      "/data/llm-reference/strata-acceptance.pb5WZmRg/committed.tokens": "1d219f282c98f9e92750094e3be3b47c268737b971f9bb7f1664ac10c1780495",
+      "/data/llm-reference/strata-acceptance.pb5WZmRg/continued.tokens": "e93c2a19d2d0e487c7fc0f6ed2c318eac7c3e626a6bc25a9ee32208b8b345ffc",
+      "/data/llm-reference/strata-http.AM67IYet/vision-http/orchard.png": "609a10dea83f0361ecbebdd7e2f65c4a1ebaeac1438b46f3ea7af4d3f3855e7f",
+      "/data/llm-reference/strata-http.AM67IYet/vision-http/garden.png": "e12a8e1b1e7b9dc9f7b7406b800af0f370c7698cef4b13833c908f9bb99ec39f"
+    },
+    "model_identities_reused_from_resource_run": [
+      {
+        "role": "--pack",
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/index.txt",
+        "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/index.txt",
+        "bytes": 79233,
+        "mtime_ns": 1796747894783825021,
+        "sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "first_mib_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "last_mib_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3"
+      },
+      {
+        "role": "--pack",
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/native_experts.txt",
+        "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/native_experts.txt",
+        "bytes": 2657,
+        "mtime_ns": 1796747896943836742,
+        "sha256": "740e72f18561224a49c4480340bcdaf614296839f258559e1531b00079e72b1d",
+        "first_mib_sha256": "740e72f18561224a49c4480340bcdaf614296839f258559e1531b00079e72b1d",
+        "last_mib_sha256": "740e72f18561224a49c4480340bcdaf614296839f258559e1531b00079e72b1d"
+      },
+      {
+        "role": "--pack",
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/dense.bin",
+        "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/dense.bin",
+        "bytes": 1868714496,
+        "mtime_ns": 1796747894760824896,
+        "sha256": null,
+        "first_mib_sha256": "ffc183e6dbb8ce2675fd79b43a0d12939d5d353c384e422ca053efa16a3f37cc",
+        "last_mib_sha256": "6b12be8d28c6f0d3067794c161055b933db8af799e5bb69fde7059abfc91590a"
+      },
+      {
+        "role": "--native",
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "bytes": 15051128128,
+        "mtime_ns": 1796747865831668458,
+        "sha256": null,
+        "first_mib_sha256": "de046fc2fd5427eb8832c9702f9f80b4e6a4bf4579cf75a983227ec632ed184e",
+        "last_mib_sha256": "6b12be8d28c6f0d3067794c161055b933db8af799e5bb69fde7059abfc91590a"
+      },
+      {
+        "role": "--ple-gguf",
+        "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "resolved_path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "bytes": 40960917696,
+        "mtime_ns": 1796747550247724413,
+        "sha256": null,
+        "first_mib_sha256": "76ba0054574c6c8c6e0839cf4bdabd439b4ad3cc5975d87d43a90d4db5dbfc13",
+        "last_mib_sha256": "79edadd5868023e0937fc15ebcb2b0d6b65b75a8748159856765b99a89f35a88"
+      },
+      {
+        "role": "--expert-profile",
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "bytes": 81944,
+        "mtime_ns": 1796747897143837827,
+        "sha256": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c",
+        "first_mib_sha256": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c",
+        "last_mib_sha256": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c"
+      }
+    ]
+  },
+  "functional_checks": {
+    "cold_real_long_prefill_and_dflash2_128": true,
+    "ordinary_decode_from_fresh_process_ssd": true,
+    "dflash2_from_fresh_process_ssd": true,
+    "ordinary_and_dflash2_equal_tokens_and_effective_state": true,
+    "full_rejection_preserves_effective_state": true,
+    "partial_prefix_matches_t1_effective_state_and_logits": true,
+    "long_ram_restore": true,
+    "dflash2_persistent_context": true,
+    "chat-and-stream": true,
+    "tool-template": true,
+    "cancellation": true,
+    "vision-and-ram": true,
+    "vision-ssd-restart": true
+  },
+  "comparisons": {
+    "cold_first_64_tokens_equal_to_archived_full_head": true,
+    "archived_cold_log": "/data/llm-reference/strata-long.lPGHfokx/final-261888.log",
+    "archived_cold_prefix_seconds": 217.747,
+    "ordinary_first_48_tokens_equal_to_archived_continuation": true,
+    "archived_ordinary_log": "/data/llm-reference/strata-long.lPGHfokx/resumed-generation-1.log",
+    "ordinary_archive_note": "The archive resumes at 261952 committed tokens, not 262016. Compare token prefixes as supporting evidence only; compare effective state on the two fresh restores of the candidate snapshot.",
+    "fixed_reference_note": "T=1 and T=8 use the same candidate SSD snapshot, suffix and first 96 IDs from the archived follow-128.tokens. T=8 interleaves a different sequence and rejects an entire Window before retaining up to three rows per Window."
+  },
+  "runs": {
+    "cold": {
+      "exit_code": 1,
+      "wall_seconds": 255,
+      "log": "cold.log",
+      "gpu": {
+        "samples": 914,
+        "period_seconds_approx": 0.25,
+        "peak_device_used_bytes": 16578654208,
+        "power_cap_microwatts_min": 125000000,
+        "power_cap_microwatts_max": 125000000,
+        "raw": "cold.gpu"
+      },
+      "generation_prompt": {
+        "new_tokens": 261888,
+        "reused_tokens": 0,
+        "seconds": 213.335,
+        "new_tokens_per_second": 1227.590409449926
+      },
+      "generation_decode": {
+        "tokens": 128,
+        "seconds": 2.30861,
+        "tokens_per_second": 55.4447,
+        "windows": 104
+      },
+      "draft_acceptance": {
+        "accepted": 24,
+        "proposed": 47
+      },
+      "ssd_save": {
+        "bytes": 3191467872,
+        "seconds": 12.8472
+      },
+      "prefill_kv": {
+        "host_to_device_bytes": 42865827840,
+        "device_to_host_bytes": 2765537280,
+        "layer_input_wait_ms": 1.735
+      },
+      "effective_state": "a906c629adddabc6",
+      "graph_capture_ms": 174.495,
+      "generated_token_ids": [
+        14367,
+        8028,
+        13159,
+        2981,
+        14367,
+        25659,
+        80329,
+        35622,
+        8028,
+        68905,
+        76990,
+        54517,
+        25659,
+        2981,
+        2981,
+        68905,
+        25659,
+        54517,
+        14367,
+        728,
+        5662,
+        22561,
+        49433,
+        13159,
+        45366,
+        49433,
+        22561,
+        76990,
+        9506,
+        8028,
+        70676,
+        2981,
+        13159,
+        68905,
+        45366,
+        13159,
+        9506,
+        13159,
+        9506,
+        13159,
+        13159,
+        76990,
+        29321,
+        14367,
+        728,
+        5662,
+        22561,
+        25659,
+        54517,
+        728,
+        5662,
+        2981,
+        80329,
+        13159,
+        14367,
+        45366,
+        76990,
+        13159,
+        94892,
+        9506,
+        68905,
+        22561,
+        25659,
+        49433,
+        68905,
+        45366,
+        9506,
+        80329,
+        728,
+        5662,
+        70676,
+        8028,
+        80329,
+        8028,
+        2981,
+        76990,
+        25659,
+        728,
+        5662,
+        68905,
+        8028,
+        49433,
+        94892,
+        76990,
+        54517,
+        76990,
+        12050,
+        12050,
+        22561,
+        16602,
+        14367,
+        80329,
+        49433,
+        12050,
+        13159,
+        49433,
+        2981,
+        76990,
+        8028,
+        14367,
+        8028,
+        8028,
+        29321,
+        22561,
+        76990,
+        25659,
+        35622,
+        2981,
+        2981,
+        16602,
+        9506,
+        728,
+        5662,
+        14367,
+        70676,
+        728,
+        5662,
+        14367,
+        70676,
+        54517,
+        94892,
+        328,
+        2423,
+        271,
+        4274,
+        279,
+        1228,
+        3150
+      ],
+      "decode_window_counts": {
+        "ordinary_only": 64,
+        "zero_draft_accepted": 19,
+        "partial_draft_accepted": 2,
+        "all_draft_accepted": 19
+      },
+      "last_error": "invalid generation limits or sequence exceeds resident capacity"
+    },
+    "greedy": {
+      "exit_code": 0,
+      "wall_seconds": 41,
+      "log": "greedy.log",
+      "gpu": {
+        "samples": 147,
+        "period_seconds_approx": 0.25,
+        "peak_device_used_bytes": 16260481024,
+        "power_cap_microwatts_min": 125000000,
+        "power_cap_microwatts_max": 125000000,
+        "raw": "greedy.gpu"
+      },
+      "generation_prompt": {
+        "new_tokens": 24,
+        "reused_tokens": 262016,
+        "seconds": 0.186002,
+        "new_tokens_per_second": 129.0308706357996
+      },
+      "generation_decode": {
+        "tokens": 48,
+        "seconds": 0.854856,
+        "tokens_per_second": 56.1498,
+        "windows": 48
+      },
+      "draft_acceptance": {
+        "accepted": 0,
+        "proposed": 0
+      },
+      "ssd_restore": {
+        "bytes": 3191467872,
+        "seconds": 14.673
+      },
+      "window_kv": {
+        "page_misses": 116488,
+        "page_lookups": 369720,
+        "logical_mapped_host_read_bytes": 492045312,
+        "resolves": 520
+      },
+      "effective_state": "5a7d870cdbde6aa2",
+      "graph_capture_ms": 162.958,
+      "generated_token_ids": [
+        16602,
+        25659,
+        94892,
+        8028,
+        70676,
+        9506,
+        2981,
+        49433,
+        25659,
+        9506,
+        80329,
+        54517,
+        68905,
+        45366,
+        8028,
+        54517,
+        12050,
+        45366,
+        12050,
+        12050,
+        45366,
+        68905,
+        22561,
+        35622,
+        80329,
+        16602,
+        2981,
+        13159,
+        29321,
+        68905,
+        54517,
+        16602,
+        8028,
+        70676,
+        16602,
+        25659,
+        80329,
+        8028,
+        35622,
+        25659,
+        14367,
+        14367,
+        45366,
+        94892,
+        68905,
+        29321,
+        49433,
+        8028
+      ],
+      "decode_window_counts": {
+        "ordinary_only": 48,
+        "zero_draft_accepted": 0,
+        "partial_draft_accepted": 0,
+        "all_draft_accepted": 0
+      }
+    },
+    "fixed": {
+      "exit_code": 0,
+      "wall_seconds": 59,
+      "log": "fixed.log",
+      "gpu": {
+        "samples": 210,
+        "period_seconds_approx": 0.25,
+        "peak_device_used_bytes": 16404172800,
+        "power_cap_microwatts_min": 125000000,
+        "power_cap_microwatts_max": 125000000,
+        "raw": "fixed.gpu"
+      },
+      "ssd_restore": {
+        "bytes": 3191467872,
+        "seconds": 16.1288
+      },
+      "ram_restore": {
+        "reused_tokens": 262016,
+        "reread_tokens": 0,
+        "seconds": 0.249689
+      },
+      "extension": {
+        "reused_tokens": 262016,
+        "new_tokens": 24,
+        "seconds": 1.25957
+      },
+      "fixed_decode": {
+        "width": 8,
+        "tokens": 96,
+        "seconds": 1.44234,
+        "committed_tokens_per_second": 66.5587
+      },
+      "prefill_kv": {
+        "host_to_device_bytes": 0,
+        "device_to_host_bytes": 10813440,
+        "layer_input_wait_ms": 0.05
+      },
+      "window_kv": {
+        "page_misses": 153904,
+        "page_lookups": 1442920,
+        "logical_mapped_host_read_bytes": 650090496,
+        "resolves": 360
+      },
+      "effective_state": "a5b33ed3e8e43284",
+      "graph_capture_ms": 150.006,
+      "ram_parks": [
+        {
+          "snapshot_bytes": 3191473512,
+          "seconds": 0.070812,
+          "retained_kv_bytes": 3102269440,
+          "new_image_bytes_excluding_retained_kv": 89204072
+        },
+        {
+          "snapshot_bytes": 79309128,
+          "seconds": 0.060031,
+          "retained_kv_bytes": 0,
+          "new_image_bytes_excluding_retained_kv": 79309128
+        }
+      ],
+      "full_rejection_effective_state_unchanged": true,
+      "logits": {
+        "bytes": 96348160,
+        "sha256": "26f6db4bd40223d9eab9f76ed845b313b21bc293cb680d437a4a5066647187c3"
+      }
+    },
+    "draft": {
+      "exit_code": 0,
+      "wall_seconds": 78,
+      "log": "draft.log",
+      "gpu": {
+        "samples": 277,
+        "period_seconds_approx": 0.25,
+        "peak_device_used_bytes": 16297533440,
+        "power_cap_microwatts_min": 125000000,
+        "power_cap_microwatts_max": 125000000,
+        "raw": "draft.gpu"
+      },
+      "generation_prompt": {
+        "new_tokens": 24,
+        "reused_tokens": 262016,
+        "seconds": 0.181746,
+        "new_tokens_per_second": 132.05242481265063
+      },
+      "generation_decode": {
+        "tokens": 48,
+        "seconds": 0.822169,
+        "tokens_per_second": 58.3822,
+        "windows": 38
+      },
+      "draft_acceptance": {
+        "accepted": 10,
+        "proposed": 18
+      },
+      "ssd_save": {
+        "bytes": 3192320640,
+        "seconds": 13.0399
+      },
+      "ssd_restore": {
+        "bytes": 3191467872,
+        "seconds": 14.3646
+      },
+      "window_kv": {
+        "page_misses": 90376,
+        "page_lookups": 328630,
+        "logical_mapped_host_read_bytes": 381748224,
+        "resolves": 390
+      },
+      "ssd_generation_resume": {
+        "reused_tokens": 262088,
+        "new_tokens": 0,
+        "restore_seconds": 14.3626,
+        "restore_to_first_pick_seconds": 14.3634,
+        "accepted": 9,
+        "proposed": 25,
+        "equal_tokens": true,
+        "equal_effective_target_state": true,
+        "equal_restored_draft_fingerprint": true,
+        "equal_draft_counts": true
+      },
+      "effective_state": "5a7d870cdbde6aa2",
+      "graph_capture_ms": 193.312,
+      "generated_token_ids": [
+        16602,
+        25659,
+        94892,
+        8028,
+        70676,
+        9506,
+        2981,
+        49433,
+        25659,
+        9506,
+        80329,
+        54517,
+        68905,
+        45366,
+        8028,
+        54517,
+        12050,
+        45366,
+        12050,
+        12050,
+        45366,
+        68905,
+        22561,
+        35622,
+        80329,
+        16602,
+        2981,
+        13159,
+        29321,
+        68905,
+        54517,
+        16602,
+        8028,
+        70676,
+        16602,
+        25659,
+        80329,
+        8028,
+        35622,
+        25659,
+        14367,
+        14367,
+        45366,
+        94892,
+        68905,
+        29321,
+        49433,
+        8028
+      ],
+      "decode_window_counts": {
+        "ordinary_only": 21,
+        "zero_draft_accepted": 7,
+        "partial_draft_accepted": 1,
+        "all_draft_accepted": 9
+      }
+    },
+    "fixed-control": {
+      "exit_code": 0,
+      "wall_seconds": 42,
+      "log": "fixed-control.log",
+      "gpu": {
+        "samples": 149,
+        "period_seconds_approx": 0.25,
+        "peak_device_used_bytes": 16260407296,
+        "power_cap_microwatts_min": 125000000,
+        "power_cap_microwatts_max": 125000000,
+        "raw": "fixed-control.gpu"
+      },
+      "ssd_restore": {
+        "bytes": 3191467872,
+        "seconds": 16.0911
+      },
+      "extension": {
+        "reused_tokens": 262016,
+        "new_tokens": 24,
+        "seconds": 0.334193
+      },
+      "fixed_decode": {
+        "width": 1,
+        "tokens": 96,
+        "seconds": 1.66207,
+        "committed_tokens_per_second": 57.7594
+      },
+      "window_kv": {
+        "page_misses": 155672,
+        "page_lookups": 616200,
+        "logical_mapped_host_read_bytes": 657558528,
+        "resolves": 990
+      },
+      "effective_state": "a5b33ed3e8e43284",
+      "graph_capture_ms": 154.985,
+      "logits": {
+        "bytes": 96348160,
+        "sha256": "26f6db4bd40223d9eab9f76ed845b313b21bc293cb680d437a4a5066647187c3"
+      }
+    },
+    "http": {
+      "exit_code": 0,
+      "wall_seconds": 72,
+      "gpu": {
+        "samples": 260,
+        "period_seconds_approx": 0.25,
+        "peak_device_used_bytes": 16545284096,
+        "power_cap_microwatts_min": 125000000,
+        "power_cap_microwatts_max": 125000000,
+        "raw": "http.gpu"
+      },
+      "log": "http.log",
+      "requests": {
+        "http-ready": {
+          "wall_seconds": 0.043040013988502324,
+          "status": 200,
+          "fixture": null,
+          "request_sha256": null,
+          "response": {
+            "models": [
+              "qwen4-35b-a3b-abliterated-gsq-rco-iq3_xxs"
+            ]
+          }
+        },
+        "http-startup": {
+          "wall_seconds": 22.062229764007498,
+          "pid": 4086652
+        },
+        "chat": {
+          "wall_seconds": 0.33409980102442205,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/verify-http/chat.request.json",
+          "request_sha256": "92df88d1ab33d0f156e44bbb6c8675cdb96a3e3953ac1e5d472c1cbc89a9cbc2",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "orchard."
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 32,
+              "completion_tokens": 4,
+              "total_tokens": 36,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 32,
+              "prompt_ms": 249.4,
+              "prompt_per_token_ms": 7.793,
+              "prompt_per_second": 128.3,
+              "predicted_n": 4,
+              "predicted_ms": 77.6,
+              "predicted_per_token_ms": 19.398,
+              "predicted_per_second": 51.6,
+              "draft_n": 9,
+              "draft_n_accepted": 2
+            }
+          }
+        },
+        "stream": {
+          "wall_seconds": 0.3184366820496507,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/verify-http/stream.request.json",
+          "request_sha256": "72e86f0976f8aff132da8e677af2e3991c6d6ad375dc4bd7f8935ed212d5945a",
+          "response": {
+            "stream_content": "orchard.",
+            "done_marker": true,
+            "events": 5,
+            "usage": {
+              "prompt_tokens": 32,
+              "completion_tokens": 4,
+              "total_tokens": 36,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 32,
+              "prompt_ms": 245.5,
+              "prompt_per_token_ms": 7.671,
+              "prompt_per_second": 130.4,
+              "predicted_n": 4,
+              "predicted_ms": 67.7,
+              "predicted_per_token_ms": 16.916,
+              "predicted_per_second": 59.1,
+              "draft_n": 9,
+              "draft_n_accepted": 2
+            }
+          }
+        },
+        "chat-and-stream": {
+          "passed": true,
+          "text": "orchard."
+        },
+        "tool": {
+          "wall_seconds": 0.9388406199868768,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/verify-http/tool.request.json",
+          "request_sha256": "f783b47dcd650353d023e3117916e231a9d4268c0918711ddfab62b9c9a3c6db",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": null,
+                  "tool_calls": [
+                    {
+                      "id": "call_ec46b695e65d423eac75fe7b",
+                      "type": "function",
+                      "function": {
+                        "name": "lookup_value",
+                        "arguments": "{\"name\":\"orchard\"}"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": "tool_calls"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 191,
+              "completion_tokens": 18,
+              "total_tokens": 209,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 191,
+              "prompt_ms": 625.0,
+              "prompt_per_token_ms": 3.273,
+              "prompt_per_second": 305.6,
+              "predicted_n": 18,
+              "predicted_ms": 303.5,
+              "predicted_per_token_ms": 16.859,
+              "predicted_per_second": 59.3,
+              "draft_n": 34,
+              "draft_n_accepted": 10
+            }
+          }
+        },
+        "tool-result": {
+          "wall_seconds": 0.7008417890174314,
+          "status": 200,
+          "fixture": null,
+          "request_sha256": "7efde8153f053850c58604c4ddef3cb40da3229130f933dd9b4004b51b2dc05a",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "The exact tool result for `lookup_value` with name \"orchard\" is:\n\n**Garden_94**"
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 82,
+              "completion_tokens": 26,
+              "total_tokens": 108,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 82,
+              "prompt_ms": 501.3,
+              "prompt_per_token_ms": 6.114,
+              "prompt_per_second": 163.6,
+              "predicted_n": 26,
+              "predicted_ms": 192.5,
+              "predicted_per_token_ms": 7.405,
+              "predicted_per_second": 135.1,
+              "draft_n": 22,
+              "draft_n_accepted": 20
+            }
+          }
+        },
+        "tool-template": {
+          "passed": true
+        },
+        "after-cancel": {
+          "wall_seconds": 6.261319425015245,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/verify-http/after-cancel.request.json",
+          "request_sha256": "80c105fa3d116227f56a34b50fbfb42cd18e289c192b5709859bfeed60adde75",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "Garden. \ud83c\udf3b"
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 26,
+              "completion_tokens": 7,
+              "total_tokens": 33,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 26,
+              "prompt_ms": 307.3,
+              "prompt_per_token_ms": 11.819,
+              "prompt_per_second": 84.6,
+              "predicted_n": 7,
+              "predicted_ms": 86.3,
+              "predicted_per_token_ms": 12.326,
+              "predicted_per_second": 81.1,
+              "draft_n": 5,
+              "draft_n_accepted": 3
+            }
+          }
+        },
+        "cancel-disconnect": {
+          "first_sse_line": ": keep-alive\n",
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/verify-http/cancel.request.json",
+          "request_sha256": "960b54cca947accbd08641ff8ce83a10152abf90b1d56b47bd54eec7494c71b0",
+          "server_evidence": [
+            "[strata] done: 0 tokens in 12 s (no speed) (cancel, cancel=True)"
+          ]
+        },
+        "cancellation": {
+          "passed": true
+        },
+        "single": {
+          "wall_seconds": 1.0765201959875412,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/vision-http/single.request.json",
+          "request_sha256": "483af933f4c66419cdceb9a80d4a06695a8ffb7da284c83e0b256d4a58e7655c",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "ORCHARD"
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 103,
+              "completion_tokens": 4,
+              "total_tokens": 107,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 103,
+              "prompt_ms": 636.4,
+              "prompt_per_token_ms": 6.179,
+              "prompt_per_second": 161.8,
+              "predicted_n": 4,
+              "predicted_ms": 48.3,
+              "predicted_per_token_ms": 12.074,
+              "predicted_per_second": 82.8,
+              "draft_n": 2,
+              "draft_n_accepted": 2
+            }
+          }
+        },
+        "changed": {
+          "wall_seconds": 1.094432071025949,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/vision-http/changed.request.json",
+          "request_sha256": "b14e03e6607f16c3c065e73cb6630ba00204f6b7fbda1b6ef359c38d6cefd368",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "GARDEN"
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 103,
+              "completion_tokens": 4,
+              "total_tokens": 107,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 103,
+              "prompt_ms": 665.8,
+              "prompt_per_token_ms": 6.464,
+              "prompt_per_second": 154.7,
+              "predicted_n": 4,
+              "predicted_ms": 43.1,
+              "predicted_per_token_ms": 10.773,
+              "predicted_per_second": 92.8,
+              "draft_n": 4,
+              "draft_n_accepted": 3
+            }
+          }
+        },
+        "plain-after-vision": {
+          "wall_seconds": 0.30698712897719815,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/vision-http/plain-after-vision.request.json",
+          "request_sha256": "e1f0e8d04df9e0bbe1ad754fb283402373ca8bad6df09369c7e78a3a3a43497e",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "window."
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 28,
+              "completion_tokens": 3,
+              "total_tokens": 31,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 28,
+              "prompt_ms": 272.2,
+              "prompt_per_token_ms": 9.721,
+              "prompt_per_second": 102.9,
+              "predicted_n": 3,
+              "predicted_ms": 29.3,
+              "predicted_per_token_ms": 9.751,
+              "predicted_per_second": 102.6,
+              "draft_n": 3,
+              "draft_n_accepted": 2
+            }
+          }
+        },
+        "image-ram": {
+          "wall_seconds": 0.19033580098766834,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/vision-http/image-ram.request.json",
+          "request_sha256": "483af933f4c66419cdceb9a80d4a06695a8ffb7da284c83e0b256d4a58e7655c",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "ORCHARD"
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 103,
+              "completion_tokens": 4,
+              "total_tokens": 107,
+              "prompt_tokens_details": {
+                "cached_tokens": 98
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 98,
+              "prompt_n": 5,
+              "prompt_ms": 118.3,
+              "prompt_per_token_ms": 23.656,
+              "prompt_per_second": 42.3,
+              "predicted_n": 4,
+              "predicted_ms": 64.1,
+              "predicted_per_token_ms": 16.025,
+              "predicted_per_second": 62.4,
+              "draft_n": 5,
+              "draft_n_accepted": 2
+            }
+          }
+        },
+        "vision-save": {
+          "wall_seconds": 0.7323097609914839,
+          "status": 200,
+          "fixture": null,
+          "request_sha256": "0a98380d8b5f30af4ed6bf687edbcb74df69781025e9580bda0e9f24f156bd2f",
+          "response": {
+            "id_slot": 0,
+            "filename": "visual.slot",
+            "n_saved": 107,
+            "n_written": 134724660,
+            "timings": {
+              "save_ms": 728.742
+            }
+          }
+        },
+        "vision-live-turn": {
+          "wall_seconds": 0.6056931759812869,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/vision-http/image-restored-turn.request.json",
+          "request_sha256": "956a21a563f11237c829ef28d4c25fb684411a38029736a9f2d55bccaf8ad3ed",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "**Orchard** \u2014 an orchard is a farm or garden where fruit trees (apple, orange, peach, etc.) are cultivated."
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 132,
+              "completion_tokens": 30,
+              "total_tokens": 162,
+              "prompt_tokens_details": {
+                "cached_tokens": 107
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 107,
+              "prompt_n": 25,
+              "prompt_ms": 232.4,
+              "prompt_per_token_ms": 9.298,
+              "prompt_per_second": 107.6,
+              "predicted_n": 30,
+              "predicted_ms": 364.2,
+              "predicted_per_token_ms": 12.141,
+              "predicted_per_second": 82.4,
+              "draft_n": 23,
+              "draft_n_accepted": 15
+            }
+          },
+          "matches_archived_answer": true
+        },
+        "vision-and-ram": {
+          "passed": true,
+          "live_first_logits_sha256": "e87f00d11082fcf4f8888ba4fdc9919993e62c7cd7edabfef8731a8dc9e4916a"
+        },
+        "http-restored-ready": {
+          "wall_seconds": 0.0036746009718626738,
+          "status": 200,
+          "fixture": null,
+          "request_sha256": null,
+          "response": {
+            "models": [
+              "qwen4-35b-a3b-abliterated-gsq-rco-iq3_xxs"
+            ]
+          }
+        },
+        "http-restored-startup": {
+          "wall_seconds": 23.034231825964525,
+          "pid": 4087677
+        },
+        "vision-restore": {
+          "wall_seconds": 0.7311021860223264,
+          "status": 200,
+          "fixture": null,
+          "request_sha256": "0a98380d8b5f30af4ed6bf687edbcb74df69781025e9580bda0e9f24f156bd2f",
+          "response": {
+            "id_slot": 0,
+            "filename": "visual.slot",
+            "n_restored": 107,
+            "n_read": 134724660,
+            "timings": {
+              "restore_ms": 727.286
+            }
+          }
+        },
+        "image-restored-turn": {
+          "wall_seconds": 1.011277709971182,
+          "status": 200,
+          "fixture": "/data/llm-reference/strata-http.AM67IYet/vision-http/image-restored-turn.request.json",
+          "request_sha256": "956a21a563f11237c829ef28d4c25fb684411a38029736a9f2d55bccaf8ad3ed",
+          "response": {
+            "choices": [
+              {
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "**Orchard** \u2014 an orchard is a farm or garden where fruit trees (apple, orange, peach, etc.) are cultivated."
+                },
+                "finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 132,
+              "completion_tokens": 30,
+              "total_tokens": 162,
+              "prompt_tokens_details": {
+                "cached_tokens": 107
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 107,
+              "prompt_n": 25,
+              "prompt_ms": 264.7,
+              "prompt_per_token_ms": 10.587,
+              "prompt_per_second": 94.5,
+              "predicted_n": 30,
+              "predicted_ms": 386.7,
+              "predicted_per_token_ms": 12.891,
+              "predicted_per_second": 77.6,
+              "draft_n": 23,
+              "draft_n_accepted": 15
+            }
+          },
+          "matches_archived_answer": true
+        },
+        "vision-ssd-restart": {
+          "passed": true,
+          "restored_first_logits_sha256": "e87f00d11082fcf4f8888ba4fdc9919993e62c7cd7edabfef8731a8dc9e4916a"
+        },
+        "complete": {
+          "all_checks_passed": true
+        }
+      }
+    }
+  },
+  "total_test_wall_seconds": 548,
+  "budget_seconds": 900,
+  "anomalies": [
+    {
+      "scope": "test driver",
+      "observed": "The cold command saved all 262016 committed IDs, but its optional automatic continuation requested 24 + 128 more IDs and exceeded the 262144-cell limit. The engine rejected that follow-up before executing it. The cold generation and SSD save completed.",
+      "resolution": "Use the saved snapshot in the subsequent fresh processes, with 24 + 48 IDs to compare ordinary and draft Decode. The draft-context exact resume check uses no added prompt IDs and fits the remaining capacity. No second cold long Prefill."
+    },
+    {
+      "scope": "test driver",
+      "observed": "The first HTTP harness filename shadowed the Python standard library http module and exited before starting a server.",
+      "resolution": "Rename the harness and run the HTTP cases."
+    }
+  ],
+  "scope_notes": [
+    "The engine CLI separates generation and fixed Window checks; the HTTP mode cannot change Window width or force a zero-row commit. The cases use separate bindings as needed, but share the long snapshot and reuse the loaded engine across requests.",
+    "Fixed continuation compares only effective committed state (valid KV values/scales, GDN and convolution, QSA Indexer and PLE history); it does not compare stale workspace or uncommitted KV rows.",
+    "The visual restart compares the same image prompt continuation from the live and restored states. It is an end-to-end check of image identity, positions and valid state, not an isolated numerical M-RoPE check.",
+    "GPU samples are device-wide used VRAM. Window KV miss-fill bytes are logical mapped host reads, not bus traffic. The cold invocation exited before emitting Window KV totals; the continuation runs report them.",
+    "RAM snapshot bytes excluding retained KV measure the added image data, not a process RSS delta. No reliable process RSS delta across the park operation was captured.",
+    "No operator, 8K/32K numerics, full API matrix, performance parity or driver-tail investigation was repeated."
+  ]
+}
