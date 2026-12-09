@@ -64,7 +64,7 @@ bool image_keys(const std::vector<ConversationImageKey>& images, size_t tokens) 
     return true;
 }
 
-bool checkpoint_targets(const ConversationSequence& ss, const ModelGeometry& g, size_t tokens,
+bool checkpoint_targets(const SequenceState& ss, const ModelGeometry& g, size_t tokens,
                         ConversationStateSizes& z, std::string& error) {
     if (!conversation_session_sizes(g, ss, z, error)) return false;
     if (ss.max_cells < 0 || tokens > (uint64_t) ss.max_cells || (z.gdn && !ss.gdn_state) ||
@@ -82,7 +82,7 @@ bool checkpoint_targets(const ConversationSequence& ss, const ModelGeometry& g, 
     return true;
 }
 
-bool view_validate(const ConversationView& view, const ConversationSequence& ss,
+bool view_validate(const ConversationView& view, const SequenceState& ss,
                    const ModelGeometry& g, std::string& error) {
     ConversationStateSizes z;
     if (!checkpoint_targets(ss, g, view.ids.size(), z, error)) return false;
@@ -139,7 +139,7 @@ bool conversation_state_sizes(const ModelGeometry& g, ConversationStateSizes& z,
     return true;
 }
 
-bool conversation_session_sizes(const ModelGeometry& g, const ConversationSequence& ss, ConversationStateSizes& z,
+bool conversation_session_sizes(const ModelGeometry& g, const SequenceState& ss, ConversationStateSizes& z,
                                 std::string& error) {
     if (!conversation_state_sizes(g, z, error)) return false;
     const int64_t n_gdn = g.n_gdn_layers(), n_qsa = g.n_qsa_layers();
@@ -159,7 +159,7 @@ bool conversation_session_sizes(const ModelGeometry& g, const ConversationSequen
     return true;
 }
 
-bool conversation_checkpoint_validate(const ConversationCheckpoint& c, const ConversationSequence& ss,
+bool conversation_checkpoint_validate(const ConversationCheckpoint& c, const SequenceState& ss,
                                       const ModelGeometry& g, std::string& error) {
     ConversationStateSizes z;
     if (!checkpoint_targets(ss, g, c.ids.size(), z, error)) return false;
@@ -171,15 +171,6 @@ bool conversation_checkpoint_validate(const ConversationCheckpoint& c, const Con
     return true;
 }
 
-#if defined(STRATA_GPU_METAL)
-}  // namespace strata::core
-namespace strata::metal_engine {
-// the running state lives in the Metal decode window (metal/src/engine/window.cpp), not in the session's buffers
-bool window_checkpoint_save(strata::core::ConversationCheckpoint& c, const strata::core::ConversationSequence* ss, std::string& error);
-bool window_checkpoint_restore(const strata::core::ConversationCheckpoint& c, const strata::core::ConversationSequence* ss, std::string& error);
-}  // namespace strata::metal_engine
-namespace strata::core {
-#endif
 
 namespace {
 struct CkptAsync {
@@ -223,7 +214,7 @@ VramSlot* vram_slot_for(size_t n, int dev) {
     return best;
 }
 bool ckpt_async_on() {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
     return false;
 #else
     static const bool on = [] { const char* v = std::getenv("STRATA_CKPT_ASYNC"); return v != nullptr && v[0] == '1'; }();
@@ -239,7 +230,7 @@ bool ckpt_async_on() {
 struct CkptGather { std::mutex mu; void* stage = nullptr; void* host = nullptr; size_t cap = 0; int dev = -1; };
 CkptGather& ckpt_gather() { static CkptGather a; return a; }
 bool ckpt_gather_on() {
-#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906) || defined(STRATA_GPU_METAL)
+#if defined(STRATA_USE_HIP) || defined(STRATA_HIP_GFX906)
     return false;
 #else
     static const bool on = [] { const char* v = std::getenv("STRATA_CKPT_GATHER"); return v != nullptr && v[0] == '1'; }();
@@ -304,17 +295,13 @@ void conversation_checkpoint_join(const void* only) {
 namespace {
 // conversation_checkpoint_save; `staged` (STRATA_CKPT_ASYNC): the GDN bytes land in `c.gdn` on the background thread
 // after this returns (conversation_checkpoint_join waits for them)
-bool checkpoint_save(ConversationCheckpoint& c, const ConversationSequence& ss, const ModelGeometry& g, std::string& error,
+bool checkpoint_save(ConversationCheckpoint& c, const SequenceState& ss, const ModelGeometry& g, std::string& error,
                      bool& staged) {
     staged = false;
     const auto j0 = std::chrono::steady_clock::now();
     conversation_checkpoint_join(nullptr);   // (the staging buffer is reused)
     if (std::getenv("STRATA_PARK_TRACE")) std::fprintf(stderr, "strata parktrace: save join %.2f ms\n",
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - j0).count());
-#if defined(STRATA_GPU_METAL)
-    (void) g;
-    return strata::metal_engine::window_checkpoint_save(c, &ss, error);
-#endif
     ConversationStateSizes z;
     if (!checkpoint_targets(ss, g, c.ids.size(), z, error)) return false;
     const size_t layers = owned_qsa(ss);
@@ -419,22 +406,14 @@ bool checkpoint_save(ConversationCheckpoint& c, const ConversationSequence& ss, 
 }
 }  // namespace
 
-bool conversation_checkpoint_save(ConversationCheckpoint& c, const ConversationSequence& ss,
+bool conversation_checkpoint_save(ConversationCheckpoint& c, const SequenceState& ss,
                                   const ModelGeometry& g, std::string& error) {
     bool staged = false;
     return checkpoint_save(c, ss, g, error, staged);
 }
 
-bool conversation_checkpoint_restore(const ConversationCheckpoint& c, ConversationSequence& ss,
+bool conversation_checkpoint_restore(const ConversationCheckpoint& c, SequenceState& ss,
                                      const ModelGeometry& g, std::string& error) {
-#if defined(STRATA_GPU_METAL)
-    conversation_checkpoint_join(c.gdn.data());
-    (void) g;
-    if (!strata::metal_engine::window_checkpoint_restore(c, &ss, error)) return false;
-    ss.ple_prev[0] = c.ids.size() >= 2 ? c.ids[c.ids.size() - 2] : -1;
-    ss.ple_prev[1] = c.ids.size() >= 1 ? c.ids[c.ids.size() - 1] : -1;
-    return true;
-#endif
     if (!conversation_checkpoint_validate(c, ss, g, error)) return false;
     ConversationStateSizes z;
     if (!conversation_session_sizes(g, ss, z, error)) return false;
@@ -475,7 +454,7 @@ bool conversation_checkpoint_restore(const ConversationCheckpoint& c, Conversati
     return sync(error);
 }
 
-bool conversation_checkpoint_copy(const ConversationSequence& from, ConversationSequence& to, const std::vector<int32_t>& ids,
+bool conversation_checkpoint_copy(const SequenceState& from, SequenceState& to, const std::vector<int32_t>& ids,
                                   const ModelGeometry& g, std::string& error, bool queued) {
     // conversation_checkpoint_save(from) + conversation_checkpoint_restore(to) without the host image, for two
     // sessions carved alike on the same device (a stage's own session and its batch slots): the same bytes into
@@ -506,7 +485,7 @@ bool conversation_checkpoint_copy(const ConversationSequence& from, Conversation
     return true;
 }
 
-bool conversation_snapshot_bytes(const ConversationView& view, const ConversationSequence& ss,
+bool conversation_snapshot_bytes(const ConversationView& view, const SequenceState& ss,
                                  const ModelGeometry& g, const QsaState* draft, size_t& bytes, std::string& error) {
     bytes = 0;
     if (!view_validate(view, ss, g, error)) return false;
@@ -543,7 +522,7 @@ bool conversation_snapshot_bytes(const ConversationView& view, const Conversatio
 }
 
 bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const ConversationView& view,
-                                         const ConversationSequence& ss, const ModelGeometry& g,
+                                         const SequenceState& ss, const ModelGeometry& g,
                                          const QsaState* draft, size_t& bytes, std::string& error) {
     if (!conversation_snapshot_bytes(view, ss, g, draft, bytes, error)) return false;
     if (reuse.kv.empty()) return true;
@@ -572,7 +551,7 @@ void conversation_kv_save_trace(double& attrs_ms, double& resize_ms, double& cop
 long conversation_kv_save_trace_faults();   // (E1) minor faults of the K/V buffer resizes of this park's saves
 
 bool conversation_snapshot_save(SavedConversation& image, const ConversationView& view,
-                                const ConversationSequence& ss, const ModelGeometry& g,
+                                const SequenceState& ss, const ModelGeometry& g,
                                 const QsaState* draft, std::string& error,
                                 ConversationKvReuse reuse, size_t* reused_bytes,
                                 std::vector<ConversationCheckpoint>* storage,
@@ -717,7 +696,7 @@ bool conversation_snapshot_save(SavedConversation& image, const ConversationView
 }
 
 bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionKvSource>& sources,
-                                   const ConversationView& view, const ConversationSequence& ss, const ModelGeometry& g,
+                                   const ConversationView& view, const SequenceState& ss, const ModelGeometry& g,
                                    const QsaState* draft, std::string& error) {
     if (!view_validate(view, ss, g, error) || !sync(error)) return false;
     SavedConversation captured;
@@ -744,7 +723,7 @@ bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionK
     return true;
 }
 
-bool conversation_session_read_limits(SessionReadLimits& limits, const ConversationSequence& ss, const ModelGeometry& g,
+bool conversation_session_read_limits(SessionReadLimits& limits, const SequenceState& ss, const ModelGeometry& g,
                                       const QsaState* draft, uint64_t max_tokens, uint64_t max_checkpoints,
                                       std::string& error) {
     ConversationStateSizes z;
@@ -777,7 +756,7 @@ bool conversation_session_read_limits(SessionReadLimits& limits, const Conversat
     return true;
 }
 
-bool conversation_snapshot_validate(const SavedConversation& image, const ConversationSequence& ss,
+bool conversation_snapshot_validate(const SavedConversation& image, const SequenceState& ss,
                                     const ModelGeometry& g, const QsaState* draft, std::string& error) {
     if (!image.live.stage_parts.empty())
         return fail(error, "a running checkpoint's stage parts belong in the stage images, not in live.stage_parts");
@@ -802,7 +781,7 @@ bool conversation_snapshot_validate(const SavedConversation& image, const Conver
 bool conversation_copy_stream_ready(int device) { return conversation_detail::copy_stream_ready(device); }
 
 bool conversation_snapshot_swap_prepare(ConversationSwapPlan& plan, SavedConversation& incoming,
-                                        const ConversationView& active, const ConversationSequence& ss,
+                                        const ConversationView& active, const SequenceState& ss,
                                         const ModelGeometry& g, const QsaState* draft, size_t block_bytes,
                                         std::string& error) {
     error.clear();
@@ -853,7 +832,7 @@ bool conversation_snapshot_swap_prepare(ConversationSwapPlan& plan, SavedConvers
 
 ConversationSwap conversation_snapshot_swap(ConversationSwapPlan& plan, SavedConversation& incoming,
                                             SavedConversation& outgoing, const ConversationView& active,
-                                            ConversationSequence& ss, const ModelGeometry& g, size_t block_bytes,
+                                            SequenceState& ss, const ModelGeometry& g, size_t block_bytes,
                                             const std::function<bool(size_t, size_t)>& ready, std::string& error) {
     bool written = false;
     try {
@@ -924,7 +903,7 @@ ConversationSwap conversation_snapshot_swap(ConversationSwapPlan& plan, SavedCon
     }
 }
 
-ConversationRestore conversation_snapshot_restore(const SavedConversation& image, ConversationSequence& ss,
+ConversationRestore conversation_snapshot_restore(const SavedConversation& image, SequenceState& ss,
                                                    const ModelGeometry& g, const QsaState* draft, std::string& error) {
     conversation_checkpoint_join(image.live.gdn.data());
     for (const auto& c : image.checkpoints) conversation_checkpoint_join(c.gdn.data());
@@ -941,38 +920,38 @@ ConversationRestore conversation_snapshot_restore(const SavedConversation& image
 }
 
 bool conversation_snapshot_sources(SavedConversation& meta, std::vector<SessionKvSource>& sources,
-                                   const ConversationView& view, const ConversationSequence& ss, const ModelGeometry& g,
+                                   const ConversationView& view, const SequenceState& ss, const ModelGeometry& g,
                                    const QsaState& draft, std::string& error) {
     return conversation_snapshot_sources(meta, sources, view, ss, g, &draft, error);
 }
-bool conversation_session_read_limits(SessionReadLimits& limits, const ConversationSequence& ss, const ModelGeometry& g,
+bool conversation_session_read_limits(SessionReadLimits& limits, const SequenceState& ss, const ModelGeometry& g,
                                       const QsaState& draft, uint64_t max_tokens, uint64_t max_checkpoints,
                                       std::string& error) {
     return conversation_session_read_limits(limits, ss, g, &draft, max_tokens, max_checkpoints, error);
 }
 
 // the draft layer's K/V included (the stage that owns the draft head, or no layer split)
-bool conversation_snapshot_bytes(const ConversationView& view, const ConversationSequence& ss, const ModelGeometry& g,
+bool conversation_snapshot_bytes(const ConversationView& view, const SequenceState& ss, const ModelGeometry& g,
                                  const QsaState& draft, size_t& bytes, std::string& error) {
     return conversation_snapshot_bytes(view, ss, g, &draft, bytes, error);
 }
 bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const ConversationView& view,
-                                         const ConversationSequence& ss, const ModelGeometry& g, const QsaState& draft,
+                                         const SequenceState& ss, const ModelGeometry& g, const QsaState& draft,
                                          size_t& bytes, std::string& error) {
     return conversation_snapshot_capture_bytes(reuse, view, ss, g, &draft, bytes, error);
 }
-bool conversation_snapshot_save(SavedConversation& image, const ConversationView& view, const ConversationSequence& ss,
+bool conversation_snapshot_save(SavedConversation& image, const ConversationView& view, const SequenceState& ss,
                                 const ModelGeometry& g, const QsaState& draft, std::string& error,
                                 ConversationKvReuse reuse, size_t* reused_bytes) {
     return conversation_snapshot_save(image, view, ss, g, &draft, error, std::move(reuse), reused_bytes);
 }
-bool conversation_snapshot_validate(const SavedConversation& image, const ConversationSequence& ss, const ModelGeometry& g,
+bool conversation_snapshot_validate(const SavedConversation& image, const SequenceState& ss, const ModelGeometry& g,
                                     const QsaState& draft, std::string& error) {
     // the whole-session form: a layer split's image (stage images) is restored stage by stage, never through here
     if (!image.stage_images.empty()) return fail(error, "a layer split's image restored as a single session");
     return conversation_snapshot_validate(image, ss, g, &draft, error);
 }
-ConversationRestore conversation_snapshot_restore(const SavedConversation& image, ConversationSequence& ss,
+ConversationRestore conversation_snapshot_restore(const SavedConversation& image, SequenceState& ss,
                                                    const ModelGeometry& g, const QsaState& draft, std::string& error) {
     conversation_checkpoint_join(image.live.gdn.data());
     for (const auto& c : image.checkpoints) conversation_checkpoint_join(c.gdn.data());
@@ -980,7 +959,7 @@ ConversationRestore conversation_snapshot_restore(const SavedConversation& image
     return conversation_snapshot_restore(image, ss, g, &draft, error);
 }
 ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,
-                                                          ConversationSequence& ss, const ModelGeometry& g,
+                                                          SequenceState& ss, const ModelGeometry& g,
                                                           const QsaState& draft, std::string& error) {
     conversation_checkpoint_join(image.live.gdn.data());
     for (const auto& c : image.checkpoints) conversation_checkpoint_join(c.gdn.data());
@@ -988,7 +967,7 @@ ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation
     return conversation_snapshot_restore_prefix(image, upto, ss, g, &draft, error);
 }
 ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,
-                                                          ConversationSequence& ss, const ModelGeometry& g,
+                                                          SequenceState& ss, const ModelGeometry& g,
                                                           const QsaState* draft, std::string& error) {
     conversation_checkpoint_join(image.live.gdn.data());
     for (const auto& c : image.checkpoints) conversation_checkpoint_join(c.gdn.data());

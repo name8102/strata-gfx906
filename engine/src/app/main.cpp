@@ -16,7 +16,7 @@
 namespace {
 
 constexpr auto usage =
-    "Usage: strata-runtime --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE\n"
+    "Usage: strata --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE\n"
     "                      [--max-context CELLS] [--kv-resident CELLS] [--tokens-file FILE --logits-file FILE [--follow-file FILE]]\n"
     "                      [--window-width 1..8 | --window-cycle] [--commit-prefix 1..8] [--reject-first] [--state-fingerprint] [--eager]\n"
     "                      [--tokens-file FILE --max-new N [--draft-model PACK --draft-conf P --draft-tap STYLE]]\n"
@@ -177,7 +177,7 @@ int main(int argc, char** argv) {
     try {
         command = parse(argc, argv);
     } catch (const std::invalid_argument& error) {
-        std::cerr << "strata-runtime: " << error.what() << '\n' << usage;
+        std::cerr << "strata: " << error.what() << '\n' << usage;
         return 2;
     }
     try {
@@ -345,7 +345,7 @@ int main(int argc, char** argv) {
             std::cout << "SSD save: " << bytes << " bytes in " << elapsed(start) << " s\n";
         }
     } catch (const std::exception& error) {
-        std::cerr << "strata-runtime: " << error.what() << '\n';
+        std::cerr << "strata: " << error.what() << '\n';
         return 1;
     }
     return 0;

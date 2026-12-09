@@ -25,13 +25,13 @@
 
 ## 2. 源码依据与核心问题
 
-- [program/generate.cpp](../engine/src/program/generate.cpp#L3790)：26,410 行，engine_main 内混合模型装配、资源规划、服务、会话及推理调度；应重建运行时所有权，而不只是拆分 lambda。
-- [prefill/prefill.cpp](../engine/src/prefill/prefill.cpp#L4315)：10,473 行，run_impl 约 4,400 行，lm_run 另有独立模型层组装。调度与模型计算需要分离。
-- [core/verify.cpp](../engine/src/core/verify.cpp#L1686)：7,053 行，record_window 同时组装模型计算、驻留路由、异步依赖，Verifier 又持有 Graph、批处理、提交、流水线。
+- [program/generate.cpp](https://github.com/name8102/strata-gfx906/blob/be5a78441/engine/src/program/generate.cpp)：26,410 行，engine_main 内混合模型装配、资源规划、服务、会话及推理调度；应重建运行时所有权，而不只是拆分 lambda。
+- [prefill/prefill.cpp](https://github.com/name8102/strata-gfx906/blob/be5a78441/engine/src/prefill/prefill.cpp)：10,473 行，run_impl 约 4,400 行，lm_run 另有独立模型层组装。调度与模型计算需要分离。
+- [core/verify.cpp](https://github.com/name8102/strata-gfx906/blob/be5a78441/engine/src/core/verify.cpp)：7,053 行，record_window 同时组装模型计算、驻留路由、异步依赖，Verifier 又持有 Graph、批处理、提交、流水线。
 - [prefill/gemm.cu](../engine/src/prefill/gemm.cu)、[gemm.hpp](../engine/include/strata/prefill/gemm.hpp)：GEMM、转换、库选择、调优及 scratch 所有权混合，输出 pitch 没有正确进入调优身份。
-- [core/session.hpp](../engine/include/strata/core/session.hpp#L31)：SessionState 持久状态与旧单 token 执行器 scratch、残差、pinned handoff 混合。
+- [core/session.hpp](https://github.com/name8102/strata-gfx906/blob/be5a78441/engine/include/strata/core/session.hpp)：SessionState 持久状态与旧单 token 执行器 scratch、残差、pinned handoff 混合。
 - [基线 HIP 构建](https://github.com/name8102/strata-gfx906/blob/2b98845a317dd4f056d4c5336f2532aee7d71c02/engine/cmake/backends/hip.cmake)：STRATA_HIP_GFX906 强制开启 STRATA_ENABLE_CUDA，创建 CUDA::cudart / CUDA::cublas 的 HIP 替身。两套 HIP 兼容目录及构建入口导致后端身份、能力和架构混淆。
-- [core/layer.cpp](../engine/src/core/layer.cpp)：部分计算路径动态按字符串查找权重角色，不适合作为新的统一计算模型。
+- [core/layer.cpp](https://github.com/name8102/strata-gfx906/blob/be5a78441/engine/src/core/layer.cpp)：部分计算路径动态按字符串查找权重角色，不适合作为新的统一计算模型。
 
 ## 3. 目标架构与依赖
 

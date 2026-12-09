@@ -1,25 +1,12 @@
 // src/core/dflash2.cpp - see include/strata/core/dflash2.hpp.
 #include "strata/core/dflash2.hpp"
 
-#include "strata/core/native_head.hpp"
 #include "strata/core/on_device.hpp"
-#include "strata/core/weights.hpp"
 #include "strata/kernels/dflash2.hpp"
 #include "strata/kernels/elementwise.hpp"
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/kernels/native_qsa.hpp"
 #include "strata/kernels/verify_kernels.hpp"
-
-#ifndef STRATA_DF2_NO_BIND
-#if defined(STRATA_OWN_CPU_QUANT)
-#include "strata/quant/act.hpp"
-#include "strata/quant/dequant.hpp"
-#define STRATA_DF2_Q4_HEAD_AVAIL 1
-#elif defined(STRATA_NATIVE_EXPERTS)
-#include "ggml.h"
-#define STRATA_DF2_Q4_HEAD_AVAIL 1
-#endif
-#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -44,29 +31,6 @@ bool mapped(size_t bytes, void** h, void** d) {
     return cudaHostGetDevicePointer(d, *h, 0) == cudaSuccess;
 }
 
-constexpr int GGML_Q4_0 = 2;
-constexpr int GGML_Q8_0 = 8;
-
-#ifdef STRATA_DF2_Q4_HEAD_AVAIL
-bool df2_head_to_float(int type, const void* src, float* dst, int64_t n) {
-#if defined(STRATA_OWN_CPU_QUANT)
-    return strata::quant::dequant_row((strata::quant::Type) type, src, dst, n);
-#else
-    const auto* t = ggml_get_type_traits((ggml_type) type);
-    if (t == nullptr || t->to_float == nullptr) return false;
-    t->to_float(src, dst, n);
-    return true;
-#endif
-}
-void df2_head_quant_q4_0(const float* x, void* dst, int64_t n) {
-#if defined(STRATA_OWN_CPU_QUANT)
-    strata::quant::quantize_q4_0_ref(x, dst, n);
-#else
-    ggml_quantize_chunk(GGML_TYPE_Q4_0, x, dst, 0, 1, n, nullptr);
-#endif
-}
-#endif
-
 }  // namespace
 
 Dflash2Drafter::~Dflash2Drafter() {
@@ -81,12 +45,12 @@ Dflash2Drafter::~Dflash2Drafter() {
     if (h_logq_) cudaFreeHost(h_logq_);
     if (h_logd_) cudaFreeHost(h_logd_);
     fr(rb_q_); fr(rb_d_); fr(rb_pos_);
-    if (!blob_shared_) fr(blob_);
+    fr(blob_);
     fr(landing_); if (dpend_) cudaFreeHost(dpend_); fr(tag_); fr(d_meta_); fr(xq_); fr(xil_); fr(xqp_); fr(xdp_); fr(xqc_); fr(xdc_); fr(rt_ctx_); fr(rope_inv_);
     for (int l = 0; l < 8; ++l) { fr(kring_[l]); fr(vring_[l]); }
     fr(fcy_); fr(hctx_); fr(kc_); fr(vc_); fr(h_); fr(xn_); fr(xc_); fr(dyn_); fr(q_); fr(qn_); fr(k_); fr(v_); fr(kblk_); fr(ao_); fr(o_);
     fr(gate_); fr(up_); fr(mlp_); fr(part_); fr(fn_); fr(logits_); fr(topval_); fr(hsel_); fr(toptok_); fr(topscratch_);
-    if (!dhead_shared_ && !blob_shared_) { fr(dvocab_); fr(dhead_); }
+    fr(dvocab_);
     if (h_meta_) cudaFreeHost(h_meta_);
     if (h_out_) cudaFreeHost(h_out_);
     if (cs_) cudaStreamDestroy(cs_);
@@ -393,13 +357,12 @@ bool Dflash2Drafter::bind_raw(EmbedFn embed, const void* head_w, int head_type, 
     n_dvocab_ = head_rows;
     if (!vocab.empty()) {
         n_dvocab_ = (int64_t) vocab.size();
-        if (dhead_shared_) {   // the MTP drafter's copy of the same vocabulary (checked in bind)
-            dvocab_ = const_cast<int32_t*>(shared_.vocab_dev);
-        } else {
-            if (cudaMalloc((void**) &dvocab_, vocab.size() * 4) != cudaSuccess) { err = "dflash2: draft vocabulary"; return false; }
-            vram_ += vocab.size() * 4;
-            cudaMemcpy(dvocab_, vocab.data(), vocab.size() * 4, cudaMemcpyHostToDevice);
+        if (cudaMalloc((void**) &dvocab_, vocab.size() * sizeof(int32_t)) != cudaSuccess ||
+            cudaMemcpy(dvocab_, vocab.data(), vocab.size() * sizeof(int32_t), cudaMemcpyHostToDevice) != cudaSuccess) {
+            err = "dflash2: draft vocabulary";
+            return false;
         }
+        vram_ += vocab.size() * sizeof(int32_t);
     }
     if ((n_dvocab_ + kernels::kDf2TopBlocks - 1) / kernels::kDf2TopBlocks > 4096) { err = "dflash2: the head has too many rows for the top-k"; return false; }
     if (!logits_ && cudaMalloc((void**) &logits_, (size_t) kDrafts * (size_t) n_dvocab_ * 4) != cudaSuccess) { err = "dflash2: the draft logits do not fit"; return false; }
@@ -408,158 +371,7 @@ bool Dflash2Drafter::bind_raw(EmbedFn embed, const void* head_w, int head_type, 
     return true;
 }
 
-#ifndef STRATA_DF2_NO_BIND   // the split engine (src/split) binds through bind_raw only: bind() copies head rows between cards with the peer API
-bool Dflash2Drafter::bind(const WeightTable& wt, const NativeHead* head, const std::string& vocab_file, std::string& err, int head_device) {
-    const OnDevice on_device(device_);
-    if (head == nullptr || !head->loaded()) { err = "dflash2: the drafter needs the native head (--native)"; return false; }
-    const WeightRef* we = wt.find("token_embd.weight");
-    if (we == nullptr && native_embed() == nullptr) { err = "dflash2: token_embd.weight is missing"; return false; }   // (a later stage of a layer split may not carry it: the native table serves)
-    EmbedFn embed = [we](const int32_t* tok, int n, float* out, cudaStream_t cs) {
-        if (const NativeEmbed* ne = native_embed()) {
-            ne->gather_dev(tok, n, out, cs);
-        } else if (we != nullptr) {
-            const auto* codes = (const uint8_t*) we->data;
-            const auto* scales = (const float*) (codes + we->codes_bytes);
-            const auto* offsets = we->has_offset ? (const float*) (codes + we->codes_bytes + we->scales_bytes) : nullptr;
-            kernels::embedding_gather_dev(codes, scales, offsets, tok, n, we->ne0, we->code_bits, we->code_bias, we->group_elems,
-                                          (uint64_t) (we->ne0 / (8 / we->code_bits)), (uint64_t) (we->ne0 / we->group_elems), out, cs);
-        }
-    };
-    std::vector<int32_t> vocab;
-    // STRATA_DF2_HEAD=native: the drafter runs its head on the target's own resident head (every vocabulary row, no 213 MiB pruned copy, no vocabulary file read)
-    // (a head on another card, a layer split's last stage, is not read in place: the pruned copy is gathered there and copied over, as before)
-    const bool head_native = Dflash2Drafter::head_native() && (head_device < 0 || head_device == device_);
-    if (!vocab_file.empty() && !head_native) {
-        if (std::FILE* vf = std::fopen(vocab_file.c_str(), "rb")) {
-            std::fseek(vf, 0, SEEK_END);
-            const long size = std::ftell(vf);
-            std::fseek(vf, 0, SEEK_SET);
-            if (size >= 4 && size % 4 == 0) {
-                vocab.resize((size_t) size / 4);
-                if (std::fread(vocab.data(), 4, vocab.size(), vf) != vocab.size()) vocab.clear();
-            }
-            std::fclose(vf);
-        }
-    }
-    const void* hw = head->weights();
-    const int64_t row_bytes = (int64_t) head->row_bytes();
-    int64_t head_rows = row_bytes > 0 ? (int64_t) (head->weight_bytes() / (uint64_t) row_bytes) : 0;
-    if (!vocab.empty() && shared_.rows != nullptr && !std::getenv("STRATA_DF2_SHARE_HEAD_OFF") && shared_.type == head->type() &&
-        shared_.n == (int64_t) vocab.size() && shared_.vocab_host != nullptr && *shared_.vocab_host == vocab && shared_.vocab_dev != nullptr) {
-        // DF-05: the MTP drafter gathered these very rows (same vocabulary ids in the same order, the main head's own layout and type): use them
-        dhead_ = const_cast<uint8_t*>(shared_.rows);
-        dhead_shared_ = true;
-        hw = dhead_;
-        head_rows = (int64_t) vocab.size();
-    } else if (!vocab.empty() && head_device >= 0 && head_device != device_) {
-        // the head is on another card: gather the subset's rows there, copy them over once
-        const size_t bytes = (size_t) ((int64_t) vocab.size() * row_bytes);
-        uint8_t* tmp = nullptr;
-        int32_t* dv = nullptr;
-        {
-            const OnDevice on_head(head_device);
-            if (cudaMalloc((void**) &dv, vocab.size() * 4) != cudaSuccess || cudaMalloc((void**) &tmp, bytes) != cudaSuccess) {
-                if (dv) cudaFree(dv);
-                err = "dflash2: the draft vocabulary's head rows do not fit on the head's card";
-                return false;
-            }
-            cudaMemcpy(dv, vocab.data(), vocab.size() * 4, cudaMemcpyHostToDevice);
-            kernels::gather_rows((const uint8_t*) hw, row_bytes, dv, (int64_t) vocab.size(), tmp, nullptr);
-            cudaDeviceSynchronize();
-            cudaFree(dv);
-        }
-        if (cudaMalloc((void**) &dhead_, bytes) != cudaSuccess) {
-            { const OnDevice on_head(head_device); cudaFree(tmp); }
-            err = "dflash2: the draft vocabulary's head rows do not fit";
-            return false;
-        }
-        const cudaError_t pe = cudaMemcpyPeer(dhead_, device_, tmp, head_device, bytes);
-        { const OnDevice on_head(head_device); cudaFree(tmp); }
-        if (pe != cudaSuccess) { err = std::string("dflash2: the head rows' copy to the drafter's card: ") + cudaGetErrorString(pe); return false; }
-        vram_ += bytes;
-        hw = dhead_;
-        head_rows = (int64_t) vocab.size();
-    } else if (!vocab.empty() && head->is_split()) {
-        const size_t bytes = (size_t) ((int64_t) vocab.size() * row_bytes);
-        if (cudaMalloc((void**) &dhead_, bytes) != cudaSuccess) {
-            err = "dflash2: the draft vocabulary's head rows do not fit";
-            return false;
-        }
-        if (!head->gather_rows(vocab.data(), (int64_t) vocab.size(), device_, dhead_, err)) {
-            cudaFree(dhead_);
-            dhead_ = nullptr;
-            return false;
-        }
-        vram_ += bytes;
-        hw = dhead_;
-        head_rows = (int64_t) vocab.size();
-    } else if (!vocab.empty()) {
-        int32_t* dv = nullptr;
-        if (cudaMalloc((void**) &dv, vocab.size() * 4) != cudaSuccess || cudaMalloc((void**) &dhead_, (size_t) ((int64_t) vocab.size() * row_bytes)) != cudaSuccess) {
-            if (dv) cudaFree(dv);
-            err = "dflash2: the draft vocabulary's head rows do not fit";
-            return false;
-        }
-        cudaMemcpy(dv, vocab.data(), vocab.size() * 4, cudaMemcpyHostToDevice);
-        kernels::gather_rows((const uint8_t*) hw, row_bytes, dv, (int64_t) vocab.size(), dhead_, nullptr);
-        cudaDeviceSynchronize();
-        cudaFree(dv);
-        vram_ += (uint64_t) ((int64_t) vocab.size() * row_bytes);
-        hw = dhead_;
-        head_rows = (int64_t) vocab.size();
-    }
-    int bind_head_type = head->type();
-    int64_t bind_row_bytes = row_bytes;
-    bool q4_head_done = false;
-#ifdef STRATA_DF2_Q4_HEAD_AVAIL
-    const char* hq4_env = std::getenv("STRATA_DF2_HEAD_Q4");
-    const bool want_q4_head = hq4_env != nullptr && hq4_env[0] == '1' && hq4_env[1] == '\0';
-    if (want_q4_head && dhead_ != nullptr && !dhead_shared_ && bind_head_type != GGML_Q4_0 && (N_ % 32) == 0) {
-        const size_t in_bytes = (size_t) head_rows * (size_t) row_bytes;
-        const int64_t out_row = (int64_t) (N_ / 32) * 18;
-        const size_t out_bytes = (size_t) head_rows * (size_t) out_row;
-        std::vector<uint8_t> src(in_bytes), dst(out_bytes);
-        if (cudaMemcpy(src.data(), dhead_, in_bytes, cudaMemcpyDeviceToHost) != cudaSuccess) {
-            err = "dflash2: reading draft head for Q4_0 requant";
-            return false;
-        }
-        std::vector<float> frow((size_t) N_);
-        for (int64_t r = 0; r < head_rows; ++r) {
-            if (!df2_head_to_float(bind_head_type, src.data() + (size_t) r * (size_t) row_bytes, frow.data(), N_)) {
-                err = "dflash2: STRATA_DF2_HEAD_Q4 unsupported head format";
-                return false;
-            }
-            df2_head_quant_q4_0(frow.data(), dst.data() + (size_t) r * (size_t) out_row, N_);
-        }
-        cudaFree(dhead_);
-        dhead_ = nullptr;
-        vram_ -= (uint64_t) in_bytes;
-        if (cudaMalloc((void**) &dhead_, out_bytes) != cudaSuccess) {
-            err = "dflash2: the Q4_0 draft head rows do not fit";
-            return false;
-        }
-        if (cudaMemcpy(dhead_, dst.data(), out_bytes, cudaMemcpyHostToDevice) != cudaSuccess) {
-            err = "dflash2: writing Q4_0 draft head";
-            return false;
-        }
-        vram_ += (uint64_t) out_bytes;
-        hw = dhead_;
-        bind_head_type = GGML_Q4_0;
-        bind_row_bytes = out_row;
-        q4_head_done = true;
-    }
-#endif
-    if (!bind_raw(embed, hw, bind_head_type, head_rows, vocab, err)) return false;
-    std::fprintf(stderr, "strata dflash2: %lld-token draft head (%.1f MiB%s%s), drafter %.0f MiB of VRAM (%s weights)\n", (long long) n_dvocab_,
-                 (double) (n_dvocab_ * bind_row_bytes) / 1048576.0, q4_head_done ? ", Q4_0" : "",
-                 dhead_shared_ ? ", the MTP drafter's copy, no second one" : "", (double) vram_ / 1048576.0, q4_ ? "Q4_0" : "Q8_0");
-    // the pack's selector codebooks as Q4_0 rows (tools/dflash2_pack.py --q4_0-selector; strata_control/drafting.py reads this text from the program to know it can use that pack)
-    if (find("candidate_selector.predecessor_codebook").dtype == "q4_0")
-        std::fprintf(stderr, "strata dflash2: selector codebooks: Q4_0 rows (about 174 MiB less than bf16)\n");
-    return true;
-}
 
-#endif  // STRATA_DF2_NO_BIND
 void Dflash2Drafter::gemm(std::initializer_list<const char*> names, std::initializer_list<float*> outs, int ncols, cudaStream_t cs, const uint8_t* xq, const float* xd) {
     kernels::Df2Mat mats[3];
     int n = 0, n_in = 0;
@@ -737,44 +549,6 @@ bool Dflash2Drafter::capture(int n, const float* taps, std::string& err) {
     cudaGraphDestroy(graph);
     cudaGraphUpload(exec_[n], cs_);
     cudaStreamSynchronize(cs_);
-    return true;
-}
-
-bool Dflash2Drafter::clone_alloc(const Dflash2Drafter& parent, std::string& err) {
-    if (parent.blob_ == nullptr) { err = "dflash2: the parent drafter has no pack loaded"; return false; }
-    device_ = parent.device_;
-    const OnDevice on_device(device_);
-    N_ = parent.N_; L_ = parent.L_; NH_ = parent.NH_; NKV_ = parent.NKV_; HD_ = parent.HD_; I_ = parent.I_; window_ = parent.window_;
-    group_ = parent.group_; rank_ = parent.rank_; mask_token_ = parent.mask_token_; theta_ = parent.theta_; eps_ = parent.eps_;
-    taps_ = parent.taps_; vocab_ = parent.vocab_; q4_ = parent.q4_; tensors_ = parent.tensors_;
-    blob_ = parent.blob_; blob_shared_ = true;
-    return make_streams(err) && alloc(err);
-}
-
-bool Dflash2Drafter::clone_bind(const Dflash2Drafter& parent, std::string& err) {
-    if (!parent.bound_ || !blob_shared_) { err = "dflash2: the parent drafter is not bound"; return false; }
-    const OnDevice on_device(device_);
-    embed_ = parent.embed_; head_w_ = parent.head_w_; head_type_ = parent.head_type_; n_dvocab_ = parent.n_dvocab_;
-    dvocab_ = parent.dvocab_; dhead_ = parent.dhead_; dhead_shared_ = true;
-    ndraft_ = parent.ndraft_;
-    if (cudaMalloc((void**) &logits_, (size_t) kDrafts * (size_t) n_dvocab_ * 4) != cudaSuccess) { err = "dflash2: the slot drafter's draft logits do not fit"; return false; }
-    vram_ += (uint64_t) kDrafts * (uint64_t) n_dvocab_ * 4;
-    bound_ = true;
-    return true;
-}
-
-bool Dflash2Drafter::copy_state_from(Dflash2Drafter& src, std::string& err) {
-    if (src.device_ != device_ || src.L_ != L_ || src.NKV_ != NKV_ || src.N_ != N_ || src.NH_ != NH_) { err = "dflash2: the two drafters are not alike"; return false; }
-    if (!src.context_wait(err) || !context_wait(err)) return false;
-    const OnDevice on_device(device_);
-    if (cudaStreamSynchronize(src.cs_) != cudaSuccess || cudaStreamSynchronize(cs_) != cudaSuccess) { err = "dflash2: sync before a state copy"; return false; }
-    const size_t ring_bytes = (size_t) kRing * NKV_ * HD_ * 4;
-    for (int l = 0; l < L_; ++l)
-        if (cudaMemcpyAsync(kring_[l], src.kring_[l], ring_bytes, cudaMemcpyDeviceToDevice, cs_) != cudaSuccess ||
-            cudaMemcpyAsync(vring_[l], src.vring_[l], ring_bytes, cudaMemcpyDeviceToDevice, cs_) != cudaSuccess) { err = "dflash2: ring copy"; return false; }
-    if (cudaMemcpyAsync(tag_, src.tag_, (size_t) kRing * 8, cudaMemcpyDeviceToDevice, cs_) != cudaSuccess) { err = "dflash2: tag copy"; return false; }
-    if (cudaStreamSynchronize(cs_) != cudaSuccess) { err = std::string("dflash2: state copy: ") + cudaGetErrorString(cudaGetLastError()); return false; }
-    copy_log_state_from(src);   // history, the log (shared copy-on-write), the tag shadow, the epoch, ring_hi_ and have_ctx_
     return true;
 }
 

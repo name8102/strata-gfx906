@@ -1,6 +1,6 @@
 # Workstation HTTP runtime
 
-The Workstation build can run `strata-runtime --serve` behind the existing Python service. Set `runtime` to `workstation` in the development run configuration and give it the path to this executable in `exe`. Keep the installed model name and tokenizer. Put the runtime's CLI options in `args`; the server does not add legacy placement and drafting options to this mode. For this model the main options are:
+The Workstation build runs `strata --serve` behind the existing Python service. The development binaries in the migration archives before the cutover are named `strata-runtime`. Set `runtime` to `workstation` in the development run configuration and give it the path to this executable in `exe`. Keep the installed model name and tokenizer. Put the runtime's CLI options in `args`; the server does not add legacy placement and drafting options to this mode. For this model the main options are:
 
 ```text
 --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE
@@ -34,3 +34,5 @@ The independent CPU reader encodes and projects images to the existing SVE1 form
 `vision-http` in the Workstation archive records the synthetic OCR and chart requests. The server read `ORCHARD`, read `ORCHARD, GARDEN` from two images in order, and selected the taller bar `B`. Replacing the single image with another of the same dimensions changed the answer to `GARDEN` and reused zero tokens. A text-only turn after vision completed. After interleaving other requests, the OCR retry reused 98 of 103 prompt tokens. After a save and server restart the next turn reused 107 tokens and answered with the word read from the image. Ordinary greedy and DFlash2 greedy returned the same single- and two-image OCR answers. All workload assertions ran before a stray last line caused the first harness invocation to exit nonzero.
 
 The first OCR request measured 0.902 s in the engine's prompt phase (103 new tokens) and 1.358 s at the client. The CPU reader's recorded preparation was 6.90 ms, and its major tower stages totalled about 384 ms; the difference between engine time and client time is not itself a measured encoder time.
+
+The `vision-pair` archive sends the same 79 token IDs and the same external projection (60 rows, grid 12 × 5, width 2048) to both engines. The `043f05566` FP32 Router control and the new runtime both read `GARDEN`, but their first-logit top IDs differ (760 and 13159); old-to-new first-row KLD is 0.66522. Their greedy continuations are not identical. This is one same-input comparison, not visual-logit parity or an isolated M-RoPE error measurement.
