@@ -20,6 +20,7 @@
 #include <stdexcept>
 #include <vector>
 #include <string>
+#include <string_view>
 
 namespace strata::model::qwen4 {
 namespace {
@@ -77,7 +78,8 @@ const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& 
     const bool half_up = hc_half && gemm.hc_up_fp16_out(x.activated, up, reinterpret_cast<uint16_t*>(x.up),
                                                       rows, d, g.hc_lr, 2 * d);
     if (!half_up) gemm.bf16(x.activated, up, x.up, rows, d, g.hc_lr);
-    gemm.bf16(x.normalized, inject, x.inject, rows, g.hc, d, 0, 0, 0, xn_half);
+    static_assert(core::kCompiledGeometry.hc == 4);
+    gemm.hc_inject(x.normalized, inject, x.inject, rows, d, xn_half);
     auto* mixed_bf16 = raw && mixed_half && n % 256 == 0 ? nullptr : x.mixed_bf16;
     if (half_up)
         gr_mix_r_fp16(x.residual, x.row_scale, norm, reinterpret_cast<uint16_t*>(x.up), 2 * d, x.mixed,
@@ -85,7 +87,7 @@ const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& 
     else
         gr_mix_r(x.residual, x.row_scale, norm, x.up, x.mixed, mixed_bf16, rows, stream, x.mixed_half);
 
-    diagnostics::operator_dispatch("hc half=%d rows=%lld residual=f32 pitch=%lld norm=%s up=%s up-pitch=%lld mixed=%s pitch=%lld accum=projection-policy",
+    diagnostics::operator_dispatch("hc half=%d rows=%lld residual=f32 pitch=%lld norm=%s up=%s up-pitch=%lld mixed=%s pitch=%lld accum=projection-policy inject=dot2-f32-f16-round",
                                    half, (long long)rows, (long long)d, xn_half ? "f16" : "f32",
                                    half_up ? "f16" : "f32", (long long)(half_up ? 2*d : d),
                                    mixed_half ? "f16" : "bf16", (long long)n);

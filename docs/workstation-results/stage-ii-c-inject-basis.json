@@ -1,0 +1,35 @@
+{
+  "task_id": "stage-ii-c",
+  "base_commit": "89d9cfb27",
+  "control": {
+    "source_commit": "8458f69a3a44d09716c0ff74b863b88914f783c",
+    "engine_tree_matches_base": "6e7e4c09434b1ae5cf071e339eaabab05def8504",
+    "path": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+    "sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c"
+  },
+  "archived_trace": {
+    "source_commit": "024499326e7aedd3706162619851ab8bdba080ae",
+    "executable_sha256": "0b9784835064b1354571f086633d777764b0f9160eb1cf4a544d9150bc150591",
+    "path": "/data/llm-reference/stage-i-perf/prefill8k-trace/trace/dispatch_kernel_trace.csv",
+    "sha256": "8eedac1781eea639bbe7dc49c3a1404e259563b65cf86a15d5a6beaa26a58d18",
+    "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+    "power_limit_w": 125,
+    "prefill_rows": 8191,
+    "resident_experts": 10240,
+    "prompt_with_first_window_seconds": 6.05304,
+    "method": "Same-stream dispatch order: three products between each HC norm and mix identify Down, Up and Inject; the two closest preceding products identify Alpha/Beta at gdn_gates_kernel and Gate/Up at swiglu_pair_f16_kernel. These sums count each kernel's elapsed time, not the critical path. They exclude host gaps and the Prefill tail, and are not fresh A/B measurements.",
+    "kernels": {
+      "hc_inject": {"N": 4, "K": 8192, "LDC_half": 8, "calls": 80, "sum_ms": 302.686396, "median_ms": 3.791838},
+      "hc_inject_bf16_convert": {"calls": 80, "sum_ms": 0.424640, "median_ms": 0.00488},
+      "hc_inject_widen": {"calls": 80, "sum_ms": 2.030559, "median_ms": 0.02496},
+      "hc_up": {"N": 8192, "K": 256, "LDC_half": 16384, "calls": 80, "sum_ms": 186.299096, "median_ms": 2.334559},
+      "hc_mix": {"calls": 80, "sum_ms": 54.833570, "median_ms": 0.684959},
+      "hc_down": {"N": 256, "K": 8192, "LDC_half": 512, "calls": 80, "sum_ms": 273.489932, "median_ms": 3.470878},
+      "shared_gate_up": {"N_each": 512, "K": 2048, "LDC_half": 512, "pairs": 40, "sum_ms": 138.911921, "median_pair_ms": 3.488558},
+      "shared_swiglu": {"calls": 40, "sum_ms": 30.951342, "median_ms": 0.25776},
+      "gdn_alpha_beta": {"N_each": 32, "K": 2048, "LDC_half": 128, "pairs": 30, "sum_ms": 26.240950, "median_pair_ms": 0.839280}
+    }
+  },
+  "decision": "Isolate HC Inject first: the archived rocBLAS kernel schedules a 256-column tile for a four-column product, and its total time was greater than Up plus Mix. Use native FP16 dot2 with FP32 accumulation and keep the half-rounding boundary before the residual update. This changes no layouts, residency or Window code. S23 on gfx11 uses wave32 matrix instructions unavailable on gfx906; reproducing its four-stream epilogue would require a new tiled product that competes with the existing long Up GEMM. Shared Gate/Up has a smaller separate opportunity; shared Down already feeds half data to the reduction. Combining Alpha/Beta is lower impact and would change the existing pitched product and tuned solution.",
+  "validation_status": "Candidate GPU results are not included; the archived trace predates the scoped FP32 QKV baseline. It supports prioritization, not a throughput or accuracy claim."
+}

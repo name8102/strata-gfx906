@@ -51,6 +51,8 @@ public:
                            int64_t t, int64_t n, int64_t k);
     bool hc_up_fp16_out(const uint16_t* x, const uint16_t* w, uint16_t* y,
                         int64_t t, int64_t d, int64_t lr, int64_t ldc);
+    // Four contiguous FP32 inject logits per token, rounded through FP16.
+    void hc_inject(const uint16_t* x, const uint16_t* w, float* y, int64_t t, int64_t k, bool x_f16);
 
     void bf16(const uint16_t* x, const uint16_t* w, float* y, int64_t t, int64_t n, int64_t k, int64_t ldy = 0,
               float beta = 0.0f, int64_t ldx = 0, bool x_f16 = false, bool keep_f32 = false);

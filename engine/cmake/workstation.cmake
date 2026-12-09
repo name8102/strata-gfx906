@@ -149,6 +149,8 @@ set_source_files_properties(../terminal/tools/hip/replay_rocblas.cpp PROPERTIES 
 add_executable(replay_rocblas EXCLUDE_FROM_ALL ../terminal/tools/hip/replay_rocblas.cpp)
 target_include_directories(replay_rocblas PRIVATE include)
 target_link_libraries(replay_rocblas PRIVATE hip::host roc::rocblas)
+add_executable(replay_hc_inject EXCLUDE_FROM_ALL ../terminal/tools/hip/replay_hc_inject.cpp)
+target_link_libraries(replay_hc_inject PRIVATE strata_prompt_math)
 add_executable(tune_rocblas EXCLUDE_FROM_ALL ../terminal/tools/hip/tune_rocblas.cpp)
 target_link_libraries(tune_rocblas PRIVATE hip::host roc::rocblas)
 

@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -71,8 +72,9 @@ def workstation():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         service = subprocess.check_output(['systemctl', 'show', '-p', 'ActiveState', '--value',
                                            'strata.service'], text=True).strip()
-        if service != 'inactive' or int(cap.read_text()) != 125_000_000:
-            raise RuntimeError(f'expected inactive strata.service and 125 W (service: {service})')
+        idle = int((GPU / 'mem_info_vram_used').read_text()) < 100_000_000
+        if service != 'inactive' or int(cap.read_text()) != 125_000_000 or not idle:
+            raise RuntimeError(f'expected inactive strata.service and idle MI50 at 125 W (service: {service})')
         yield cap
 
 
@@ -80,7 +82,7 @@ def run(out, exe, args, seconds, cap):
     from score_workstation_logits import sha256
     out.mkdir()
     env = {key: os.environ[key] for key in ('PATH', 'HOME')}
-    argv = ['numactl', '--cpunodebind=0', '--membind=0', str(exe), *map(str, args)]
+    argv = ['timeout', '--kill-after=10s', str(seconds), 'numactl', '--cpunodebind=0', '--membind=0', str(exe), *map(str, args)]
     write(out / 'command.json', {'argv': argv, 'environment': env, 'executable_sha256': sha256(exe),
                                  'timeout_seconds': seconds})
     stopped = threading.Event()
@@ -88,6 +90,11 @@ def run(out, exe, args, seconds, cap):
 
     def sample():
         fields = {'vram_bytes': GPU / 'mem_info_vram_used', 'power_cap_microwatts': cap}
+        fields.update({key: path for key, path in {
+            'power_microwatts': cap.with_name('power1_input'), 'gpu_busy_percent': GPU / 'gpu_busy_percent',
+            'edge_millicelsius': cap.with_name('temp1_input'), 'core_hz': cap.with_name('freq1_input'),
+            'hbm_hz': cap.with_name('freq2_input'),
+        }.items() if path.exists()})
         while not stopped.is_set():
             samples.append({'time_unix_ns': time.time_ns(), **{key: int(path.read_text()) for key, path in fields.items()}})
             stopped.wait(0.25)
@@ -98,7 +105,17 @@ def run(out, exe, args, seconds, cap):
     worker.start()
     try:
         with (out / 'stdout').open('x') as stdout, (out / 'stderr').open('x') as stderr:
-            rc = subprocess.run(argv, env=env, stdout=stdout, stderr=stderr, timeout=seconds).returncode
+            with subprocess.Popen(argv, env=env, stdout=stdout, stderr=stderr, start_new_session=True) as proc:
+                try:
+                    rc = proc.wait()
+                finally:
+                    if proc.poll() is None:
+                        # Signal timeout's group. It escalates after its --kill-after interval.
+                        try:
+                            os.killpg(proc.pid, signal.SIGTERM)
+                        except ProcessLookupError:
+                            pass
+                        rc = proc.wait()
     finally:
         stopped.set()
         worker.join()

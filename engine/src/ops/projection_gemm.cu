@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <stdexcept>
 
 #include "strata/backend/hip/rocblas_gemm.hpp"
 
@@ -246,6 +247,72 @@ bool Projection::hc_up_fp16_out(const uint16_t* X, const uint16_t* W, uint16_t* 
     if (!hc_up_fp16_inputs(X, W, T, D, LR)) return false;
     hc_fp16_out(X, W, Y, T, D, LR, ldc, half_output_accumulator_ == ops::Accumulator::f16);
     return true;
+}
+
+namespace {
+constexpr int kInjectTokens = 4;
+constexpr int kInjectWaves = 4;
+
+// One wave reuses each vector of weights for four tokens. The N=4 product
+// needs no work outside these columns and writes the consumer's final layout.
+__global__ void hc_inject_dot2_kernel(const uint16_t* __restrict__ x, const uint16_t* __restrict__ w,
+                                     float* __restrict__ y, int64_t rows, int k) {
+    const int lane = threadIdx.x % 64;
+    const int64_t first = (int64_t(blockIdx.x) * kInjectWaves + threadIdx.x / 64) * kInjectTokens;
+    if (first >= rows) return;
+    float sums[kInjectTokens][4]{};
+    for (int i = lane * 8; i < k; i += 64 * 8) {
+        uint4 a[kInjectTokens];
+#pragma unroll
+        for (int t = 0; t < kInjectTokens; ++t) {
+            const int64_t row = first + t;
+            a[t] = row < rows ? *reinterpret_cast<const uint4*>(x + row * k + i) : uint4{};
+        }
+#pragma unroll
+        for (int c = 0; c < 4; ++c) {
+            const uint4 b = *reinterpret_cast<const uint4*>(w + c * k + i);
+#pragma unroll
+            for (int t = 0; t < kInjectTokens; ++t) {
+                float s = gfx906::fdot2(a[t].x, b.x, sums[t][c]);
+                s = gfx906::fdot2(a[t].y, b.y, s);
+                s = gfx906::fdot2(a[t].z, b.z, s);
+                sums[t][c] = gfx906::fdot2(a[t].w, b.w, s);
+            }
+        }
+    }
+#pragma unroll
+    for (int t = 0; t < kInjectTokens; ++t) {
+#pragma unroll
+        for (int c = 0; c < 4; ++c) {
+            float s = sums[t][c];
+#pragma unroll
+            for (int offset = 32; offset > 0; offset /= 2) s += __shfl_down(s, offset, 64);
+            // Preserve the half-output boundary before gr_write, but accumulate in FP32.
+            if (lane == 0 && first + t < rows) y[(first + t) * 4 + c] = __half2float(__float2half_rn(s));
+        }
+    }
+}
+}  // namespace
+
+void Projection::hc_inject(const uint16_t* x, const uint16_t* w, float* y, int64_t t, int64_t k, bool x_f16) {
+    if (t <= 0 || k <= 0 || k % 512 || (x_f16 && reinterpret_cast<uintptr_t>(x) % 16))
+        throw std::invalid_argument("invalid Prefill HC inject shape or alignment");
+    const auto st = static_cast<hipStream_t>(stream_);
+    // Do not borrow GGUF scratch; the side stream can already be filling it.
+    if (!grow_u16_gfx906(tc_w_, tc_w_elems_, 4 * k, st))
+        throw std::runtime_error("cannot allocate Prefill HC inject weight conversion buffer");
+    bf16_to_f16_rows<<<(4 * k + 255) / 256, 256, 0, st>>>(w, reinterpret_cast<__half*>(tc_w_), 4 * k);
+    // Short image chunks can enter Prefill with BF16 normalized rows. Convert
+    // only the inject operand without changing the shared normalization image.
+    if (!x_f16) {
+        if (!grow_u16_gfx906(tc_x_, tc_x_elems_, t * k, st))
+            throw std::runtime_error("cannot allocate Prefill HC inject activation conversion buffer");
+        const auto blocks = std::min<int64_t>(1024, (t * k + 255) / 256);
+        bf16_to_f16_rows<<<blocks, 256, 0, st>>>(x, reinterpret_cast<__half*>(tc_x_), t * k);
+        x = tc_x_;
+    }
+    constexpr int rows_per_block = kInjectTokens * kInjectWaves;
+    hc_inject_dot2_kernel<<<(t + rows_per_block - 1) / rows_per_block, 64 * kInjectWaves, 0, st>>>(x, tc_w_, y, t, k);
 }
 
 void Projection::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
