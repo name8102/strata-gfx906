@@ -1,0 +1,4314 @@
+{
+  "schema_version": 1,
+  "task": "B: Dense accumulation and rocBLAS tuning",
+  "archive": "/data/llm-reference/stage-i-perf",
+  "effective_source": {
+    "base": "024499326e7aedd3706162619851ab8bdba080ae",
+    "scoped_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+    "uniform_source_patch": {
+      "path": "/data/llm-reference/stage-i-perf/dense-build/uniform-prefill.patch",
+      "bytes": 614,
+      "sha256": "fb7a5dc5247e3d8fdc823fc74f0bdb205eb33b7a8a8c9328b592a659baae3b83"
+    }
+  },
+  "executables": {
+    "stage_i_diagnostic_control": {
+      "path": "/data/llm-reference/strata-precision-i.P6RnIAwo/build/strata",
+      "bytes": 12012288,
+      "sha256": "0b9784835064b1354571f086633d777764b0f9160eb1cf4a544d9150bc150591"
+    },
+    "scoped": {
+      "path": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+      "bytes": 12013808,
+      "sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c"
+    },
+    "uniform": {
+      "path": "/data/llm-reference/stage-i-perf/dense-build/strata-uniform-f32",
+      "bytes": 12013808,
+      "sha256": "e3b3dd3b23d0569a5e01e7bc3472b0023bbb3fdf6116d46de581885ac98c80ac"
+    },
+    "tune": {
+      "path": "/data/llm-reference/stage-i-perf/dense-build/build/tune_rocblas",
+      "bytes": 59664,
+      "sha256": "9533206cbcb28cfd613af4a61b1e90cb1c42a7d9a0fc695f998ec9e0b9deae25"
+    },
+    "replay": {
+      "path": "/data/llm-reference/stage-i-perf/dense-build/build/replay_rocblas",
+      "bytes": 57272,
+      "sha256": "754ba6d832d3c569ee5a54e24069929ac34b1feb3359ff0589352b57170f91db"
+    }
+  },
+  "conditions": {
+    "execution": "single documented Workstation MI50 gfx906, NUMA node 0; run logs and hardware samples audited",
+    "power_cap_watts": 125,
+    "rocblas": "5.5.0.cd957402309",
+    "model_arguments": {
+      "--pack": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+      "--native": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "--ple-gguf": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+      "--expert-profile": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+      "--max-context": "262144",
+      "--kv-resident": "32768",
+      "--vram-reserve-mib": "448"
+    },
+    "kv": "INT8",
+    "sampling_interval_seconds": 0.25,
+    "model_repetitions_per_pair": 1,
+    "schedules": {
+      "w1": "full 8192-row Prefill, then Window T=1",
+      "w8": "full 8192-row Prefill, then Window T=8",
+      "split": "8191-row Prefill, consume last original prompt token in T=1 Window, discard the preceding prediction"
+    },
+    "timing_scope": "CLI cold Prefill including workspace loan and final head, and fixed-token Window; not greedy generation",
+    "timing_limit": "Arms ran control then candidate, not interleaved repetitions; clocks, temperature, and dispatch overlap were not sampled."
+  },
+  "reference_inputs": {
+    "calibration": {
+      "reference": {
+        "path": "/data/llm-reference/runs/733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+        "manifest_sha256": "59d8236ced401be2e57cda8c6a58c54bcb9164d4952b1d26d154bad102c29ca4",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+          "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+          "sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+          "count": 256
+        }
+      }
+    },
+    "heldout-prose": {
+      "reference": {
+        "path": "/data/llm-reference/runs/83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+        "manifest_sha256": "5996c1ec60caddffbba924cbae6ee3a02935939e5f9b4e106fa7dad705d94567",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.prompt",
+          "sha256": "bd9ce585addfdef27d8a2fa27037d6a43deaae74272b1247efabfcc8b2006cc7",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.follow",
+          "sha256": "54433283f515ec9b79e382d3d5f9b51331a9e33fb80875a7fcc9fbaf75404179",
+          "count": 128
+        }
+      }
+    },
+    "heldout-code-math": {
+      "reference": {
+        "path": "/data/llm-reference/runs/574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+        "manifest_sha256": "ac941fe337a8892cad72360a1288b3e1d92a09ba7001156b93bcc36fd053772b",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+          "sha256": "e039f8d21b93b8370a3d542ea49c57ebcd7bf1721a8776a5a56105003a3761ed",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.follow",
+          "sha256": "d151ddcffcb5f11b425ae7e7efc4e5b20b2b527ee12e63e3498066c32182a036",
+          "count": 128
+        }
+      }
+    }
+  },
+  "historical_043f05566_control": {
+    "runs": {
+      "calibration": {
+        "artifact": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/r-clean-fork/score.json",
+          "bytes": 1051,
+          "sha256": "963ecc51ee1b3efb1ae7b187f5ce5273dd2b94d5e0e915fcdb1c06bb0d7132cc"
+        },
+        "results": {
+          "mean_kld": 0.06919278579206654,
+          "kld_quantiles": {
+            "p50": 0.03369013307995432,
+            "p90": 0.07170675508602625,
+            "p95": 0.10288515747411758,
+            "p99": 0.8252832318022781
+          },
+          "max_kld": 2.2613554726320406,
+          "weighted_centered_logits_rms": 0.39348815511990304,
+          "top1_agreement": 0.7421875
+        }
+      },
+      "heldout-prose": {
+        "artifact": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose-router-0/score.json",
+          "bytes": 1073,
+          "sha256": "7fb8c8dc3ac68220807dc42a74e68ed0ec134689e90d3f6a426f1106e47afb65"
+        },
+        "results": {
+          "mean_kld": 0.02218165317460432,
+          "kld_quantiles": {
+            "p50": 0.017479410190820395,
+            "p90": 0.04716341733995086,
+            "p95": 0.05830635260629026,
+            "p99": 0.10170062847390621
+          },
+          "max_kld": 0.10682270344092958,
+          "weighted_centered_logits_rms": 0.2135917351009415,
+          "top1_agreement": 0.8984375
+        }
+      },
+      "heldout-code-math": {
+        "artifact": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math-router-0/score.json",
+          "bytes": 1067,
+          "sha256": "c396cf342cb46874815b733ff473ac7c15666e15829e695552721461b143cf6f"
+        },
+        "results": {
+          "mean_kld": 0.02445666169902654,
+          "kld_quantiles": {
+            "p50": 0.0020079950925517287,
+            "p90": 0.07643822421478305,
+            "p95": 0.13084962166558564,
+            "p99": 0.19491266817360503
+          },
+          "max_kld": 0.46060187225205274,
+          "weighted_centered_logits_rms": 0.2188961655300577,
+          "top1_agreement": 0.953125
+        }
+      }
+    },
+    "direct_comparison_limit": "Separate archived Prefill/Window schedule and executable. Not a controlled A/B against e7281fa76."
+  },
+  "tables": {
+    "archived_physical_v1": {
+      "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "bytes": 2585,
+      "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+    },
+    "synthetic_candidate_v2": {
+      "path": "/data/llm-reference/stage-i-perf/dense-results/tune/candidate.v2",
+      "bytes": 1812,
+      "sha256": "1227405059c0f582b4093cb067bd3871e5a9553a89e38120a8e3a31464c59649"
+    },
+    "original_rows_preserved": 40,
+    "new_fp32_rows": [
+      {
+        "type": "f16o",
+        "N": 256,
+        "K": 8192,
+        "ldc": 256,
+        "T": 8191,
+        "solution": null
+      },
+      {
+        "type": "f16o",
+        "N": 256,
+        "K": 8192,
+        "ldc": 256,
+        "T": 8192,
+        "solution": -605557559
+      },
+      {
+        "type": "f16o",
+        "N": 256,
+        "K": 8192,
+        "ldc": 256,
+        "T": 8193,
+        "solution": null
+      },
+      {
+        "type": "f16o",
+        "N": 256,
+        "K": 8192,
+        "ldc": 512,
+        "T": 8191,
+        "solution": null
+      },
+      {
+        "type": "f16o",
+        "N": 256,
+        "K": 8192,
+        "ldc": 512,
+        "T": 8192,
+        "solution": -605557559
+      },
+      {
+        "type": "f16o",
+        "N": 256,
+        "K": 8192,
+        "ldc": 512,
+        "T": 8193,
+        "solution": null
+      },
+      {
+        "type": "f16o",
+        "N": 2048,
+        "K": 4096,
+        "ldc": 4096,
+        "T": 8191,
+        "solution": null
+      },
+      {
+        "type": "f16o",
+        "N": 2048,
+        "K": 4096,
+        "ldc": 4096,
+        "T": 8192,
+        "solution": -605557637
+      },
+      {
+        "type": "f16o",
+        "N": 2048,
+        "K": 4096,
+        "ldc": 4096,
+        "T": 8193,
+        "solution": null
+      },
+      {
+        "type": "f16o",
+        "N": 8192,
+        "K": 2048,
+        "ldc": 8192,
+        "T": 8191,
+        "solution": null
+      },
+      {
+        "type": "f16o",
+        "N": 8192,
+        "K": 2048,
+        "ldc": 8192,
+        "T": 8192,
+        "solution": null
+      },
+      {
+        "type": "f16o",
+        "N": 8192,
+        "K": 2048,
+        "ldc": 8192,
+        "T": 8193,
+        "solution": null
+      }
+    ]
+  },
+  "synthetic_search": {
+    "attention-out-8192": {
+      "T": 8192,
+      "N": 2048,
+      "K": 4096,
+      "ldc": 4096,
+      "accumulator": "f32",
+      "output": "f16",
+      "rocblas": "5.5.0.cd957402309",
+      "default_ms": 12.7697,
+      "selected_solution": -605557637,
+      "operands": "synthetic",
+      "measured_solutions": [
+        {
+          "solution": -605557559,
+          "ms": 11.7298,
+          "gain": 1.09,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557637,
+          "ms": 11.4889,
+          "gain": 1.11,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557636,
+          "ms": 11.6989,
+          "gain": 1.09,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557635,
+          "ms": 11.6594,
+          "gain": 1.1,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557633,
+          "ms": 11.8688,
+          "gain": 1.08,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557634,
+          "ms": 11.913,
+          "gain": 1.07,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557632,
+          "ms": 13.0685,
+          "gain": 0.98,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557631,
+          "ms": 13.0597,
+          "gain": 0.98,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        }
+      ],
+      "neighbor_T_checked_for_shortlisted_solutions": [
+        8191,
+        8155,
+        8129,
+        4097
+      ],
+      "command": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/tune/attention-out-8192/command.json",
+        "bytes": 688,
+        "sha256": "fa706fef9cc1be5d6aa48c2d6a28f652aa39bd6b8659b3c4d79352ce7ae9c669"
+      },
+      "raw_log": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/tune/attention-out-8192/stdout",
+        "bytes": 1072,
+        "sha256": "94f77b438634ff87118a19ea2080902db7fc0f73e672527bba30442bd66895ad"
+      },
+      "process": {
+        "elapsed_seconds": 13.415918735030573,
+        "returncode": 0
+      },
+      "hardware": {
+        "peak_vram_bytes": 410243072,
+        "samples": 54
+      }
+    },
+    "gdn-qkv-8192": {
+      "T": 8192,
+      "N": 8192,
+      "K": 2048,
+      "ldc": 8192,
+      "accumulator": "f32",
+      "output": "f16",
+      "rocblas": "5.5.0.cd957402309",
+      "default_ms": 22.7894,
+      "selected_solution": null,
+      "operands": "synthetic",
+      "measured_solutions": [
+        {
+          "solution": -605557637,
+          "ms": 23.783,
+          "gain": 0.96,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557636,
+          "ms": 23.343,
+          "gain": 0.98,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557559,
+          "ms": 24.0453,
+          "gain": 0.95,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557633,
+          "ms": 22.9191,
+          "gain": 0.99,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557634,
+          "ms": 23.0509,
+          "gain": 0.99,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557635,
+          "ms": 23.4272,
+          "gain": 0.97,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557557,
+          "ms": 27.0273,
+          "gain": 0.84,
+          "relative_l2": 0.0,
+          "max_abs": 0.0,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557555,
+          "ms": 28.2727,
+          "gain": 0.81,
+          "relative_l2": 1.87e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        }
+      ],
+      "neighbor_T_checked_for_shortlisted_solutions": [
+        8191,
+        8155,
+        8129,
+        4097
+      ],
+      "command": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/tune/gdn-qkv-8192/command.json",
+        "bytes": 682,
+        "sha256": "570b548cead677ab1f9cb0237d29ad2a66f83fe0fd8d1d7011a45db570b7e9d9"
+      },
+      "raw_log": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/tune/gdn-qkv-8192/stdout",
+        "bytes": 1078,
+        "sha256": "c6a87941479fdf7ec6b438746add2c0dffb4cea88e564ea18261e5dcfd947689"
+      },
+      "process": {
+        "elapsed_seconds": 26.67891380400397,
+        "returncode": 0
+      },
+      "hardware": {
+        "peak_vram_bytes": 460935168,
+        "samples": 107
+      }
+    },
+    "hc-down-8192": {
+      "T": 8192,
+      "N": 256,
+      "K": 8192,
+      "ldc": 512,
+      "accumulator": "f32",
+      "output": "f16",
+      "rocblas": "5.5.0.cd957402309",
+      "default_ms": 5.3097,
+      "selected_solution": -605557559,
+      "operands": "synthetic",
+      "measured_solutions": [
+        {
+          "solution": -605557558,
+          "ms": 3.7846,
+          "gain": 1.4,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557559,
+          "ms": 3.6597,
+          "gain": 1.45,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557637,
+          "ms": 3.676,
+          "gain": 1.44,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557635,
+          "ms": 3.7921,
+          "gain": 1.4,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557636,
+          "ms": 3.7515,
+          "gain": 1.42,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557631,
+          "ms": 3.8543,
+          "gain": 1.38,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557634,
+          "ms": 4.1397,
+          "gain": 1.28,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557632,
+          "ms": 3.9037,
+          "gain": 1.36,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        }
+      ],
+      "neighbor_T_checked_for_shortlisted_solutions": [
+        8191,
+        8155,
+        8129,
+        4097
+      ],
+      "command": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/tune/hc-down-8192/command.json",
+        "bytes": 680,
+        "sha256": "81c3b2cc4d8fd9f9a922dd942a240b39d330beae8f6e1f99a131a11fa437d49f"
+      },
+      "raw_log": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/tune/hc-down-8192/stdout",
+        "bytes": 1147,
+        "sha256": "b022172f4fb7f974834a17f475c626430d1c8cd254cc16637de85927d0f13aeb"
+      },
+      "process": {
+        "elapsed_seconds": 5.132983485003933,
+        "returncode": 0
+      },
+      "hardware": {
+        "peak_vram_bytes": 405839872,
+        "samples": 21
+      }
+    },
+    "hc-down-compact-8192": {
+      "T": 8192,
+      "N": 256,
+      "K": 8192,
+      "ldc": 256,
+      "accumulator": "f32",
+      "output": "f16",
+      "rocblas": "5.5.0.cd957402309",
+      "default_ms": 5.1346,
+      "selected_solution": -605557559,
+      "operands": "synthetic",
+      "measured_solutions": [
+        {
+          "solution": -605557637,
+          "ms": 3.8,
+          "gain": 1.35,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557559,
+          "ms": 3.5991,
+          "gain": 1.43,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557635,
+          "ms": 3.8203,
+          "gain": 1.34,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557636,
+          "ms": 3.7716,
+          "gain": 1.36,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557558,
+          "ms": 3.8662,
+          "gain": 1.33,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557631,
+          "ms": 3.8665,
+          "gain": 1.33,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557632,
+          "ms": 3.9751,
+          "gain": 1.29,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        },
+        {
+          "solution": -605557634,
+          "ms": 4.0448,
+          "gain": 1.27,
+          "relative_l2": 3.14e-05,
+          "max_abs": 0.0625,
+          "padding_writes": 0,
+          "result": "ok"
+        }
+      ],
+      "neighbor_T_checked_for_shortlisted_solutions": [
+        8191,
+        8155,
+        8129,
+        4097
+      ],
+      "command": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/tune/hc-down-compact-8192/command.json",
+        "bytes": 688,
+        "sha256": "faf98cf9bc5085303517bfd3949fc5dfeaef4e08545e1ed54582ddb2ffa97eed"
+      },
+      "raw_log": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/tune/hc-down-compact-8192/stdout",
+        "bytes": 1155,
+        "sha256": "7309763f82f8a404e3aea8d6ee26d88dab264b0eefa183479a1c90485b9a6a51"
+      },
+      "process": {
+        "elapsed_seconds": 5.090177998004947,
+        "returncode": 0
+      },
+      "hardware": {
+        "peak_vram_bytes": 401620992,
+        "samples": 21
+      }
+    }
+  },
+  "real_operator_replay": {
+    "attention-out": {
+      "fixture": {
+        "T": 8192,
+        "N": 2048,
+        "K": 4096,
+        "lda": 4096,
+        "ldb": 4096,
+        "ldc": 4096,
+        "alignment_bytes": {
+          "x": 256,
+          "weight": 256,
+          "output": 256
+        },
+        "operation": "X * W^T",
+        "beta": 0,
+        "mode": "tuned-f16c",
+        "solution": -605559636,
+        "rocblas": "5.5.0.cd957402309",
+        "phase": "prefill",
+        "layer": 0,
+        "weight_operand": "f16",
+        "activation_operand": "f16",
+        "accumulator": "f16",
+        "output": "f16"
+      },
+      "sample_token_rows": [
+        0,
+        546,
+        1092,
+        1638,
+        2184,
+        2730,
+        3276,
+        3822,
+        4368,
+        4914,
+        5460,
+        6006,
+        6552,
+        7098,
+        7644,
+        8191
+      ],
+      "source": "/data/llm-reference/strata-precision-i.P6RnIAwo/attention-out",
+      "sha256": {
+        ".x.f16": "b72cf854ffa1bfe0f3d66b4ba19ac6914d0b40f393a7a173d03281f0e939d124",
+        ".w.f16": "9b59a3158df47f1ae9bd219e213074bb70c333b8e4a78d16091a2ea2eae5e1df",
+        ".y": "f3686e3c99af1cb2fa8d6821d1dd1cab2a410e7d9e99d10f70176a793b2bcd9c"
+      },
+      "trials": [
+        {
+          "ldc": 2048,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f32",
+          "gemm_output": "f32",
+          "conversion": null,
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "default-f32-out": 20.4741
+          },
+          "sha256": "f8fabc268e6d161a8f43e9481a2f48bc0e47d36f3a7f9d1aa526f72b8778e37b",
+          "vs_exact_operands": {
+            "relative_rms": 1.0195727496483615e-06,
+            "rms": 4.503105713447692e-07,
+            "max_abs": 6.393125261183741e-06,
+            "mean_error": -4.145610144230816e-10
+          },
+          "vs_rounded_output": {
+            "relative_rms": 1.0200127157453132e-06,
+            "rms": 4.505048639617058e-07,
+            "max_abs": 6.4373016357421875e-06,
+            "mean_error": -3.7447916989563623e-10
+          },
+          "vs_capture": {
+            "relative_rms": 0.00723537605283019,
+            "rms": 0.0031948514907095965,
+            "max_abs": 0.03485250473022461,
+            "mean_error": -1.0871829996261795e-05
+          },
+          "peak_sampled_vram_bytes": 385200128,
+          "hardware_samples": 5,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/attention-out/2048-default-f32-out-0/command.json",
+            "bytes": 847,
+            "sha256": "c6114a6dfac068e50a1cfdf5b0e28c30675156f1ab34974bdc63a8c4303aa547"
+          },
+          "process": {
+            "elapsed_seconds": 1.0216179509880021,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 4096,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f16",
+          "gemm_output": "f16",
+          "conversion": null,
+          "saved_dtype": "<f2",
+          "timing_ms": {
+            "default-f16c": 11.7812
+          },
+          "sha256": "9d5a937b4d462c8c8b44803e9af24a9aa74901d6a921aa95263f1da78fd200cc",
+          "vs_exact_operands": {
+            "relative_rms": 0.007181622392826628,
+            "rms": 0.003171878106796697,
+            "max_abs": 0.0457954705660768,
+            "mean_error": 3.661447197504273e-05
+          },
+          "vs_rounded_output": {
+            "relative_rms": 0.007182662245627725,
+            "rms": 0.0031723309450807204,
+            "max_abs": 0.044921875,
+            "mean_error": 3.62249538738979e-05
+          },
+          "vs_capture": {
+            "relative_rms": 0.006944980229078941,
+            "rms": 0.0030666243572982496,
+            "max_abs": 0.0546875,
+            "mean_error": 2.574305653979536e-05
+          },
+          "peak_sampled_vram_bytes": 385912832,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/attention-out/4096-default-f16c-0/command.json",
+            "bytes": 841,
+            "sha256": "2dbd3ce10acafcbfbd11edde77a87a5f685d7131a74071a5fd7603e437445620"
+          },
+          "process": {
+            "elapsed_seconds": 0.8749208849621937,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 4096,
+          "selection": "tuned",
+          "solution": -605559636,
+          "accumulator": "f16",
+          "gemm_output": "f16",
+          "conversion": null,
+          "saved_dtype": "<f2",
+          "timing_ms": {
+            "tuned-f16c": 10.8339
+          },
+          "sha256": "f3686e3c99af1cb2fa8d6821d1dd1cab2a410e7d9e99d10f70176a793b2bcd9c",
+          "vs_exact_operands": {
+            "relative_rms": 0.007233640620267499,
+            "rms": 0.003194852786854906,
+            "max_abs": 0.034857071094023695,
+            "mean_error": 1.0871415435247372e-05
+          },
+          "vs_rounded_output": {
+            "relative_rms": 0.007236505911159006,
+            "rms": 0.003196111810798781,
+            "max_abs": 0.03515625,
+            "mean_error": 1.0481897334102541e-05
+          },
+          "vs_capture": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          },
+          "peak_sampled_vram_bytes": 385908736,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/attention-out/4096-tuned-f16c--605559636/command.json",
+            "bytes": 855,
+            "sha256": "749efe87942f2faa1584c42433df0dac1344c93a9169a78c5ec2c724d9a6e94e"
+          },
+          "process": {
+            "elapsed_seconds": 0.9198815500130877,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 4096,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f32",
+          "gemm_output": "f16",
+          "conversion": null,
+          "saved_dtype": "<f2",
+          "timing_ms": {
+            "default-f16o": 12.7535
+          },
+          "sha256": "4c6dee67fe879dd7693b6f9f36830198714bb28f4d6c4454b73f0f9a36ced546",
+          "vs_exact_operands": {
+            "relative_rms": 0.00020817525287704564,
+            "rms": 9.194392170174738e-05,
+            "max_abs": 0.0016982875424673693,
+            "mean_error": 3.5395322032670193e-07
+          },
+          "vs_rounded_output": {
+            "relative_rms": 1.2875065797463267e-05,
+            "rms": 5.686466696120355e-06,
+            "max_abs": 0.00048828125,
+            "mean_error": -3.5564880818128586e-08
+          },
+          "vs_capture": {
+            "relative_rms": 0.007238214747292385,
+            "rms": 0.0031961049441815363,
+            "max_abs": 0.03515625,
+            "mean_error": -1.051746221492067e-05
+          },
+          "peak_sampled_vram_bytes": 388100096,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/attention-out/4096-default-f16o-0/command.json",
+            "bytes": 841,
+            "sha256": "b10db8cd534649056c18cb0947187b8e5b7cdcd3bb344f7f2862d567ce06249f"
+          },
+          "process": {
+            "elapsed_seconds": 0.9223667189944535,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 4096,
+          "selection": "tuned",
+          "solution": -605557637,
+          "accumulator": "f32",
+          "gemm_output": "f16",
+          "conversion": null,
+          "saved_dtype": "<f2",
+          "timing_ms": {
+            "tuned-f16o": 11.5613
+          },
+          "sha256": "4c6dee67fe879dd7693b6f9f36830198714bb28f4d6c4454b73f0f9a36ced546",
+          "vs_exact_operands": {
+            "relative_rms": 0.00020817525287704564,
+            "rms": 9.194392170174738e-05,
+            "max_abs": 0.0016982875424673693,
+            "mean_error": 3.5395322032670193e-07
+          },
+          "vs_rounded_output": {
+            "relative_rms": 1.2875065797463267e-05,
+            "rms": 5.686466696120355e-06,
+            "max_abs": 0.00048828125,
+            "mean_error": -3.5564880818128586e-08
+          },
+          "vs_capture": {
+            "relative_rms": 0.007238214747292385,
+            "rms": 0.0031961049441815363,
+            "max_abs": 0.03515625,
+            "mean_error": -1.051746221492067e-05
+          },
+          "peak_sampled_vram_bytes": 388112384,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/attention-out/4096-tuned-f16o--605557637/command.json",
+            "bytes": 855,
+            "sha256": "69beacab10a9ebf0638c6a786070292b4c8f6f239e0895fe259b86b3c10d89fb"
+          },
+          "process": {
+            "elapsed_seconds": 0.8684720279998146,
+            "returncode": 0
+          }
+        }
+      ],
+      "captured_vs_exact": {
+        "relative_rms": 0.007233640620267499,
+        "rms": 0.003194852786854906,
+        "max_abs": 0.034857071094023695,
+        "mean_error": 1.0871415435247372e-05
+      },
+      "fp16_rounding_only": {
+        "relative_rms": 0.00020817465218893655,
+        "rms": 9.194365639826048e-05,
+        "max_abs": 0.0016982875424673693,
+        "mean_error": 3.895181011448305e-07
+      },
+      "replay_record": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/replay/attention-out/replays.json",
+        "bytes": 6427,
+        "sha256": "a09353b8165461e9c87a3d46b228b0d690d272289700ff460df3c2d39ddfb54e"
+      }
+    },
+    "gdn-qkv": {
+      "fixture": {
+        "T": 8192,
+        "N": 8192,
+        "K": 2048,
+        "lda": 2048,
+        "ldb": 2048,
+        "ldc": 8192,
+        "alignment_bytes": {
+          "x": 256,
+          "weight": 256,
+          "output": 256
+        },
+        "operation": "X * W^T",
+        "beta": 0,
+        "mode": "default-f16c",
+        "solution": 0,
+        "rocblas": "5.5.0.cd957402309",
+        "phase": "prefill",
+        "layer": 0,
+        "weight_operand": "f16",
+        "activation_operand": "f16",
+        "accumulator": "f16",
+        "output": "f16"
+      },
+      "sample_token_rows": [
+        0,
+        546,
+        1092,
+        1638,
+        2184,
+        2730,
+        3276,
+        3822,
+        4368,
+        4914,
+        5460,
+        6006,
+        6552,
+        7098,
+        7644,
+        8191
+      ],
+      "source": "/data/llm-reference/strata-precision-i.P6RnIAwo/gdn-qkv",
+      "sha256": {
+        ".x.f16": "07301f1349a78368894ff580d126d396cfdcf28978a7ee24d337b0107508b09a",
+        ".w.f16": "5e922d7ef729527b80f6a8d59dbf092082827623ee46725b3fe2a1849cdf9d98",
+        ".y": "7096f0e22abd8795d988e8034b17703c877ef3c34f94c643923ebff5e874ef90"
+      },
+      "trials": [
+        {
+          "ldc": 8192,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f32",
+          "gemm_output": "f32",
+          "conversion": null,
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "default-f32-out": 38.3666
+          },
+          "sha256": "51a619b54064b3578009a1bbab6dff195c3488e751d23c2764155a8bd16f2829",
+          "vs_exact_operands": {
+            "relative_rms": 6.950924817359667e-07,
+            "rms": 1.751907963203851e-06,
+            "max_abs": 3.939526288831985e-05,
+            "mean_error": 2.210220063583344e-09
+          },
+          "vs_rounded_output": {
+            "relative_rms": 6.958357066697998e-07,
+            "rms": 1.753780855355758e-06,
+            "max_abs": 4.00543212890625e-05,
+            "mean_error": 2.3797575299244755e-09
+          },
+          "vs_capture": {
+            "relative_rms": 0.005587774971022457,
+            "rms": 0.014079915763061992,
+            "max_abs": 0.4788551330566406,
+            "mean_error": 1.3226443916547481e-05
+          },
+          "peak_sampled_vram_bytes": 569753600,
+          "hardware_samples": 6,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/gdn-qkv/8192-default-f32-out-0/command.json",
+            "bytes": 829,
+            "sha256": "3eb75d9726237002536c700b4afb7ea843a0c6c5e1d71a9ba56757165b03328e"
+          },
+          "process": {
+            "elapsed_seconds": 1.4704709209618159,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 8192,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f16",
+          "gemm_output": "f16",
+          "conversion": null,
+          "saved_dtype": "<f2",
+          "timing_ms": {
+            "default-f16c": 22.3044
+          },
+          "sha256": "7096f0e22abd8795d988e8034b17703c877ef3c34f94c643923ebff5e874ef90",
+          "vs_exact_operands": {
+            "relative_rms": 0.005586393735754574,
+            "rms": 0.014079921634051156,
+            "max_abs": 0.478835268477269,
+            "mean_error": -1.3224233696483898e-05
+          },
+          "vs_rounded_output": {
+            "relative_rms": 0.00559277082879219,
+            "rms": 0.01409599521609913,
+            "max_abs": 0.484375,
+            "mean_error": -1.0773145277198637e-05
+          },
+          "vs_capture": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          },
+          "peak_sampled_vram_bytes": 436191232,
+          "hardware_samples": 5,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/gdn-qkv/8192-default-f16c-0/command.json",
+            "bytes": 823,
+            "sha256": "d537cc2e09c51004d09b830ccabae5bf93c140ec1c0e4d28f297a673edb53c7c"
+          },
+          "process": {
+            "elapsed_seconds": 1.1219022889854386,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 8192,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f32",
+          "gemm_output": "f16",
+          "conversion": null,
+          "saved_dtype": "<f2",
+          "timing_ms": {
+            "default-f16o": 22.6658
+          },
+          "sha256": "ca3b6773e3a0541a37ef9de4fb356feb9da9a0954743514a5a524df5db5ec450",
+          "vs_exact_operands": {
+            "relative_rms": 0.00020519387982162498,
+            "rms": 0.0005171697313750385,
+            "max_abs": 0.00761538403241957,
+            "mean_error": -2.4421985633227815e-06
+          },
+          "vs_rounded_output": {
+            "relative_rms": 1.3744073644338475e-05,
+            "rms": 3.464050329810286e-05,
+            "max_abs": 0.0078125,
+            "mean_error": 8.889855962479487e-09
+          },
+          "vs_capture": {
+            "relative_rms": 0.005594106009058923,
+            "rms": 0.014095868531866828,
+            "max_abs": 0.484375,
+            "mean_error": 1.0782035133161116e-05
+          },
+          "peak_sampled_vram_bytes": 438374400,
+          "hardware_samples": 5,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/gdn-qkv/8192-default-f16o-0/command.json",
+            "bytes": 823,
+            "sha256": "cf50f745454ac7d6f1504aa28a08eee2d2f576f7c86c685897fb7c93175ad65c"
+          },
+          "process": {
+            "elapsed_seconds": 1.170763864996843,
+            "returncode": 0
+          }
+        }
+      ],
+      "captured_vs_exact": {
+        "relative_rms": 0.005586393735754574,
+        "rms": 0.014079921634051156,
+        "max_abs": 0.478835268477269,
+        "mean_error": -1.3224233696483898e-05
+      },
+      "fp16_rounding_only": {
+        "relative_rms": 0.0002051935886049126,
+        "rms": 0.0005171689973937469,
+        "max_abs": 0.00761538403241957,
+        "mean_error": -2.451088419285261e-06
+      },
+      "replay_record": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/replay/gdn-qkv/replays.json",
+        "bytes": 4359,
+        "sha256": "48bfb36147115b79f5685c6d6eb7d19cd5ecb9514791d49d244f2741cc6833c8"
+      }
+    },
+    "hc-down": {
+      "fixture": {
+        "T": 8192,
+        "N": 256,
+        "K": 8192,
+        "lda": 8192,
+        "ldb": 8192,
+        "ldc": 512,
+        "alignment_bytes": {
+          "x": 256,
+          "weight": 256,
+          "output": 256
+        },
+        "operation": "X * W^T",
+        "beta": 0,
+        "mode": "tuned-f16c",
+        "solution": -605559655,
+        "rocblas": "5.5.0.cd957402309",
+        "phase": "prefill",
+        "layer": 0,
+        "weight_operand": "f16",
+        "activation_operand": "f16",
+        "accumulator": "f16",
+        "output": "f16"
+      },
+      "sample_token_rows": [
+        0,
+        546,
+        1092,
+        1638,
+        2184,
+        2730,
+        3276,
+        3822,
+        4368,
+        4914,
+        5460,
+        6006,
+        6552,
+        7098,
+        7644,
+        8191
+      ],
+      "source": "/data/llm-reference/strata-precision-i.P6RnIAwo/hc-down",
+      "sha256": {
+        ".x.f16": "cdde1a05d39dfc51c02f8998730db8fff65992e68df24731af7ee0080cc81db1",
+        ".w.f16": "e3af0388a48bb8f0f6cb4ccfe61a464b6c7e978ccb261ad168d7887d7279809a",
+        ".y": "b51bfe4b5b6f47d441e7feab827efb47c766844eb47d46c8effad757569109f1"
+      },
+      "trials": [
+        {
+          "ldc": 256,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f32",
+          "gemm_output": "f32",
+          "conversion": null,
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "default-f32-out": 5.28995
+          },
+          "sha256": "710ca3a4b351ede8157bbd53e6fa3eacfdcddd174206faf73c800fe1bc0bba44",
+          "vs_exact_operands": {
+            "relative_rms": 1.1356886219877561e-06,
+            "rms": 3.554182468546532e-05,
+            "max_abs": 0.0003787061068578623,
+            "mean_error": -7.070739043713026e-07
+          },
+          "vs_rounded_output": {
+            "relative_rms": 1.1368360660843198e-06,
+            "rms": 3.557773362178479e-05,
+            "max_abs": 0.0003814697265625,
+            "mean_error": -7.181736236816505e-07
+          },
+          "vs_capture": {
+            "relative_rms": 0.003477947469803244,
+            "rms": 0.10878360140217663,
+            "max_abs": 1.47369384765625,
+            "mean_error": -0.007277611861354671
+          },
+          "peak_sampled_vram_bytes": 380669952,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/256-default-f32-out-0/command.json",
+            "bytes": 826,
+            "sha256": "7b2daa2914de9f2988ae3f4e372a2cfc03f7fd2b1448b7ea26e133b17079e00f"
+          },
+          "process": {
+            "elapsed_seconds": 0.8185496119549498,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 512,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f16",
+          "gemm_output": "f16",
+          "conversion": "inplace",
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "default-f16c": 4.10333,
+            "gemm+inplace": 4.34267
+          },
+          "sha256": "e10f9689453aa231205bcda7da76bf4ee3df286d8b41a6723afaa8a057b4e477",
+          "vs_exact_operands": {
+            "relative_rms": 0.010294800226100288,
+            "rms": 0.3221798455350641,
+            "max_abs": 4.890210338082397,
+            "mean_error": 0.007996202464728819
+          },
+          "vs_rounded_output": {
+            "relative_rms": 0.010297564542758614,
+            "rms": 0.3222675998751099,
+            "max_abs": 4.875,
+            "mean_error": 0.00801781564950943
+          },
+          "vs_capture": {
+            "relative_rms": 0.010789439423610213,
+            "rms": 0.3374732044694579,
+            "max_abs": 5.5,
+            "mean_error": 0.0007192976772785187
+          },
+          "peak_sampled_vram_bytes": 381878272,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/512-default-f16c-0/command.json",
+            "bytes": 835,
+            "sha256": "95edd6dcb92d66b6f2b4a447556bb0f9365b406174ed53d74f514e97b8d7fed1"
+          },
+          "process": {
+            "elapsed_seconds": 0.9203869740013033,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 512,
+          "selection": "tuned",
+          "solution": -605559655,
+          "accumulator": "f16",
+          "gemm_output": "f16",
+          "conversion": "inplace",
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "tuned-f16c": 2.98504,
+            "gemm+inplace": 3.40277
+          },
+          "sha256": "d848b5e7e0731cce0fa90547166a56ffa1c7d2ebae2a1f26c6dfdf36edbad370",
+          "vs_exact_operands": {
+            "relative_rms": 0.0034760663339571648,
+            "rms": 0.1087848709977528,
+            "max_abs": 1.4738115858053789,
+            "mean_error": 0.0072769047874503
+          },
+          "vs_rounded_output": {
+            "relative_rms": 0.0034621137757895647,
+            "rms": 0.10834863839749871,
+            "max_abs": 1.5,
+            "mean_error": 0.007298517972230911
+          },
+          "vs_capture": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          },
+          "peak_sampled_vram_bytes": 381865984,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/512-tuned-f16c--605559655/command.json",
+            "bytes": 849,
+            "sha256": "6f7d9c1449f6b9c83a5012a4d486440b96b21d4feecf2135dfbff8203e0cb12d"
+          },
+          "process": {
+            "elapsed_seconds": 0.8686106849927455,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 512,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f32",
+          "gemm_output": "f16",
+          "conversion": "inplace",
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "default-f16o": 5.29115,
+            "gemm+inplace": 5.75381
+          },
+          "sha256": "1c35ba0f89f6e670d9de34dde3f843612f8511ea21d15b038a59178df847ddfd",
+          "vs_exact_operands": {
+            "relative_rms": 0.00020657380000539495,
+            "rms": 0.006464808788479061,
+            "max_abs": 0.06060107086523203,
+            "mean_error": -3.496462521029864e-05
+          },
+          "vs_rounded_output": {
+            "relative_rms": 2.307607578702327e-05,
+            "rms": 0.0007221777078979024,
+            "max_abs": 0.03125,
+            "mean_error": -1.33514404296875e-05
+          },
+          "vs_capture": {
+            "relative_rms": 0.003463348563446218,
+            "rms": 0.10832697529616467,
+            "max_abs": 1.5,
+            "mean_error": -0.007311869412660599
+          },
+          "peak_sampled_vram_bytes": 384065536,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/512-default-f16o-0/command.json",
+            "bytes": 835,
+            "sha256": "37a0acf602a6a4b90bff144ca06e5186803e2c1a05dd73aa68a437038c2a3c85"
+          },
+          "process": {
+            "elapsed_seconds": 0.9183548840228468,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 512,
+          "selection": "tuned",
+          "solution": -605557559,
+          "accumulator": "f32",
+          "gemm_output": "f16",
+          "conversion": "inplace",
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "tuned-f16o": 3.36592,
+            "gemm+inplace": 3.64696
+          },
+          "sha256": "3b605b2da1704799abb1bcf0091b6dba763fb45ff822e40f0257350a023315ec",
+          "vs_exact_operands": {
+            "relative_rms": 0.00020657390171717848,
+            "rms": 0.006464811971589562,
+            "max_abs": 0.06060107086523203,
+            "mean_error": -2.542788204623614e-05
+          },
+          "vs_rounded_output": {
+            "relative_rms": 2.75811859718189e-05,
+            "rms": 0.0008631674575031098,
+            "max_abs": 0.03125,
+            "mean_error": -3.814697265625e-06
+          },
+          "vs_capture": {
+            "relative_rms": 0.003463210027549113,
+            "rms": 0.10832264215601768,
+            "max_abs": 1.5,
+            "mean_error": -0.007302332669496536
+          },
+          "peak_sampled_vram_bytes": 384094208,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/512-tuned-f16o--605557559/command.json",
+            "bytes": 849,
+            "sha256": "5119703621165cafd8c3550e11e699911c3de02f65b5e005de7de124125a2338"
+          },
+          "process": {
+            "elapsed_seconds": 0.8685266730026342,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 256,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f16",
+          "gemm_output": "f16",
+          "conversion": "compact",
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "default-f16c": 4.0625,
+            "gemm+compact": 4.37482
+          },
+          "sha256": "e10f9689453aa231205bcda7da76bf4ee3df286d8b41a6723afaa8a057b4e477",
+          "vs_exact_operands": {
+            "relative_rms": 0.010294800226100288,
+            "rms": 0.3221798455350641,
+            "max_abs": 4.890210338082397,
+            "mean_error": 0.007996202464728819
+          },
+          "vs_rounded_output": {
+            "relative_rms": 0.010297564542758614,
+            "rms": 0.3222675998751099,
+            "max_abs": 4.875,
+            "mean_error": 0.00801781564950943
+          },
+          "vs_capture": {
+            "relative_rms": 0.010789439423610213,
+            "rms": 0.3374732044694579,
+            "max_abs": 5.5,
+            "mean_error": 0.0007192976772785187
+          },
+          "peak_sampled_vram_bytes": 386068480,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/256-default-f16c-0/command.json",
+            "bytes": 835,
+            "sha256": "3370fdf0a941595869d6f44a90dd18ac2656d86595cc35b87ca8cb2e2d957d7a"
+          },
+          "process": {
+            "elapsed_seconds": 0.8694819799857214,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 256,
+          "selection": "default",
+          "solution": 0,
+          "accumulator": "f32",
+          "gemm_output": "f16",
+          "conversion": "compact",
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "default-f16o": 5.4179,
+            "gemm+compact": 5.75803
+          },
+          "sha256": "1c35ba0f89f6e670d9de34dde3f843612f8511ea21d15b038a59178df847ddfd",
+          "vs_exact_operands": {
+            "relative_rms": 0.00020657380000539495,
+            "rms": 0.006464808788479061,
+            "max_abs": 0.06060107086523203,
+            "mean_error": -3.496462521029864e-05
+          },
+          "vs_rounded_output": {
+            "relative_rms": 2.307607578702327e-05,
+            "rms": 0.0007221777078979024,
+            "max_abs": 0.03125,
+            "mean_error": -1.33514404296875e-05
+          },
+          "vs_capture": {
+            "relative_rms": 0.003463348563446218,
+            "rms": 0.10832697529616467,
+            "max_abs": 1.5,
+            "mean_error": -0.007311869412660599
+          },
+          "peak_sampled_vram_bytes": 388263936,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/256-default-f16o-0/command.json",
+            "bytes": 835,
+            "sha256": "36cfec9f79a6edf9f51a36f814dccadc3eeb2137167b5cadcd3982630e713bfe"
+          },
+          "process": {
+            "elapsed_seconds": 0.9187727800454013,
+            "returncode": 0
+          }
+        },
+        {
+          "ldc": 256,
+          "selection": "tuned",
+          "solution": -605557559,
+          "accumulator": "f32",
+          "gemm_output": "f16",
+          "conversion": "compact",
+          "saved_dtype": "<f4",
+          "timing_ms": {
+            "tuned-f16o": 3.37218,
+            "gemm+compact": 3.6597
+          },
+          "sha256": "3b605b2da1704799abb1bcf0091b6dba763fb45ff822e40f0257350a023315ec",
+          "vs_exact_operands": {
+            "relative_rms": 0.00020657390171717848,
+            "rms": 0.006464811971589562,
+            "max_abs": 0.06060107086523203,
+            "mean_error": -2.542788204623614e-05
+          },
+          "vs_rounded_output": {
+            "relative_rms": 2.75811859718189e-05,
+            "rms": 0.0008631674575031098,
+            "max_abs": 0.03125,
+            "mean_error": -3.814697265625e-06
+          },
+          "vs_capture": {
+            "relative_rms": 0.003463210027549113,
+            "rms": 0.10832264215601768,
+            "max_abs": 1.5,
+            "mean_error": -0.007302332669496536
+          },
+          "peak_sampled_vram_bytes": 388276224,
+          "hardware_samples": 4,
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/256-tuned-f16o--605557559/command.json",
+            "bytes": 849,
+            "sha256": "61cea3155f477e9e5dfd99b99dfce722ccd5db4db460d336bc199558a4554261"
+          },
+          "process": {
+            "elapsed_seconds": 0.9185636049951427,
+            "returncode": 0
+          }
+        }
+      ],
+      "captured_vs_exact": {
+        "relative_rms": 0.0034760663339571648,
+        "rms": 0.1087848709977528,
+        "max_abs": 1.4738115858053789,
+        "mean_error": 0.0072769047874503
+      },
+      "fp16_rounding_only": {
+        "relative_rms": 0.00020657072336009805,
+        "rms": 0.006464712503647423,
+        "max_abs": 0.06060107086523203,
+        "mean_error": -2.161318478061114e-05
+      },
+      "replay_record": {
+        "path": "/data/llm-reference/stage-i-perf/dense-results/replay/hc-down/replays.json",
+        "bytes": 9538,
+        "sha256": "4862906e3b93968433e8720d8195026c7d90da8a926a7d0d98b38c797d1f16d6"
+      }
+    }
+  },
+  "model_pairs": {
+    "scoped": {
+      "calibration-w1": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.59049,
+            "tokens_per_second": 1079.24,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.25363,
+            "tokens_per_second": 60.184
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15952023552,
+          "hardware_samples": 125,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-control/command.json",
+            "bytes": 1481,
+            "sha256": "f8afa8b77fdd60f1ab27cfaf332862b3486bc7b4565f907b4d55a94c85b89eee"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-control/score.json",
+            "bytes": 14463,
+            "sha256": "94dd0150776462db686db14c83020861a3a191ce320926d7c64cca085bd3d278"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-control/rows.json",
+            "bytes": 156570,
+            "sha256": "74e8204b5dacf8a3c4f099d037ee85bd25b6bc96702e58e8645b4fc1e1239ddd"
+          },
+          "process": {
+            "elapsed_seconds": 31.147553714050446,
+            "returncode": 0
+          },
+          "logits_sha256": "e4b9f93374032608839baae813f671ecd8def0af3be14da551c1c5a5a5cd93cc",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.07399756981212703,
+              "p50": 0.042599436578184435,
+              "p95": 0.14632004283486688,
+              "p99": 0.8218485324541739,
+              "max": 2.5982771379816794
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.0636298476392545,
+            "delta_nll": -0.07338754786470059,
+            "top1_agreement": 0.73046875,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 2
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.07420710147491506,
+            "p50": 0.04264435050194529,
+            "p95": 0.14912408438322308,
+            "p99": 0.8236012471140873,
+            "max": 2.5982771379816794
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.020566995801177095,
+            "candidate_nll": 4.068227709100302,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.48165,
+            "tokens_per_second": 1094.95,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.26313,
+            "tokens_per_second": 60.0497
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955415040,
+          "hardware_samples": 125,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-candidate/command.json",
+            "bytes": 1482,
+            "sha256": "b1fcc9c93dcb48643a0537a8704f4f7a73fcf81b355e1ef8b6f5f2d25e4e9db7"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-candidate/score.json",
+            "bytes": 15998,
+            "sha256": "7510485d7608b925d2aaff719b5e8c663e20ba89442741e1fcfc5460e6119521"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-candidate/rows.json",
+            "bytes": 156643,
+            "sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "process": {
+            "elapsed_seconds": 31.080458281969186,
+            "returncode": 0
+          },
+          "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06171466011029357,
+            "p50": 0.03410371489998327,
+            "p95": 0.12533250279913,
+            "p99": 0.6885979967888152,
+            "max": 1.8081162587010597
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034269437129040535,
+            "candidate_nll": 3.629424417188905,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": -0.012390117604103995,
+            "p50": -0.008438926044507501,
+            "p95": -0.021179037974911608,
+            "p99": -0.13688804413906375,
+            "max": -0.7901608792806196
+          },
+          "top1_agreement_pp": 0.390625,
+          "nll": -0.008750821763345407,
+          "first_prediction_kld": 0.01370244132786344,
+          "high_margin_top1_regressions": [
+            {
+              "position": 8317,
+              "reference_margin": 1.0095720291137695,
+              "reference_top1": 2981,
+              "control_top1": 2981,
+              "candidate_top1": 9506,
+              "kld_control": 0.05595617149053605,
+              "kld_candidate": 0.06627849381633805
+            },
+            {
+              "position": 8371,
+              "reference_margin": 1.1580934524536133,
+              "reference_top1": 5662,
+              "control_top1": 5662,
+              "candidate_top1": 6552,
+              "kld_control": 0.13229983509308105,
+              "kld_candidate": 0.35230761140172456
+            },
+            {
+              "position": 8390,
+              "reference_margin": 1.2143259048461914,
+              "reference_top1": 8028,
+              "control_top1": 8028,
+              "candidate_top1": 9506,
+              "kld_control": 0.07781482838024074,
+              "kld_candidate": 0.11680280621225572
+            }
+          ],
+          "high_margin_top1_fixes": [
+            {
+              "position": 8304,
+              "reference_margin": 1.2039718627929688,
+              "reference_top1": 8028,
+              "control_top1": 12050,
+              "candidate_top1": 8028,
+              "kld_control": 0.411937697303143,
+              "kld_candidate": 0.026500189390195526
+            }
+          ],
+          "prefill_seconds": -0.10883999999999983,
+          "prefill_seconds_pct": -1.43389952427313,
+          "prefill_tok_per_second_pct": 1.4556539787257794,
+          "fixed_window_seconds_pct": 0.22333865427881516,
+          "peak_sampled_vram_bytes": 3391488
+        }
+      },
+      "calibration-w8": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.57038,
+            "tokens_per_second": 1082.11,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 8,
+            "tokens": 256,
+            "seconds": 1.53116,
+            "tokens_per_second": 167.194
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15952023552,
+          "hardware_samples": 113,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w8-control/command.json",
+            "bytes": 1481,
+            "sha256": "f5be7a0d05a6e8b6b87a1a21656841794ee05816c5dda09e167b71ec6c19b34f"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w8-control/score.json",
+            "bytes": 13298,
+            "sha256": "14029be557835d6376d44fb5ba4379cf40cf298a6da8cd2e5dbccc86794e9573"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w8-control/rows.json",
+            "bytes": 156570,
+            "sha256": "74e8204b5dacf8a3c4f099d037ee85bd25b6bc96702e58e8645b4fc1e1239ddd"
+          },
+          "process": {
+            "elapsed_seconds": 28.169100481958594,
+            "returncode": 0
+          },
+          "logits_sha256": "e4b9f93374032608839baae813f671ecd8def0af3be14da551c1c5a5a5cd93cc",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.07399756981212703,
+              "p50": 0.042599436578184435,
+              "p95": 0.14632004283486688,
+              "p99": 0.8218485324541739,
+              "max": 2.5982771379816794
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.0636298476392545,
+            "delta_nll": -0.07338754786470059,
+            "top1_agreement": 0.73046875,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 2
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.07420710147491506,
+            "p50": 0.04264435050194529,
+            "p95": 0.14912408438322308,
+            "p99": 0.8236012471140873,
+            "max": 2.5982771379816794
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.020566995801177095,
+            "candidate_nll": 4.068227709100302,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.69441,
+            "tokens_per_second": 1064.67,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 8,
+            "tokens": 256,
+            "seconds": 1.52797,
+            "tokens_per_second": 167.543
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955423232,
+          "hardware_samples": 114,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w8-candidate/command.json",
+            "bytes": 1482,
+            "sha256": "ffefbbd9d8cbc69631cd878b2bbf1b25a14d8b5de4f7ec057e8717be396c6e53"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w8-candidate/score.json",
+            "bytes": 14833,
+            "sha256": "fac217b60558c5d996768ac17e449314dc5c09bebb1fac27b7b4b336bb8235af"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w8-candidate/rows.json",
+            "bytes": 156643,
+            "sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "process": {
+            "elapsed_seconds": 28.319932227022946,
+            "returncode": 0
+          },
+          "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06171466011029357,
+            "p50": 0.03410371489998327,
+            "p95": 0.12533250279913,
+            "p99": 0.6885979967888152,
+            "max": 1.8081162587010597
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034269437129040535,
+            "candidate_nll": 3.629424417188905,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": -0.012390117604103995,
+            "p50": -0.008438926044507501,
+            "p95": -0.021179037974911608,
+            "p99": -0.13688804413906375,
+            "max": -0.7901608792806196
+          },
+          "top1_agreement_pp": 0.390625,
+          "nll": -0.008750821763345407,
+          "first_prediction_kld": 0.01370244132786344,
+          "high_margin_top1_regressions": [
+            {
+              "position": 8317,
+              "reference_margin": 1.0095720291137695,
+              "reference_top1": 2981,
+              "control_top1": 2981,
+              "candidate_top1": 9506,
+              "kld_control": 0.05595617149053605,
+              "kld_candidate": 0.06627849381633805
+            },
+            {
+              "position": 8371,
+              "reference_margin": 1.1580934524536133,
+              "reference_top1": 5662,
+              "control_top1": 5662,
+              "candidate_top1": 6552,
+              "kld_control": 0.13229983509308105,
+              "kld_candidate": 0.35230761140172456
+            },
+            {
+              "position": 8390,
+              "reference_margin": 1.2143259048461914,
+              "reference_top1": 8028,
+              "control_top1": 8028,
+              "candidate_top1": 9506,
+              "kld_control": 0.07781482838024074,
+              "kld_candidate": 0.11680280621225572
+            }
+          ],
+          "high_margin_top1_fixes": [
+            {
+              "position": 8304,
+              "reference_margin": 1.2039718627929688,
+              "reference_top1": 8028,
+              "control_top1": 12050,
+              "candidate_top1": 8028,
+              "kld_control": 0.411937697303143,
+              "kld_candidate": 0.026500189390195526
+            }
+          ],
+          "prefill_seconds": 0.1240300000000003,
+          "prefill_seconds_pct": 1.6383589727332115,
+          "prefill_tok_per_second_pct": -1.6116660967923635,
+          "fixed_window_seconds_pct": -0.20833877583008586,
+          "peak_sampled_vram_bytes": 3399680
+        }
+      },
+      "calibration-split": {
+        "control": {
+          "prefill": {
+            "tokens": 8191,
+            "seconds": 7.40102,
+            "tokens_per_second": 1106.74,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 257,
+            "seconds": 4.25528,
+            "tokens_per_second": 60.3955
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15952011264,
+          "hardware_samples": 123,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-split-control/command.json",
+            "bytes": 1483,
+            "sha256": "66c585f27d2f99ccab33d3a6c410848adf936b1ebda683ff128aa8f944a2b856"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-split-control/score.json",
+            "bytes": 13301,
+            "sha256": "ac314a886d7a79347a0685d4093d8de6d76d55009f54030260d1bb5b723a8ade"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-split-control/rows.json",
+            "bytes": 156631,
+            "sha256": "7f91c289e3293ecaaa02741ce34479748fbe732a6dc4e38878a41edb48bc1c88"
+          },
+          "process": {
+            "elapsed_seconds": 30.773612236022018,
+            "returncode": 0
+          },
+          "logits_sha256": "8f51da555452520b40ef362f5191ddb7e5c4334bc9aca2db7a58e227eaf68e66",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.05632647364676116,
+              "p50": 0.036951923421628896,
+              "p95": 0.09913486327352346,
+              "p99": 0.5853350946721965,
+              "max": 0.8764678238544936
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.035772993563424,
+            "delta_nll": -0.10124440194053097,
+            "top1_agreement": 0.74609375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 3
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.05639810936047916,
+            "p50": 0.03688972073738816,
+            "p95": 0.09916633865626345,
+            "p99": 0.5888009562400833,
+            "max": 0.8764678238544936
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.0380593666486684,
+            "candidate_nll": 4.088265343181824,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8327,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8191,
+            "seconds": 7.40301,
+            "tokens_per_second": 1106.44,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 257,
+            "seconds": 4.27922,
+            "tokens_per_second": 60.0577
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955410944,
+          "hardware_samples": 123,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-split-candidate/command.json",
+            "bytes": 1484,
+            "sha256": "dc3490b5d93a7730cf8c3ea95d7c5cbed3a4475f8712aaee4fc3e3065be2b793"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-split-candidate/score.json",
+            "bytes": 14827,
+            "sha256": "4de48bf16ad75f90f935278da01002929eb116bbb1657262a8d7613e6f044a3a"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-split-candidate/rows.json",
+            "bytes": 156626,
+            "sha256": "14a75c9f91d1bea7bf3e73268a1e55937de57bfec06f067b691e8e89b0add05f"
+          },
+          "process": {
+            "elapsed_seconds": 30.703008285025135,
+            "returncode": 0
+          },
+          "logits_sha256": "ac4cd1458b6378bf6f0d5d3e8b7f6ce9bc584ecebf5c34e3165796ff05116b1b",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.06309671575220277,
+              "p50": 0.03371438326371271,
+              "p95": 0.1461989812828472,
+              "p99": 0.5899382686296445,
+              "max": 2.0661285906063442
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.086696417038931,
+            "delta_nll": -0.05032097846502381,
+            "top1_agreement": 0.765625,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 3
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06327445639857543,
+            "p50": 0.03407512473788755,
+            "p95": 0.14750115485027598,
+            "p99": 0.5962397542283361,
+            "max": 2.0661285906063442
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.017772850927171846,
+            "candidate_nll": 3.825748565463221,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": 0.0067702421054416095,
+            "p50": -0.003237540157916184,
+            "p95": 0.04706411800932374,
+            "p99": 0.004603173957448026,
+            "max": 1.1896607667518506
+          },
+          "top1_agreement_pp": 1.953125,
+          "nll": 0.05092342347550716,
+          "first_prediction_kld": -0.020286515721496555,
+          "high_margin_top1_regressions": [
+            {
+              "position": 8371,
+              "reference_margin": 1.1580934524536133,
+              "reference_top1": 5662,
+              "control_top1": 5662,
+              "candidate_top1": 92075,
+              "kld_control": 0.08477855604573468,
+              "kld_candidate": 0.27570859286693283
+            }
+          ],
+          "high_margin_top1_fixes": [
+            {
+              "position": 8394,
+              "reference_margin": 1.2232732772827148,
+              "reference_top1": 8028,
+              "control_top1": 728,
+              "candidate_top1": 8028,
+              "kld_control": 0.09897748635982344,
+              "kld_candidate": 0.05228658386447652
+            }
+          ],
+          "prefill_seconds": 0.0019900000000001583,
+          "prefill_seconds_pct": 0.026888185682505394,
+          "prefill_tok_per_second_pct": -0.027106637511964404,
+          "fixed_window_seconds_pct": 0.562595175875602,
+          "peak_sampled_vram_bytes": 3399680
+        }
+      },
+      "heldout-prose-w1": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.62754,
+            "tokens_per_second": 1074.0,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.18153,
+            "tokens_per_second": 58.6743
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15952019456,
+          "hardware_samples": 116,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-prose-w1-control/command.json",
+            "bytes": 1448,
+            "sha256": "6db36eaf1173f5fb645c0ac8a39e0f6f0bf02556959a8f127a533983e477a2b9"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-prose-w1-control/score.json",
+            "bytes": 14423,
+            "sha256": "69a3141cb988b4efff7cb6e88f6cbe13bfad3b33cd547614ef1460ace8802959"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-prose-w1-control/rows.json",
+            "bytes": 78073,
+            "sha256": "7aa37017d675cd7256f2bda7a33ea42fcc9289c858055a94fa0f15e009519771"
+          },
+          "process": {
+            "elapsed_seconds": 28.974701734958217,
+            "returncode": 0
+          },
+          "logits_sha256": "a49c6306d2fe0c7168a4486e0301cc518cb952bb839b248808c2a3429c04c0b5",
+          "summary": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.018179073777096315,
+              "p50": 0.014828058067885903,
+              "p95": 0.04670793947066321,
+              "p99": 0.09080589340278138,
+              "max": 0.13042125440330662
+            },
+            "reference_nll": 2.741180428898406,
+            "candidate_nll": 2.7327959749517974,
+            "delta_nll": -0.008384453946608694,
+            "top1_agreement": 0.9375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 59,
+              "changed": 0
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.018320512811537577,
+            "p50": 0.014845103934255277,
+            "p95": 0.04671946755135983,
+            "p99": 0.09103417119472444,
+            "max": 0.13042125440330662
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 198,
+            "kld": 0.00021631640305713048,
+            "candidate_nll": 0.0020671013394869975,
+            "reference_top1": 198,
+            "candidate_top1": 198,
+            "reference_margin": 7.1675262451171875
+          },
+          "worst_kld_position": 8265,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.61395,
+            "tokens_per_second": 1075.92,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.20284,
+            "tokens_per_second": 58.1067
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955419136,
+          "hardware_samples": 116,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-prose-w1-candidate/command.json",
+            "bytes": 1449,
+            "sha256": "14a986db5ce3f221a2e62df1d1f9c49f8233076b6145f9c74181e24d25c7d8cb"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-prose-w1-candidate/score.json",
+            "bytes": 15977,
+            "sha256": "0757851d5668f616f99e043800cecd1f75eac977e6b52470619d06b9bb5b3773"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-prose-w1-candidate/rows.json",
+            "bytes": 78088,
+            "sha256": "03ea2c42380af8c821f556764207038ba37a05650b541698c37458198570f426"
+          },
+          "process": {
+            "elapsed_seconds": 28.97608079802012,
+            "returncode": 0
+          },
+          "logits_sha256": "8c510286c4ae36c5cc30913b644b44442a2ca62e38e1f1675612b5b13bbddae3",
+          "summary": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.016037356941950954,
+              "p50": 0.014253228430163942,
+              "p95": 0.04546480917738653,
+              "p99": 0.05923091452725271,
+              "max": 0.09737443580754175
+            },
+            "reference_nll": 2.741180428898406,
+            "candidate_nll": 2.7366165059897565,
+            "delta_nll": -0.004563922908649598,
+            "top1_agreement": 0.9296875,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 59,
+              "changed": 0
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.016161434439414934,
+            "p50": 0.014321132958236461,
+            "p95": 0.04590830489561391,
+            "p99": 0.059257684944321105,
+            "max": 0.09737443580754175
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 198,
+            "kld": 0.00027951476402550104,
+            "candidate_nll": 0.002124491650300535,
+            "reference_top1": 198,
+            "candidate_top1": 198,
+            "reference_margin": 7.1675262451171875
+          },
+          "worst_kld_position": 8265,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": -0.002141716835145361,
+            "p50": -0.000574829637721961,
+            "p95": -0.0012431302932766758,
+            "p99": -0.03157497887552867,
+            "max": -0.033046818595764874
+          },
+          "top1_agreement_pp": -0.78125,
+          "nll": 0.003820531037959096,
+          "first_prediction_kld": 6.319836096837055e-05,
+          "high_margin_top1_regressions": [],
+          "high_margin_top1_fixes": [],
+          "prefill_seconds": -0.013589999999999769,
+          "prefill_seconds_pct": -0.17817015708865291,
+          "prefill_tok_per_second_pct": 0.17877094972067464,
+          "fixed_window_seconds_pct": 0.9768373572676126,
+          "peak_sampled_vram_bytes": 3399680
+        }
+      },
+      "heldout-code-math-w1": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.67383,
+            "tokens_per_second": 1067.52,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.20208,
+            "tokens_per_second": 58.1268
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15952027648,
+          "hardware_samples": 116,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-code-math-w1-control/command.json",
+            "bytes": 1460,
+            "sha256": "63d399b5f1074f0bbaa8b8d8bdbac0014e93df27fc540a80e38f0ec6012380ef"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-code-math-w1-control/score.json",
+            "bytes": 14474,
+            "sha256": "afd0fa2987481d02643c55a41b7f03547f79daf86cf5e610ea8680f8060d0013"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-code-math-w1-control/rows.json",
+            "bytes": 78373,
+            "sha256": "dde5e2a6f67acf473b4915dfa5dd3ea558720180a7661e576c406749c7055488"
+          },
+          "process": {
+            "elapsed_seconds": 28.96573311899556,
+            "returncode": 0
+          },
+          "logits_sha256": "2e325fef46a71460b174d2d60f51adccd35eb8639fb4cd4cd02e008f1e0d4703",
+          "summary": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.015403383846514103,
+              "p50": 0.0015874524097215196,
+              "p95": 0.06395489137397714,
+              "p99": 0.18333381497254456,
+              "max": 0.32103550345020676
+            },
+            "reference_nll": 1.164997932468692,
+            "candidate_nll": 1.1683165950656125,
+            "delta_nll": 0.0033186625969203742,
+            "top1_agreement": 0.9453125,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 100,
+              "changed": 0
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.015521272524537203,
+            "p50": 0.0016112495496464951,
+            "p95": 0.06406057668332883,
+            "p99": 0.18435116301150814,
+            "max": 0.32103550345020676
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 18,
+            "kld": 0.00043152173758042423,
+            "candidate_nll": 0.0037384197969281413,
+            "reference_top1": 18,
+            "candidate_top1": 18,
+            "reference_margin": 5.287849426269531
+          },
+          "worst_kld_position": 8210,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.87661,
+            "tokens_per_second": 1040.04,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.18356,
+            "tokens_per_second": 58.6197
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955415040,
+          "hardware_samples": 117,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-code-math-w1-candidate/command.json",
+            "bytes": 1461,
+            "sha256": "d70504560d6a61d92a7e0e55fd90be8ac556b13bcfab765973411891bc179975"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-code-math-w1-candidate/score.json",
+            "bytes": 16018,
+            "sha256": "a56aa415eeafc1e74fd65a3fb78246a4eb8eeee07f73c4b874df6cc2ef6b7215"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/scoped/heldout-code-math-w1-candidate/rows.json",
+            "bytes": 78326,
+            "sha256": "87eed0089bb812b801f156886ded1e676d3ac75eb724712c35d108e82a064d25"
+          },
+          "process": {
+            "elapsed_seconds": 29.18176794995088,
+            "returncode": 0
+          },
+          "logits_sha256": "924e740b49a0c13875185c954a3f35da1528a09b9a3ff1d4ef39a3c16391255b",
+          "summary": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.01271050741666459,
+              "p50": 0.0030182157488766754,
+              "p95": 0.06127067273225676,
+              "p99": 0.09337559441479723,
+              "max": 0.12367014272703915
+            },
+            "reference_nll": 1.164997932468692,
+            "candidate_nll": 1.1553520298002216,
+            "delta_nll": -0.00964590266847054,
+            "top1_agreement": 0.953125,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 100,
+              "changed": 0
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.012810477920145715,
+            "p50": 0.003024669806940155,
+            "p95": 0.06145675940006967,
+            "p99": 0.09340070596113331,
+            "max": 0.12367014272703915
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 18,
+            "kld": 1.4253474561757633e-05,
+            "candidate_nll": 0.0053913386907681535,
+            "reference_top1": 18,
+            "candidate_top1": 18,
+            "reference_margin": 5.287849426269531
+          },
+          "worst_kld_position": 8204,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": -0.002692876429849514,
+            "p50": 0.0014307633391551558,
+            "p95": -0.0026842186417203803,
+            "p99": -0.08995822055774733,
+            "max": -0.19736536072316763
+          },
+          "top1_agreement_pp": 0.78125,
+          "nll": -0.012964565265390915,
+          "first_prediction_kld": -0.0004172682630186666,
+          "high_margin_top1_regressions": [],
+          "high_margin_top1_fixes": [],
+          "prefill_seconds": 0.20278000000000063,
+          "prefill_seconds_pct": 2.6424875192700537,
+          "prefill_tok_per_second_pct": -2.574190647482011,
+          "fixed_window_seconds_pct": -0.8410230327690171,
+          "peak_sampled_vram_bytes": 3387392
+        }
+      }
+    },
+    "uniform": {
+      "calibration-w1": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 8.82122,
+            "tokens_per_second": 928.669,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.26252,
+            "tokens_per_second": 60.0583
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955415040,
+          "hardware_samples": 130,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w1-control/command.json",
+            "bytes": 1481,
+            "sha256": "0063bfcab9c098bc64d07e8899b6f298e7e4a4f946cd1e67943f3419350f54fc"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w1-control/score.json",
+            "bytes": 14471,
+            "sha256": "73576e22a09fce05be848cf4db9432559d1e1dba0ada50a23a5bcbd570ce6c6e"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w1-control/rows.json",
+            "bytes": 156643,
+            "sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "process": {
+            "elapsed_seconds": 32.55991912801983,
+            "returncode": 0
+          },
+          "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06171466011029357,
+            "p50": 0.03410371489998327,
+            "p95": 0.12533250279913,
+            "p99": 0.6885979967888152,
+            "max": 1.8081162587010597
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034269437129040535,
+            "candidate_nll": 3.629424417188905,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 8.9815,
+            "tokens_per_second": 912.098,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.25929,
+            "tokens_per_second": 60.1039
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955435520,
+          "hardware_samples": 135,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w1-candidate/command.json",
+            "bytes": 1487,
+            "sha256": "a90a09df4f35761d9b1cc89e52b1d831fd4abab0b36a18bca2be906f00521a31"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w1-candidate/score.json",
+            "bytes": 15980,
+            "sha256": "238ad46c8b7f0ba69ab9cf3ee85084eae5f762e02acee519f75211fdedaa5960"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w1-candidate/rows.json",
+            "bytes": 156611,
+            "sha256": "e32454dd9ddf8d033ed047b5f5c51989c6fa179b2b634db524b2cce5e3c398f4"
+          },
+          "process": {
+            "elapsed_seconds": 33.66138670698274,
+            "returncode": 0
+          },
+          "logits_sha256": "c87411c1e010dc3635a39aacb6886b07fcb539fde59a32ce27926a2126b3b89e",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.06703303906719485,
+              "p50": 0.04325764531773889,
+              "p95": 0.14119388784796044,
+              "p99": 0.5172035158551326,
+              "max": 1.6917329414906697
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.022840720241819,
+            "delta_nll": -0.11417667526213648,
+            "top1_agreement": 0.73828125,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 2
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06716050479773598,
+            "p50": 0.043469938757438265,
+            "p95": 0.14134875631182173,
+            "p99": 0.5185590993160349,
+            "max": 1.6917329414906697
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034529277779204864,
+            "candidate_nll": 3.8870329052831813,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8327,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": 0.005425586859171813,
+            "p50": 0.009097134784061954,
+            "p95": 0.016052882988005168,
+            "p99": -0.16775697245997756,
+            "max": -0.11638331721039008
+          },
+          "top1_agreement_pp": 0.390625,
+          "nll": -0.03203830563409049,
+          "first_prediction_kld": 0.0002598406501643294,
+          "high_margin_top1_regressions": [
+            {
+              "position": 8394,
+              "reference_margin": 1.2232732772827148,
+              "reference_top1": 8028,
+              "control_top1": 8028,
+              "candidate_top1": 728,
+              "kld_control": 0.05029531548425596,
+              "kld_candidate": 0.11179999265185304
+            }
+          ],
+          "high_margin_top1_fixes": [
+            {
+              "position": 8317,
+              "reference_margin": 1.0095720291137695,
+              "reference_top1": 2981,
+              "control_top1": 9506,
+              "candidate_top1": 2981,
+              "kld_control": 0.06627849381633805,
+              "kld_candidate": 0.05429875211450561
+            },
+            {
+              "position": 8371,
+              "reference_margin": 1.1580934524536133,
+              "reference_top1": 5662,
+              "control_top1": 6552,
+              "candidate_top1": 5662,
+              "kld_control": 0.35230761140172456,
+              "kld_candidate": 0.2334175161360318
+            },
+            {
+              "position": 8390,
+              "reference_margin": 1.2143259048461914,
+              "reference_top1": 8028,
+              "control_top1": 9506,
+              "candidate_top1": 8028,
+              "kld_control": 0.11680280621225572,
+              "kld_candidate": 0.07463321861564869
+            }
+          ],
+          "prefill_seconds": 0.1602800000000002,
+          "prefill_seconds_pct": 1.8169822314827222,
+          "prefill_tok_per_second_pct": -1.7843817334270873,
+          "fixed_window_seconds_pct": -0.07577677054888543,
+          "peak_sampled_vram_bytes": 20480
+        }
+      },
+      "calibration-w8": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.79042,
+            "tokens_per_second": 1051.55,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 8,
+            "tokens": 256,
+            "seconds": 1.52242,
+            "tokens_per_second": 168.154
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15954161664,
+          "hardware_samples": 116,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w8-control/command.json",
+            "bytes": 1481,
+            "sha256": "e3452eb0a895a843915aee6c2b826b0f5b816f5507e1f0a8fe022bca7a850ec5"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w8-control/score.json",
+            "bytes": 13305,
+            "sha256": "254ebed482536c109a79a38735a77b9b89fb4e406a20559f3de6d2a344d9856c"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w8-control/rows.json",
+            "bytes": 156643,
+            "sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "process": {
+            "elapsed_seconds": 28.943157902976964,
+            "returncode": 0
+          },
+          "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06171466011029357,
+            "p50": 0.03410371489998327,
+            "p95": 0.12533250279913,
+            "p99": 0.6885979967888152,
+            "max": 1.8081162587010597
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034269437129040535,
+            "candidate_nll": 3.629424417188905,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 8.21937,
+            "tokens_per_second": 996.67,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 8,
+            "tokens": 256,
+            "seconds": 1.52581,
+            "tokens_per_second": 167.78
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955423232,
+          "hardware_samples": 116,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w8-candidate/command.json",
+            "bytes": 1487,
+            "sha256": "40615694c69642349c6e02eb7ec2f81aede2c31f31185f58665fe389491fb12c"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w8-candidate/score.json",
+            "bytes": 14813,
+            "sha256": "3e866d589e49eadbe77173c777803fa5c61789022932b6a4654d00cb7acca3e6"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-w8-candidate/rows.json",
+            "bytes": 156611,
+            "sha256": "e32454dd9ddf8d033ed047b5f5c51989c6fa179b2b634db524b2cce5e3c398f4"
+          },
+          "process": {
+            "elapsed_seconds": 28.972201649972703,
+            "returncode": 0
+          },
+          "logits_sha256": "c87411c1e010dc3635a39aacb6886b07fcb539fde59a32ce27926a2126b3b89e",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.06703303906719485,
+              "p50": 0.04325764531773889,
+              "p95": 0.14119388784796044,
+              "p99": 0.5172035158551326,
+              "max": 1.6917329414906697
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.022840720241819,
+            "delta_nll": -0.11417667526213648,
+            "top1_agreement": 0.73828125,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 2
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06716050479773598,
+            "p50": 0.043469938757438265,
+            "p95": 0.14134875631182173,
+            "p99": 0.5185590993160349,
+            "max": 1.6917329414906697
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034529277779204864,
+            "candidate_nll": 3.8870329052831813,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8327,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": 0.005425586859171813,
+            "p50": 0.009097134784061954,
+            "p95": 0.016052882988005168,
+            "p99": -0.16775697245997756,
+            "max": -0.11638331721039008
+          },
+          "top1_agreement_pp": 0.390625,
+          "nll": -0.03203830563409049,
+          "first_prediction_kld": 0.0002598406501643294,
+          "high_margin_top1_regressions": [
+            {
+              "position": 8394,
+              "reference_margin": 1.2232732772827148,
+              "reference_top1": 8028,
+              "control_top1": 8028,
+              "candidate_top1": 728,
+              "kld_control": 0.05029531548425596,
+              "kld_candidate": 0.11179999265185304
+            }
+          ],
+          "high_margin_top1_fixes": [
+            {
+              "position": 8317,
+              "reference_margin": 1.0095720291137695,
+              "reference_top1": 2981,
+              "control_top1": 9506,
+              "candidate_top1": 2981,
+              "kld_control": 0.06627849381633805,
+              "kld_candidate": 0.05429875211450561
+            },
+            {
+              "position": 8371,
+              "reference_margin": 1.1580934524536133,
+              "reference_top1": 5662,
+              "control_top1": 6552,
+              "candidate_top1": 5662,
+              "kld_control": 0.35230761140172456,
+              "kld_candidate": 0.2334175161360318
+            },
+            {
+              "position": 8390,
+              "reference_margin": 1.2143259048461914,
+              "reference_top1": 8028,
+              "control_top1": 9506,
+              "candidate_top1": 8028,
+              "kld_control": 0.11680280621225572,
+              "kld_candidate": 0.07463321861564869
+            }
+          ],
+          "prefill_seconds": 0.4289499999999995,
+          "prefill_seconds_pct": 5.506121621170612,
+          "prefill_tok_per_second_pct": -5.218962483952261,
+          "fixed_window_seconds_pct": 0.22267179884656318,
+          "peak_sampled_vram_bytes": 1261568
+        }
+      },
+      "calibration-split": {
+        "control": {
+          "prefill": {
+            "tokens": 8191,
+            "seconds": 7.63846,
+            "tokens_per_second": 1072.34,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 257,
+            "seconds": 4.28314,
+            "tokens_per_second": 60.0027
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955419136,
+          "hardware_samples": 125,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-split-control/command.json",
+            "bytes": 1485,
+            "sha256": "1e2d8ddb040d322fb055fd1232d48a5d22c60eca6a7426465e0baf4f7154d553"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-split-control/score.json",
+            "bytes": 13298,
+            "sha256": "909b8732201250eb72862f9ab409f406c9525b373f2631e4f36fa854c6061022"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-split-control/rows.json",
+            "bytes": 156626,
+            "sha256": "14a75c9f91d1bea7bf3e73268a1e55937de57bfec06f067b691e8e89b0add05f"
+          },
+          "process": {
+            "elapsed_seconds": 31.18075203098124,
+            "returncode": 0
+          },
+          "logits_sha256": "ac4cd1458b6378bf6f0d5d3e8b7f6ce9bc584ecebf5c34e3165796ff05116b1b",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.06309671575220277,
+              "p50": 0.03371438326371271,
+              "p95": 0.1461989812828472,
+              "p99": 0.5899382686296445,
+              "max": 2.0661285906063442
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.086696417038931,
+            "delta_nll": -0.05032097846502381,
+            "top1_agreement": 0.765625,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 3
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06327445639857543,
+            "p50": 0.03407512473788755,
+            "p95": 0.14750115485027598,
+            "p99": 0.5962397542283361,
+            "max": 2.0661285906063442
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.017772850927171846,
+            "candidate_nll": 3.825748565463221,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8191,
+            "seconds": 8.09078,
+            "tokens_per_second": 1012.39,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 257,
+            "seconds": 4.26115,
+            "tokens_per_second": 60.3124
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955423232,
+          "hardware_samples": 128,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-split-candidate/command.json",
+            "bytes": 1491,
+            "sha256": "a9b760e43e5dde98373229cdae9f304941aa5987ce270daa6d3f9bdbbc2131e9"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-split-candidate/score.json",
+            "bytes": 14822,
+            "sha256": "84047d8ac4047343e14f58cc6e000bb1f1816917f33aee3d385ebcb908c21a4e"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/calibration-split-candidate/rows.json",
+            "bytes": 156555,
+            "sha256": "19d956fe13ee883abe2c9e9a938d6e4436d1e0aeffd33ca675bb27478f8be49a"
+          },
+          "process": {
+            "elapsed_seconds": 31.98792131099617,
+            "returncode": 0
+          },
+          "logits_sha256": "99977110475919ef884cbb488bd3d3b4f6f3df4c050f95a42a70c5ab347fc188",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.07574591321994266,
+              "p50": 0.04008446127610093,
+              "p95": 0.18347952242752058,
+              "p99": 0.862000171646464,
+              "max": 2.274066542458003
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.0568631678717075,
+            "delta_nll": -0.08015422763224755,
+            "top1_agreement": 0.765625,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.07592728310184528,
+            "p50": 0.04008757018222624,
+            "p95": 0.18409784858658831,
+            "p99": 0.8672055234788482,
+            "max": 2.274066542458003
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.029496593334773693,
+            "candidate_nll": 4.008655659536553,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8371,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": 0.01264919746773989,
+            "p50": 0.006370078012388217,
+            "p95": 0.037280541144673385,
+            "p99": 0.27206190301681954,
+            "max": 0.20793795185165864
+          },
+          "top1_agreement_pp": 0.0,
+          "nll": -0.02983324916722374,
+          "first_prediction_kld": 0.011723742407601847,
+          "high_margin_top1_regressions": [
+            {
+              "position": 8304,
+              "reference_margin": 1.2039718627929688,
+              "reference_top1": 8028,
+              "control_top1": 8028,
+              "candidate_top1": 12050,
+              "kld_control": 0.022855205585991304,
+              "kld_candidate": 0.6277593391896398
+            },
+            {
+              "position": 8336,
+              "reference_margin": 1.9679393768310547,
+              "reference_top1": 8028,
+              "control_top1": 8028,
+              "candidate_top1": 94892,
+              "kld_control": 0.09101425234851648,
+              "kld_candidate": 0.536708177430199
+            },
+            {
+              "position": 8394,
+              "reference_margin": 1.2232732772827148,
+              "reference_top1": 8028,
+              "control_top1": 8028,
+              "candidate_top1": 728,
+              "kld_control": 0.05228658386447652,
+              "kld_candidate": 0.2801177273507108
+            }
+          ],
+          "high_margin_top1_fixes": [
+            {
+              "position": 8317,
+              "reference_margin": 1.0095720291137695,
+              "reference_top1": 2981,
+              "control_top1": 9506,
+              "candidate_top1": 2981,
+              "kld_control": 0.0691287670365268,
+              "kld_candidate": 0.04465428552742913
+            },
+            {
+              "position": 8371,
+              "reference_margin": 1.1580934524536133,
+              "reference_top1": 5662,
+              "control_top1": 92075,
+              "candidate_top1": 5662,
+              "kld_control": 0.27570859286693283,
+              "kld_candidate": 2.274066542458003
+            }
+          ],
+          "prefill_seconds": 0.4523200000000003,
+          "prefill_seconds_pct": 5.9216124716238605,
+          "prefill_tok_per_second_pct": -5.590577615308567,
+          "fixed_window_seconds_pct": -0.5134083873046591,
+          "peak_sampled_vram_bytes": 4096
+        }
+      },
+      "heldout-prose-w1": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.73568,
+            "tokens_per_second": 1058.99,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.18475,
+            "tokens_per_second": 58.5879
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955357696,
+          "hardware_samples": 118,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-prose-w1-control/command.json",
+            "bytes": 1448,
+            "sha256": "51a3652aa18a456cbe08e2d63c64aebf7f64b82d8ce7648e58e018e1cd48ff93"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-prose-w1-control/score.json",
+            "bytes": 14452,
+            "sha256": "ac49754128aedb181195b94080469bd537f76991988dd4b3faf48ce0d1ffe565"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-prose-w1-control/rows.json",
+            "bytes": 78088,
+            "sha256": "03ea2c42380af8c821f556764207038ba37a05650b541698c37458198570f426"
+          },
+          "process": {
+            "elapsed_seconds": 29.39206711400766,
+            "returncode": 0
+          },
+          "logits_sha256": "8c510286c4ae36c5cc30913b644b44442a2ca62e38e1f1675612b5b13bbddae3",
+          "summary": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.016037356941950954,
+              "p50": 0.014253228430163942,
+              "p95": 0.04546480917738653,
+              "p99": 0.05923091452725271,
+              "max": 0.09737443580754175
+            },
+            "reference_nll": 2.741180428898406,
+            "candidate_nll": 2.7366165059897565,
+            "delta_nll": -0.004563922908649598,
+            "top1_agreement": 0.9296875,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 59,
+              "changed": 0
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.016161434439414934,
+            "p50": 0.014321132958236461,
+            "p95": 0.04590830489561391,
+            "p99": 0.059257684944321105,
+            "max": 0.09737443580754175
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 198,
+            "kld": 0.00027951476402550104,
+            "candidate_nll": 0.002124491650300535,
+            "reference_top1": 198,
+            "candidate_top1": 198,
+            "reference_margin": 7.1675262451171875
+          },
+          "worst_kld_position": 8265,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 8.34038,
+            "tokens_per_second": 982.21,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.18787,
+            "tokens_per_second": 58.5044
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955410944,
+          "hardware_samples": 119,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-prose-w1-candidate/command.json",
+            "bytes": 1454,
+            "sha256": "b1d882720fa798b0ac53f7d44a0ad91cc241ac645ae3879a26d48bfe3766481d"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-prose-w1-candidate/score.json",
+            "bytes": 15986,
+            "sha256": "b1f89a30d6adc9efb431fba01db8aeca3e0c1524923c91f7cae99766b8abf757"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-prose-w1-candidate/rows.json",
+            "bytes": 78118,
+            "sha256": "c3c042fa371debee56051f367b650f6ce6b46c5eae322b20d99f85afc906cb1e"
+          },
+          "process": {
+            "elapsed_seconds": 29.72416449902812,
+            "returncode": 0
+          },
+          "logits_sha256": "e6bba7be348e66f043d85c75978286427be060da8e6441661fde67ddf4cf42ba",
+          "summary": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.013810743608879704,
+              "p50": 0.011106099414170751,
+              "p95": 0.04240172739723807,
+              "p99": 0.05228682783406774,
+              "max": 0.10856226478024089
+            },
+            "reference_nll": 2.741180428898406,
+            "candidate_nll": 2.723480818582143,
+            "delta_nll": -0.017699610316263215,
+            "top1_agreement": 0.921875,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 59,
+              "changed": 0
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.013917759633742827,
+            "p50": 0.01123307421286446,
+            "p95": 0.04241615541407151,
+            "p99": 0.05229230715361694,
+            "max": 0.10856226478024089
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 198,
+            "kld": 0.00021970845126290084,
+            "candidate_nll": 0.001939476196186613,
+            "reference_top1": 198,
+            "candidate_top1": 198,
+            "reference_margin": 7.1675262451171875
+          },
+          "worst_kld_position": 8256,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": -0.00222661333307125,
+            "p50": -0.0031471290159931914,
+            "p95": -0.003063081780148462,
+            "p99": -0.00694408669318497,
+            "max": 0.01118782897269914
+          },
+          "top1_agreement_pp": -0.78125,
+          "nll": -0.013135687407613617,
+          "first_prediction_kld": -5.980631276260019e-05,
+          "high_margin_top1_regressions": [],
+          "high_margin_top1_fixes": [],
+          "prefill_seconds": 0.6046999999999993,
+          "prefill_seconds_pct": 7.817024489120539,
+          "prefill_tok_per_second_pct": -7.250304535453589,
+          "fixed_window_seconds_pct": 0.14280810161346746,
+          "peak_sampled_vram_bytes": 53248
+        }
+      },
+      "heldout-code-math-w1": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.68455,
+            "tokens_per_second": 1066.04,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.19637,
+            "tokens_per_second": 58.2779
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955415040,
+          "hardware_samples": 118,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-code-math-w1-control/command.json",
+            "bytes": 1460,
+            "sha256": "8dc4499495d733cb01533b80290327a96a174e11cbca6644c996f6d81842aca9"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-code-math-w1-control/score.json",
+            "bytes": 14482,
+            "sha256": "225d50923259bc30d6e58e7a36013817d0b4d4fba50d8662fab5b92abd6eb6e5"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-code-math-w1-control/rows.json",
+            "bytes": 78326,
+            "sha256": "87eed0089bb812b801f156886ded1e676d3ac75eb724712c35d108e82a064d25"
+          },
+          "process": {
+            "elapsed_seconds": 29.32061946496833,
+            "returncode": 0
+          },
+          "logits_sha256": "924e740b49a0c13875185c954a3f35da1528a09b9a3ff1d4ef39a3c16391255b",
+          "summary": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.01271050741666459,
+              "p50": 0.0030182157488766754,
+              "p95": 0.06127067273225676,
+              "p99": 0.09337559441479723,
+              "max": 0.12367014272703915
+            },
+            "reference_nll": 1.164997932468692,
+            "candidate_nll": 1.1553520298002216,
+            "delta_nll": -0.00964590266847054,
+            "top1_agreement": 0.953125,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 100,
+              "changed": 0
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.012810477920145715,
+            "p50": 0.003024669806940155,
+            "p95": 0.06145675940006967,
+            "p99": 0.09340070596113331,
+            "max": 0.12367014272703915
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 18,
+            "kld": 1.4253474561757633e-05,
+            "candidate_nll": 0.0053913386907681535,
+            "reference_top1": 18,
+            "candidate_top1": 18,
+            "reference_margin": 5.287849426269531
+          },
+          "worst_kld_position": 8204,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 8.25728,
+            "tokens_per_second": 992.094,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.18277,
+            "tokens_per_second": 58.641
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955406848,
+          "hardware_samples": 120,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-code-math-w1-candidate/command.json",
+            "bytes": 1466,
+            "sha256": "7fd57015dee17ef0987d298d0f2f53114ad0d474314dcccca4d90767e3d191b0"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-code-math-w1-candidate/score.json",
+            "bytes": 16001,
+            "sha256": "3efec9ab7d8e59aa8c32ac4519b2a62a92f15d896b1049cdff09c3d5de5db31a"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/uniform/heldout-code-math-w1-candidate/rows.json",
+            "bytes": 78367,
+            "sha256": "2577fa0488a4b4c838a78ce2ba72d6f6d4adc27ea4d6d01a442e6a9aa19719fa"
+          },
+          "process": {
+            "elapsed_seconds": 29.930029171984643,
+            "returncode": 0
+          },
+          "logits_sha256": "b95809d4aa61892a54e732e1396891b3be760342cfce5e7ee174499471b93ec4",
+          "summary": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.009585999977640045,
+              "p50": 0.0011496910736986184,
+              "p95": 0.03793173437452478,
+              "p99": 0.11257509234052913,
+              "max": 0.13663718897835395
+            },
+            "reference_nll": 1.164997932468692,
+            "candidate_nll": 1.191457062312209,
+            "delta_nll": 0.026459129843516838,
+            "top1_agreement": 0.96875,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 100,
+              "changed": 0
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.009651601705664696,
+            "p50": 0.001148613922356946,
+            "p95": 0.037943335035791594,
+            "p99": 0.11316016268009046,
+            "max": 0.13663718897835395
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 18,
+            "kld": 0.0012545805185094872,
+            "candidate_nll": 0.009850212625580827,
+            "reference_top1": 18,
+            "candidate_top1": 18,
+            "reference_margin": 5.287849426269531
+          },
+          "worst_kld_position": 8210,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": -0.0031245074390245445,
+            "p50": -0.001868524675178057,
+            "p95": -0.02333893835773198,
+            "p99": 0.019199497925731904,
+            "max": 0.012967046251314798
+          },
+          "top1_agreement_pp": 1.5625,
+          "nll": 0.03610503251198738,
+          "first_prediction_kld": 0.0012403270439477296,
+          "high_margin_top1_regressions": [],
+          "high_margin_top1_fixes": [],
+          "prefill_seconds": 0.57273,
+          "prefill_seconds_pct": 7.453006356910952,
+          "prefill_tok_per_second_pct": -6.936512701211949,
+          "fixed_window_seconds_pct": -0.6192035039633503,
+          "peak_sampled_vram_bytes": -8192
+        }
+      }
+    },
+    "scoped_table_format_control": {
+      "calibration-w1": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.62928,
+            "tokens_per_second": 1073.76,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.2587,
+            "tokens_per_second": 60.1122
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955611648,
+          "hardware_samples": 131,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w1-control/command.json",
+            "bytes": 1479,
+            "sha256": "68804227bc9e36caa8bc63ab8a826de6349c857f747684909069d49980e13e82"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w1-control/score.json",
+            "bytes": 14468,
+            "sha256": "508ad74487782252399f35748264dda08f038e4247fb63a6201867a2375babe3"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w1-control/rows.json",
+            "bytes": 156643,
+            "sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "process": {
+            "elapsed_seconds": 32.59479812195059,
+            "returncode": 0
+          },
+          "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06171466011029357,
+            "p50": 0.03410371489998327,
+            "p95": 0.12533250279913,
+            "p99": 0.6885979967888152,
+            "max": 1.8081162587010597
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034269437129040535,
+            "candidate_nll": 3.629424417188905,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.5466,
+            "tokens_per_second": 1085.52,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.24743,
+            "tokens_per_second": 60.2717
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955415040,
+          "hardware_samples": 123,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tune/candidate.v2",
+            "sha256": "1227405059c0f582b4093cb067bd3871e5a9553a89e38120a8e3a31464c59649"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w1-candidate/command.json",
+            "bytes": 1472,
+            "sha256": "d54dd9425a509672f5a27eb79c32cfd701e4955cbe0df39b04f97583d73553df"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w1-candidate/score.json",
+            "bytes": 15989,
+            "sha256": "24eb1c3f9d1c24d0b203205eab7530a799dcc77aeac0a9c5b4ee5bbb130957c5"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w1-candidate/rows.json",
+            "bytes": 156643,
+            "sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "process": {
+            "elapsed_seconds": 30.780121296003927,
+            "returncode": 0
+          },
+          "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06171466011029357,
+            "p50": 0.03410371489998327,
+            "p95": 0.12533250279913,
+            "p99": 0.6885979967888152,
+            "max": 1.8081162587010597
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034269437129040535,
+            "candidate_nll": 3.629424417188905,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": 0.0,
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "max": 0.0
+          },
+          "top1_agreement_pp": 0.0,
+          "nll": 0.0,
+          "first_prediction_kld": 0.0,
+          "high_margin_top1_regressions": [],
+          "high_margin_top1_fixes": [],
+          "prefill_seconds": -0.08267999999999986,
+          "prefill_seconds_pct": -1.0837195646247078,
+          "prefill_tok_per_second_pct": 1.0952168082253078,
+          "fixed_window_seconds_pct": -0.26463474769297113,
+          "peak_sampled_vram_bytes": -196608
+        }
+      },
+      "calibration-w8": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.63326,
+            "tokens_per_second": 1073.2,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 8,
+            "tokens": 256,
+            "seconds": 1.52226,
+            "tokens_per_second": 168.171
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955562496,
+          "hardware_samples": 115,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w8-control/command.json",
+            "bytes": 1479,
+            "sha256": "9ee13c2651bb4c48af3eb5cf6417c959cea5a4f6ed225b021e4f567785348a2f"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w8-control/score.json",
+            "bytes": 13302,
+            "sha256": "ba37a9c0c2f0398536c27be13451c10954f41f5931402855192c07331dd95364"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w8-control/rows.json",
+            "bytes": 156643,
+            "sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "process": {
+            "elapsed_seconds": 28.719620657037012,
+            "returncode": 0
+          },
+          "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06171466011029357,
+            "p50": 0.03410371489998327,
+            "p95": 0.12533250279913,
+            "p99": 0.6885979967888152,
+            "max": 1.8081162587010597
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034269437129040535,
+            "candidate_nll": 3.629424417188905,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.49396,
+            "tokens_per_second": 1093.15,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 8,
+            "tokens": 256,
+            "seconds": 1.50362,
+            "tokens_per_second": 170.256
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "peak_sampled_vram_bytes": 15955410944,
+          "hardware_samples": 113,
+          "diagnostic_timing": false,
+          "tuning_table": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tune/candidate.v2",
+            "sha256": "1227405059c0f582b4093cb067bd3871e5a9553a89e38120a8e3a31464c59649"
+          },
+          "command": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w8-candidate/command.json",
+            "bytes": 1472,
+            "sha256": "822341a0565a394b8449a26ac8970578d02c195b1a14e14cc690a5cd39dcd7f6"
+          },
+          "scoring_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w8-candidate/score.json",
+            "bytes": 14824,
+            "sha256": "2bec9432020555eb26427b0078cb6cfc35358ea29016a664300c83683830afde"
+          },
+          "row_record": {
+            "path": "/data/llm-reference/stage-i-perf/dense-results/tuned/calibration-w8-candidate/rows.json",
+            "bytes": 156643,
+            "sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "process": {
+            "elapsed_seconds": 28.22016712196637,
+            "returncode": 0
+          },
+          "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "summary": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            }
+          },
+          "continuation_kld": {
+            "mean": 0.06171466011029357,
+            "p50": 0.03410371489998327,
+            "p95": 0.12533250279913,
+            "p99": 0.6885979967888152,
+            "max": 1.8081162587010597
+          },
+          "first_prediction": {
+            "position": 8191,
+            "target": 2981,
+            "kld": 0.034269437129040535,
+            "candidate_nll": 3.629424417188905,
+            "reference_top1": 54517,
+            "candidate_top1": 54517,
+            "reference_margin": 1.615921974182129
+          },
+          "worst_kld_position": 8348,
+          "gemm_dispatch_count_records": 0,
+          "sampled_expert_routes": false
+        },
+        "candidate_minus_control": {
+          "kld": {
+            "mean": 0.0,
+            "p50": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "max": 0.0
+          },
+          "top1_agreement_pp": 0.0,
+          "nll": 0.0,
+          "first_prediction_kld": 0.0,
+          "high_margin_top1_regressions": [],
+          "high_margin_top1_fixes": [],
+          "prefill_seconds": -0.13929999999999954,
+          "prefill_seconds_pct": -1.8249083615650363,
+          "prefill_tok_per_second_pct": 1.8589265747297912,
+          "fixed_window_seconds_pct": -1.224495158514316,
+          "peak_sampled_vram_bytes": -151552
+        }
+      }
+    }
+  },
+  "cross_checks": {
+    "scoped_logits_identical_across_both_model_batches": true,
+    "calibration_w1_and_w8_logits_identical_per_policy": true,
+    "same_operand_replay_limit": "One aligned layer-0 fixture per product; FP64 errors sample 16 evenly spaced token rows. Passing a local replay is not whole-model or all-alignment acceptance.",
+    "baseline_replay_full_logical_output_bitwise_matches_capture": {
+      "gdn-qkv": 67108864,
+      "attention-out": 16777216,
+      "hc-down_after_widen": 2097152
+    }
+  },
+  "calibration_boundary": {
+    "stage_i_diagnostic_control": {
+      "split_minus_full": {
+        "first_prediction_kld": 0.017492370847491306,
+        "continuation_kld": {
+          "mean": -0.0178089921144359,
+          "p50": -0.00575462976455713,
+          "p95": -0.04995774572695963,
+          "p99": -0.234800290874004,
+          "max": -1.7218093141271857
+        },
+        "all_kld": {
+          "mean": -0.01767109616536587,
+          "p50": -0.005647513156555539,
+          "p95": -0.047185179561343424,
+          "p99": -0.23651343778197742,
+          "max": -1.7218093141271857
+        },
+        "top1_agreement_pp": 1.5625,
+        "candidate_nll": -0.027856854075830384
+      }
+    },
+    "scoped": {
+      "split_minus_full": {
+        "first_prediction_kld": -0.01649658620186869,
+        "continuation_kld": {
+          "mean": 0.001559796288281859,
+          "p50": -2.859016209572074e-05,
+          "p95": 0.022168652051145987,
+          "p99": -0.09235824256047909,
+          "max": 0.2580123319052845
+        },
+        "all_kld": {
+          "mean": 0.0014892635441797336,
+          "p50": -0.00044612726996422214,
+          "p95": 0.021057976422891922,
+          "p99": -0.09502221968546565,
+          "max": 0.2580123319052845
+        },
+        "top1_agreement_pp": 3.125,
+        "candidate_nll": 0.03181739116302218
+      }
+    },
+    "uniform": {
+      "split_minus_full": {
+        "first_prediction_kld": -0.0050326844444311715,
+        "continuation_kld": {
+          "mean": 0.008766778304109296,
+          "p50": -0.0033823685752120275,
+          "p95": 0.04274909227476659,
+          "p99": 0.3486464241628132,
+          "max": 0.5823336009673332
+        },
+        "all_kld": {
+          "mean": 0.00871287415274781,
+          "p50": -0.0031731840416379595,
+          "p95": 0.04228563457956014,
+          "p99": 0.34479665579133145,
+          "max": 0.5823336009673332
+        },
+        "top1_agreement_pp": 2.734375,
+        "candidate_nll": 0.03402244762988893
+      }
+    }
+  },
+  "disposition": {
+    "objective": "Prefer FP32 accumulation with FP16 operands and consumer layout if the local improvement carries to fixed-token model quality without a convincing Prefill cost or important tail regression. Do not select runtime solutions from microbenchmarks alone.",
+    "scoped": {
+      "status": "retain_as_development_default_not_unconditional_acceptance",
+      "reason": "On all three full-Prefill inputs, mean, p95, p99 and maximum KLD decrease, and no repeated Prefill cost is established. Calibration high-margin top1 changes increase (three newly wrong, one fixed at margin >= 1), and prose top1 loses one / 128. On split calibration, mean, p95 and max KLD regress relative to the same boundary control, although first-prediction KLD and aggregate top1 improve. Both boundary and continuation must qualify any acceptance."
+    },
+    "uniform_v1": {
+      "status": "do_not_promote",
+      "reason": "All five paired Prefill times increase; four increase by 5.5\u20137.8%. The calibration T=1 pair has an unusually slow scoped control, not independent evidence of a smaller cost. Fixed-token Windows and expert residency are effectively unchanged in these samples. KLD changes are mixed across reference inputs, tails and boundary; improvements on some rows do not justify a uniform default."
+    },
+    "solution_selection": {
+      "status": "no_new_solution_selected",
+      "gdn_qkv": "Keep library default: no synthetic FP32-compute solution beat the default. Real FP32-compute/FP16-output replay is near the FP16 rounding floor at a small cost relative to default FP16-compute.",
+      "attention_out": "-605557637 passes synthetic checks and real aligned replay with byte-identical FP16 output to default FP32 accumulation. It reduces operator time versus FP32 default but remains slower than captured tuned FP16 accumulation. The key also covers QSA output; the one real fixture is from GDN layer 0.",
+      "hc_down": "-605557559 passes synthetic checks and aligned replay at both pitches. Pitched full conversion is faster than pitched FP32 default, but slower than the captured FP16-compute solution. Compact does not beat pitched end-to-end in these samples, yields identical widened output, and would need another 4 MiB half image at T=8192. Do not change the model pitch.",
+      "scoped_v2_trial": "Both arms use the same scoped binary. The new non-default entries are in FP32-compute products that scoped still issues in FP16 compute, or use the unused compact HC pitch. The two bitwise matches verify table translation for those runs, not the new solutions. Neither the timing differences nor successful table loading show a tuning gain."
+    },
+    "estimated_recovery_if_uniform_dispatch_matches": {
+      "milliseconds": 216.23600000000005,
+      "basis": "Phase I counts at T=8192: 40 output products with this key, 80 pitched HC Down products; multiply measured real replay savings versus FP32 defaults. This is device-time arithmetic only, not a model speedup, actual dispatch check, or upper bound."
+    },
+    "remaining": [
+      "No trace of actual new solution launches, no multi-layer real operand check, no paired tuned-uniform model result in this snapshot.",
+      "Confirm the last-token boundary with fresh paired alignment and compare tail positions 8327 and 8348 and the high-margin change at 8371; do not infer a Window kernel defect from state inherited from different Prefill arithmetic.",
+      "If targeted tuning shows a useful model win and no calibration regression, run the two held-outs before considering a solution. Do not spend GPU time on a compact HC model arm without evidence of a full-conversion gain."
+    ]
+  },
+  "remaining_commands": [
+    {
+      "purpose": "Measure paired uniform FP32 on identical executable with only the table changed; inspect scores before proceeding.",
+      "argv": [
+        "/nix/store/02jn7zxa58v0vryaddpd132vpl1si5gm-python3-3.14.10-env/bin/python3",
+        "/data/llm-reference/stage-i-perf/repo/terminal/tools/hip/workstation_dense.py",
+        "model",
+        "/data/llm-reference/stage-i-perf/dense-build/strata-uniform-f32",
+        "/data/llm-reference/stage-i-perf/dense-results/uniform-v2-calibration",
+        "--control",
+        "/data/llm-reference/stage-i-perf/dense-build/strata-uniform-f32",
+        "--table",
+        "/data/llm-reference/stage-i-perf/dense-results/tune/candidate.v2",
+        "--cases",
+        "calibration",
+        "--schedules",
+        "w1"
+      ]
+    },
+    {
+      "purpose": "Separately verify target solution counts/refusals; ignore the diagnostic timing. Expect 40 output and 80 pitched HC Down calls at T=8192 if the deployment shape matches. There must be no compact HC or tuned QKV FP32 launch.",
+      "argv": [
+        "/nix/store/02jn7zxa58v0vryaddpd132vpl1si5gm-python3-3.14.10-env/bin/python3",
+        "/data/llm-reference/stage-i-perf/repo/terminal/tools/hip/workstation_dense.py",
+        "model",
+        "/data/llm-reference/stage-i-perf/dense-build/strata-uniform-f32",
+        "/data/llm-reference/stage-i-perf/dense-results/uniform-v2-dispatch",
+        "--table",
+        "/data/llm-reference/stage-i-perf/dense-results/tune/candidate.v2",
+        "--cases",
+        "calibration",
+        "--schedules",
+        "w1",
+        "--trace"
+      ]
+    },
+    {
+      "purpose": "Only if calibration supports continuation: pair the existing held-outs on V1 versus V2 with uniform FP32.",
+      "argv": [
+        "/nix/store/02jn7zxa58v0vryaddpd132vpl1si5gm-python3-3.14.10-env/bin/python3",
+        "/data/llm-reference/stage-i-perf/repo/terminal/tools/hip/workstation_dense.py",
+        "model",
+        "/data/llm-reference/stage-i-perf/dense-build/strata-uniform-f32",
+        "/data/llm-reference/stage-i-perf/dense-results/uniform-v2-heldouts",
+        "--control",
+        "/data/llm-reference/stage-i-perf/dense-build/strata-uniform-f32",
+        "--table",
+        "/data/llm-reference/stage-i-perf/dense-results/tune/candidate.v2",
+        "--cases",
+        "heldout-prose",
+        "heldout-code-math",
+        "--schedules",
+        "w1"
+      ]
+    },
+    {
+      "purpose": "If the scoped boundary is a gating condition: repeat the original T=1 boundary comparison with the same control and no V2 table.",
+      "argv": [
+        "/nix/store/02jn7zxa58v0vryaddpd132vpl1si5gm-python3-3.14.10-env/bin/python3",
+        "/data/llm-reference/stage-i-perf/repo/terminal/tools/hip/workstation_dense.py",
+        "model",
+        "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+        "/data/llm-reference/stage-i-perf/dense-results/scoped-boundary-repeat",
+        "--control",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/build/strata",
+        "--cases",
+        "calibration",
+        "--schedules",
+        "split"
+      ]
+    },
+    {
+      "purpose": "Already completed on three saved layer-0 fixtures; use a new output directory if a replay repeat is necessary.",
+      "argv": [
+        "/nix/store/02jn7zxa58v0vryaddpd132vpl1si5gm-python3-3.14.10-env/bin/python3",
+        "/data/llm-reference/stage-i-perf/repo/terminal/tools/hip/workstation_dense.py",
+        "replay",
+        "/data/llm-reference/stage-i-perf/dense-build/build/replay_rocblas",
+        "/data/llm-reference/stage-i-perf/dense-results/replay-repeat",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/gdn-qkv",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/attention-out",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/hc-down",
+        "--table",
+        "/data/llm-reference/stage-i-perf/dense-results/tune/candidate.v2"
+      ]
+    }
+  ]
+}
