@@ -10,6 +10,7 @@
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -42,12 +43,62 @@ uint16_t sane_half(std::mt19937& rng) {
     return (uint16_t) (((r >> 31) << 15) | ((5u + (r >> 10) % 5u) << 10) | (r & 0x3ffu));
 }
 struct Weight { int type, bytes_per_block; int at[2]; int64_t N, K; void* dev = nullptr; };
+
+#if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
+int router_output_precision() {
+    cudaDeviceProp prop{};
+    if (!ok(cudaGetDeviceProperties(&prop, 0), "device properties")) return 1;
+    if (std::strncmp(prop.gcnArchName, "gfx906", 6) != 0) return 77;
+    constexpr int T = 17, N = 256, K = 2048, LD = N + 16;
+    std::vector<uint16_t> x(T * K), w(N * K);
+    std::vector<float> got(T * LD, -1.0f);
+    for (int i = 0; i < T; ++i) {
+        x[i * K] = 0x3c00;       // FP16 1
+        x[i * K + K - 1] = 0x0c00; // FP16 2^-12, below half an FP16 ULP at 1
+    }
+    for (int j = 0; j < N; ++j) w[j * K] = w[j * K + K - 1] = 0x3f80; // BF16 1
+    uint16_t *dx = nullptr, *dw = nullptr;
+    float* dy = nullptr;
+    if (!ok(cudaMalloc((void**) &dx, x.size() * 2), "router X") ||
+        !ok(cudaMalloc((void**) &dw, w.size() * 2), "router W") ||
+        !ok(cudaMalloc((void**) &dy, got.size() * 4), "router Y") ||
+        !ok(cudaMemcpy(dx, x.data(), x.size() * 2, cudaMemcpyHostToDevice), "copy X") ||
+        !ok(cudaMemcpy(dw, w.data(), w.size() * 2, cudaMemcpyHostToDevice), "copy W")) return 1;
+    strata::prefill::Gemm gemm;
+    std::string err;
+    if (!gemm.init(nullptr, N * K, err) || !gemm.f16_raw_capable()) {
+        std::printf("FAIL: requires STRATA_HGEMM_GFX906=2: %s\n", err.c_str());
+        return 1;
+    }
+    for (bool keep_f32 : {false, true}) {
+        std::fill(got.begin(), got.end(), -1.0f);
+        if (!ok(cudaMemcpy(dy, got.data(), got.size() * 4, cudaMemcpyHostToDevice), "initialize Y")) return 1;
+        gemm.bf16(dx, dw, dy, T, N, K, LD, 0.0f, 0, true, keep_f32);
+        if (!ok(cudaMemcpy(got.data(), dy, got.size() * 4, cudaMemcpyDeviceToHost), "read Y")) return 1;
+        for (int i = 0; i < T; ++i) for (int j = 0; j < LD; ++j) {
+            const float expected = j >= N ? -1.0f : keep_f32 ? 1.0f + 0x1p-12f : 1.0f;
+            if (got[i * LD + j] != expected) {
+                std::printf("FAIL: keep_f32=%d at [%d,%d], got %a expected %a\n", keep_f32, i, j, got[i * LD + j], expected);
+                return 1;
+            }
+        }
+    }
+    (void) cudaFree(dx);
+    (void) cudaFree(dw);
+    (void) cudaFree(dy);
+    std::puts("gfx906 router accumulator and FP32 output: OK");
+    return 0;
+}
+#endif
 }  // namespace
 
-int main() {
+int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     int n_dev = 0;
     if (cudaGetDeviceCount(&n_dev) != cudaSuccess || n_dev < 1) { std::printf("no CUDA device (skipped)\n"); return 77; }
+#if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
+    if (argc == 2 && std::strcmp(argv[1], "--gfx906-router-f32") == 0) return router_output_precision();
+#endif
     cudaStream_t st = nullptr;
     if (!ok(cudaStreamCreate(&st), "stream")) return 1;
     const int64_t T = 512;

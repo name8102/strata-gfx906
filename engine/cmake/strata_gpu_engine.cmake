@@ -1012,6 +1012,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(gemm_dequant_side_parity PRIVATE strata_prefill ${_strata_gpu_runtime_target})
     add_test(NAME gemm_dequant_side_parity COMMAND gemm_dequant_side_parity)
     set_tests_properties(gemm_dequant_side_parity PROPERTIES SKIP_RETURN_CODE 77)
+    add_test(NAME gfx906_router_f32_output COMMAND gemm_dequant_side_parity --gfx906-router-f32)
+    set_tests_properties(gfx906_router_f32_output PROPERTIES
+      SKIP_RETURN_CODE 77 ENVIRONMENT "STRATA_HGEMM_GFX906=2;STRATA_ROCBLAS_TUNING=")
   endif()
   # native_expert_grouped's group stride and fused SwiGLU + q8_1, bitwise vs the launches before them (GPU, synthetic,
   # no model; --bench adds v1/new timings of a window's 48 calls in a graph)

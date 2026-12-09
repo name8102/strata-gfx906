@@ -1264,7 +1264,8 @@ __global__ void f16_to_bf16_kernel(const __half* __restrict__ in, uint16_t* __re
     if (i < n) out[i] = (uint16_t) (__float_as_uint(__half2float(in[i])) >> 16);   // exact: the value was a BF16
 }
 void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
-                float beta, int64_t ldx, bool x_f16) {
+                float beta, int64_t ldx, bool x_f16, bool keep_f32) {
+    (void) keep_f32;
     if (T <= 0 || N <= 0) return;
     if (ldy <= 0) ldy = N;
     if (ldx <= K) ldx = 0;
@@ -1312,13 +1313,13 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
                 const unsigned wb = (unsigned) std::min<int64_t>(1024, (nn * K + 255) / 256);
                 bf16_to_f16_rows<<<wb, 256, 0, (cudaStream_t) stream_>>>(W + n0 * K, (__half*) tc_w_, nn * K);
                 if (x_f16) {
-                    f16_impl(X, tc_w_, Y + n0, T, nn, K, ldy, 0.0f, true);
+                    f16_impl(X, tc_w_, Y + n0, T, nn, K, ldy, 0.0f, true, keep_f32);
                 } else {
                     for (int64_t t0 = 0; t0 < T; t0 += x_rows) {
                         const int64_t n = std::min<int64_t>(x_rows, T - t0);
                         const unsigned xb = (unsigned) std::min<int64_t>(1024, (n * K + 255) / 256);
                         bf16_to_f16_rows<<<xb, 256, 0, (cudaStream_t) stream_>>>(X + t0 * K, (__half*) tc_x_, n * K);
-                        f16_impl(tc_x_, tc_w_, Y + t0 * ldy + n0, n, nn, K, ldy, 0.0f, true);
+                        f16_impl(tc_x_, tc_w_, Y + t0 * ldy + n0, n, nn, K, ldy, 0.0f, true, keep_f32);
                     }
                 }
             }
@@ -1329,7 +1330,7 @@ void Gemm::bf16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64
             for (int64_t r = 0; r < N; r += rows) {
                 const int64_t n = std::min(rows, N - r);
                 bf16_to_f16_rows<<<1024, 256, 0, (cudaStream_t) stream_>>>(W + r * K, (__half*) scratch_, n * K);
-                f16_impl(X, scratch_, Y + r, T, n, K, ldy, beta, true);
+                f16_impl(X, scratch_, Y + r, T, n, K, ldy, beta, true, keep_f32);
             }
             if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
             return;
@@ -1533,8 +1534,9 @@ void Gemm::f16(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_
 }
 
 void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy,
-                    float beta, bool from_native) {
+                    float beta, bool from_native, bool keep_f32) {
     (void) from_native;
+    (void) keep_f32;
     if (T <= 0 || N <= 0) return;
     if (ldy <= 0) ldy = N;
 #ifdef STRATA_USE_HIP
@@ -1551,7 +1553,7 @@ void Gemm::f16_impl(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, i
 #if defined(__HIPCC__)
     if (f16_io_ && beta == 0.0f) { f16_inplace(X, W, Y, T, N, K, ldy); return; }
 #if defined(STRATA_HIP_GFX906)
-    if (const int hm = (beta == 0.0f && !f16_io_) ? hgemm_gfx906_mode() : 0;
+    if (const int hm = (beta == 0.0f && !f16_io_ && !keep_f32) ? hgemm_gfx906_mode() : 0;
         hm > 0 && (gfx906::can_widen_rows_f16_inplace(N, ldy, Y) || (N >= 4 && ldy >= N))) {
         const float fone = 1.0f, fzero = 0.0f;
         const int chk = hgemm_gfx906_check();

@@ -4075,7 +4075,7 @@ bool native_proj_f16(Gemm& gm, const core::WeightRef* w, const uint16_t* X, floa
 }
 bool bf16_proj(Gemm& gm, const core::WeightRef* w, const uint16_t* X, float* Y, int64_t T, const std::string& name,
                std::string& err, int64_t ldy = 0, const uint16_t* X_lo = nullptr, int64_t ldx = 0,
-               void* stream = nullptr, bool x_f16 = false) {
+               void* stream = nullptr, bool x_f16 = false, bool keep_f32 = false) {
     if (w->kind != core::WeightKind::Bf16InF32 || !w->data) { err = "prefill: " + name + " is not a resident BF16 tensor"; return false; }
     const uint16_t* wb = (const uint16_t*) w->data;
     if (w->q8_scale != nullptr) {
@@ -4093,7 +4093,7 @@ bool bf16_proj(Gemm& gm, const core::WeightRef* w, const uint16_t* X, float* Y, 
         wb = scratch;
     }
     const bool ct = g_cold.begin();
-    gm.bf16(X, wb, Y, T, w->ne1 > 0 ? w->ne1 : 1, w->ne0, ldy, 0.0f, ldx, x_f16);
+    gm.bf16(X, wb, Y, T, w->ne1 > 0 ? w->ne1 : 1, w->ne0, ldy, 0.0f, ldx, x_f16, keep_f32);
     if (ct) g_cold.end("bf16", name, T, w->ne1, w->ne0);
     if (X_lo) gm.bf16(X_lo, wb, Y, T, w->ne1 > 0 ? w->ne1 : 1, w->ne0, ldy, 1.0f);
     return true;
@@ -5966,7 +5966,18 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                                           *wsd = need(v, "ffn_down_shexp.weight", err);
                     if (!wr || !wgi || !wsg || !wsu || !wsd) return false;
                     pt.mark(kPfRouter, cs);
-                    if (!bf16_proj(m.gemm, wr, mx_f16 ? m.mixed_h : m.mixed_bf, m.logits, T, v.name("ffn_gate_inp.weight"), err, 0, m.mixed_bf_lo, 0, m.cs, mx_f16)) return false;
+                    // A half-precision dot product can move a score across the top-k boundary. Keep the
+                    // FP16 operands, but let the FP32 GEMM output feed the selector without another rounding.
+#if defined(STRATA_HIP_GFX906)
+                    static const bool router_f32 = [] {
+                        const char* value = std::getenv("STRATA_GFX906_ROUTER_F32");
+                        return value && std::strcmp(value, "1") == 0;
+                    }();
+#else
+                    constexpr bool router_f32 = false;
+#endif
+                    if (!bf16_proj(m.gemm, wr, mx_f16 ? m.mixed_h : m.mixed_bf, m.logits, T, v.name("ffn_gate_inp.weight"), err,
+                                   0, m.mixed_bf_lo, 0, m.cs, mx_f16, mx_f16 && router_f32)) return false;
 #ifdef STRATA_WITH_LOOP
                     if (loop_on) strata::kernels::loop_lora_add(m.mixed, (int) N, m.logits, (int) m.g->n_expert, pass, l, strata::kernels::LoopTarget::kMoeGate, (int) T, m.cs);
 #endif
