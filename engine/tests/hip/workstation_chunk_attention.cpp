@@ -135,7 +135,6 @@ int main(int argc, char** argv) try {
     Stream stream;
     executor::ChunkWorkspace workspace(g, rows, 33024);
     const kernels::RopeScaling rope;
-    state::RopeTables tables(g.n_rot, 33024, rope);
     Result reference;
     {
         core::DeviceArena arena(workspace.bytes());
@@ -154,12 +153,12 @@ int main(int argc, char** argv) try {
         loan_bytes += core::ExpertCache::slot_stride(blob_bytes);
     }
     const auto slots = slot_bytes.size();
-    require(cache.open_sized(slot_bytes, g.n_layers, g.n_expert, err), err);
+    require(cache.open_sized(slot_bytes, 1, slots, err), err);
     std::vector<executor::ExpertSlotBacking> backing;
     for (size_t i = 0; i < slots; ++i) {
         const int64_t layer = i / g.n_expert, expert = i % g.n_expert;
         const auto* blob = source.blob_at(layer, expert);
-        const auto slot = cache.admit(layer, expert);
+        const auto slot = cache.admit(0, i);
         require(blob && slot == static_cast<int64_t>(i), "wrong expert slot assignment");
         backing.push_back({blob, slot_bytes[i]});
         require(cache.fill_slot_queued(slot, blob, err, slot_bytes[i]), err);

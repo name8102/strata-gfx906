@@ -1,0 +1,888 @@
+{
+  "toolchain": {
+    "CMAKE_COMMAND": "/nix/store/9xdayymn5yh1c98hg12d13d3ir0sxd4x-cmake-4.4.4/bin/cmake",
+    "CMAKE_MAKE_PROGRAM": "/nix/store/nyjr5b3ib747yls4n9jq5ijr6wqg6wdc-ninja-1.13.2/bin/ninja",
+    "CMAKE_CXX_COMPILER": "/nix/store/r5ri78axx1qggkjq3vawywlzglg70b5w-gcc-wrapper-16.2.0/bin/c++",
+    "CMAKE_HIP_COMPILER": "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/amdclang++",
+    "CMAKE_PREFIX_PATH": "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427"
+  },
+  "configured_architecture": "gfx906",
+  "compiler_language": "HIP for device .cu sources; C++20 for host sources",
+  "link_command": ": && /nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/amdclang++ -O3 -DNDEBUG --offload-arch=gfx906 -Wl,--gc-sections CMakeFiles/strata.dir/src/app/main.cpp.o CMakeFiles/strata.dir/src/app/serve.cpp.o CMakeFiles/strata.dir/src/app/vision_input.cpp.o CMakeFiles/strata.dir/src/runtime/engine.cpp.o CMakeFiles/strata.dir/src/runtime/dflash2.cpp.o CMakeFiles/strata.dir/src/runtime/conversations.cpp.o CMakeFiles/strata.dir/src/core/dflash2.cpp.o -o strata -L/nix/store/pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57/lib   -L/nix/store/xpaz3fi6ibqxb9sla4gjlp0c82v566y8-gcc-16.2.0/lib/gcc/x86_64-unknown-linux-gnu/16.2.0   -L/nix/store/7a2cjhcgzyym5zaz6m4fksw47qvm150w-gcc-16.2.0-lib/lib   -L/nix/store/xpaz3fi6ibqxb9sla4gjlp0c82v566y8-gcc-16.2.0/lib libstrata_qwen4_execution.a  libstrata_prompt_math.a  /nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/lib/libhipblas.so.3.5  /nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/lib/librocblas.so.5.5  libstrata_runtime_resources.a  libstrata_kernels.a  libstrata_core.a  /nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/lib/libamdhip64.so.7.14.60850-0000000  /nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/lib/libamdhip64.so.7.14.60850-0000000  libstrata_expert_layout.a  libstrata_quant.a  -lgcc  -latomic_asneeded  -lgcc && :",
+  "compiled_production_and_tool_sources": [
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/app/main.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/app/serve.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/app/vision_input.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/backend/hip/rocblas_gemm.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/conversation_file.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/conversation_memory.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/conversation_snapshot.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/conversation_state.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/device.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/dflash2.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/expert_cache.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/expert_source.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/graph.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/layout.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/native_dense.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/native_head.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/pinned.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/core/weights.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/executor/prefill/chunk_experts.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/executor/prefill/chunk_major.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/executor/prefill/chunk_workspace.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/executor/prefill/expert_loan.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/executor/window/executor.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cpu/expert_layout.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cpu/hadamard.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/bf16_gemv.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/cvec.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/dequant_bf16.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/dequant_s2.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/dflash2.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/elementwise.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/fused_gdn.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/fused_gr.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/gdn.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/gr.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/iq_kernels.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/kv_q8.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/kv_stream.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_bf16.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_flash_attn.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_gdn.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_gdn_preprocess.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_gr_norm.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_gr_postops.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_mmvq.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_moe.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_ple_postops.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_qsa.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_qsa_indexer.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_qsa_score.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_rope.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/native_router.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/ple.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/qsa.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/qsa_decode_attn.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/qsa_pattn.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/qsa_select.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/quantize_act.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/rope.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/route_prior.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/router_top10.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/s2_expert_grouped.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/s2_gemv.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/s2_gemv_fast.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/s2_gemv_q8.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/s2_gemv_quads.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/s_gemv.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/s_gemv_pair.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/sampler.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/cuda/verify_kernels.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/kernels/ngram.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/model/qwen4/chunk_attention.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/model/qwen4/chunk_ple.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/model/qwen4/input.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/model/qwen4/output.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/model/qwen4/window.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/ngram/ple_reader.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/ops/moe.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/ops/projection.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/ops/projection_gemm.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/ops/shared_expert.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/platform/direct_file.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/platform/io_priority.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/platform/memory.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/prefill/gdn_wy_gfx906.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/prefill/kernels.cu",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/act_ref.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/dequant.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/dispatch.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/dot_generic.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/isa.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/selfcheck.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/sk_codecs_base.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/sk_dispatch.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/types.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/x86/act_avx.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/x86/act_avx2.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/x86/act_avx512.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/x86/dot_avx.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/x86/dot_avx2.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/x86/dot_avx512.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/x86/sk_codecs_avx2.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/quant/x86/sk_codecs_avx512.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/runtime/conversations.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/runtime/dflash2.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/runtime/engine.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/engine/src/state/resident_sequence.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/terminal/tools/hip/replay_rocblas.cpp",
+    "/data/llm-reference/strata-resources.gVyLbINw/src/terminal/tools/hip/tune_rocblas.cpp"
+  ],
+  "model_inputs": [
+    {
+      "role": "--pack",
+      "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/index.txt",
+      "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/index.txt",
+      "bytes": 79233,
+      "mtime_ns": 1796747894783825021,
+      "sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+      "first_mib_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+      "last_mib_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3"
+    },
+    {
+      "role": "--pack",
+      "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/native_experts.txt",
+      "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/native_experts.txt",
+      "bytes": 2657,
+      "mtime_ns": 1796747896943836742,
+      "sha256": "740e72f18561224a49c4480340bcdaf614296839f258559e1531b00079e72b1d",
+      "first_mib_sha256": "740e72f18561224a49c4480340bcdaf614296839f258559e1531b00079e72b1d",
+      "last_mib_sha256": "740e72f18561224a49c4480340bcdaf614296839f258559e1531b00079e72b1d"
+    },
+    {
+      "role": "--pack",
+      "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/dense.bin",
+      "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/dense.bin",
+      "bytes": 1868714496,
+      "mtime_ns": 1796747894760824896,
+      "sha256": null,
+      "first_mib_sha256": "ffc183e6dbb8ce2675fd79b43a0d12939d5d353c384e422ca053efa16a3f37cc",
+      "last_mib_sha256": "6b12be8d28c6f0d3067794c161055b933db8af799e5bb69fde7059abfc91590a"
+    },
+    {
+      "role": "--native",
+      "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "bytes": 15051128128,
+      "mtime_ns": 1796747865831668458,
+      "sha256": null,
+      "first_mib_sha256": "de046fc2fd5427eb8832c9702f9f80b4e6a4bf4579cf75a983227ec632ed184e",
+      "last_mib_sha256": "6b12be8d28c6f0d3067794c161055b933db8af799e5bb69fde7059abfc91590a"
+    },
+    {
+      "role": "--ple-gguf",
+      "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+      "resolved_path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+      "bytes": 40960917696,
+      "mtime_ns": 1796747550247724413,
+      "sha256": null,
+      "first_mib_sha256": "76ba0054574c6c8c6e0839cf4bdabd439b4ad3cc5975d87d43a90d4db5dbfc13",
+      "last_mib_sha256": "79edadd5868023e0937fc15ebcb2b0d6b65b75a8748159856765b99a89f35a88"
+    },
+    {
+      "role": "--expert-profile",
+      "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+      "resolved_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+      "bytes": 81944,
+      "mtime_ns": 1796747897143837827,
+      "sha256": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c",
+      "first_mib_sha256": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c",
+      "last_mib_sha256": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c"
+    }
+  ],
+  "input_hash_limits": "Files below 100 MiB have full SHA256; large immutable model files are identified by resolved path, size, mtime and SHA256 of first/last MiB, not a newly computed whole-file digest. Use the established model artifacts.",
+  "hardware": {
+    "reported_device": "AMD Radeon Pro VII",
+    "architecture": "gfx906",
+    "power_cap_w": 125,
+    "kernel": "6.18.64"
+  },
+  "validation_time_budget": {
+    "initial_seconds": 303.2559552930179,
+    "targeted_followup_seconds": 112.6612221270334,
+    "reason": "No performance matrix; final prefix/rejection and component checks followed the scratch alias and review fixes."
+  },
+  "generation_observations": {
+    "record": "records/8k-dflash2.json",
+    "generated_tokens": 128,
+    "decode_seconds": 1.41468,
+    "tokens_per_second": 90.4797,
+    "proposed": 93,
+    "accepted": 71,
+    "windows": [
+      {
+        "position": 8192,
+        "width": 8,
+        "proposed": 7,
+        "accepted": 7,
+        "committed": 8,
+        "draft_ms": 2.2923,
+        "verify_ms": 49.1873,
+        "commit_ms": 1.2741
+      },
+      {
+        "position": 8200,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.2633,
+        "verify_ms": 19.8111,
+        "commit_ms": 0.7307
+      },
+      {
+        "position": 8202,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4896,
+        "verify_ms": 19.2263,
+        "commit_ms": 0.4465
+      },
+      {
+        "position": 8204,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 2,
+        "committed": 3,
+        "draft_ms": 2.4482,
+        "verify_ms": 23.3664,
+        "commit_ms": 0.9089
+      },
+      {
+        "position": 8207,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.3809,
+        "verify_ms": 19.2017,
+        "commit_ms": 0.4805
+      },
+      {
+        "position": 8209,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4806,
+        "verify_ms": 23.1067,
+        "commit_ms": 0.4835
+      },
+      {
+        "position": 8211,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4627,
+        "verify_ms": 19.3815,
+        "commit_ms": 0.474
+      },
+      {
+        "position": 8213,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4692,
+        "verify_ms": 16.2547,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8214,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 2,
+        "committed": 3,
+        "draft_ms": 2.4063,
+        "verify_ms": 23.0345,
+        "commit_ms": 0.5436
+      },
+      {
+        "position": 8217,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4924,
+        "verify_ms": 23.1594,
+        "commit_ms": 0.48
+      },
+      {
+        "position": 8219,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4272,
+        "verify_ms": 19.2156,
+        "commit_ms": 0.4696
+      },
+      {
+        "position": 8221,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.5772,
+        "verify_ms": 16.2648,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8222,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.3676,
+        "verify_ms": 18.8837,
+        "commit_ms": 0.4746
+      },
+      {
+        "position": 8223,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4699,
+        "verify_ms": 16.2306,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8224,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4632,
+        "verify_ms": 16.2902,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8225,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.351,
+        "verify_ms": 19.2424,
+        "commit_ms": 0.5143
+      },
+      {
+        "position": 8226,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.6139,
+        "verify_ms": 19.032,
+        "commit_ms": 0.4777
+      },
+      {
+        "position": 8228,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.5405,
+        "verify_ms": 19.0011,
+        "commit_ms": 0.475
+      },
+      {
+        "position": 8230,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.5132,
+        "verify_ms": 19.5899,
+        "commit_ms": 0.4543
+      },
+      {
+        "position": 8232,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.2668,
+        "verify_ms": 16.2538,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8233,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4922,
+        "verify_ms": 19.0498,
+        "commit_ms": 0.4772
+      },
+      {
+        "position": 8235,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.5206,
+        "verify_ms": 16.1605,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8236,
+        "width": 4,
+        "proposed": 3,
+        "accepted": 3,
+        "committed": 4,
+        "draft_ms": 2.3644,
+        "verify_ms": 27.2993,
+        "commit_ms": 0.8429
+      },
+      {
+        "position": 8240,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4758,
+        "verify_ms": 18.8408,
+        "commit_ms": 0.4817
+      },
+      {
+        "position": 8242,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 2,
+        "committed": 3,
+        "draft_ms": 2.483,
+        "verify_ms": 23.1107,
+        "commit_ms": 0.5427
+      },
+      {
+        "position": 8245,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4637,
+        "verify_ms": 16.056,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8246,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4539,
+        "verify_ms": 22.2694,
+        "commit_ms": 0.4708
+      },
+      {
+        "position": 8247,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.5025,
+        "verify_ms": 22.6331,
+        "commit_ms": 0.4835
+      },
+      {
+        "position": 8249,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4554,
+        "verify_ms": 18.8043,
+        "commit_ms": 0.4982
+      },
+      {
+        "position": 8251,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4333,
+        "verify_ms": 19.1084,
+        "commit_ms": 0.4553
+      },
+      {
+        "position": 8253,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4339,
+        "verify_ms": 19.2197,
+        "commit_ms": 0.4698
+      },
+      {
+        "position": 8255,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.421,
+        "verify_ms": 19.0228,
+        "commit_ms": 0.3935
+      },
+      {
+        "position": 8256,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.434,
+        "verify_ms": 19.0327,
+        "commit_ms": 0.4588
+      },
+      {
+        "position": 8258,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4479,
+        "verify_ms": 15.9842,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8259,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.3672,
+        "verify_ms": 15.9313,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8260,
+        "width": 5,
+        "proposed": 4,
+        "accepted": 3,
+        "committed": 4,
+        "draft_ms": 2.4999,
+        "verify_ms": 31.1058,
+        "commit_ms": 0.8594
+      },
+      {
+        "position": 8264,
+        "width": 8,
+        "proposed": 7,
+        "accepted": 4,
+        "committed": 5,
+        "draft_ms": 2.4203,
+        "verify_ms": 43.2222,
+        "commit_ms": 0.6741
+      },
+      {
+        "position": 8269,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 2,
+        "committed": 3,
+        "draft_ms": 2.4997,
+        "verify_ms": 22.3613,
+        "commit_ms": 0.5488
+      },
+      {
+        "position": 8272,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4572,
+        "verify_ms": 18.9528,
+        "commit_ms": 0.4745
+      },
+      {
+        "position": 8274,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 2,
+        "committed": 3,
+        "draft_ms": 2.4613,
+        "verify_ms": 22.761,
+        "commit_ms": 0.5407
+      },
+      {
+        "position": 8277,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.424,
+        "verify_ms": 18.7677,
+        "commit_ms": 0.4733
+      },
+      {
+        "position": 8278,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4837,
+        "verify_ms": 16.0637,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8279,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 2,
+        "committed": 3,
+        "draft_ms": 2.4693,
+        "verify_ms": 22.5798,
+        "commit_ms": 0.5406
+      },
+      {
+        "position": 8282,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4396,
+        "verify_ms": 15.9784,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8283,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 2,
+        "committed": 3,
+        "draft_ms": 2.4589,
+        "verify_ms": 22.68,
+        "commit_ms": 0.539
+      },
+      {
+        "position": 8286,
+        "width": 4,
+        "proposed": 3,
+        "accepted": 3,
+        "committed": 4,
+        "draft_ms": 2.5089,
+        "verify_ms": 27.1158,
+        "commit_ms": 0.6046
+      },
+      {
+        "position": 8290,
+        "width": 4,
+        "proposed": 3,
+        "accepted": 3,
+        "committed": 4,
+        "draft_ms": 2.4867,
+        "verify_ms": 27.3762,
+        "commit_ms": 0.5999
+      },
+      {
+        "position": 8294,
+        "width": 5,
+        "proposed": 4,
+        "accepted": 4,
+        "committed": 5,
+        "draft_ms": 2.4581,
+        "verify_ms": 30.9342,
+        "commit_ms": 0.6724
+      },
+      {
+        "position": 8299,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.4919,
+        "verify_ms": 18.9484,
+        "commit_ms": 0.4792
+      },
+      {
+        "position": 8301,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.5522,
+        "verify_ms": 16.138,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8302,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.3672,
+        "verify_ms": 18.8396,
+        "commit_ms": 0.4729
+      },
+      {
+        "position": 8303,
+        "width": 1,
+        "proposed": 0,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.4916,
+        "verify_ms": 16.0044,
+        "commit_ms": 0.0
+      },
+      {
+        "position": 8304,
+        "width": 5,
+        "proposed": 4,
+        "accepted": 0,
+        "committed": 1,
+        "draft_ms": 2.321,
+        "verify_ms": 31.1611,
+        "commit_ms": 0.4704
+      },
+      {
+        "position": 8305,
+        "width": 3,
+        "proposed": 2,
+        "accepted": 2,
+        "committed": 3,
+        "draft_ms": 2.5095,
+        "verify_ms": 22.5926,
+        "commit_ms": 0.5444
+      },
+      {
+        "position": 8308,
+        "width": 8,
+        "proposed": 7,
+        "accepted": 5,
+        "committed": 6,
+        "draft_ms": 2.4808,
+        "verify_ms": 42.6826,
+        "commit_ms": 0.7441
+      },
+      {
+        "position": 8314,
+        "width": 6,
+        "proposed": 5,
+        "accepted": 3,
+        "committed": 4,
+        "draft_ms": 2.4471,
+        "verify_ms": 34.9956,
+        "commit_ms": 0.9381
+      },
+      {
+        "position": 8318,
+        "width": 2,
+        "proposed": 1,
+        "accepted": 1,
+        "committed": 2,
+        "draft_ms": 2.3715,
+        "verify_ms": 18.8454,
+        "commit_ms": 0.4808
+      }
+    ],
+    "by_width_after_first": {
+      "1": {
+        "observations": 13,
+        "excluded_first_of_width": 1,
+        "remaining": 12,
+        "verify_ms": {
+          "mean": 16.112991666666666,
+          "median": 16.10085,
+          "p95": 16.2902,
+          "max": 16.2902
+        }
+      },
+      "2": {
+        "observations": 22,
+        "excluded_first_of_width": 1,
+        "remaining": 21,
+        "verify_ms": {
+          "mean": 19.057457142857142,
+          "median": 19.032,
+          "p95": 19.3815,
+          "max": 19.5899
+        }
+      },
+      "3": {
+        "observations": 12,
+        "excluded_first_of_width": 1,
+        "remaining": 11,
+        "verify_ms": {
+          "mean": 22.7535,
+          "median": 22.68,
+          "p95": 23.1594,
+          "max": 23.1594
+        }
+      },
+      "4": {
+        "observations": 3,
+        "excluded_first_of_width": 1,
+        "remaining": 2,
+        "verify_ms": {
+          "mean": 27.246000000000002,
+          "median": 27.246000000000002,
+          "p95": 27.3762,
+          "max": 27.3762
+        }
+      },
+      "5": {
+        "observations": 3,
+        "excluded_first_of_width": 1,
+        "remaining": 2,
+        "verify_ms": {
+          "mean": 31.04765,
+          "median": 31.04765,
+          "p95": 31.1611,
+          "max": 31.1611
+        }
+      },
+      "6": {
+        "observations": 1,
+        "excluded_first_of_width": 1,
+        "remaining": 0,
+        "verify_ms": null
+      },
+      "8": {
+        "observations": 3,
+        "excluded_first_of_width": 1,
+        "remaining": 2,
+        "verify_ms": {
+          "mean": 42.9524,
+          "median": 42.9524,
+          "p95": 43.2222,
+          "max": 43.2222
+        }
+      }
+    },
+    "limits": "Single correctness run, 57 variable-width windows. Max/p95 are observed samples, not a 512-step steady-state tail estimate. Final Prefill alias was checked separately with bitwise fixed-token continuation."
+  },
+  "test_executables": {
+    "workstation_resources": {
+      "path": "/data/llm-reference/strata-resources.gVyLbINw/build/workstation_resources",
+      "sha256": "44d2b4a765cc141c634fe462335afafc9c21479331b51b0efbd5d6adc10ad201"
+    },
+    "conversation_cache_test": {
+      "path": "/data/llm-reference/strata-resources.gVyLbINw/build/conversation_cache_test",
+      "sha256": "48701f40559c450a8750880bfa847bf12567accd4e537ad5175eff03560b0ea7"
+    },
+    "conversation_file_test": {
+      "path": "/data/llm-reference/strata-resources.gVyLbINw/build/conversation_file_test",
+      "sha256": "05ab2ea2dbae27056b8b775159c46bd151c7194bdeccf36e3dbda3c82036a116"
+    },
+    "conversation_copy_test": {
+      "path": "/data/llm-reference/strata-resources.gVyLbINw/build/conversation_copy_test",
+      "sha256": "34758d0be2d35300e9b37a01eaa1efd745f66a79e27b3257496c6df8f8d0954e"
+    },
+    "kv_host_dma_parity": {
+      "path": "/data/llm-reference/strata-resources.gVyLbINw/build/kv_host_dma_parity",
+      "sha256": "d01fdfdde4327c482469b4ddecda4e61ba0bac3dfa09fb90c8a8457c49d2fb26"
+    },
+    "window_rule_test": {
+      "path": "/data/llm-reference/strata-resources.gVyLbINw/build/window_rule_test",
+      "sha256": "83f3715c0d4756de52f27b28385f7a852f5ff7549c68e68009002e1dae79224b"
+    },
+    "sampler_parity": {
+      "path": "/data/llm-reference/strata-resources.gVyLbINw/build/sampler_parity",
+      "sha256": "e41a406ed1cea8d9155f10db08d8f69225a5847cee8bb4b2a07a6f0b8bbbb134"
+    }
+  },
+  "session_artifact": {
+    "path": "/data/llm-reference/strata-resources.gVyLbINw/sequence.session",
+    "bytes": 164204864,
+    "sha256": "d52a727a6ca1cfa532087134a9bc232ead729ba2cd27446a09340b93e170627c",
+    "limits": "The runtime uses its existing sampled model fingerprint, not a cryptographic whole-model identity."
+  }
+}

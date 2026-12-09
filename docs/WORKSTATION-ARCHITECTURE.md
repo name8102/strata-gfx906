@@ -140,11 +140,19 @@ QSA 的 KV codec、实际 scale、page map、visible prefix、selection tie/mask
 
 ## 6. 所有权和执行
 
-**SequenceState**：committed position、token/history、GDN recurrence/conv、QSA KV/indexer、PLE normalized history/previous tokens。只包含会话持久数据和必要元数据。快照/恢复只处理有效提交状态；RoPE 等共享表归模型/设备。沿用当前 KV resident/host 分层、索引及 snapshot 数据路径，不改变缓存算法。
+**SequenceState**：committed position、token/history、GDN recurrence/conv、QSA KV/indexer、PLE normalized history/previous tokens。只包含会话持久数据和必要元数据。快照/恢复只处理有效提交状态。沿用当前 KV resident/host 分层、索引及 snapshot 数据路径，不改变缓存算法。
+
+The Workstation keeps fast-math RoPE angles. A precomputed angle table changes the last bits and is not a resource option. Do not allocate a table that this policy does not read.
+
+RAM and SSD images use the same INT8 layout as the resident sequence and Prefill staging. The CPU host backing is authoritative when KV is streamed; GPU slots are replaceable. A restore validates the whole image before any write, completes copies and invalidates residency before publishing tokens. Only complete unchanged pages and complete index rows can be retained. A prefix restore must also mount its running-state checkpoint; copying a KV prefix alone does not restore GDN or the moving index row.
+
+Snapshot operations finish before returning. Parallel segmented host copies remain useful, but a second GPU parking image and background checkpoint staging add ownership and memory costs without serving this runtime. Keep the disk wire format and model identity checks; reject non-Workstation state rather than adapting it.
 
 **ExecutionContext**：活跃 residual/activation、临时缓冲、arena slices、stream/event、expert staging、graph bindings。由执行器/设备持有或按活跃请求租借，避免每会话重复持有旧 executor scratch。计划大小、实际 carve 和重绑定采用同一 layout 描述；不增加逐 token 分配。
 
-**Memory/Residency**：权重设备存储、ExpertCache、ExpertSource、host staging/DMA、Prefill loan/refill 的所有权及可见性。保留现有有效实现，确保归还借用槽并发布 residency 后进入全驻留 Verify。不要为了组织结构重写专家缓存、内存调度或把全部专家展开。
+**Memory/Residency**：权重设备存储、ExpertCache、ExpertSource、host staging/DMA、Prefill loan/refill 的所有权及可见性。保留现有有效实现，确保归还借用槽并发布 residency 后进入全驻留 Verify。不要为了组织结构重写内存调度或把全部专家展开。
+
+Full expert residency is a Workstation requirement, not an adaptive cache policy. The host copy remains necessary because Prefill can borrow a large tail of the GPU allocation. Use the native expert layout for both copies and retain its verified split-Q8 representations; the historical `sm60` name of a shared packing helper does not make that layout CUDA-only. Host registration failure must be a load error, not a silent pageable, remote or CPU-compute fallback. Do not clear payloads that the loader or executor must overwrite before they become visible; alignment tails and persistent recurrence/index state still need initialization.
 
 **Async**：反量化双 scratch 槽以 producer-ready / last-reader-release 表达所有权，side-stream 与 compute fallback 必须正确 join。强制复现小 scratch/转换失败/row-slice 路径，修正已识别的跨流依赖缺口。HC scratch 保持 compute-only；PLE host upload 与设备输入发布分别管理；不把 PLE ready 混入 expert-only 信号。正常路径不增加无用同步。
 
@@ -209,7 +217,7 @@ Workstation 单 MI50，125 W，生产权重、BF16 PLE，INT8 KV，32,768 reside
 | Peak VRAM | 15.64 GiB |
 | Interleaved restore | 262015 reused, 24 reread, TTFT .950s |
 
-吞吐是单次基线，补充少量成对复测建立波动区间，固定 token 或分别报告 draft acceptance。不要用不同实际生成工作量的 Decode 吞吐直接归因算子性能。
+吞吐是单次基线。常规重构从正确性验证采集代表性吞吐、执行时间及显存，复用已有可靠对照，不默认重复性能测试。固定 token 或分别报告 draft acceptance；不要用不同实际生成工作量的 Decode 吞吐直接归因算子性能。只有明显异常或专项性能优化才扩大测量规模。完整功能验收集中执行；测试数量和时长不是交付指标。
 
 ### 验证规则
 

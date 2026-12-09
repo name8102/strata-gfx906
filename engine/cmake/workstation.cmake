@@ -62,7 +62,7 @@ set(device_sources src/core/device.cu src/core/pinned.cu src/platform/memory.cpp
   src/platform/io_priority.cpp src/core/graph.cpp src/core/weights.cpp src/core/layout.cpp)
 strata_hip_sources(${device_sources})
 add_library(strata_core STATIC ${device_sources})
-target_link_libraries(strata_core PUBLIC strata_hip_runtime ${CMAKE_DL_LIBS})
+target_link_libraries(strata_core PUBLIC strata_hip_runtime)
 
 set(kernel_sources
   src/kernels/cuda/dequant_s2.cu
@@ -100,7 +100,6 @@ set(kernel_sources
   src/kernels/cuda/ple.cu
   src/kernels/cuda/kv_q8.cu
   src/kernels/cuda/kv_stream.cu
-  src/kernels/cuda/kv_q4.cu
   src/kernels/cuda/fused_gr.cu
   src/kernels/cuda/cvec.cu
   src/kernels/cuda/qsa_decode_attn.cu
@@ -111,16 +110,11 @@ set(kernel_sources
   src/kernels/cuda/verify_kernels.cu
   src/kernels/cuda/dflash2.cu
   src/kernels/cuda/iq_kernels.cu
-  src/kernels/cuda/rdna_gr.cu
-  src/kernels/cuda/megakernel_gdn.cu
-  src/kernels/cuda/vhead_bitplane.cu
   src/kernels/ngram.cpp src/ngram/ple_reader.cpp src/platform/direct_file.cpp)
 strata_hip_sources(${kernel_sources})
 add_library(strata_kernels STATIC ${kernel_sources})
 target_include_directories(strata_kernels PRIVATE third_party/ggml)
-target_link_libraries(strata_kernels PUBLIC strata_core strata_quant roc::hipblas)
-
-set_source_files_properties(src/core/vmm.cpp PROPERTIES COMPILE_DEFINITIONS STRATA_USE_HIP=1)
+target_link_libraries(strata_kernels PUBLIC strata_core strata_quant)
 
 set(prompt_math_sources src/ops/projection.cpp src/ops/projection_gemm.cu src/ops/moe.cpp src/ops/shared_expert.cu src/prefill/kernels.cu
   src/prefill/gdn_wy_gfx906.cu src/backend/hip/rocblas_gemm.cpp)
@@ -131,9 +125,8 @@ target_link_libraries(strata_prompt_math PUBLIC strata_kernels strata_quant roc:
 
 add_library(strata_runtime_resources STATIC
   src/core/expert_source.cpp src/core/expert_cache.cpp
-  src/core/native_dense.cpp src/core/native_head.cpp src/core/vmm.cpp
-  src/core/conversation_memory.cpp src/core/conversation_file.cpp
-  src/core/conversation_state.cpp src/core/conversation_snapshot.cpp)
+  src/core/native_dense.cpp src/core/native_head.cpp
+  src/core/conversation_memory.cpp src/core/conversation_file.cpp)
 target_compile_options(strata_runtime_resources PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(strata_runtime_resources PUBLIC strata_kernels strata_expert_layout)
 add_executable(strata src/app/main.cpp src/app/serve.cpp src/app/vision_input.cpp src/runtime/engine.cpp
@@ -145,7 +138,8 @@ target_link_libraries(strata PRIVATE strata_qwen4_execution Threads::Threads)
 add_library(strata_qwen4_execution STATIC src/model/qwen4/chunk_attention.cpp src/model/qwen4/chunk_ple.cpp
   src/model/qwen4/window.cpp src/model/qwen4/output.cpp src/model/qwen4/input.cpp src/executor/window/executor.cpp
   src/executor/prefill/chunk_major.cpp src/executor/prefill/chunk_workspace.cpp src/executor/prefill/chunk_experts.cpp
-  src/executor/prefill/expert_loan.cpp src/state/resident_sequence.cpp)
+  src/executor/prefill/expert_loan.cpp src/state/resident_sequence.cpp
+  src/core/conversation_state.cpp src/core/conversation_snapshot.cpp)
 target_link_libraries(strata_qwen4_execution PUBLIC strata_prompt_math strata_runtime_resources)
 add_executable(workstation_chunk_attention EXCLUDE_FROM_ALL tests/hip/workstation_chunk_attention.cpp)
 target_link_options(workstation_chunk_attention PRIVATE -Wl,--gc-sections)
@@ -194,6 +188,7 @@ if(STRATA_BUILD_TESTS)
   set_tests_properties(qsa_decode_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
   workstation_test(dflash2_q4_parity src/core/dflash2_q4_parity.cpp strata_kernels)
   workstation_test(route_resident_parity src/kernels/route_resident_parity.cu strata_kernels)
+  workstation_test(workstation_resources tests/hip/workstation_resources.cpp strata_qwen4_execution)
   workstation_test(conversation_cache_test src/core/conversation_cache_test.cpp strata_hip_runtime)
   add_executable(conversation_file_test src/core/conversation_file_test.cpp src/core/conversation_file.cpp)
   target_include_directories(conversation_file_test PRIVATE include)
@@ -201,7 +196,9 @@ if(STRATA_BUILD_TESTS)
   add_test(NAME conversation_file_test COMMAND conversation_file_test)
   workstation_test(conversation_copy_test src/core/conversation_copy_test.cpp strata_core)
   target_include_directories(conversation_copy_test PRIVATE src/core)
+  target_compile_definitions(conversation_copy_test PRIVATE STRATA_RESOURCE_TEST_HOOKS=1)
   workstation_test(window_rule_test src/spec/window_rule_test.cpp strata_hip_runtime)
+  workstation_test(sampler_parity src/kernels/sampler_parity.cpp strata_kernels --selftest)
   add_executable(rocblas_tuning_layout_test tests/hip/rocblas_tuning_layout_test.cpp)
   target_include_directories(rocblas_tuning_layout_test PRIVATE src/backend/hip)
   add_test(NAME rocblas_tuning_layout COMMAND rocblas_tuning_layout_test

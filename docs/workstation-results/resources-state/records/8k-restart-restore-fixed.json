@@ -1,0 +1,4408 @@
+{
+  "name": "8k-restart-restore-fixed",
+  "argv": [
+    "/data/llm-reference/strata-resources.gVyLbINw/build/strata",
+    "--pack",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+    "--native",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+    "--ple-gguf",
+    "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+    "--expert-profile",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+    "--max-context",
+    "262144",
+    "--kv-resident",
+    "32768",
+    "--vram-reserve-mib",
+    "448",
+    "--tokens-file",
+    "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+    "--follow-file",
+    "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.follow",
+    "--window-cycle",
+    "--rocblas-tuning",
+    "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+    "--restore-session",
+    "/data/llm-reference/strata-resources.gVyLbINw/sequence.session",
+    "--state-fingerprint",
+    "--decode-timing",
+    "--logits-file",
+    "/data/llm-reference/strata-resources.gVyLbINw/records/restored.f32"
+  ],
+  "returncode": 0,
+  "process_seconds": 93.79058925597928,
+  "raw_stdout": "prefill gemm: rocBLAS tuning enabled (40 rows, 33 with a solution, gfx906, rocBLAS 5.5.0.cd957402309)\nnative dense: blk.3.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.3.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.7.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.7.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.11.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.11.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.15.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.15.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.19.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.19.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.23.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.23.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.27.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.27.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.31.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.31.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.35.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.35.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.39.attn_k.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: blk.39.attn_v.weight is BF16 in the file: served as Q8_0 like its siblings (#4741)\nnative dense: packed 80 Q8_0 matrices for decode (+85.0 MiB)\nnative dense: packed 40 Q8_0 matrices in-place (42.5 MiB, +0.0 MiB VRAM)\n[strata] memory: 210.7 GiB of the ZFS ARC is counted as available RAM (ZFS gives it back when programs need it; #5519)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nqsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\nLoaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2434789888 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts\nPlanned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes\nSSD restore: 164204864 bytes in 2.73625 s\nPrefill with workspace loan and final head: 0 tokens in 2.2043e-05 s (0 tok/s); 8192 reused; 0 logits\nRestore to first fixed Window output: 2.95518 s\nFixed Window cost: T=1 rounds=3 mean_ms=22.5561\nFixed Window cost: T=2 rounds=3 mean_ms=18.9275\nFixed Window cost: T=3 rounds=3 mean_ms=30.2992\nFixed Window cost: T=4 rounds=4 mean_ms=31.9072\nFixed Window cost: T=5 rounds=3 mean_ms=37.6785\nFixed Window cost: T=6 rounds=2 mean_ms=44.6784\nFixed Window cost: T=7 rounds=2 mean_ms=49.3264\nFixed Window cost: T=8 rounds=2 mean_ms=53.559\nEffective state: 7e7adda8362301f4\n",
+  "hardware_samples": [
+    {
+      "seconds": 0.0006165810045786202,
+      "vram_bytes": "10944512",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 0.1511315659736283,
+      "vram_bytes": "10944512",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 0.3020677919848822,
+      "vram_bytes": "235737088",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 0.4531317049986683,
+      "vram_bytes": "235737088",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 0.6043800549814478,
+      "vram_bytes": "1070030848",
+      "gpu_busy_percent": "9",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 0.7553663909784518,
+      "vram_bytes": "1070063616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 0.9064233090030029,
+      "vram_bytes": "1070063616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 1.0574178220122121,
+      "vram_bytes": "1070063616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 1.2084649819880724,
+      "vram_bytes": "1070063616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 1.3594582289806567,
+      "vram_bytes": "1070063616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 1.5104997489834204,
+      "vram_bytes": "1070063616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 1.6627990470151417,
+      "vram_bytes": "1070063616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 1.813919044972863,
+      "vram_bytes": "1212887040",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 1.9651310960180126,
+      "vram_bytes": "1488080896",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 2.1159947119886056,
+      "vram_bytes": "1775861760",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 2.2669053089921363,
+      "vram_bytes": "2057363456",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 2.4199896740028635,
+      "vram_bytes": "2330464256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 2.570939812983852,
+      "vram_bytes": "2445983744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 2.7219162639812566,
+      "vram_bytes": "2445983744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 2.8729828349896707,
+      "vram_bytes": "2445983744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 3.0240367589867674,
+      "vram_bytes": "2445983744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 3.175134467019234,
+      "vram_bytes": "2445983744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 3.3261634379741736,
+      "vram_bytes": "2447974400",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 3.4772687450167723,
+      "vram_bytes": "2447974400",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 3.628164421999827,
+      "vram_bytes": "2865901568",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 3.779047193005681,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 3.9298287690035067,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 4.080859087000135,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 4.231804253009614,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 4.382588103006128,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 4.533503226004541,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 4.684433438000269,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 4.83556520199636,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 4.986466895963531,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 5.137726479966659,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 5.28867589100264,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 5.43961689597927,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 5.590568795974832,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 5.741790438012686,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 5.893050109967589,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 6.043974437983707,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 6.194931339006871,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 6.345969947986305,
+      "vram_bytes": "2866126848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 6.4969740599626675,
+      "vram_bytes": "2866122752",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 6.648400300007779,
+      "vram_bytes": "2866122752",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 6.799846334964968,
+      "vram_bytes": "2866122752",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 6.9509483220172115,
+      "vram_bytes": "2866122752",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 7.1019531119964086,
+      "vram_bytes": "2866122752",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 7.252946086984593,
+      "vram_bytes": "2866122752",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 7.410288044018671,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 7.561202423996292,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 7.712110431981273,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 7.8630004929727875,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 8.01395059999777,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 8.16495013301028,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 8.315970013965853,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 8.466945267980918,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 8.617982490977738,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 8.768959829991218,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 8.919963061984163,
+      "vram_bytes": "2866069504",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 9.070966152008623,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 9.221962341980543,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 9.372957040963229,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 9.523962353996467,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 9.674961137003265,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 9.825962733011693,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 9.97697707999032,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 10.127973689988721,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 10.27897371898871,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 10.429990004980937,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 10.580972012015991,
+      "vram_bytes": "2866016256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 10.731972088979091,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 10.882973702973686,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 11.033978144987486,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 11.184971692971885,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 11.33598335296847,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 11.486982844013255,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 11.637989250011742,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 11.788989424996544,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 11.939983282994945,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 12.090982362977229,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 12.241990009963047,
+      "vram_bytes": "2865963008",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 12.393007372971624,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 12.543996130989399,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 12.69499490200542,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 12.845998363976832,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 12.997001059993636,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 13.148026067006867,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 13.298997053003404,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 13.450001808989327,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 13.600998976966366,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 13.75195669196546,
+      "vram_bytes": "2865958912",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 13.902998748002574,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 14.05400803097291,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 14.205013329978101,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 14.356017006968614,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 14.50701655796729,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 14.658015393011738,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 14.809014802973252,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 14.960012647963595,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 15.111018867988605,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 15.262012404971756,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 15.413026630994864,
+      "vram_bytes": "2865917952",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 15.564023159968201,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 15.715029968007002,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 15.866033628000878,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 16.01702839700738,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 16.168025908002164,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 16.319023185002152,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 16.470028223004192,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 16.62102300900733,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 16.772036494978238,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 16.923034756968264,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 17.074040759995114,
+      "vram_bytes": "2865860608",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 17.225063121004496,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 17.376036844972987,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 17.52704055799404,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 17.67804085399257,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 17.829042199009564,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 17.98005973000545,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 18.131049997988157,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 18.282052728987765,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 18.43305648601381,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 18.584056930965744,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 18.735045334964525,
+      "vram_bytes": "2865815552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 18.88605104899034,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 19.03705564199481,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 19.188055370992515,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 19.33904861897463,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 19.49006618896965,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 19.641064920986537,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 19.79210168501595,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 19.943105206999462,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 20.094060388975777,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 20.2450662709889,
+      "vram_bytes": "2865778688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 20.396063453983516,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 20.547096195979975,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 20.698065975971986,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 20.849105775007047,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 21.00011404597899,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 21.15111562598031,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 21.30211347801378,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 21.45310647698352,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 21.604132235981524,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 21.755103308008984,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 21.90610741096316,
+      "vram_bytes": "2865750016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 22.05712409998523,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 22.208117892965674,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 22.359119908011053,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 22.51012351998361,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 22.661117442999966,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 22.812254187010694,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 22.963182555977255,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 23.11412271298468,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 23.265123370976653,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 23.416119872010313,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 23.56713223096449,
+      "vram_bytes": "2865709056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 23.718141436984297,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 23.869116725982167,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 24.020117411972024,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 24.17113541997969,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 24.32211021799594,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 24.473110070975963,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 24.624112228979357,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 24.775254951964598,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 24.926158384012524,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 25.077118223009165,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 25.228128883987665,
+      "vram_bytes": "2865655808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 25.379673546005506,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 25.530631061992608,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 25.681580620992463,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 25.832647631992586,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 25.98359650396742,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 26.13457347196527,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 26.28554442798486,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 26.43650957196951,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 26.587476026965305,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 26.738549839006737,
+      "vram_bytes": "2865651712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 26.88952181697823,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 27.040464374993462,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 27.19142692501191,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 27.34233684296487,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 27.493305556999985,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 27.644193751970306,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 27.797010621987283,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 27.948146386013832,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 28.099154646974057,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 28.250149802013766,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 28.401143738999963,
+      "vram_bytes": "2865594368",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 28.552144875982776,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 28.70314487896394,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 28.854146929981653,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 29.00699258298846,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 29.15814244298963,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 29.309156580013223,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 29.460156365006696,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 29.61116112198215,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 29.762163125968073,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 29.913155829999596,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 30.064160982961766,
+      "vram_bytes": "2865545216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 30.21516134100966,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 30.36616272997344,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 30.51714006101247,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 30.667679814971052,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 30.818128586979583,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 30.968579575011972,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 31.119023863982875,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 31.269487873010803,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 31.419971955998335,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 31.571465476998128,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 31.722001107991673,
+      "vram_bytes": "2865496064",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 31.872469404013827,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 32.023001448018476,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 32.17350778600667,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 32.3240042119869,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 32.47450895101065,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 32.62502851296449,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 32.775658910977654,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 32.92642092896858,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 33.07735128898639,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 33.228305882017594,
+      "vram_bytes": "2865487872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 33.379263076989446,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 33.530201335961465,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 33.6811996519682,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 33.832202287972905,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 33.983204949006904,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 34.13420423900243,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 34.28519680700265,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 34.43619638297241,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 34.587202107999474,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 34.73819857998751,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 34.88921182201011,
+      "vram_bytes": "2865430528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 35.040236549975816,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 35.191221717977896,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 35.342218828969635,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 35.49321375100408,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 35.64421619399218,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 35.79521390196169,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 35.94627622398548,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 36.097213355998974,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 36.24826635798672,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 36.399266414984595,
+      "vram_bytes": "2865373184",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 36.550293646985665,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 36.70123185997363,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 36.85226152400719,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 37.00326692400267,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 37.15429120196495,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 37.305261024972424,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 37.456263522966765,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 37.60730396397412,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 37.75827669299906,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 37.909277493017726,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 38.06028365599923,
+      "vram_bytes": "2865319936",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 38.211272026994266,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 38.36228319496149,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 38.51327918097377,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 38.66429054696346,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 38.81527806801023,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 38.9662913029897,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 39.117300321988296,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 39.26829744700808,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 39.41929541400168,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 39.570294865989126,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 39.72131510300096,
+      "vram_bytes": "2865311744",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 39.87439763796283,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 40.025340651976876,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 40.176301313971635,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 40.32728746696375,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 40.47830572898965,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 40.62930642196443,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 40.78031726897461,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 40.93131698801881,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 41.08230845100479,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 41.2333088159794,
+      "vram_bytes": "2865262592",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 41.384340061980765,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 41.53531160898274,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 41.68629926396534,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 41.83734129200457,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 41.98833064601058,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 42.139335290994495,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 42.29033156699734,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 42.441327400971204,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 42.592325254983734,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 42.74331883096602,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 42.894332304014824,
+      "vram_bytes": "2865197056",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 43.045322929974645,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 43.196329094003886,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 43.34733330697054,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 43.49834211997222,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 43.64933555101743,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 43.800338406988885,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 43.95134244899964,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 44.102339738979936,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 44.25333475199295,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 44.4043376930058,
+      "vram_bytes": "2865139712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 44.55534970498411,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 44.706346894963644,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 44.8573547519627,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 45.008353194978554,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 45.15935502498178,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 45.31034612096846,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 45.46135643997695,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 45.61235815100372,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 45.7633439769852,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 45.91435572900809,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 46.06537083396688,
+      "vram_bytes": "2865135616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 46.21638866100693,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 46.36737217596965,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 46.518377289001364,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 46.66938836098416,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 46.82036909996532,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 46.9713708019699,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 47.122365901013836,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 47.27337108796928,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 47.42438709997805,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 47.575393887993414,
+      "vram_bytes": "2865074176",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 47.72638655197807,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 47.87737130699679,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 48.028379303985275,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 48.179377043969,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 48.33038136799587,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 48.481381676974706,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 48.6324088780093,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 48.78339583298657,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 48.93439751997357,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 49.08539761998691,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 49.236389375000726,
+      "vram_bytes": "2865033216",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 49.387394591991324,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 49.538402698002756,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 49.689406395016704,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 49.84038909396622,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 49.9913999849814,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 50.14240528701339,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 50.29341179598123,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 50.44440878101159,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 50.59541036898736,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 50.746410197985824,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 50.89743349998025,
+      "vram_bytes": "2864992256",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 51.04841031000251,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 51.1994072580128,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 51.352131054969504,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 51.50304535299074,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 51.65398526296485,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 51.8049285869929,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 51.955865941999946,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 52.10682158899726,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 52.25776688096812,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 52.408703154011164,
+      "vram_bytes": "2864955392",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 52.55964384798426,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 52.71061471401481,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 52.861550454981625,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 53.01249492599163,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 53.16343556396896,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 53.31442249001702,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 53.46543672296684,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 53.61644000397064,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 53.7674406709848,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 53.91848258196842,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 54.06949861900648,
+      "vram_bytes": "2864889856",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 54.22044040000765,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 54.37143650196958,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 54.52244813099969,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 54.673439922975376,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 54.824455821013544,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 54.97545948001789,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 55.126464213011786,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 55.27746479900088,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 55.42845337401377,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 55.579456768988166,
+      "vram_bytes": "2864828416",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 55.73048068600474,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 55.88151688297512,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 56.03252218599664,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 56.183495338016655,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 56.33452272001887,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 56.48548983799992,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 56.63647425797535,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 56.7874708189629,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 56.93847098399419,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 57.089554846985266,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 57.24049051501788,
+      "vram_bytes": "2864783360",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 57.39146855799481,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 57.54247422196204,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 57.693431595980655,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 57.84448855201481,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 57.99548885796685,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 58.14647658600006,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 58.297483943984844,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 58.44848388101673,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 58.59948189998977,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 58.750477941008285,
+      "vram_bytes": "2864779264",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 58.90148922096705,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 59.05248790001497,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 59.20349226897815,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 59.35449739097385,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 59.505487960006576,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 59.65649123501498,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 59.8074949469883,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 59.958497464016546,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 60.10949696600437,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 60.260508405976,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 60.41151413501939,
+      "vram_bytes": "2864713728",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 60.562533938966226,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 60.713507822016254,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 60.86450640601106,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 61.01552894001361,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 61.16650936601218,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 61.31749962299364,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 61.46852279698942,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 61.61951389099704,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 61.770513937983196,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 61.921518442977685,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 62.072518576984294,
+      "vram_bytes": "2864652288",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 62.22351103997789,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 62.37451988697285,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 62.52551415696507,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 62.676510546996724,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 62.82751409197226,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 62.97851814900059,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 63.1295276429737,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 63.280537554994226,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 63.43153392797103,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 63.582508543971926,
+      "vram_bytes": "2864590848",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 63.733526597963646,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 63.88452854799107,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 64.03553556097904,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 64.18652810400818,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 64.3375473570195,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 64.48854165297234,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 64.63953919999767,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 64.79054917197209,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 64.94153929100139,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 65.09253781597363,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 65.24353853997309,
+      "vram_bytes": "2864545792",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 65.39456137496745,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 65.54554818698671,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 65.69654964801157,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 65.84756368899252,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 65.99854566599242,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 66.14954219100764,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 66.30053977697389,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 66.45154653297504,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 66.60253900900716,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 66.75349494197872,
+      "vram_bytes": "2864492544",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 66.90454370999942,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 67.05554266797844,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 67.20654401596403,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 67.35755353601417,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 67.50855564500671,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 67.65954689198406,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 67.81054998497711,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 67.96276938001392,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 68.11372627597302,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 68.26465357001871,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 68.41561237798305,
+      "vram_bytes": "2864476160",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 68.56656379299238,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 68.71755515696714,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 68.86855522397673,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 69.01955065701623,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 69.17176080599893,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 69.32271645701258,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 69.47366991097806,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 69.6246147089987,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 69.77556036500027,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 69.9265765339951,
+      "vram_bytes": "2864406528",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 70.07757273397874,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "2",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 70.22864706098335,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 70.37959849601611,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 70.53057445096783,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 70.68160503299441,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 70.83257655100897,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 70.98357919498812,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 71.13457589101745,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 71.28558944701217,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 71.43659504997777,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 71.58759370801272,
+      "vram_bytes": "2864353280",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 71.7385921459645,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 71.88958542299224,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 72.04059056000551,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 72.19158537697513,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 72.34258970397059,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 72.49358809698606,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 72.64460118598072,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 72.79559748497559,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 72.94660256797215,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 73.09760296996683,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 73.24859775300138,
+      "vram_bytes": "2864300032",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 73.39960295200581,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 73.55060019798111,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 73.70155705197249,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 73.85258330497891,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 74.00358533597318,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 74.15461473999312,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 74.30564126599347,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 74.45662136399187,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 74.60761096701026,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 74.75861622096272,
+      "vram_bytes": "2864242688",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 74.90961656800937,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 75.06064607901499,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 75.21161573397694,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 75.36262801598059,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 75.51364962698426,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 75.66462063597282,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 75.81563108798582,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 75.96665565599687,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 76.11762930301484,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 76.26863055897411,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 76.41963445598958,
+      "vram_bytes": "2864214016",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 76.5706282890169,
+      "vram_bytes": "2864185344",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 76.72158624097938,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 76.87274722801521,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 77.02381702297134,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 77.17488930601394,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 77.32596752396785,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 77.47703754797112,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 77.62814298697049,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 77.77916761301458,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 77.93020290101413,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 78.08123589499155,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 78.23229703801917,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 78.38337021297775,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 78.53443867200986,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 78.68568505899748,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 78.83675055997446,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 78.98782135598594,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 79.13890036998782,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 79.28996907896362,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 79.44114864600124,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 79.59217880398501,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 79.74320157500915,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 79.89425433397992,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 80.04530365398386,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 80.196398650005,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 80.34747606900055,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 80.49870910099708,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 80.64972372498596,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 80.80079818301601,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 80.95186777698109,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 81.10292361897882,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 81.25398252997547,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 81.4050304449629,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 81.55612754501635,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 81.70715006999671,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 81.85817098198459,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 82.00920482398942,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 82.16019209998194,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 82.31112092197873,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 82.46200282400241,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 82.61311261501396,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 82.76412250701105,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 82.91478847101098,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 83.06584728899179,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 83.21689373999834,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 83.36793841101462,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 83.51898797001923,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 83.67005928297294,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 83.82114616397303,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 83.97215840901481,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "1",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 84.12318584596505,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 84.27421867399244,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 84.42523896100465,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 84.57630746200448,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 84.72742150898557,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 84.87849101499887,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "28000"
+    },
+    {
+      "seconds": 85.02978125598747,
+      "vram_bytes": "2864160768",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 85.18085374298971,
+      "vram_bytes": "14973157376",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 85.33180515799904,
+      "vram_bytes": "14973157376",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 85.48269019898726,
+      "vram_bytes": "14973157376",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 85.63368890597485,
+      "vram_bytes": "14973157376",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 85.78470684896456,
+      "vram_bytes": "14973157376",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 85.93571084097493,
+      "vram_bytes": "14973157376",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 86.08671394101111,
+      "vram_bytes": "14973157376",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 86.23772740300046,
+      "vram_bytes": "14973157376",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 86.38867763400776,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 86.53979880997213,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 86.69086751696886,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 86.84192842297489,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 86.99298945901683,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 87.14404405798996,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 87.29514409799594,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 87.44616696797311,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 87.59718669898575,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 87.74820250697667,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 87.89923180598998,
+      "vram_bytes": "15725903872",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 88.05028612096794,
+      "vram_bytes": "15727722496",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 88.20128432899946,
+      "vram_bytes": "15731318784",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 88.35215750400675,
+      "vram_bytes": "15731351552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 88.5032005449757,
+      "vram_bytes": "15731351552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 88.65433098800713,
+      "vram_bytes": "15731351552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 88.80548141198233,
+      "vram_bytes": "15731351552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 88.95680127397645,
+      "vram_bytes": "15731351552",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 89.10781582799973,
+      "vram_bytes": "15790104576",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 89.2590358479647,
+      "vram_bytes": "15798263808",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "29000"
+    },
+    {
+      "seconds": 89.40966516896151,
+      "vram_bytes": "15815995392",
+      "gpu_busy_percent": "11",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 89.56083003000822,
+      "vram_bytes": "15816003584",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 89.71183197997743,
+      "vram_bytes": "15816003584",
+      "gpu_busy_percent": "99",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 89.8628053899738,
+      "vram_bytes": "15816003584",
+      "gpu_busy_percent": "29",
+      "power_uw": null,
+      "temperature_mc": "34000"
+    },
+    {
+      "seconds": 90.01379247900331,
+      "vram_bytes": "15816003584",
+      "gpu_busy_percent": "99",
+      "power_uw": null,
+      "temperature_mc": "34000"
+    },
+    {
+      "seconds": 90.16534347599372,
+      "vram_bytes": "15816003584",
+      "gpu_busy_percent": "100",
+      "power_uw": null,
+      "temperature_mc": "34000"
+    },
+    {
+      "seconds": 90.31627498898888,
+      "vram_bytes": "15816003584",
+      "gpu_busy_percent": "99",
+      "power_uw": null,
+      "temperature_mc": "36000"
+    },
+    {
+      "seconds": 90.46715746301925,
+      "vram_bytes": "15816011776",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "36000"
+    },
+    {
+      "seconds": 90.61811726901215,
+      "vram_bytes": "15816011776",
+      "gpu_busy_percent": "8",
+      "power_uw": null,
+      "temperature_mc": "34000"
+    },
+    {
+      "seconds": 90.76893602398923,
+      "vram_bytes": "15739281408",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 90.91990395000903,
+      "vram_bytes": "15739281408",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 91.070879144012,
+      "vram_bytes": "14986371072",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 91.22186051297467,
+      "vram_bytes": "14986371072",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "33000"
+    },
+    {
+      "seconds": 91.37285285699181,
+      "vram_bytes": "14986371072",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 91.52383405499859,
+      "vram_bytes": "14986371072",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "32000"
+    },
+    {
+      "seconds": 91.67478459596168,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 91.825828239962,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 91.97686252801213,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 92.12784196197754,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "31000"
+    },
+    {
+      "seconds": 92.27880593697773,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 92.42979978700168,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 92.58077236701502,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 92.73177711496828,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 92.88278118899325,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 93.03380886401283,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 93.18483084597392,
+      "vram_bytes": "2877415424",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 93.33587206801167,
+      "vram_bytes": "2458095616",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 93.48690097098006,
+      "vram_bytes": "2124648448",
+      "gpu_busy_percent": "20",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    },
+    {
+      "seconds": 93.63783889700426,
+      "vram_bytes": "12275712",
+      "gpu_busy_percent": "0",
+      "power_uw": null,
+      "temperature_mc": "30000"
+    }
+  ],
+  "sampled_peak_vram_bytes": 15816011776,
+  "inputs": {
+    "--tokens-file": {
+      "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+      "sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"
+    },
+    "--follow-file": {
+      "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.follow",
+      "sha256": "b4b084a13d85103caffdaee30b47bdda9bc2b31382f35239fdf63c0997989647"
+    },
+    "--rocblas-tuning": {
+      "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+    }
+  },
+  "effective_state": "7e7adda8362301f4",
+  "generated_tokens": null,
+  "executable_sha256": "5a1ef582dfe6ba7c4a3cebced230b51d2ba279dd26153284a6245310b3b9c29a",
+  "logits": {
+    "path": "/data/llm-reference/strata-resources.gVyLbINw/records/restored.f32",
+    "sha256": "902759cdde8b2b29a9cbe9717471bc6d34f3c0992720d8f1cc277d92ecf43193",
+    "bytes": 126146560
+  }
+}

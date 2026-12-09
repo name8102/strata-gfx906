@@ -652,9 +652,6 @@ uint64_t Dflash2Drafter::ring_stash_bytes() const {
 void Dflash2Drafter::init_ring_log() {
     const OnDevice on_device(device_);
     for (int64_t& t : slot_pos_) t = -1;
-    const char* off = std::getenv("STRATA_DF2_RING_LOG");
-    if (off && off[0] == '0') { log_on_ = false; return; }
-    if (const char* e = std::getenv("STRATA_DF2_LOG_MIB"); e && e[0]) stash_budget_ = (uint64_t) std::max(0, std::atoi(e)) << 20;
     if (h_logq_ == nullptr && cudaHostAlloc((void**) &h_logq_, (size_t) kRows * N_, cudaHostAllocDefault) != cudaSuccess) h_logq_ = nullptr;
     if (h_logd_ == nullptr && cudaHostAlloc((void**) &h_logd_, (size_t) kRows * (N_ / 32) * 4, cudaHostAllocDefault) != cudaSuccess) h_logd_ = nullptr;
     log_on_ = h_logq_ != nullptr && h_logd_ != nullptr;

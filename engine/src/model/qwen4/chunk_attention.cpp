@@ -25,7 +25,7 @@ const core::WeightRef& weight(const LayerWeights& layer, Role role) {
 
 const uint16_t* bf16(const LayerWeights& layer, Role role) {
     const auto& w = weight(layer, role);
-    if (!w.data || w.kind != core::WeightKind::Bf16InF32 || w.q8_scale)
+    if (!w.data || w.kind != core::WeightKind::Bf16InF32)
         throw std::runtime_error(std::string("expected a resident BF16 weight: ") + name(role));
     return static_cast<const uint16_t*>(w.data);
 }

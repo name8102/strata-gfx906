@@ -2179,7 +2179,7 @@ static void scores_dx_launch(const float* pooled, const float* q_idx, const int3
     if (scores_dx_fdot2_enabled()) {
         static std::atomic<bool> said_dx_fdot2{false};
         if (!said_dx_fdot2.exchange(true))
-            std::fprintf(stderr, "qsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active (STRATA_SCORES_DX_FDOT2=1)\n");
+            std::fprintf(stderr, "qsa select: MI50 gfx906 v_dot2_f32_f16 decode block scorer active\n");
         const size_t smem = (size_t) (DX_NB * DX_HKS + NQ * IDX_HEADS * (IDX_DIM / 2)) * sizeof(__half2) +
                             (size_t) (NQ * IDX_HEADS * DX_NB) * sizeof(float);
         static thread_local int per_sm_h[64][9] = {};

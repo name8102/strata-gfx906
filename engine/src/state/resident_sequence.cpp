@@ -7,6 +7,7 @@
 
 #include <hip/hip_runtime_api.h>
 
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <vector>
@@ -35,12 +36,22 @@ int64_t pages_for(int64_t cells, const kernels::QsaShapes& s) {
 }  // namespace
 
 Int8KvLayout::Int8KvLayout(const kernels::QsaShapes& s, int64_t pages) {
-    const uint64_t codes = pages * s.n_head_kv * s.page_size * s.head_dim;
-    const uint64_t scales = codes / kernels::KV_Q8_GROUP * sizeof(uint16_t);
-    v_ = align_up(codes, 16);
-    k_scale_ = align_up(v_ + codes, 16);
-    v_scale_ = align_up(k_scale_ + scales, 16);
-    bytes_ = align_up(v_scale_ + scales, 16);
+    if (pages < 0 || s.n_head_kv < 1 || s.page_size < 1 || s.head_dim < 1 ||
+        s.head_dim % kernels::KV_Q8_GROUP)
+        throw std::invalid_argument("invalid INT8 KV layout");
+    codes_ = static_cast<uint64_t>(pages);
+    for (const auto extent : {s.n_head_kv, s.page_size, s.head_dim}) {
+        if (codes_ > std::numeric_limits<uint64_t>::max() / static_cast<uint64_t>(extent))
+            throw std::overflow_error("INT8 KV layout byte count overflow");
+        codes_ *= extent;
+    }
+    if (codes_ > (std::numeric_limits<uint64_t>::max() - 64) / 4)
+        throw std::overflow_error("INT8 KV layout byte count overflow");
+    scales_ = codes_ / kernels::KV_Q8_GROUP * sizeof(uint16_t);
+    v_ = align_up(codes_, 16);
+    k_scale_ = align_up(v_ + codes_, 16);
+    v_scale_ = align_up(k_scale_ + scales_, 16);
+    bytes_ = align_up(v_scale_ + scales_, 16);
 }
 
 kernels::KvHostPools Int8KvLayout::bind(void* base) const {
@@ -117,11 +128,12 @@ ResidentSequence::ResidentSequence(const ResidentSequenceLayout& layout, void* s
             identity.resize(layout_.pages_);
             std::iota(identity.begin(), identity.end(), 0);
         }
-        check(hipMemsetAsync(arena_.base(), 0, arena_.capacity(), st), "clear resident sequence storage");
+        // Uncommitted KV bytes are never visible. Initialize only recurrence,
+        // history, index state and residency metadata, not the KV payload.
+        clear(stream);
         for (int64_t layer = 0; layer < layout_.qsa_layers_; ++layer) {
             const auto kv = qsa(layer);
-            if (streamed()) kernels::kv_stream_reset(kv.map, st);
-            else check(hipMemcpyAsync(kv.map.page_table, identity.data(), identity.size() * sizeof(int32_t),
+            if (!streamed()) check(hipMemcpyAsync(kv.map.page_table, identity.data(), identity.size() * sizeof(int32_t),
                                       hipMemcpyHostToDevice, st), "initialize identity KV page table");
         }
         check(hipStreamSynchronize(st), "initialize resident sequence");
@@ -182,6 +194,7 @@ void ResidentSequence::clear(void* stream) {
 }
 
 void ResidentSequence::restore_tokens(std::span<const int32_t> tokens) {
+    if (tokens.size() > static_cast<uint64_t>(capacity())) throw std::out_of_range("restored tokens exceed sequence capacity");
     tokens_.clear();
     ple_previous_[0] = ple_previous_[1] = -1;
     publish(tokens);
@@ -205,19 +218,5 @@ kernels::QsaAttnPools ResidentQsa::pools() const {
     p.page_table = page_table;
     return p;
 }
-
-uint64_t RopeTables::bytes(int64_t dims, int64_t capacity) { return capacity * (dims / 2) * 2 * sizeof(float); }
-
-RopeTables::RopeTables(int64_t dims, int64_t capacity, const kernels::RopeScaling& scaling)
-    : arena_(bytes(dims, capacity)), cos_(at<float>(arena_.base(), 0)), sin_(at<float>(arena_.base(), arena_.capacity() / 2)) {
-    const size_t count = capacity * (dims / 2);
-    std::vector<float> cos(count), sin(count);
-    kernels::build_rope_table(static_cast<int>(dims), scaling, static_cast<int>(capacity), cos.data(), sin.data());
-    check(hipMemcpy(cos_, cos.data(), count * sizeof(float), hipMemcpyHostToDevice), "upload RoPE cosines");
-    check(hipMemcpy(sin_, sin.data(), count * sizeof(float), hipMemcpyHostToDevice), "upload RoPE sines");
-    if (dims == 64) kernels::rope_table_set(cos_, sin_, static_cast<int>(capacity), scaling);
-}
-
-RopeTables::~RopeTables() { kernels::rope_table_release(cos_); }
 
 }  // namespace strata::state

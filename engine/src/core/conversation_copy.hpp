@@ -21,14 +21,6 @@
 #include <sched.h>
 #endif
 
-namespace strata::core {
-void conversation_checkpoint_join(const void* only);
-/// Tests only (#6075): `hook(point)` runs at fixed points of an asynchronous checkpoint save (STRATA_CKPT_ASYNC), so a
-/// test can force two savers on two threads into one order: 1 = the save is about to take the staging buffer, 2 = a
-/// background copy is about to read it, 3 = the save has filled it and is about to start that copy.  nullptr (the
-/// default, and always outside tests): nothing runs.
-void conversation_checkpoint_test_hook(void (*hook)(int point));
-}
 namespace strata::core::conversation_detail {
 
 /// The private copy streams and ordering events (below) belong to a thread, but a thread can be short-lived: the layer
@@ -154,8 +146,12 @@ inline bool copy_stream_ready(int dev) {
 /// STRATA_TEST_COPY_FAIL_AT=N (tests only, #3350): the N-th snapshot / checkpoint copy of the process fails with
 /// cudaErrorMemoryAllocation, as when a card has no memory left for the copy.  Unset: nothing.
 inline long test_copy_fail_at() {
+#if defined(STRATA_RESOURCE_TEST_HOOKS)
     static const long v = [] { const char* e = std::getenv("STRATA_TEST_COPY_FAIL_AT"); return e ? std::atol(e) : 0L; }();
     return v;
+#else
+    return 0;
+#endif
 }
 
 /// First thing a background copy thread does (STRATA_CKPT_ASYNC, STRATA_PARK_ASYNC): a thread the host creates
@@ -252,8 +248,12 @@ inline cudaError_t copy_nonblocking(void* dst, const void* src, size_t bytes, bo
 /// STRATA_TEST_SLOW_COPY_US=N (tests only): every 1 MiB slice of a checkpoint copy takes N microseconds more, as when
 /// the OS has paged the checkpoints out and each slice is read back from the drive.  Unset: no delay.
 inline long test_slow_copy_us() {
+#if defined(STRATA_RESOURCE_TEST_HOOKS)
     static const long v = [] { const char* e = std::getenv("STRATA_TEST_SLOW_COPY_US"); return e ? std::atol(e) : 0L; }();
     return v;
+#else
+    return 0;
+#endif
 }
 
 template<class T>
@@ -275,7 +275,6 @@ inline ConversationCheckpoint copy_checkpoint_beating(const ConversationCheckpoi
     o.ids = copy_beating(c.ids);
     o.imgs = copy_beating(c.imgs);
     o.gdn = copy_beating(c.gdn);
-    o.dev_tag = c.dev_tag;   // the same bytes
     o.ple = copy_beating(c.ple);
     o.tails = copy_beating(c.tails);
     o.dead = copy_beating(c.dead);
@@ -307,7 +306,6 @@ inline void copy_checkpoint_into(ConversationCheckpoint& o, const ConversationCh
     assign_beating(o.ids, c.ids);
     assign_beating(o.imgs, c.imgs);
     assign_beating(o.gdn, c.gdn);
-    o.dev_tag = c.dev_tag;
     assign_beating(o.ple, c.ple);
     assign_beating(o.tails, c.tails);
     assign_beating(o.dead, c.dead);
@@ -322,7 +320,6 @@ inline void copy_checkpoint_into(ConversationCheckpoint& o, const ConversationCh
 /// `storage` (optional): dropped checkpoints whose vectors the copies go into, taken from its back while it lasts
 inline std::vector<ConversationCheckpoint> copy_checkpoints_beating(const std::vector<ConversationCheckpoint>& cs,
                                                                     std::vector<ConversationCheckpoint>* storage = nullptr) {
-    for (const auto& c : cs) core::conversation_checkpoint_join(c.gdn.data());
     std::vector<ConversationCheckpoint> out;
     out.reserve(cs.size());
     for (const auto& c : cs) {

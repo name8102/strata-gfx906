@@ -1,0 +1,79 @@
+{
+  "baseline_commit": "7ea9eedbe",
+  "candidate_executable": {
+    "path": "/data/llm-reference/strata-resources.gVyLbINw/build/strata",
+    "sha256": "ca7f31b29355b1c1c84139c8d3091c472bfc526a7036a9ccec282a1979c61393"
+  },
+  "conditions": {
+    "power_cap_w": 125,
+    "logical_context": 262144,
+    "resident_kv": 32768,
+    "production_service": "inactive",
+    "environment_overrides": {}
+  },
+  "runs": [
+    {
+      "name": "final-component-tests",
+      "record": "records/final-component-tests.json",
+      "returncode": 0
+    },
+    {
+      "name": "final-8k-prefix-reject",
+      "record": "records/final-8k-prefix-reject.json",
+      "returncode": 0
+    }
+  ],
+  "comparisons": [
+    {
+      "name": "final-8k-aliased-workspace-and-prefix",
+      "effective_state": true,
+      "bitwise_logits": true,
+      "actual_ram_restore": true,
+      "full_rejection_unchanged": true
+    }
+  ],
+  "previous_round": "summary-initial.json",
+  "reason_for_targeted_followup": "Review fixes strengthened valid-state/budget checks; Prefill attention and expert phases now share scratch. Verify the final binary with one cold 8K prefix/reject case; do not repeat the performance matrix.",
+  "status": "passed",
+  "source": "source.json",
+  "environment_audit": "environment-audit.json",
+  "measurements": "build-and-measurements.json",
+  "component_detail": "final-components-detail.json",
+  "functional_acceptance": {
+    "status": "separate_task_not_run",
+    "reason": "The long-context model, HTTP and image/state acceptance needs a dedicated workload beyond routine refactor checks. Do not treat the synthetic streamed-state check as long-model parity.",
+    "covered_here": [
+      "8K bitwise Prefill logits",
+      "fixed T=1..8 continuation after fresh-process SSD restore",
+      "8K A -> B -> A RAM restore",
+      "full-window rejection with unchanged effective state",
+      "accepted-prefix=3 Window continuation",
+      "128-token DFlash2 generation on the initial resource candidate",
+      "resident/host INT8 state at 273 and 32817 rows, whole-image validation before writes, prefix moving row, retained pages and expert loan refill",
+      "sampler, KV Host DMA, cache/file/copy and Window rule tests"
+    ],
+    "pending_for_integration": [
+      "256K Prefill with actual model execution beyond 32768 resident KV cells",
+      "ordinary Decode and DFlash2 from the shared long-context state",
+      "HTTP ordinary requests, streaming and cancellation",
+      "image input and multimodal RAM/SSD sequence state",
+      "long-prefix RAM reuse and a coordinated SSD restart/recovery case; preserve DFlash2 context"
+    ],
+    "suggested_grouping": [
+      "One 125 W development run with full-resident experts and 256K/32K KV; reuse its long Prefill for Decode, DFlash2, rejection and accepted-prefix checks where the existing entry points permit.",
+      "Keep the development model loaded for loopback HTTP, stream/cancel and image cases; do not reload per assertion.",
+      "Save a useful established state and restart the development process once for SSD verification. Reuse the archived short-case controls instead of repeating the full numerical matrix."
+    ],
+    "estimated_wall_seconds": [
+      480,
+      900
+    ],
+    "estimate_basis": "Observed model load dominates ~90-second process runs; the archived ~1.2K tok/s long Prefill needs ~220 seconds, plus one restart and HTTP/image checks. Not a measured acceptance run.",
+    "constraints": [
+      "no production deployment or service start",
+      "no Nix production configuration changes",
+      "no automatic driver investigation for known dispatch tails",
+      "no repeated 512-step or performance-matrix requirement"
+    ]
+  }
+}

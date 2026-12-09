@@ -225,7 +225,7 @@ int main(int argc, char** argv) {
         check(strata::check_architecture(b).empty(), "the architecture guard accepts qwen4exp");
         check(strata::check_architecture(c).find("'llama'") != std::string::npos, "and refuses llama, naming it");
         const std::string e = strata::check_engine_architecture(a);
-        check(e.find("Qwen3.6-35B-A3B") != std::string::npos && e.find("does not run it yet") != std::string::npos,
+        check(e.find("Qwen3.6-35B-A3B") != std::string::npos && e.find("not supported by the Qwen4 Workstation engine") != std::string::npos,
               "the engine guard refuses Qwen3.6: recognised, not supported yet");
         check(strata::check_engine_architecture(b).empty(), "the engine guard runs qwen4exp");
         std::vector<Kv> kv = metadata("qwen35moe", kQwen36, 8);
@@ -241,8 +241,8 @@ int main(int argc, char** argv) {
         check(strata::model_family_from_arch("hy_v4_flash") == strata::ModelFamily::Hy4Flash,
               "model_family_from_arch: hy_v4_flash -> Hy4Flash");
         const std::string e = strata::model_family_not_supported(strata::ModelFamily::Hy4Flash);
-        check(e.find("hy_v4_flash") != std::string::npos && e.find("STRATA_BUILD_HY4_FLASH") != std::string::npos,
-              "its refusal names the architecture and the build flag");
+        check(e.find("hy_v4_flash") != std::string::npos && e.find("not supported by the Qwen4 Workstation engine") != std::string::npos,
+              "its refusal names the architecture and the Workstation engine");
         check(!strata::model_family_runs(strata::ModelFamily::Hy4Flash),
               "Flash-Next's engine path does not claim to run it");
     }

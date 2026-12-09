@@ -5,6 +5,7 @@
 #include "expert_group.hpp"
 #include "strata/prefill/kernels.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace strata::executor {
@@ -53,24 +54,32 @@ ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64
     if (2 * s.n_head * s.head_dim > g.ssm_conv_channels || s.n_head * s.head_dim > g.ssm_value_dim ||
         2 * s.n_head_kv * s.head_dim > g.ssm_conv_channels)
         throw std::invalid_argument("QSA cannot reuse the GDN projection rows for this geometry");
+    // Positions and identity rows survive every layer in a chunk. Attention
+    // selections and expert rows do not: their last readers are ordered on the
+    // compute stream before the next phase reuses these bytes. KV DMA uses its
+    // separate staging region, and dequant side scratch stays outside the alias.
+    take(Steps, rows * kernels::kStepCount * sizeof(int32_t));
+    const auto routes = rows * g.n_expert_used;
+    take(Identity, routes * sizeof(int32_t));
+    const auto phase_start = bytes_;
     fp32(IndexKey, s.idx_dim);
     fp32(IndexQuery, s.idx_n_head * s.idx_dim);
     take(Scores, kSelectionBatch * (capacity / s.idx_block + 2) * sizeof(float));
     selection_capacity_ = kernels::qsa_selection_width(kernels::kTopkMaxCells, s);
     take(Selected, rows * selection_capacity_ * sizeof(int32_t));
-    take(Steps, rows * kernels::kStepCount * sizeof(int32_t));
     attention_scratch_floats_ = kAttentionBatch * kernels::qsa_decode_attn_scratch_floats(selection_capacity_, s);
     take(AttentionScratch, attention_scratch_floats_ * sizeof(float));
-    const auto routes = rows * g.n_expert_used;
+    const auto attention_end = bytes_;
+    bytes_ = phase_start;
     take(Experts, routes * sizeof(int32_t));
     take(RouteWeights, routes * sizeof(float));
     take(GroupTokens, routes * sizeof(int32_t));
     take(RouteRows, routes * sizeof(int32_t));
-    take(Identity, routes * sizeof(int32_t));
     take(Activation, rows * ops::activation_row_bytes(ops::ActivationFormat::i8, g.n_embd));
     take(GroupRecord, expert_group::kRecBytes);
     take(ExpertScratch, routes * 2 * g.n_ff * sizeof(float));
     take(DownRows, routes * g.n_embd * sizeof(float));
+    bytes_ = std::max(bytes_, attention_end);
     take(DenseScratch, kDenseElements * sizeof(uint16_t));
     take(SideScratch, kDenseElements * sizeof(uint16_t));
 }

@@ -928,69 +928,6 @@ int main() {
         check(!disabled_min.enabled() && disabled_min.wants(1 << 20), "a disabled cache still answers for length");
     }
     {
-        // layer-split parking: checkpoints moved apart into stage parts and put back, no running state copied
-        auto running = [](std::initializer_list<int32_t> ids, uint8_t salt, size_t parts) {
-            ConversationCheckpoint c;
-            c.ids = ids;
-            c.gdn.assign(256, salt);
-            c.tails.assign(32, uint8_t(salt + 1));
-            c.used = salt;
-            for (size_t k = 0; k < parts; ++k) {
-                ConversationCheckpoint p;
-                p.gdn.assign(128, uint8_t(salt + 10 + k));
-                p.dev_tag = uint64_t(salt) * 100 + k + 1;
-                c.stage_parts.push_back(std::move(p));
-            }
-            return c;
-        };
-        std::vector<ConversationCheckpoint> checks;
-        checks.push_back(running({1, 2}, 3, 2));
-        checks.push_back(running({1, 2, 3}, 5, 1));       // an incomplete set: kept aside, put back in place
-        checks.push_back(running({1, 2, 3, 4}, 7, 2));
-        const auto original = checks;
-        const uint8_t* gdn0 = checks[0].gdn.data();
-        const uint8_t* part1 = checks[2].stage_parts[1].gdn.data();
-        auto split = conversation_checkpoints_split(std::move(checks), 2);
-        check(checks.empty() && split.stage0.size() == 2 && split.rest.size() == 1 && split.parts.size() == 2 &&
-              split.parts[0].size() == 2 && split.parts[1].size() == 2, "split: complete checkpoints apart, the other aside");
-        check(split.stage0[0].stage_parts.empty() && split.parts[1][1].ids == original[2].ids &&
-              split.parts[1][1].used == original[2].used && split.parts[0][0].gdn == original[0].stage_parts[0].gdn,
-              "split: every stage part carries its checkpoint's ids and LRU stamp");
-        check(split.parts[0][0].dev_tag == 301 && split.parts[1][1].dev_tag == 702,
-              "split: each stage part keeps the tag of its device copy");
-        check(split.stage0[0].gdn.data() == gdn0 && split.parts[1][1].gdn.data() == part1,
-              "split moves the running state (same buffers, no copy)");
-        std::vector<ConversationCheckpoint> back;
-        check(conversation_checkpoints_merge(std::move(split), back) && back.size() == 3, "merge puts them back");
-        bool same = true;
-        for (size_t j = 0; j < back.size(); ++j) {
-            same = same && back[j].ids == original[j].ids && back[j].gdn == original[j].gdn &&
-                   back[j].tails == original[j].tails && back[j].used == original[j].used &&
-                   back[j].stage_parts.size() == original[j].stage_parts.size();
-            for (size_t k = 0; same && k < back[j].stage_parts.size(); ++k)
-                same = back[j].stage_parts[k].gdn == original[j].stage_parts[k].gdn &&
-                       back[j].stage_parts[k].dev_tag == original[j].stage_parts[k].dev_tag;
-        }
-        check(same, "merge(split(x)) == x, in the original order");
-        check(back[0].gdn.data() == gdn0 && back[2].stage_parts[1].gdn.data() == part1, "merge moves them back too");
-
-        auto torn = conversation_checkpoints_split(std::vector<ConversationCheckpoint>(original), 2);
-        torn.parts[1].pop_back();
-        check(!conversation_checkpoints_merge(std::move(torn), back) && back.empty(), "a stage short of a part is refused");
-        auto mixed = conversation_checkpoints_split(std::vector<ConversationCheckpoint>(original), 2);
-        mixed.parts[0][0].ids = {9, 9};
-        check(!conversation_checkpoints_merge(std::move(mixed), back) && back.empty(), "a part of another checkpoint is refused");
-        // a restored image: stage 0's checkpoints and each stage's, with no record of an incomplete one
-        ConversationCheckpointSplit restored;
-        restored.stage0.push_back(running({4, 5}, 11, 0));
-        restored.parts.resize(2);
-        for (auto& p : restored.parts) { auto c = running({4, 5}, 12, 0); p.push_back(std::move(c)); }
-        check(conversation_checkpoints_merge(std::move(restored), back) && back.size() == 1 &&
-              back[0].stage_parts.size() == 2, "a restored image's parts are all whole");
-        auto none = conversation_checkpoints_split({}, 3);
-        check(conversation_checkpoints_merge(std::move(none), back) && back.empty(), "no checkpoints: nothing to do");
-    }
-    {
         // #1503, the cross-conversation leak: the retained K/V of a restored conversation must never be reused to
         // park ANOTHER conversation the main session later holds (a batch slot gave its conversation back)
         auto kv = [](size_t n) {

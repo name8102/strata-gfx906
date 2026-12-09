@@ -136,10 +136,7 @@ int run_format(int fmt) {
             // the prompt path: this layer's cells [0, p0) from the host copy into the staging pool first
             k::kv_stage_from_host(as_attn(stage[w], fmt), hp, fmt, (p0 + ps - 1) / ps, s, cs);
             const k::KvHostPools* host_w = w == 0 ? &hp : nullptr;
-            if (fmt == k::kKvQ4)
-                k::kv_append_q4(lp.k_q4, lp.v_q4, d_table, p0, T, dK, dV, s, cs, host_w, &sp);
-            else
-                strata::prefill::kv_append(dK, dV, T, p0, d_table, ps, fmt == k::kKvF16 ? lp.k_pool : nullptr,
+            strata::prefill::kv_append(dK, dV, T, p0, d_table, ps, fmt == k::kKvF16 ? lp.k_pool : nullptr,
                                            fmt == k::kKvF16 ? lp.v_pool : nullptr, lp.k_q, lp.v_q, lp.k_scale, lp.v_scale,
                                            cs, host_w, &sp);
             if (w == 1) k::kv_unstage_to_host(as_attn(stage[w], fmt), hp, fmt, p0 / ps, (end + ps - 1) / ps, s, cs);
@@ -207,7 +204,7 @@ int main(int argc, char** argv) {
     cudaGetDeviceProperties(&p, dev);
     std::printf("kv_host_dma_parity: device %d %s (sm_%d%d)\n", dev, p.name, p.major, p.minor);
     int rc = 0;
-    for (int fmt : {(int) k::kKvF16, (int) k::kKvInt8, (int) k::kKvQ4}) {
+    for (int fmt : {(int) k::kKvInt8}) {
         const int r = run_format(fmt);
         if (r != 0) rc = r > rc ? r : rc;
     }

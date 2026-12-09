@@ -153,14 +153,8 @@ bool same_scaling(const RopeScaling& a, const RopeScaling& b) {
            a.orig_ctx == b.orig_ctx && a.ext_factor == b.ext_factor && a.attn_factor == b.attn_factor &&
            a.beta_fast == b.beta_fast && a.beta_slow == b.beta_slow;
 }
-// opt-in: STRATA_ROPE_TABLE=1 (the table's angles differ from the fast-math ones in the last bits, so outputs move)
-bool rope_table_enabled() {
-    static const bool on = [] {
-        const char* e = std::getenv("STRATA_ROPE_TABLE");
-        return e != nullptr && e[0] == '1';
-    }();
-    return on;
-}
+// Workstation keeps the validated fast-math angles, not a load-time table.
+constexpr bool rope_table_enabled() { return false; }
 }  // namespace
 void rope_table_set(const float* cos_tab, const float* sin_tab, int max_pos, const RopeScaling& scaling) {
     rope_tab[mrope_dev()] = RopeReg{RopeTab{cos_tab, sin_tab, max_pos}, scaling};
@@ -178,17 +172,10 @@ RopeTab rope_table_for(const RopeScaling& scaling) {
 void native_rope_set_enabled(bool value) { enabled.store(value, std::memory_order_relaxed); }
 bool native_rope_enabled() { return enabled.load(std::memory_order_relaxed); }
 bool native_norm_rope_usable(int head_dim, int n_rot) {
-    static const bool on = [] {
-        const char* off = std::getenv("STRATA_NO_NORM_ROPE");
-        if (off != nullptr && off[0] != '\0' && off[0] != '0') return false;
-#if defined(__HIPCC__)
-        const char* v = std::getenv("STRATA_NORM_ROPE");   // AMD: opt in until rope_parity check 6 passes there
-        return v != nullptr && v[0] != '\0' && v[0] != '0';
-#else
-        return true;
-#endif
-    }();
-    return on && (head_dim == 128 || head_dim == 256) && n_rot == 64;
+    // Retain separate normalization and RoPE. Fusing changes rounding and is
+    // a numerical-policy experiment, not a resource configuration.
+    (void) head_dim; (void) n_rot;
+    return false;
 }
 
 void native_rope_apply(const float* x, float* out, int rows, int head_dim,

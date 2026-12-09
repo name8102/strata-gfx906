@@ -11,7 +11,7 @@ namespace strata::executor {
 ExpertSlotLoan::ExpertSlotLoan(core::ExpertCache& cache, std::span<const ExpertSlotBacking> backing,
                                uint64_t bytes, void* compute_stream)
     : cache_(cache), backing_(backing), stream_(compute_stream), first_(cache.slots()) {
-    if (!cache.valid() || cache.sealed() || backing.size() != static_cast<size_t>(cache.slots()) ||
+    if (!cache.valid() || backing.size() != static_cast<size_t>(cache.slots()) ||
         bytes == 0 || bytes > static_cast<uint64_t>(cache.bytes()))
         throw std::invalid_argument("invalid expert workspace loan");
     const auto end = cache.slot_offset(cache.slots());

@@ -17,11 +17,13 @@ class Int8KvLayout {
 public:
     Int8KvLayout(const kernels::QsaShapes& shapes, int64_t pages);
     uint64_t bytes() const { return bytes_; }
+    uint64_t code_bytes() const { return codes_; }
+    uint64_t scale_bytes() const { return scales_; }
     kernels::KvHostPools bind(void* base) const;
     kernels::QsaAttnPools pools(void* base, const int32_t* table) const;
 
 private:
-    uint64_t v_, k_scale_, v_scale_, bytes_;
+    uint64_t codes_, scales_, v_, k_scale_, v_scale_, bytes_;
 };
 
 // Persistent state only. Execution resources have their own layouts.
@@ -102,24 +104,6 @@ private:
     uint8_t* host_device_ = nullptr;
     std::vector<int32_t> tokens_;
     int32_t ple_previous_[2] = {-1, -1};
-};
-
-// Built once for the device. No sequence owns or registers the shared angles.
-class RopeTables {
-public:
-    RopeTables(int64_t rotary_dims, int64_t capacity, const kernels::RopeScaling& scaling);
-    ~RopeTables();
-    RopeTables(const RopeTables&) = delete;
-    RopeTables& operator=(const RopeTables&) = delete;
-    static uint64_t bytes(int64_t rotary_dims, int64_t capacity);
-
-    const float* cos() const { return cos_; }
-    const float* sin() const { return sin_; }
-
-private:
-    core::DeviceArena arena_;
-    float* cos_;
-    float* sin_;
 };
 
 }  // namespace strata::state

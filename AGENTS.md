@@ -6,6 +6,14 @@
 
 Use `origin/workstation-refactor` in `name8102/strata-gfx906` for the Workstation migration. Do not push to `community`. Use `043f05566` with the FP32 Prefill Router as the control. See [the validation inputs](docs/WORKSTATION-NUMERICS.md) and the Workstation access instructions in the NixOS repository. Run MI50 tests at 125 W with a separate development binary. Do not deploy it or start the production service. The T5810 workflow below applies to the community fork only.
 
+## Workstation validation
+
+- Match test scope to the code that changed. Reuse reliable saved results and shared model or Prefill state first.
+- Collect the required timing and memory data during correctness checks. Routine refactoring does not require repeated performance runs.
+- Use about five minutes of GPU time for routine checks. Expand measurements only for a clear anomaly or a specific performance task; do not expand a test matrix automatically.
+- Run full functional acceptance at an integration checkpoint, not at every intermediate step. If it needs substantially more time, report and schedule it separately from the code checkpoint.
+- Test count and test duration are not delivery criteria. A known in-flight GPU dispatch tail does not require another driver investigation.
+
 ## Workstation documentation and experiment records
 
 These rules apply to all Workstation development tasks and take precedence over the community fork's documentation workflow below.

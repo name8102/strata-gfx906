@@ -48,9 +48,6 @@ struct ConversationCheckpoint {
     std::vector<ConversationImageKey> imgs;
     std::vector<uint8_t> gdn, ple, tails, dead, block_pos;
     uint64_t used = 0; // upstream root-pinned/LRU checkpoint retention
-    // STRATA_CKPT_VRAM_SLOTS: the tag of the device copy of `gdn` (0: none).  Set by conversation_checkpoint_save, the
-    // only writer of a checkpoint's GDN bytes besides a whole copy (which keeps them equal, so it keeps the tag).
-    uint64_t dev_tag = 0;
     // A shared-prefix pin (the request key pin=N): this checkpoint is the read-only prefix many suffix queries branch
     // from, so retention never evicts it (conv_cache.hpp) and a parked conversation holding it stays parked.  A run-time
     // mark only: it is not in the session file, a request that pins the same prefix again sets it.
@@ -84,14 +81,6 @@ struct ConversationKv {
     int format = 0;
     int64_t cells = 0, heads = 0, head_dim = 0, page_size = 0, pooled_rows = 0, idx_dim = 0;
     ConversationBuffer k, v, k_scale, v_scale, pooled;
-    // STRATA_PARK_VRAM_MIB: the tag this layer's parts were recorded under in the park's VRAM slot (0: none).  Set by
-    // conversation_kv_save; a restore that finds the slot copies from it instead of from the buffers above.
-    uint64_t dev_tag = 0;
-    // STRATA_PARK_VRAM_MIB: set while a background copy fills the buffers above from the slot; its deleter waits for
-    // that copy and releases the slot.  This layer's own token (not shared): the layers outlive their image when they
-    // are retained for the next park (ConversationCache::retain), and go in any order.  Last member: it goes before
-    // any buffer.
-    std::shared_ptr<void> pending;
     size_t bytes() const {
         return k.bytes() + v.bytes() + k_scale.bytes() + v_scale.bytes() + pooled.bytes();
     }
@@ -118,84 +107,6 @@ struct ConversationKvReuse {
         return n;
     }
 };
-
-/// Layer-split parking: each running checkpoint holds the first stage's state and, in `stage_parts`, one part per
-/// later stage; a parked conversation keeps them in one image per stage.  `split` MOVES the checkpoints apart (no
-/// running state is copied): the complete ones (a part for each of `stages` stages) into `stage0` and `parts[k]`,
-/// every part carrying the checkpoint's ids / images / LRU stamp, the others aside; `merge` puts them back in their
-/// original order.  merge(split(x)) == x.
-struct ConversationCheckpointSplit {
-    std::vector<ConversationCheckpoint> stage0;
-    std::vector<std::vector<ConversationCheckpoint>> parts;   ///< [stage][checkpoint]
-    std::vector<ConversationCheckpoint> rest;                 ///< not split (no complete set of stage parts)
-    std::vector<bool> complete;                               ///< per original position: in stage0/parts or in rest
-};
-
-inline ConversationCheckpointSplit conversation_checkpoints_split(std::vector<ConversationCheckpoint>&& checks,
-                                                                  size_t stages) {
-    ConversationCheckpointSplit out;
-    out.parts.resize(stages);
-    out.complete.reserve(checks.size());
-    size_t whole = 0;
-    for (const auto& c : checks) {
-        const bool complete = c.stage_parts.size() == stages;
-        out.complete.push_back(complete);
-        whole += complete ? 1 : 0;
-    }
-    out.stage0.reserve(whole);
-    out.rest.reserve(checks.size() - whole);
-    for (auto& parts : out.parts) parts.reserve(whole);
-    // Allocate and copy identity metadata before moving any running state.
-    // If allocation fails, every input checkpoint remains usable by the caller.
-    for (const auto& c : checks) {
-        if (c.stage_parts.size() != stages) continue;
-        for (size_t k = 0; k < stages; ++k) {
-            ConversationCheckpoint part;
-            part.ids = c.ids; part.imgs = c.imgs; part.used = c.used; part.pinned = c.pinned;
-            out.parts[k].push_back(std::move(part));
-        }
-    }
-    size_t w = 0;
-    for (auto& c : checks) {
-        if (c.stage_parts.size() != stages) { out.rest.push_back(std::move(c)); continue; }
-        for (size_t k = 0; k < stages; ++k) {
-            auto& dst = out.parts[k][w];
-            auto& src = c.stage_parts[k];
-            dst.gdn = std::move(src.gdn); dst.dev_tag = src.dev_tag; dst.ple = std::move(src.ple);
-            dst.tails = std::move(src.tails); dst.dead = std::move(src.dead);
-            dst.block_pos = std::move(src.block_pos);
-        }
-        c.stage_parts.clear();
-        out.stage0.push_back(std::move(c));
-        ++w;
-    }
-    checks.clear();
-    return out;
-}
-
-/// false (and `out` empty) when the parts do not line up: a stage with another number of checkpoints, or a part
-/// whose ids differ from its checkpoint's.
-inline bool conversation_checkpoints_merge(ConversationCheckpointSplit&& split, std::vector<ConversationCheckpoint>& out) {
-    out.clear();
-    for (const auto& p : split.parts)
-        if (p.size() != split.stage0.size()) return false;
-    size_t whole = 0, other = 0;
-    for (bool c : split.complete) (c ? whole : other) += 1;
-    if (!split.complete.empty() && (whole != split.stage0.size() || other != split.rest.size())) return false;
-    if (split.complete.empty()) split.complete.assign(split.stage0.size(), true);   // a restored image: all whole
-    for (size_t j = 0; j < split.stage0.size(); ++j)
-        for (const auto& p : split.parts)
-            if (p[j].ids != split.stage0[j].ids) return false;
-    size_t w = 0, r = 0;
-    for (bool c : split.complete) {
-        if (!c) { out.push_back(std::move(split.rest[r++])); continue; }
-        ConversationCheckpoint cp = std::move(split.stage0[w]);
-        for (auto& p : split.parts) cp.stage_parts.push_back(std::move(p[w]));
-        ++w;
-        out.push_back(std::move(cp));
-    }
-    return true;
-}
 
 /// #2518: the checkpoints a slot carries for `live` - every one whose tokens are a strict prefix of it, in the
 /// order given.  The retained checkpoints are a chain (each a prefix of the next), and a request that branches
@@ -229,12 +140,6 @@ struct SavedConversation {
 #endif
     // with a layer split, the later stages' own images, one per stage, in stage order
     std::vector<SavedConversation> stage_images;
-    // STRATA_PARK_ASYNC: set while a background copy fills this image's K/V; its deleter waits for that copy, and as
-    // one of the last members it runs before any buffer is freed (whichever copy of the image goes last)
-    std::shared_ptr<void> pending;
-    // STRATA_CKPT_ASYNC: the same for the background copy that fills `live.gdn` (the park's running state)
-    std::shared_ptr<void> live_pending;
-
     /// Holds a pinned shared prefix (see ConversationCheckpoint::pinned): the parked-conversation budget keeps it.
     bool pinned() const {
         for (const auto& c : checkpoints) if (c.pinned) return true;

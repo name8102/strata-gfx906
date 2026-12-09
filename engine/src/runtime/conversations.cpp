@@ -40,45 +40,6 @@ std::vector<int32_t> grid_values(std::span<const ImageGrid> grids, int64_t upto)
     return values;
 }
 
-// Bind only the committed buffers. The codec does not own their storage or
-// the execution resources that use it.
-struct SnapshotView {
-    explicit SnapshotView(state::ResidentSequence& seq, const ModelGeometry& g) : layers(g.n_qsa_layers()) {
-        session.max_cells = seq.capacity();
-        session.gdn_alloc = g.n_gdn_layers();
-        session.gdn_state = session.gdn_alloc ? seq.gdn(0) : nullptr;
-        session.ple_hist = seq.ple_history();
-        session.qsa_alloc = layers.size();
-        session.qsa_states = layers.data();
-        session.layer_hi = g.n_layers;
-        for (size_t i = 0; i < layers.size(); ++i) {
-            const auto st = seq.qsa(i);
-            auto& q = layers[i];
-            q.kv_int8 = true;
-            q.k_q = st.k;
-            q.v_q = st.v;
-            q.k_scale = st.k_scale;
-            q.v_scale = st.v_scale;
-            q.page_table = st.map.page_table;
-            q.n_pages = st.map.n_blocks;
-            q.n_slots = st.map.n_slots;
-            q.max_cells = seq.capacity();
-            q.map = st.map;
-            q.kv_mode = seq.streamed() ? 1 : 0;
-            // Snapshot host copies operate on CPU addresses, not kernel aliases.
-            q.host = st.host_cpu;
-            q.snapshot_host_cpu = seq.streamed();
-            q.idx_tail = st.index_tail;
-            q.idx_dead = st.index_dead;
-            q.idx_pooled = st.index_pooled;
-            q.idx_pooled_rows = st.index_rows;
-            q.idx_block_pos = st.index_position;
-        }
-    }
-    std::vector<QsaState> layers;
-    SequenceState session;
-};
-
 std::vector<ImageGrid> validate_image(const SavedConversation& image, const ModelGeometry& g, int64_t capacity) {
     if (!image.stage_images.empty() || image.checkpoints.size() > 1 || image.cvec ||
         image.image_grid.size() != 2*image.live.imgs.size() ||
@@ -129,14 +90,12 @@ const core::SessionFileIdentity& ConversationStore::identity() {
 
 void ConversationStore::checkpoint(state::ResidentSequence& seq, const core::ModelGeometry& g) {
     if (!checkpoints_.empty() && checkpoints_.back().ids.size() == seq.tokens().size()) return;
-    SnapshotView binding(seq, g);
     core::ConversationCheckpoint cp;
     const auto ids = seq.tokens();
     cp.ids.assign(ids.begin(), ids.end());
     cp.imgs = keys(images, seq.committed());
     std::string err;
-    if (!conversation_checkpoint_save(cp, binding.session, g, err)) throw std::runtime_error(err);
-    conversation_checkpoint_join(cp.gdn.data());
+    if (!conversation_checkpoint_save(cp, seq, g, err)) throw std::runtime_error(err);
     checkpoints_.clear();
     checkpoints_.push_back(std::move(cp));
 }
@@ -155,15 +114,12 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
                                   true);
     if (!best.live && best.tokens == static_cast<int64_t>(prompt.size())) best = {};
     if (extends_live && best.tokens <= seq.committed()) return true;
-    SnapshotView binding(seq, g);
-    auto& ss = binding.session;
     std::string err;
     if (!checkpoints_.empty()) {
         const auto& cp = checkpoints_.back();
         const auto prefix = conversation_prefix(cp, prompt, request_keys, false);
         if (prefix > 0 && prefix >= best.tokens) {
-            if (!conversation_checkpoint_restore(cp, ss, g, err)) throw std::runtime_error(err);
-            seq.restore_tokens(cp.ids);
+            if (!conversation_checkpoint_restore(cp, seq, g, err)) throw std::runtime_error(err);
             cache_.limit_reuse(prefix);
             next_logits.clear();
             if (draft_) draft_->clear_context();
@@ -173,20 +129,23 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
     auto incoming = best.tokens ? cache_.take(best.index) : SavedConversation{};
     if (cache_.enabled() && !live.empty()) {
         std::vector<int32_t> ids(live.begin(), live.end());
-        const ConversationView view{ids, live_keys, checkpoints_, false};
+        const ConversationView view{ids, live_keys, checkpoints_};
         SavedConversation outgoing;
         auto reuse = cache_.take_reuse_for(ids);
+        // Provenance has served its purpose. Only retained KV capacity can
+        // offset the physical allocation estimate during this capture.
+        std::vector<int32_t>().swap(reuse.ids);
         size_t estimate;
-        if (!conversation_snapshot_capture_bytes(reuse, view, ss, g, nullptr, estimate, err))
+        if (!conversation_snapshot_capture_bytes(reuse, view, seq, g, estimate, err))
             throw std::runtime_error(err);
         if (draft_ && draft_->has_context(seq.committed())) estimate += draft_->context_image_limit();
         auto grids = grid_values(images, seq.committed());
         estimate += next_logits.capacity() * sizeof(float) + grids.capacity() * sizeof(int32_t);
         const auto additional = estimate - std::min(estimate, reuse.bytes());
-        if (conversation_memory_admit(available_host_bytes(), additional, ram_floor) && cache_.make_room(estimate)) {
+        if (conversation_memory_admit(available_host_bytes(), additional, ram_floor) && cache_.make_room(estimate, incoming.bytes())) {
             const auto start = std::chrono::steady_clock::now();
             size_t kept = 0;
-            if (!conversation_snapshot_save(outgoing, view, ss, g, nullptr, err, std::move(reuse), &kept))
+            if (!conversation_snapshot_save(outgoing, view, seq, g, err, std::move(reuse), &kept))
                 throw std::runtime_error(err);
             if (draft_) outgoing.draft_context = draft_->save_context(seq.committed());
             outgoing.next_logits = std::move(next_logits);
@@ -203,17 +162,15 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
     if (!best.tokens) return false;
     const auto captured = static_cast<int64_t>(incoming.live.ids.size());
     if (best.live) {
-        if (conversation_snapshot_restore(incoming, ss, g, nullptr, err) != ConversationRestore::restored)
+        if (conversation_snapshot_restore(incoming, seq, g, err) != ConversationRestore::restored)
             throw std::runtime_error(err);
-        seq.restore_tokens(incoming.live.ids);
         if (draft_) draft_->load_context(incoming.draft_context, seq.committed());
         next_logits = std::move(incoming.next_logits);
     } else {
         if (incoming.checkpoints.size() != 1 ||
-            conversation_snapshot_restore_prefix(incoming, best.tokens, ss, g, nullptr, err) != ConversationRestore::restored ||
-            !conversation_checkpoint_restore(incoming.checkpoints.back(), ss, g, err))
+            conversation_snapshot_restore_prefix(incoming, best.tokens, seq, g, err) != ConversationRestore::restored ||
+            !conversation_checkpoint_restore(incoming.checkpoints.back(), seq, g, err))
             throw std::runtime_error("cannot restore turn checkpoint: " + err);
-        seq.restore_tokens(incoming.checkpoints.back().ids);
         if (draft_) draft_->clear_context();
     }
     checkpoints_ = std::move(incoming.checkpoints);
@@ -227,11 +184,10 @@ size_t ConversationStore::save(const std::string& path, state::ResidentSequence&
     std::vector<SessionKvSource> sources;
     const auto live = seq.tokens();
     const std::vector<int32_t> ids(live.begin(), live.end());
-    SnapshotView binding(seq, g);
     const auto live_keys = keys(images, seq.committed());
-    const ConversationView view{ids, live_keys, checkpoints_, false};
+    const ConversationView view{ids, live_keys, checkpoints_};
     std::string err;
-    if (!conversation_snapshot_sources(meta, sources, view, binding.session, g, nullptr, err))
+    if (!conversation_snapshot_sources(meta, sources, view, seq, g, err))
         throw std::runtime_error(err);
     const auto s = qsa_shapes(g);
     if (const auto tail = seq.committed() % s.page_size) {
@@ -265,7 +221,6 @@ size_t ConversationStore::save(const std::string& path, state::ResidentSequence&
 }
 
 size_t ConversationStore::restore(const std::string& path, state::ResidentSequence& seq, const core::ModelGeometry& g) {
-    SnapshotView binding(seq, g);
     SessionReadLimits limits;
     limits.max_draft_context_bytes = draft_ ? draft_->context_image_limit() : 0;
     limits.next_logits_count = g.n_vocab;
@@ -278,12 +233,11 @@ size_t ConversationStore::restore(const std::string& path, state::ResidentSequen
     SavedConversation image;
     size_t bytes;
     std::string err;
-    if (!conversation_session_read_limits(limits, binding.session, g, nullptr, seq.capacity(), 1, err) ||
+    if (!conversation_session_read_limits(limits, seq, g, seq.capacity(), 1, err) ||
         !session_file_read(path, identity(), image, bytes, err, limits)) throw std::runtime_error(err);
     auto grids = validate_image(image, g, seq.capacity());
-    if (conversation_snapshot_restore(image, binding.session, g, nullptr, err) != ConversationRestore::restored)
+    if (conversation_snapshot_restore(image, seq, g, err) != ConversationRestore::restored)
         throw std::runtime_error(err);
-    seq.restore_tokens(image.live.ids);
     if (draft_) draft_->load_context(image.draft_context, seq.committed());
     next_logits = std::move(image.next_logits);
     checkpoints_ = std::move(image.checkpoints);

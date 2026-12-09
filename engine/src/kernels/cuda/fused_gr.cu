@@ -1575,8 +1575,8 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
     }
 }
 
-/// STRATA_HC_SPLIT: unset or 2 = the newest the check accepts (staged), 1 = at most split, 0 = the plain read
-constexpr int env_variant() { return kHcStaged; }
+// Use the newest variant that passes the device self-check.
+constexpr int checked_variant_limit() { return kHcStaged; }
 
 // per device: the variant `fused_gr_check` chose (0 = not checked yet)
 std::atomic<int> g_variant[64];
@@ -3453,7 +3453,7 @@ int fused_gr_variant() {
     cudaGetDevice(&dev);
     const int v = dev >= 0 && dev < 64 ? g_variant[dev].load() : 0;
     if (v > 0) return v;
-    // not checked on this card: the plain read, unless STRATA_HC_SPLIT names a variant (a test such as gr_parity)
+    // No successful device self-check: use the plain read.
     return kHcPlain;
 }
 
@@ -3461,13 +3461,13 @@ void fused_gr_check() {
     int dev = 0;
     cudaGetDevice(&dev);
     if (dev < 0 || dev >= 64 || g_variant[dev].load() > 0) return;
-    const int want = env_variant();
+    const int want = checked_variant_limit();
     int v70 = 0;
     std::string why70;
     auto v70_verdict = [] {};
     if (want == kHcPlain) {
         g_variant[dev].store(kHcPlain);
-        std::fprintf(stderr, "strata hc: CUDA%d: the hyper-connection read runs as the plain one (STRATA_HC_SPLIT=0)\n",
+        std::fprintf(stderr, "strata hc: CUDA%d: the hyper-connection read runs as the plain one\n",
                      dev);
         return;
     }
@@ -3490,8 +3490,7 @@ void fused_gr_check() {
         "split (the norm per token and stream, then the plain read's down projection)",
         "staged (the norm per token and stream, the down projection's activations staged ahead by cp.async)"};
     std::fprintf(stderr, "strata hc: CUDA%d: the hyper-connection read runs as %s%s\n", dev, what[use],
-                 use >= kHcSplit ? "; checked bit for bit against the plain read on this card (STRATA_HC_SPLIT=1 or 0 "
-                                   "for the earlier ones)" : "");
+                 use >= kHcSplit ? "; checked bit for bit against the plain read on this card" : "");
     v70_verdict();
 }
 

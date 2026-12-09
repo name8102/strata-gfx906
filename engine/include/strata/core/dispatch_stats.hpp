@@ -114,12 +114,13 @@ public:
 private:
     Stats() {
         const char* e = std::getenv("STRATA_DISPATCH_STATS");
-        on_ = e == nullptr || e[0] != '0';
+        const char* report = std::getenv("STRATA_DISPATCH_REPORT");
+        on_ = (e && e[0] == '1') || (report && report[0] != '\0');
         for (auto& r : launches_) for (auto& c : r) c.store(0);
         if (on_) std::atexit([] { Stats::get().write_report(); });
     }
     void note_capture_(int T, int kind) { note(("capture T" + std::to_string(T) + "/k" + std::to_string(kind)).c_str()); }
-    bool on_ = true;
+    bool on_ = false;
     std::mutex m_;
     std::unordered_map<Key, uint64_t, KeyHash> map_;
     std::unordered_map<std::string, uint16_t> intern_;

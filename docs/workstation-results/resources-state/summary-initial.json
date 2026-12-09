@@ -1,0 +1,55 @@
+{
+  "baseline_commit": "7ea9eedbe",
+  "candidate_executable": {
+    "path": "/data/llm-reference/strata-resources.gVyLbINw/build/strata",
+    "sha256": "5a1ef582dfe6ba7c4a3cebced230b51d2ba279dd26153284a6245310b3b9c29a"
+  },
+  "conditions": {
+    "power_cap_w": 125,
+    "logical_context": 262144,
+    "resident_kv": 32768,
+    "production_service": "inactive",
+    "environment_overrides": {}
+  },
+  "runs": [
+    {
+      "name": "component-tests",
+      "record": "records/component-tests.json",
+      "returncode": 0
+    },
+    {
+      "name": "8k-ram-save",
+      "record": "records/8k-ram-save.json",
+      "returncode": 0
+    },
+    {
+      "name": "8k-restart-restore-fixed",
+      "record": "records/8k-restart-restore-fixed.json",
+      "returncode": 0
+    },
+    {
+      "name": "8k-dflash2",
+      "record": "records/8k-dflash2.json",
+      "returncode": 0
+    }
+  ],
+  "comparisons": [
+    {
+      "name": "8k-prefill-logits",
+      "bitwise": true,
+      "actual_ram_restore": true
+    },
+    {
+      "name": "8k-ssd-restart-fixed",
+      "effective_state": true,
+      "bitwise_logits": true,
+      "reused_without_prefill": true
+    },
+    {
+      "name": "8k-dflash2",
+      "effective_state": true,
+      "generated_tokens": true
+    }
+  ],
+  "status": "passed"
+}

@@ -70,8 +70,7 @@ public:
             throw std::runtime_error("Prefill workspace does not fit the expert arena loan");
         const auto known_workspace = 2 * executor::WindowExecutor::workspace_bytes(g, config.context_cells, ranked.size()) +
                                      executor::ChunkExperts::staging_bytes(layout);
-        const auto bytes = expert_bytes + plan.sequence.bytes() + state::RopeTables::bytes(g.n_rot, config.context_cells) +
-                           std::max(config.reserve_bytes, known_workspace);
+        const auto bytes = expert_bytes + plan.sequence.bytes() + std::max(config.reserve_bytes, known_workspace);
         size_t free = 0, total = 0;
         check(hipMemGetInfo(&free, &total), "read device memory budget");
         if (bytes > free)
@@ -79,17 +78,6 @@ public:
         return plan;
     }
 };
-
-void validate_expert_order(const core::ModelGeometry& g, const std::vector<std::pair<int32_t, int32_t>>& ranked) {
-    const auto count = static_cast<size_t>(g.n_layers * g.n_expert);
-    if (ranked.size() != count) throw std::runtime_error("expert profile must rank every expert");
-    std::vector<bool> seen(count);
-    for (const auto& [layer, expert] : ranked) {
-        const auto i = static_cast<size_t>(layer * g.n_expert + expert);
-        if (seen[i]) throw std::runtime_error("expert profile repeats an expert");
-        seen[i] = true;
-    }
-}
 
 }  // namespace
 
@@ -180,7 +168,6 @@ void InferenceEngine::require_committed_window() const {
 }
 
 void InferenceEngine::bind_sequence() {
-    if (!rope_) rope_ = std::make_unique<state::RopeTables>(model_->geometry.n_rot, info_.context_cells, model_->rope);
     if (!sequence_) sequence_ = std::make_unique<state::ResidentSequence>(*sequence_layout_, execution_->stream);
 }
 
@@ -700,7 +687,6 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     int64_t profile_slots;
     if (!core::read_expert_profile(config.expert_profile, g.n_layers, g.n_expert, ranked, profile_slots, err))
         throw std::runtime_error(err);
-    validate_expert_order(g, ranked);
     const auto plan = MemoryPlanner::plan(g, config, layout, ranked);
     auto& experts = *(engine->experts_ = std::make_unique<InferenceEngine::ExpertMemory>());
     experts.source.set_gguf(config.model);

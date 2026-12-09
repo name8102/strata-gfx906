@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace strata::state { class ResidentSequence; class ResidentSequenceLayout; class RopeTables; }
+namespace strata::state { class ResidentSequence; class ResidentSequenceLayout; }
 namespace strata::executor { class WindowExecutor; }
 
 namespace strata::runtime {
@@ -127,7 +127,6 @@ private:
     struct ExecutionContext;
     std::unique_ptr<Model> model_;
     std::unique_ptr<ExpertMemory> experts_;
-    std::unique_ptr<state::RopeTables> rope_;
     std::unique_ptr<state::ResidentSequenceLayout> sequence_layout_;
     std::unique_ptr<state::ResidentSequence> sequence_;
     std::unique_ptr<ExecutionContext> execution_;
