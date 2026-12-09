@@ -59,10 +59,14 @@ void quantize_for_projection(F32Rows x, Q8Output y, void* stream) {
 }
 
 void Projection::project(F16Rows x, QuantWeightRows w, F16Output y) {
+    project(x, w, y, half_output_accumulator_);
+}
+
+void Projection::project(F16Rows x, QuantWeightRows w, F16Output y, Accumulator accumulator) {
     check_projection(x, w, y);
     assert(x.stride == x.columns);
     describe_weight(w, x.rows, x.stride * sizeof(uint16_t), "f16", "f16");
-    native_f16_out(x.data, w.ggml_type, w.data, y.data, y.rows, y.columns, x.columns, y.stride);
+    native_f16_out(x.data, w.ggml_type, w.data, y.data, y.rows, y.columns, x.columns, y.stride, accumulator);
 }
 
 void Projection::project(F16Rows x, QuantWeightRows w, F32Output y) {

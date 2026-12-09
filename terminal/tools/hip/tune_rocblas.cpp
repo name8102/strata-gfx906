@@ -217,6 +217,7 @@ int main(int argc, char** argv) {
         };
         if (solutions(nullptr, &count) != rocblas_status_success || count <= 0) {
             std::printf("no_solutions T=%d N=%d K=%d ldc=%d\n", s.t, s.n, s.k, s.ldc);
+            rows.push_back({s, false, 0, default_ms, default_ms});
             continue;
         }
         std::vector<rocblas_int> ids(count);

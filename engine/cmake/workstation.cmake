@@ -145,7 +145,9 @@ add_executable(workstation_chunk_attention EXCLUDE_FROM_ALL tests/hip/workstatio
 target_link_options(workstation_chunk_attention PRIVATE -Wl,--gc-sections)
 target_link_libraries(workstation_chunk_attention PRIVATE strata_qwen4_execution)
 
+set_source_files_properties(../terminal/tools/hip/replay_rocblas.cpp PROPERTIES LANGUAGE HIP)
 add_executable(replay_rocblas EXCLUDE_FROM_ALL ../terminal/tools/hip/replay_rocblas.cpp)
+target_include_directories(replay_rocblas PRIVATE include)
 target_link_libraries(replay_rocblas PRIVATE hip::host roc::rocblas)
 add_executable(tune_rocblas EXCLUDE_FROM_ALL ../terminal/tools/hip/tune_rocblas.cpp)
 target_link_libraries(tune_rocblas PRIVATE hip::host roc::rocblas)

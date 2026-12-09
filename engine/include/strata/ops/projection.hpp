@@ -36,6 +36,7 @@ public:
     bool set_dequant_side(uint16_t* scratch2, std::string& err);
 
     void project(F16Rows x, QuantWeightRows weight, F16Output y);
+    void project(F16Rows x, QuantWeightRows weight, F16Output y, Accumulator accumulator);
     void project(F16Rows x, QuantWeightRows weight, F32Output y);
     void project(F16Rows x, BF16Rows weight, F32Output y,
                  FloatProjection result = FloatProjection::allow_half_intermediate);
@@ -77,6 +78,8 @@ private:
     void f16_impl(const uint16_t* x, const uint16_t* w, float* y, int64_t t, int64_t n, int64_t k, int64_t ldy,
                   float beta, bool keep_f32 = false);
     void f16_raw_impl(const uint16_t* x, const uint16_t* w, uint16_t* y, int64_t t, int64_t n, int64_t k, int64_t ldc);
+    void native_f16_out(const uint16_t* x, int ggml_type, const void* blocks, uint16_t* y,
+                        int64_t t, int64_t n, int64_t k, int64_t ldc, Accumulator accumulator);
 
     void* handle_ = nullptr;
     void* stream_ = nullptr;

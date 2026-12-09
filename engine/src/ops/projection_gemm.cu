@@ -344,17 +344,18 @@ void Projection::f16_raw_impl(const uint16_t* X, const uint16_t* W, uint16_t* Y_
     half_product(handle_, stream_, rocblas_state_, X, W, Y_f16, T, N, K, ldc, half_output_accumulator_);
 }
 
-void Projection::native_f16_out(const uint16_t* X, int ggml_type, const void* W_blocks, uint16_t* Y_f16, int64_t T, int64_t N, int64_t K, int64_t ldc) {
+void Projection::native_f16_out(const uint16_t* X, int ggml_type, const void* W_blocks, uint16_t* Y_f16,
+                                int64_t T, int64_t N, int64_t K, int64_t ldc) {
+    native_f16_out(X, ggml_type, W_blocks, Y_f16, T, N, K, ldc, half_output_accumulator_);
+}
+
+void Projection::native_f16_out(const uint16_t* X, int ggml_type, const void* W_blocks, uint16_t* Y_f16,
+                                int64_t T, int64_t N, int64_t K, int64_t ldc, Accumulator accumulator) {
     if (T <= 0 || N <= 0 || K <= 0) return;
     if (ldc <= 0) ldc = N;
     dequant_rows(ggml_type, W_blocks, N, K, [&](const uint16_t* weight, int64_t first, int64_t count, bool sliced) {
-        if (!sliced) {
-            f16_raw_impl(X, weight, Y_f16, T, count, K, ldc);
-            return;
-        }
         // The slices are not a tuning-table shape, even when their pitch matches another product.
-        half_product(handle_, stream_, rocblas_state_, X, weight, Y_f16 + first, T, count, K, ldc,
-                     half_output_accumulator_, false);
+        half_product(handle_, stream_, rocblas_state_, X, weight, Y_f16 + first, T, count, K, ldc, accumulator, !sliced);
     });
 }
 

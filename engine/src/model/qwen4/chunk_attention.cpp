@@ -149,9 +149,14 @@ void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
     const bool mixed_half = gemm.f16_raw_capable();
     const bool raw = mixed_half && rows > 64;
     const auto* mixed = hc_read(weights, g, rows, 0, x, gemm);
-    // The half convolution consumes compact QKV. The GDN normalizer and
-    // residual writer instead consume halves at the physical pitch of an FP32 row.
-    native_projection(qkv, x.mixed_half, x.qkv, rows, raw, qkv.ne1, gemm);
+    // Keep the half convolution's compact layout. Only its QKV accumulation changes.
+    if (raw) {
+        if (!qkv.native_data) throw std::runtime_error("expected resident GGUF blocks for GDN QKV");
+        gemm.project({x.mixed_half, rows, qkv.ne0, qkv.ne0}, qkv.native_rows(),
+                     ops::F16Output{reinterpret_cast<uint16_t*>(x.qkv), rows, qkv.ne1, qkv.ne1}, ops::Accumulator::f32);
+    } else {
+        native_projection(qkv, x.mixed_half, x.qkv, rows, false, 0, gemm);
+    }
     const bool z_half = raw && z.ne0 * z.ne1 <= gemm.scratch_elems();
     native_projection(z, x.mixed_half, x.z, rows, z_half, 2 * z.ne1, gemm);
     const bool ab_half = raw && mixed_half && gemm.bf16_pair_f16_out(x.mixed_half, alpha, beta,

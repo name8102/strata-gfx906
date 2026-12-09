@@ -12,8 +12,32 @@ Use the reference index under `hosts/workstation/llm-reference` in the NixOS con
 
 The [model record](workstation-results/precision-i/model.json) has the calibration and two held-out baselines, a Prefill boundary comparison, and the scoped GDN QKV prototype. The [operator record](workstation-results/precision-i/operators.json) has the real GEMM, HC, MoE, QSA, and WY replays.
 
-1. **Test FP32 accumulation for the compact GDN QKV projection first.** It keeps the FP16 operands, output, and layout. The local cost was small and the prototype reduced mean and tail KLD on all three inputs. It also increased the number of high-margin top-token changes on calibration. Select this policy by operation, not by a blanket shape rule, and check these tail cases before changing the default. Test selected long HC and output products after this; their measured accumulator cost is higher.
+1. **Use FP32 accumulation for compact Prefill GDN QKV.** This changes neither the FP16 operands and output nor the physical pitch. The prototype reduced mean and tail KLD on all three inputs but increased the number of high-margin top-token changes on calibration. Keep those cases in the comparison. Check uniform FP32 accumulation and the selected long HC and output products separately; their measured accumulator cost is higher. Do not select new library solutions or promote the uniform policy without paired GPU evidence.
 2. **Check whether preserving the source K/V projection weights is worthwhile before changing KV storage.** The loader adds a second quantization even though the source tensors are BF16. The local replay separates this from INT8 KV and scorer error. Check the allocation and Window dispatch cost before a model trial. The QSA scorer can change the selection at narrow boundaries, but at the sampled layer its effect on attention was smaller than that of INT8 KV. Also account for the cell-based selection budget: it can keep part of one extra ranked block beyond the whole-block reference budget.
 3. **Keep H15 and WY.** On the sampled MoE layer, input quantization dominates the fused arithmetic and Down error. A same-size Q8x16 input representation reduced local error, but it needs separate scale handling in the DOT4 kernel and has no demonstrated whole-model benefit on this build. WY on short real inputs showed no unstable state growth. Do not infer long-state parity from that result.
 
 The last prompt token changes both the Prefill product shape and the initial states seen by the continuation. Its scheduling experiment shows why a sequence of Decode errors cannot be counted as error introduced by Decode alone. Same-input Router scoring retained its expert set, yet the independent model selected a different expert on one sampled row. The remaining continuation tail is not assigned to individual layers, KV, or recurrent state.
+
+## Dense accumulation and tuning checks
+
+Use `terminal/tools/hip/build_workstation_dense.sh BUILD CACHE` on a clean checkout of the development commit. `BUILD` must be a new directory; `CACHE` can be `/data/llm-reference/strata-resources.gVyLbINw/build/CMakeCache.txt` on Workstation. The CPU-only build saves separate scoped and uniform Prefill executables, the source patch for the uniform candidate, and executable hashes. It does not run GPU tests.
+
+Use a Python with NumPy. Before running the commands below, confirm the card is idle. The runner takes the MI50 lock and checks the 125 W cap and the inactive production service. `OUT` must be a new test archive outside the saved reference and Stage I directories. Read the references in place.
+
+```sh
+mkdir "$OUT"
+dense=terminal/tools/hip/workstation_dense.py
+stage_i=/data/llm-reference/strata-precision-i.P6RnIAwo
+control=/data/llm-reference/strata-resources.gVyLbINw/build/strata
+
+python3 "$dense" tune "$BUILD/build/tune_rocblas" "$OUT/tune"
+python3 "$dense" replay "$BUILD/build/replay_rocblas" "$OUT/replay" \
+    "$stage_i/gdn-qkv" "$stage_i/attention-out" "$stage_i/hc-down" \
+    --table "$OUT/tune/candidate.v2"
+python3 "$dense" model "$BUILD/strata-qkv-f32" "$OUT/scoped" --control "$control"
+python3 "$dense" model "$BUILD/strata-uniform-f32" "$OUT/uniform" --control "$BUILD/strata-qkv-f32"
+```
+
+The tuning pass first uses synthetic operands at the recorded physical pitches. Add `--shapes` for other long dense projections (see `tune --help`), or use `fixture` to capture real operands and a dispatch trace when a saved fixture is not available. The V2 candidate table retains the original FP16-compute rows with their physical pitches, and limits new FP32-compute solutions to measured token widths. These selections are provisional. Replay the candidate and archived solutions at the exact compute type, output type and pitch. For HC Down, compare GEMM **plus** full widening: pitched output widens in place, while compact output needs a separate float image. A faster compact GEMM alone is not evidence that the full model will be faster or retain the same number of resident experts.
+
+First run the model arms with the same archived tuning table. Then use `--table` with an audited candidate table to measure the effect of its solutions separately. `model` scores all three independent FP32 references and adds calibration T=8 and a split run with the last prompt token in T=1 Window. The split run discards the extra prediction after the shortened Prefill so all scored rows refer to identical token positions. Report fixed-token Window rate separately from generation throughput. Use `--trace --cases calibration --schedules w1` in a separate run to confirm the actual solution and inspect sampled expert routes; do not use diagnostic timing to select a policy. The archive records raw logs, row-level errors, sampled VRAM, and expert residency. Neither operator replay nor calibration alone is a model-acceptance result.
