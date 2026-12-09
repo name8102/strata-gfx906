@@ -1,7 +1,14 @@
 {
   "schema_version": 1,
+  "task_id": "stage-i-a",
+  "base_sha": "024499326e7aedd3706162619851ab8bdba080ae",
+  "git_sha": "024499326e7aedd3706162619851ab8bdba080ae",
   "baseline_source_commit": "024499326e7aedd3706162619851ab8bdba080ae",
-  "status": "Historical evidence plus a runnable plan. No new GPU measurements at baseline_source_commit.",
+  "run_status": "completed",
+  "validation_status": "artifact_checks_passed",
+  "decision": "Retain the three runs as the instrumented baseline. Do not use them as uninstrumented throughput, a speedup claim, or a causal critical path. Use the historical normal runs for context only.",
+  "power_limit_w": 125,
+  "status": "The three baseline measurements below are complete. No new normal, long-context, or functional acceptance runs are recorded here.",
   "conditions": {
     "host": "Workstation",
     "gpu": "MI50 gfx906 (AMD Radeon Pro VII), 16 GiB class",
@@ -148,7 +155,7 @@
       "kernel_sum_ns": null,
       "kernel_union_ns": null,
       "dependency_critical_path_ns": null,
-      "limitation": "Archived fixed T=8 host costs are available; no comparable verify plus commit dispatch trace found."
+      "limitation": "The older build only has fixed T=8 host costs. See baseline_measurements/fixed8-trace for verify and commit dispatches on the base build."
     },
     "draft8k_host_stages": {
       "source": "resources-state/records/8k-dflash2.json",
@@ -185,6 +192,121 @@
       "dependency_critical_path_ns": null,
       "read_write_pcie_bus_bytes": null,
       "limitation": "The prompt completed; command later exited 1 in a capacity check after the save (see linked record). The layer waits are compute-stream event intervals; they neither time DMA nor measure the final writeback join. Effective KV H2D/whole prompt is about 0.20 GB/s, not PCIe throughput."
+    }
+  },
+  "baseline_measurements": {
+    "git_sha_semantics": "git_sha identifies the measured engine source, not the commit that summarizes the evidence.",
+    "executable": "/data/llm-reference/strata-precision-i.P6RnIAwo/build/strata",
+    "executable_sha256": "0b9784835064b1354571f086633d777764b0f9160eb1cf4a544d9150bc150591",
+    "evidence_directory": "/data/llm-reference/stage-i-perf",
+    "evidence_files_per_case": ["run.json", "result.json", "engine.log", "gpu.jsonl"],
+    "trace_files_relative_to_case_directory": ["trace/dispatch_kernel_trace.csv", "trace/dispatch_hip_api_trace.csv", "trace/dispatch_memory_copy_trace.csv"],
+    "summary_method": "summarize_workstation_perf.py on engine.log and the trace directory. Supply each trace interval's start_ns/end_ns as clip bounds and use --graph-launches for correlation to hipGraphLaunch. Bounds come from dispatch symbols, not from converting host phase seconds to profiler timestamps.",
+    "validation_scope": "Checked successful exits, identical executable and prompt identity, continuation identity for fixed8, expected experts/token/window counts, graph launch correlations and every sampled cap. This checks evidence integrity, not numerical parity or performance acceptance.",
+    "prefill8k-trace": {
+      "evidence_path": "/data/llm-reference/stage-i-perf/prefill8k-trace",
+      "mode": "ROCProfiler v3",
+      "exit_code": 0,
+      "wall_seconds": 27.966682052996475,
+      "gpu_samples": 185,
+      "peak_sampled_vram_bytes": 15989202944,
+      "new_prompt_tokens": 8192,
+      "reused_tokens": 0,
+      "cli_prompt_through_first_pick_seconds": 6.05304,
+      "cli_prompt_new_tokens_per_second": 1353.37,
+      "generated_tokens": 1,
+      "bulk_prefill_trace": {
+        "boundary": "First bulk embed_rows_kernel (correlation 39789) to the end of the final bulk gr_write_kernel (55928). This covers 8191 prompt rows, not the anchor pick, model load or all Prefill setup and slot refill.",
+        "start_ns": 470247612428633,
+        "end_ns": 470253301721880,
+        "kernel_dispatches": 8952,
+        "recorded_span_ns": 5689293247,
+        "recorded_union_ns": 5674482353,
+        "kernel_sum_ns": 5781097004,
+        "kernel_union_ns": 5663115014,
+        "kernel_copy_overlap_ns": 153602330,
+        "stream_4_h2d_union_ns": 151044397,
+        "stream_4_h2d_overlap_with_kernel_ns": 147378175,
+        "stream_4_h2d_bytes": null,
+        "dependency_critical_path_ns": null
+      },
+      "t1_graph_observations": {
+        "anchor_pick_correlation_id": 58340,
+        "one_generated_token_correlation_id": 58351,
+        "dispatches_per_graph": 1391,
+        "anchor_pick_dispatch_span_ms": 18.211190,
+        "generated_token_dispatch_span_ms": 16.131991,
+        "limitation": "One anchor and one generated output measured under the profiler. These two dispatch spans do not establish steady-state T=1 throughput."
+      }
+    },
+    "fixed8-trace": {
+      "evidence_path": "/data/llm-reference/stage-i-perf/fixed8-trace",
+      "mode": "ROCProfiler v3",
+      "exit_code": 0,
+      "wall_seconds": 28.86656034499174,
+      "gpu_samples": 191,
+      "peak_sampled_vram_bytes": 15952039936,
+      "new_prompt_tokens": 8192,
+      "reused_tokens": 0,
+      "cli_fixed_prefill_through_head_seconds": 7.70371,
+      "cli_fixed_prefill_new_tokens_per_second": 1063.38,
+      "cli_verify_commit_seconds_including_first_call": 0.901652,
+      "committed_rows": 128,
+      "continuation_evidence_file": "follow.tokens",
+      "t8_windows": 16,
+      "fixed_rows_per_second": 141.962,
+      "limitation": "The raw trace includes load, Prefill and Decode. Neither the combined trace nor the whole-process profiler totals stand for Verify. Per-graph numbers exclude host staging, first capture, copies outside each Graph, and inter-Graph waits. This is fixed continuation with full commit, not DFlash2 or normal generation.",
+      "prefill_trace": {
+        "boundary": "First prompt embed_rows_kernel (correlation 11718) through the Q6K head dispatch (27894). Excludes most setup and post-head readback and refill.",
+        "start_ns": 470275610281288,
+        "end_ns": 470281443526048,
+        "kernel_dispatches": 8965,
+        "recorded_span_ns": 5833244760,
+        "recorded_union_ns": 5750601043,
+        "kernel_sum_ns": 5858425389,
+        "kernel_union_ns": 5739297020,
+        "kernel_copy_overlap_ns": 153890628
+      },
+      "decode_trace": {
+        "boundary": "First Verify dispatch (correlation 58332) through the last Commit dispatch (58685). Excludes pre-first-dispatch setup and start of the first input upload. Includes copies and gaps between the Graphs.",
+        "start_ns": 470281882845170,
+        "end_ns": 470282623804162,
+        "kernel_dispatches": 22283,
+        "recorded_span_ns": 740958992,
+        "recorded_union_ns": 696940200,
+        "kernel_sum_ns": 687794455,
+        "kernel_union_ns": 687794121,
+        "kernel_copy_overlap_ns": 0,
+        "recorded_d2h_copies": 16,
+        "recorded_d2h_union_ns": 8969279,
+        "copy_bytes": null,
+        "dependency_critical_path_ns": null
+      },
+      "correlated_graphs": {
+        "verify": {"launches": 16, "dispatches_per_launch": 1381, "kernel_sum_ns": 673994620, "first_span_ms": 44.200624, "span_p50_excluding_first_ms": 42.040318},
+        "commit": {"launches": 16, "dispatches_per_launch": 4, "kernel_sum_ns": 13217917, "first_span_ms": 0.713280, "span_p50_excluding_first_ms": 0.830720}
+      }
+    },
+    "draft8k-timing": {
+      "evidence_path": "/data/llm-reference/stage-i-perf/draft8k-timing",
+      "mode": "--decode-timing, no ROCProfiler trace",
+      "exit_code": 0,
+      "wall_seconds": 29.926153582986444,
+      "gpu_samples": 198,
+      "peak_sampled_vram_bytes": 16511787008,
+      "new_prompt_tokens": 8192,
+      "reused_tokens": 0,
+      "cli_prompt_with_first_pick_and_draft_context_seconds": 6.13238,
+      "generated_tokens": 128,
+      "cli_decode_seconds": 1.41097,
+      "generated_tokens_per_second": 90.7176,
+      "windows": 57,
+      "proposed": 93,
+      "accepted": 71,
+      "observed_window_counts_by_width": {"1": 13, "2": 22, "3": 12, "4": 3, "5": 3, "6": 1, "7": 0, "8": 3},
+      "host_stage_sum_ms": {"draft": 139.1423, "verify": 1245.2032, "commit": 24.8251},
+      "draft_gpu_stream_overlap_ns": null,
+      "limitation": "Host timing includes synchronization and prints per round. Verify dominates the bracketed round time; this does not separate Verify kernel work from other costs in the bracket. Only three rounds used width 8."
     }
   },
   "hardware_throughput": {
