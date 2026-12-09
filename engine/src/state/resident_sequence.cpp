@@ -64,6 +64,7 @@ ResidentSequenceLayout::ResidentSequenceLayout(const core::ModelGeometry& g, int
 
 ResidentSequence::ResidentSequence(const ResidentSequenceLayout& layout, void* stream)
     : layout_(layout), arena_(layout.bytes()) {
+    tokens_.reserve(layout.capacity());
     const auto st = static_cast<hipStream_t>(stream);
     std::vector<int32_t> identity(layout_.pages_);
     std::iota(identity.begin(), identity.end(), 0);
@@ -101,12 +102,12 @@ ResidentQsa ResidentSequence::qsa(int64_t ordinal) const {
 float* ResidentSequence::ple_history() const { return at<float>(arena_.base(), layout_.ple_offset_); }
 
 void ResidentSequence::publish(std::span<const int32_t> tokens) {
-    if (tokens.size() > static_cast<size_t>(capacity() - committed_))
+    if (tokens.size() > static_cast<size_t>(capacity() - committed()))
         throw std::out_of_range("committed rows exceed sequence capacity");
     if (tokens.empty()) return;
     ple_previous_[0] = tokens.size() > 1 ? tokens[tokens.size() - 2] : ple_previous_[1];
     ple_previous_[1] = tokens.back();
-    committed_ += tokens.size();
+    tokens_.insert(tokens_.end(), tokens.begin(), tokens.end());
 }
 
 kernels::QsaAttnPools ResidentQsa::pools() const {

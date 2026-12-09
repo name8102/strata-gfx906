@@ -7,16 +7,18 @@
 
 namespace strata::model::qwen4 {
 
-// One row of the target Window. The executor owns all of these spans and
-// uploads positions once per window. No field aliases committed state.
-struct WindowRow {
+inline constexpr int kWindowWidth = 8;
+
+// Compact token-major spans. The executor rebinds GDN replay inputs by layer.
+struct WindowRows {
     float *residual, *mixed, *norm_scratch, *low, *scales, *inject, *output;
     float *wide_a, *wide_b, *wide_c, *value_a, *value_b, *gate, *beta;
     float *index_k, *index_q, *scores, *shared, *parts;
     uint8_t *activation, *shared_activation, *expert_scratch;
-    int32_t *steps, *positions, *keep, *selected, *ids, *plan;
+    int32_t *steps, *q_positions, *k_positions, *index_positions, *keep, *selected, *ids, *plan, *topk_scratch;
     float *route_weights, *attn_scratch;
     int64_t selection_capacity;
+    int width = 1;
 };
 
 struct WindowExperts {
@@ -28,12 +30,15 @@ struct WindowExperts {
 };
 
 void window_gdn(const LayerWeights& weights, const core::ModelGeometry& geometry, float* recurrence, float* convolution,
-                WindowRow& row, void* stream);
+                WindowRows& rows, bool self_commit, void* stream);
+void window_gdn_commit(const LayerWeights& weights, const core::ModelGeometry& geometry, float* recurrence,
+                       float* convolution, WindowRows& rows, void* stream);
 void window_qsa(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t context,
-                const state::ResidentQsa& state, const kernels::RopeScaling& rope, WindowRow& row, void* stream);
+                const state::ResidentQsa& state, const kernels::RopeScaling& rope, WindowRows& rows, void* stream);
 void window_moe(const LayerWeights& weights, const core::ModelGeometry& geometry, const WindowExperts& experts,
-                WindowRow& row, void* stream);
+                WindowRows& rows, void* stream);
 void window_ple(const kernels::PleWeights& weights, const core::ModelGeometry& geometry,
-                const float* embedding, float* history, WindowRow& row, void* stream);
+                const float* embedding, float* history, float* snapshots, WindowRows& rows, void* stream);
+const float* window_index_norm(const LayerWeights& weights);
 
 }  // namespace strata::model::qwen4

@@ -41,10 +41,16 @@ public:
     std::vector<float> prefill(std::span<const int32_t> tokens);
     // Commits one fixed token. The returned row is valid until the next call.
     std::span<const float> decode(int32_t token);
+    std::span<const float> verify(std::span<const int32_t> tokens);
+    void commit(int accepted);
+    // Diagnostic only: hash the effective sequence, not spare or rejected rows.
+    uint64_t state_fingerprint() const;
+    static constexpr int max_window = 8;
 
 private:
     friend class EngineBuilder;
     InferenceEngine();
+    executor::WindowExecutor& window();
     struct Model;
     struct ExpertMemory;
     struct ExecutionContext;

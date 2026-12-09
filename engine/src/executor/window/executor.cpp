@@ -5,7 +5,10 @@
 #include "strata/core/weights.hpp"
 #include "strata/kernels/cpu/expert_layout.hpp"
 #include "strata/kernels/iq_kernels.hpp"
+#include "strata/kernels/native_mmvq.hpp"
+#include "strata/kernels/native_qsa_indexer.hpp"
 #include "strata/kernels/ngram.hpp"
+#include "strata/kernels/qsa_select.hpp"
 #include "strata/kernels/shared_expert.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 #include "strata/model/qwen4/model_view.hpp"
@@ -15,22 +18,27 @@
 #include <hip/hip_runtime_api.h>
 
 #include <algorithm>
-#include <numeric>
+#include <array>
 #include <stdexcept>
 #include <vector>
 
 namespace strata::executor {
 namespace {
 using namespace model::qwen4;
+using namespace kernels;
+constexpr int T = kWindowWidth;
+constexpr int64_t ple_size = NG_HIST * NG_HC_DIM;
 
 void check(hipError_t status, const char* operation) {
     if (status != hipSuccess) throw std::runtime_error(std::string(operation) + ": " + hipGetErrorString(status));
 }
 
 struct Buffers {
-    WindowRow row;
-    float *embedding, *logits;
-    int32_t* residency;
+    WindowRows row;
+    float *embedding, *ple, *logits;
+    float *qkv, *conv, *gate, *beta, *index_keys;
+    float *index_tail, *index_dead, *ple_work, *ple_snapshots;
+    int32_t *index_position, *tokens, *commit_positions, *ple_keep, *residency;
     unsigned long long* offsets;
     uint64_t bytes;
 };
@@ -38,29 +46,31 @@ struct Buffers {
 Buffers bind(const core::ModelGeometry& g, int64_t capacity, int64_t slots, void* base = nullptr) {
     const auto s = core::qsa_shapes(g);
     const auto d = g.hc_dim(), n = g.n_embd, k = g.n_expert_used;
-    const auto wide = std::max({d, g.ssm_conv_channels, 2 * s.n_head * s.head_dim});
+    const auto wide = std::max({d, g.ssm_conv_channels, 2 * s.n_head * s.head_dim, g.n_ff});
     const auto value = std::max({d, g.ssm_value_dim, s.n_head * s.head_dim});
     const auto max_score = std::max(g.n_expert, capacity / s.idx_block + 2);
-    const auto select = kernels::qsa_selection_width(kernels::kTopkMaxCells, s);
+    const auto select = qsa_selection_width(kTopkMaxCells, s);
     const auto act_cols = std::max({n, g.ssm_value_dim, s.n_head * s.head_dim});
     uint64_t used = 0;
-    const auto take = [&]<class T>(uint64_t elements) -> T* {
-        auto* ptr = base ? reinterpret_cast<T*>(static_cast<uint8_t*>(base) + used) : nullptr;
-        used = (used + elements * sizeof(T) + 255) & ~255ull;
+    const auto take = [&]<class U>(uint64_t elements) -> U* {
+        auto* ptr = base ? reinterpret_cast<U*>(static_cast<uint8_t*>(base) + used) : nullptr;
+        used = (used + elements * sizeof(U) + 255) & ~255ull;
         return ptr;
     };
     const auto f = [&](uint64_t size) { return take.operator()<float>(size); };
     const auto i = [&](uint64_t size) { return take.operator()<int32_t>(size); };
     const auto b = [&](uint64_t size) { return take.operator()<uint8_t>(size); };
-    WindowRow row{f(d), f(n), f(d), f(g.hc_lr), f(g.hc), f(g.hc), f(n),
-                  f(wide), f(wide), f(wide), f(value), f(value), f(g.ssm_v_heads), f(g.ssm_v_heads),
-                  f(s.idx_dim), f(s.idx_n_head * s.idx_dim), f(max_score), f(n), f(k * n),
-                  b(act_cols / 32 * 36), b(n / 32 * 36),
-                  b(kernels::native_expert_scratch_bytes(k, g.n_ff)),
-                  i(kernels::kStepCount), i(std::max(s.n_head, s.idx_n_head)), i(1), i(select), i(k), i(8 * k + 16),
-                  f(k), f(kernels::qsa_decode_attn_scratch_floats(select, s)), select};
-    Buffers out{row, f(n), f(g.n_vocab), i(g.n_layers * g.n_expert), take.operator()<unsigned long long>(slots), used};
-    return out;
+    WindowRows row{f(T*d), f(T*n), f(T*d), f(T*g.hc_lr), f(T*g.hc), f(T*g.hc), f(T*n),
+                   f(T*wide), f(T*wide), f(T*wide), f(T*value), f(T*value), f(T*g.ssm_v_heads), f(T*g.ssm_v_heads),
+                   f(T*s.idx_dim), f(T*s.idx_n_head*s.idx_dim), f(T*max_score), f(T*n), f(T*k*n),
+                   b(T*act_cols/32*36), b(T*n/32*36), b(native_expert_scratch_bytes(T*k, g.n_ff)),
+                   i(T*kStepCount), i(T*s.n_head), i(T*s.n_head_kv), i(T*s.idx_n_head), i(1), i(T*select), i(T*k),
+                   i(8*T*k+16), i(qsa_topk_multi_scratch_ints(T)), f(T*k), f(T*qsa_decode_attn_scratch_floats(select, s)), select};
+    const auto gc = T * g.n_gdn_layers() * g.ssm_conv_channels;
+    const auto gh = T * g.n_gdn_layers() * g.ssm_v_heads;
+    return {row, f(T*n), f(T*n), f(T*g.n_vocab), f(gc), f(gc), f(gh), f(gh), f(T*g.n_qsa_layers()*s.idx_dim),
+            f((s.idx_block-1)*s.idx_dim), f(s.idx_dim), f(ple_size), f(T*ple_size), i(1), i(T), i(T), i(1),
+            i(g.n_layers*g.n_expert), take.operator()<unsigned long long>(slots), used};
 }
 
 }  // namespace
@@ -72,14 +82,18 @@ struct WindowExecutor::Impl {
     Buffers b;
     const uint8_t* expert_base;
     std::vector<float> embedding, logits;
-    std::vector<int32_t> positions;
+    std::vector<int32_t> q_positions, k_positions, index_positions;
+    std::array<int32_t, T> tokens;
+    state::ResidentSequence* pending = nullptr;
+    int width = 0;
 
     Impl(const core::ModelGeometry& geometry, int64_t capacity, core::ExpertCache& cache, void* compute)
         : g(geometry), stream(static_cast<hipStream_t>(compute)), arena(bind(g, capacity, cache.slots()).bytes),
           b(bind(g, capacity, cache.slots(), arena.base())), expert_base(cache.device_slot(0)),
-          embedding(g.n_embd), logits(g.n_vocab), positions(std::max(g.n_head, g.idx_q_heads)) {
-        kernels::shared_expert_set_native_bf16(true);
-        if (g.n_expert != 256 || g.n_expert_used != 8 || !kernels::route_and_plan_256x8_supported())
+          embedding(T*g.n_embd), logits(T*g.n_vocab), q_positions(T*g.n_head),
+          k_positions(T*g.n_head_kv), index_positions(T*g.idx_q_heads) {
+        shared_expert_set_native_bf16(true);
+        if (g.n_expert != 256 || g.n_expert_used != 8 || !route_and_plan_256x8_supported())
             throw std::runtime_error("this Window requires the gfx906 256-by-8 resident Router");
         std::vector<int32_t> residency(g.n_layers * g.n_expert);
         for (int64_t layer = 0; layer < g.n_layers; ++layer)
@@ -90,12 +104,159 @@ struct WindowExecutor::Impl {
             }
         std::vector<unsigned long long> offsets(cache.slots());
         for (int64_t i = 0; i < cache.slots(); ++i) offsets[i] = cache.slot_offset(i);
-        int32_t one = 1;
         check(hipMemcpy(b.residency, residency.data(), residency.size() * sizeof(int32_t), hipMemcpyHostToDevice),
               "bind resident Window plan");
         check(hipMemcpy(b.offsets, offsets.data(), offsets.size() * sizeof(unsigned long long), hipMemcpyHostToDevice),
               "bind expert slot offsets");
-        check(hipMemcpy(b.row.keep, &one, sizeof(one), hipMemcpyHostToDevice), "bind T=1 commit count");
+
+    }
+
+    void upload(void* dst, const void* src, size_t bytes) const {
+        check(hipMemcpyAsync(dst, src, bytes, hipMemcpyHostToDevice, stream), "upload Window input");
+    }
+
+    void copy(void* dst, const void* src, size_t bytes) const {
+        check(hipMemcpyAsync(dst, src, bytes, hipMemcpyDeviceToDevice, stream), "copy Window state");
+    }
+
+    WindowRows gdn_rows(const WindowRows& row, int64_t layer) const {
+        auto x = row;
+        x.wide_a = b.qkv + layer*T*g.ssm_conv_channels;
+        x.wide_b = b.conv + layer*T*g.ssm_conv_channels;
+        x.gate = b.gate + layer*T*g.ssm_v_heads;
+        x.beta = b.beta + layer*T*g.ssm_v_heads;
+        return x;
+    }
+
+    void record(const ModelView& model, state::ResidentSequence& sequence, bool self_commit) const {
+        const auto s = core::qsa_shapes(g);
+        const auto& layout = cpu::expert_layout();
+        auto row = b.row;
+        row.width = width;
+        model.embed.gather_dev(b.tokens, width, b.embedding, stream);
+        prefill::gr_broadcast(b.embedding, row.residual, width, stream);
+        int64_t gdn = 0, qsa = 0;
+        for (int64_t layer = 0; layer < g.n_layers; ++layer) {
+            if (layer == 1) {
+                auto* history = sequence.ple_history();
+                if (!self_commit) {
+                    copy(b.ple_work, history, ple_size*sizeof(float));
+                    history = b.ple_work;
+                }
+                window_ple(model.ple_weights, g, b.ple, history, self_commit ? nullptr : b.ple_snapshots, row, stream);
+            }
+            const auto& w = *model.weights.qwen4_layer(layer);
+            if (core::is_qsa_layer(g, layer)) {
+                auto st = sequence.qsa(qsa);
+                auto x = row;
+                if (!self_commit) {
+                    // Pooled blocks and KV are append-only. The step bounds
+                    // keep unaccepted rows invisible; scratch holds mutable
+                    // tail metadata until commit replays the accepted keys.
+                    copy(b.index_tail, st.index_tail, (s.idx_block - 1)*s.idx_dim*sizeof(float));
+                    copy(b.index_dead, st.index_dead, s.idx_dim*sizeof(float));
+                    st.index_tail = b.index_tail;
+                    st.index_dead = b.index_dead;
+                    st.index_position = b.index_position;
+                    x.index_k = b.index_keys + qsa*T*s.idx_dim;
+                }
+                window_qsa(w, g, sequence.capacity(), st, model.rope, x, stream);
+                ++qsa;
+            } else {
+                auto x = self_commit ? row : gdn_rows(row, gdn);
+                window_gdn(w, g, sequence.gdn(gdn), sequence.convolution(gdn), x, self_commit, stream);
+                ++gdn;
+            }
+            const auto& f = layout.fmt[layer];
+            window_moe(w, g, {b.residency + layer*g.n_expert, expert_base, b.offsets, f.gu_type, f.d_type}, row, stream);
+        }
+        window_head_mix(model.head_weights, g, row.residual, row.norm_scratch, row.low, row.scales, row.mixed, width, stream);
+        if (width == 1) {
+            std::string err;
+            if (!model.head.run(row.mixed, b.logits, stream, err)) throw std::runtime_error(err);
+        } else {
+            native_quantize_q8_1(row.mixed, row.activation, g.n_embd, width, stream);
+            native_mmvq(model.head.type(), model.head.weights(), row.activation, b.logits, g.n_embd, g.n_vocab, width, stream);
+        }
+    }
+
+    void record_commit(const ModelView& model, state::ResidentSequence& sequence) const {
+        const auto s = core::qsa_shapes(g);
+        QsaIndexerLayers il;
+        int64_t qsa = 0;
+        for (int64_t l = 0; l < g.n_layers; ++l) {
+            if (!core::is_qsa_layer(g, l)) continue;
+            const auto st = sequence.qsa(qsa);
+            il.gamma[qsa] = window_index_norm(*model.weights.qwen4_layer(l));
+            il.tail[qsa] = st.index_tail;
+            il.dead[qsa] = st.index_dead;
+            il.pooled[qsa] = st.index_pooled;
+            il.block_pos[qsa++] = st.index_position;
+        }
+        native_qsa_indexer_append_steps_layers(b.index_keys, T*s.idx_dim, b.commit_positions, 1, width, 0,
+                                               g.rms_eps, il, qsa, s, sequence.capacity(), model.rope, stream);
+        auto row = b.row;
+        row.width = width;
+        const auto channels = g.ssm_conv_channels;
+        const auto conv_off = g.ssm_state_size*g.ssm_state_size*g.ssm_v_heads;
+        if (!gdn_commit_layers(sequence.gdn(0), conv_off + channels*(g.ssm_d_conv - 1), conv_off,
+                               b.qkv, T*channels, b.conv, T*channels, b.gate, b.beta, T*g.ssm_v_heads,
+                               channels, g.ssm_k_heads, g.ssm_v_heads, width, g.n_gdn_layers(), row.keep, stream)) {
+            int64_t gdn = 0;
+            for (int64_t l = 0; l < g.n_layers; ++l) {
+                if (core::is_qsa_layer(g, l)) continue;
+                auto x = gdn_rows(row, gdn);
+                window_gdn_commit(*model.weights.qwen4_layer(l), g, sequence.gdn(gdn), sequence.convolution(gdn), x, stream);
+                ++gdn;
+            }
+        }
+        copy_indexed(sequence.ple_history(), b.ple_snapshots, ple_size, b.ple_keep, ple_size, stream);
+    }
+
+    std::span<const float> run(std::span<const int32_t> input, const ModelView& model,
+                               state::ResidentSequence& sequence, bool self_commit) {
+        if (pending) throw std::logic_error("commit the pending Window first");
+        const auto pos = sequence.committed();
+        if (input.empty() || input.size() > T || input.size() > static_cast<size_t>(sequence.capacity()-pos) ||
+            std::any_of(input.begin(), input.end(), [&](int32_t token) { return token < 0 || token >= g.n_vocab; }))
+            throw std::invalid_argument("invalid Window tokens or width");
+        width = input.size();
+        std::copy(input.begin(), input.end(), tokens.begin());
+        const auto s = core::qsa_shapes(g);
+        int32_t steps[T*kStepCount];
+        uint32_t ngrams[T*PLE_N_HEADS];
+        int32_t previous[2] = {sequence.ple_previous()[0], sequence.ple_previous()[1]};
+        for (int t = 0; t < width; ++t) {
+            qsa_step_fill(steps + t*kStepCount, pos+t, s);
+            std::fill_n(q_positions.data() + t*s.n_head, s.n_head, pos+t);
+            std::fill_n(k_positions.data() + t*s.n_head_kv, s.n_head_kv, pos+t);
+            std::fill_n(index_positions.data() + t*s.idx_n_head, s.idx_n_head, pos+t);
+            ngram_rows(tokens.data()+t, previous, 1, model.ple_constants, ngrams+t*PLE_N_HEADS);
+            previous[0] = previous[1];
+            previous[1] = tokens[t];
+        }
+        std::string err;
+        if (!model.ple.gather_batch(ngrams, width, embedding.data(), err)) throw std::runtime_error(err);
+        const int32_t keep = 1;
+        try {
+            upload(b.tokens, tokens.data(), width*sizeof(int32_t));
+            upload(b.row.steps, steps, width*kStepCount*sizeof(int32_t));
+            upload(b.row.q_positions, q_positions.data(), width*s.n_head*sizeof(int32_t));
+            upload(b.row.k_positions, k_positions.data(), width*s.n_head_kv*sizeof(int32_t));
+            upload(b.row.index_positions, index_positions.data(), width*s.idx_n_head*sizeof(int32_t));
+            upload(b.ple, embedding.data(), width*g.n_embd*sizeof(float));
+            if (self_commit) upload(b.row.keep, &keep, sizeof(keep));
+            record(model, sequence, self_commit);
+            check(hipMemcpyAsync(logits.data(), b.logits, width*g.n_vocab*sizeof(float), hipMemcpyDeviceToHost, stream),
+                  "read Window logits");
+            check(hipStreamSynchronize(stream), "finish Window");
+        } catch (...) {
+            (void) hipStreamSynchronize(stream);
+            throw;
+        }
+        if (self_commit) sequence.publish(input);
+        else pending = &sequence;
+        return {logits.data(), static_cast<size_t>(width*g.n_vocab)};
     }
 };
 
@@ -104,53 +265,35 @@ WindowExecutor::WindowExecutor(const core::ModelGeometry& g, int64_t capacity, c
 WindowExecutor::~WindowExecutor() = default;
 
 std::span<const float> WindowExecutor::append(int32_t token, const ModelView& model, state::ResidentSequence& sequence) {
-    using namespace kernels;
+    return impl_->run(std::span(&token, 1), model, sequence, true);
+}
+
+std::span<const float> WindowExecutor::verify(std::span<const int32_t> tokens, const ModelView& model,
+                                              state::ResidentSequence& sequence) {
+    return impl_->run(tokens, model, sequence, false);
+}
+
+void WindowExecutor::commit(int accepted, const ModelView& model, state::ResidentSequence& sequence) {
     auto& m = *impl_;
-    auto& x = m.b.row;
-    const auto& g = m.g;
-    const auto pos = sequence.committed();
-    if (pos >= sequence.capacity() || token < 0 || token >= g.n_vocab)
-        throw std::invalid_argument("invalid token or position for T=1 Window");
-    int32_t steps[kStepCount];
-    qsa_step_fill(steps, pos, core::qsa_shapes(g));
-    std::fill(m.positions.begin(), m.positions.end(), pos);
-    uint32_t ngrams[PLE_N_HEADS];
-    ngram_rows(&token, sequence.ple_previous(), 1, model.ple_constants, ngrams);
-    std::string err;
-    if (!model.ple.gather_batch(ngrams, 1, m.embedding.data(), err)) throw std::runtime_error(err);
-    const auto& layout = cpu::expert_layout();
-    try {
-        check(hipMemcpyAsync(x.steps, steps, sizeof(steps), hipMemcpyHostToDevice, m.stream), "upload T=1 step");
-        check(hipMemcpyAsync(x.positions, m.positions.data(), m.positions.size() * sizeof(int32_t), hipMemcpyHostToDevice, m.stream),
-              "upload T=1 positions");
-        model.embed.gather_one(token, m.b.embedding, m.stream);
-        prefill::gr_broadcast(m.b.embedding, x.residual, 1, m.stream);
-        check(hipMemcpyAsync(m.b.embedding, m.embedding.data(), m.embedding.size() * sizeof(float), hipMemcpyHostToDevice, m.stream),
-              "upload T=1 PLE row");
-        int64_t gdn = 0, qsa = 0;
-        for (int64_t layer = 0; layer < g.n_layers; ++layer) {
-            if (layer == 1) window_ple(model.ple_weights, g, m.b.embedding, sequence.ple_history(), x, m.stream);
-            const auto& w = *model.weights.qwen4_layer(layer);
-            if (core::is_qsa_layer(g, layer))
-                window_qsa(w, g, sequence.capacity(), sequence.qsa(qsa++), model.rope, x, m.stream);
-            else {
-                window_gdn(w, g, sequence.gdn(gdn), sequence.convolution(gdn), x, m.stream);
-                ++gdn;
-            }
-            const auto& f = layout.fmt[layer];
-            window_moe(w, g, {m.b.residency + layer * g.n_expert, m.expert_base, m.b.offsets, f.gu_type, f.d_type}, x, m.stream);
+    if (m.pending != &sequence || accepted < 0 || accepted > m.width)
+        throw std::logic_error("invalid Window commit");
+    if (accepted) {
+        const int32_t keep = accepted, ple_keep = accepted-1;
+        int32_t positions[T];
+        for (int t = 0; t < m.width; ++t) positions[t] = t < accepted ? sequence.committed()+t : -1;
+        try {
+            m.upload(m.b.row.keep, &keep, sizeof(keep));
+            m.upload(m.b.ple_keep, &ple_keep, sizeof(ple_keep));
+            m.upload(m.b.commit_positions, positions, m.width*sizeof(int32_t));
+            m.record_commit(model, sequence);
+            check(hipStreamSynchronize(m.stream), "commit Window prefix");
+        } catch (...) {
+            (void) hipStreamSynchronize(m.stream);
+            throw;
         }
-        window_head_mix(model.head_weights, g, x.residual, x.norm_scratch, x.low, x.scales, x.mixed, m.stream);
-        if (!model.head.run(x.mixed, m.b.logits, m.stream, err)) throw std::runtime_error(err);
-        check(hipMemcpyAsync(m.logits.data(), m.b.logits, m.logits.size() * sizeof(float), hipMemcpyDeviceToHost, m.stream),
-              "read T=1 logits");
-        check(hipStreamSynchronize(m.stream), "commit T=1 Window");
-    } catch (...) {
-        (void) hipStreamSynchronize(m.stream);
-        throw;
+        sequence.publish(std::span(m.tokens.data(), accepted));
     }
-    sequence.publish(std::span(&token, 1));
-    return m.logits;
+    m.pending = nullptr;
 }
 
 }  // namespace strata::executor

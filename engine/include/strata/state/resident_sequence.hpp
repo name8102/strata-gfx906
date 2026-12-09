@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace strata::state {
 
@@ -55,7 +56,8 @@ public:
     explicit ResidentSequence(const ResidentSequenceLayout& layout, void* stream);
 
     int64_t capacity() const { return layout_.capacity(); }
-    int64_t committed() const { return committed_; }
+    int64_t committed() const { return tokens_.size(); }
+    std::span<const int32_t> tokens() const { return tokens_; }
     uint64_t bytes() const { return layout_.bytes(); }
     float* gdn(int64_t ordinal) const;
     float* convolution(int64_t ordinal) const;
@@ -68,7 +70,7 @@ public:
 private:
     ResidentSequenceLayout layout_;
     core::DeviceArena arena_;
-    int64_t committed_ = 0;
+    std::vector<int32_t> tokens_;
     int32_t ple_previous_[2] = {-1, -1};
 };
 

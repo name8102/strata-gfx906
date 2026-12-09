@@ -10,6 +10,7 @@
 #include "strata/core/native_head.hpp"
 #include "strata/kernels/cpu/expert_layout.hpp"
 #include "strata/kernels/iq_kernels.hpp"
+#include "strata/kernels/kv_q8.hpp"
 #include "strata/kernels/ngram.hpp"
 #include "strata/model/qwen4/chunk_ple.hpp"
 #include "strata/model/qwen4/model_view.hpp"
@@ -17,6 +18,7 @@
 
 #include <hip/hip_runtime_api.h>
 
+#include <algorithm>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -127,6 +129,7 @@ std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
         if (token < 0 || token >= g.n_vocab) throw std::invalid_argument("token is outside the vocabulary");
     const auto stream = execution_->stream;
     const auto capacity = info_.context_cells;
+    window_.reset();
     sequence_.reset();
     if (!rope_) rope_ = std::make_unique<state::RopeTables>(g.n_rot, capacity, m.rope);
     auto sequence = std::make_unique<state::ResidentSequence>(state::ResidentSequenceLayout(g, capacity), stream);
@@ -135,21 +138,84 @@ std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
     return result;
 }
 
-std::span<const float> InferenceEngine::decode(int32_t token) {
+executor::WindowExecutor& InferenceEngine::window() {
     if (!sequence_) throw std::logic_error("start the sequence with Prefill before decoding");
-    auto& m = *model_;
-    if (token < 0 || token >= m.geometry.n_vocab || sequence_->committed() >= sequence_->capacity())
-        throw std::invalid_argument("token or position is outside the active sequence");
     if (!window_)
-        window_ = std::make_unique<executor::WindowExecutor>(m.geometry, sequence_->capacity(), experts_->cache, execution_->stream);
+        window_ = std::make_unique<executor::WindowExecutor>(model_->geometry, sequence_->capacity(),
+                                                             experts_->cache, execution_->stream);
+    return *window_;
+}
+
+std::span<const float> InferenceEngine::decode(int32_t token) {
     try {
-        return window_->append(token, m.view(), *sequence_);
+        return window().append(token, model_->view(), *sequence_);
     } catch (...) {
-        // A failed in-place Window may have advanced a subset of layers, so
-        // it cannot be offered as a resumable sequence.
+        // A failed in-place Window may have advanced only some layers.
+        window_.reset();
         sequence_.reset();
         throw;
     }
+}
+
+std::span<const float> InferenceEngine::verify(std::span<const int32_t> tokens) {
+    return window().verify(tokens, model_->view(), *sequence_);
+}
+
+void InferenceEngine::commit(int accepted) {
+    try {
+        window().commit(accepted, model_->view(), *sequence_);
+    } catch (...) {
+        window_.reset();
+        sequence_.reset();
+        throw;
+    }
+}
+
+uint64_t InferenceEngine::state_fingerprint() const {
+    if (!sequence_) throw std::logic_error("no sequence to inspect");
+    const auto& seq = *sequence_;
+    const auto& g = model_->geometry;
+    const auto s = core::qsa_shapes(g);
+    const auto pos = seq.committed();
+    uint64_t hash = 14695981039346656037ull;
+    const auto mix = [&](std::span<const uint8_t> bytes) {
+        for (auto byte : bytes) hash = (hash ^ byte) * 1099511628211ull;
+    };
+    std::vector<uint8_t> host;
+    const auto device = [&](const void* data, size_t bytes) {
+        if (!bytes) return;
+        host.resize(bytes);
+        check(hipMemcpy(host.data(), data, bytes, hipMemcpyDeviceToHost), "read effective sequence state");
+        mix(host);
+    };
+    mix({reinterpret_cast<const uint8_t*>(&pos), sizeof(pos)});
+    mix({reinterpret_cast<const uint8_t*>(seq.ple_previous()), 2*sizeof(int32_t)});
+    mix({reinterpret_cast<const uint8_t*>(seq.tokens().data()), seq.tokens().size_bytes()});
+    device(seq.ple_history(), kernels::NG_HIST*kernels::NG_HC_DIM*sizeof(float));
+    for (int64_t l = 0; l < g.n_gdn_layers(); ++l) {
+        device(seq.gdn(l), g.ssm_state_size*g.ssm_state_size*g.ssm_v_heads*sizeof(float));
+        device(seq.convolution(l), g.ssm_conv_channels*(g.ssm_d_conv-1)*sizeof(float));
+    }
+    const auto full = pos / s.page_size;
+    const auto rem = pos % s.page_size;
+    for (int64_t l = 0; l < g.n_qsa_layers(); ++l) {
+        const auto st = seq.qsa(l);
+        const auto kv = [&](const auto* base, int64_t cols) {
+            const auto stride = s.page_size * cols;
+            device(base, full*s.n_head_kv*stride*sizeof(*base));
+            if (rem) for (int64_t h = 0; h < s.n_head_kv; ++h)
+                device(base+(full*s.n_head_kv+h)*stride, rem*cols*sizeof(*base));
+        };
+        kv(st.k, s.head_dim);
+        kv(st.v, s.head_dim);
+        kv(st.k_scale, s.head_dim/kernels::KV_Q8_GROUP);
+        kv(st.v_scale, s.head_dim/kernels::KV_Q8_GROUP);
+        device(st.index_tail, (pos%s.idx_block)*s.idx_dim*sizeof(float));
+        device(st.index_dead, s.idx_dim*sizeof(float));
+        device(st.index_pooled, (pos/s.idx_block)*s.idx_dim*sizeof(float));
+        device(st.index_position, sizeof(int32_t));
+    }
+    return hash;
 }
 
 std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config) {

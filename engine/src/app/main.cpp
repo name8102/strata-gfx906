@@ -14,13 +14,18 @@ namespace {
 constexpr auto usage =
     "Usage: strata-runtime --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE\n"
     "                      [--max-context CELLS] [--tokens-file FILE --logits-file FILE [--follow-file FILE]]\n"
-    "Read whitespace-separated IDs. Write the last prompt row and each fixed continuation row as raw FP32 logits.\n";
+    "                      [--window-width 1..8] [--commit-prefix 1..8] [--reject-first] [--state-fingerprint]\n"
+    "Read whitespace-separated IDs. Write the last prompt row and each committed continuation row as raw FP32 logits.\n";
 
 struct Command {
     strata::runtime::EngineConfig config;
     std::string tokens;
     std::string logits;
     std::string follow;
+    int width = 1;
+    int keep = strata::runtime::InferenceEngine::max_window;
+    bool reject_first = false;
+    bool fingerprint = false;
 };
 
 std::vector<int32_t> read_tokens(const std::string& file) {
@@ -56,6 +61,15 @@ Command parse(int argc, char** argv) {
         else if (option == "--tokens-file") command.tokens = value();
         else if (option == "--logits-file") command.logits = value();
         else if (option == "--follow-file") command.follow = value();
+        else if (option == "--window-width" || option == "--commit-prefix") {
+            auto& result = option == "--window-width" ? command.width : command.keep;
+            const auto text = value();
+            const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), result);
+            if (err != std::errc{} || end != text.data()+text.size() || result < 1 ||
+                result > strata::runtime::InferenceEngine::max_window)
+                throw std::invalid_argument("invalid width or prefix length");
+        } else if (option == "--reject-first") command.reject_first = true;
+        else if (option == "--state-fingerprint") command.fingerprint = true;
         else if (option == "--max-context") {
             const auto text = value();
             const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), config.context_cells);
@@ -106,15 +120,28 @@ int main(int argc, char** argv) {
             write_logits(out, logits);
             std::cout << "Prefill with workspace loan and final head: " << tokens.size() << " tokens in " << seconds
                       << " s (" << tokens.size() / seconds << " tok/s); " << logits.size() << " logits\n";
-            double decode_seconds = 0;
-            for (const auto token : follow) {
-                const auto window_start = std::chrono::steady_clock::now();
-                const auto next = engine->decode(token);
-                decode_seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - window_start).count();
-                write_logits(out, next);
+            if (command.reject_first && !follow.empty()) {
+                const auto before = engine->state_fingerprint();
+                const auto width = std::min<size_t>(command.width, follow.size());
+                engine->verify(std::span(follow).first(width));
+                engine->commit(0);
+                if (engine->state_fingerprint() != before) throw std::runtime_error("rejection changed effective state");
+                std::cout << "Rejected first window (" << width << " tokens); effective state unchanged\n";
             }
-            if (!follow.empty()) std::cout << "T=1 fixed-token Decode: " << follow.size() << " tokens in " << decode_seconds
-                                           << " s (" << follow.size() / decode_seconds << " tok/s)\n";
+            double decode_seconds = 0;
+            for (size_t pos = 0; pos < follow.size();) {
+                const auto width = std::min<size_t>(command.width, follow.size()-pos);
+                const auto keep = std::min<size_t>(command.keep, width);
+                const auto window_start = std::chrono::steady_clock::now();
+                const auto next = width == 1 ? engine->decode(follow[pos]) : engine->verify(std::span(follow).subspan(pos, width));
+                if (width > 1) engine->commit(keep);
+                decode_seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - window_start).count();
+                write_logits(out, next.first(keep * logits.size()));
+                pos += keep;
+            }
+            if (!follow.empty()) std::cout << "T=" << command.width << " fixed-token Window: " << follow.size() << " tokens in "
+                                           << decode_seconds << " s (" << follow.size() / decode_seconds << " tok/s)\n";
+            if (command.fingerprint) std::cout << "Effective state: " << std::hex << engine->state_fingerprint() << '\n';
         }
     } catch (const std::exception& error) {
         std::cerr << "strata-runtime: " << error.what() << '\n';

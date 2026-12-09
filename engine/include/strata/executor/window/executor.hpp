@@ -18,6 +18,11 @@ public:
     WindowExecutor& operator=(const WindowExecutor&) = delete;
 
     std::span<const float> append(int32_t token, const model::qwen4::ModelView& model, state::ResidentSequence& sequence);
+    // Verification leaves a pending window. Only commit publishes the accepted
+    // prefix; logits are token-major and remain valid until the next window.
+    std::span<const float> verify(std::span<const int32_t> tokens, const model::qwen4::ModelView& model,
+                                  state::ResidentSequence& sequence);
+    void commit(int accepted, const model::qwen4::ModelView& model, state::ResidentSequence& sequence);
 
 private:
     struct Impl;

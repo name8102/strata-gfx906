@@ -4,6 +4,7 @@
 #include "strata/kernels/fused_gr.hpp"
 #include "strata/kernels/gr.hpp"
 
+#include <array>
 #include <stdexcept>
 
 namespace strata::model::qwen4 {
@@ -32,17 +33,20 @@ void prefill_head_mix(const HeadWeights& w, const core::ModelGeometry& g, const 
 }
 
 void window_head_mix(const HeadWeights& w, const core::ModelGeometry& g, const float* residual,
-                     float* scratch, float* low, float* scales, float* mixed, void* stream) {
-    kernels::FusedGrArgs head;
-    head.R = residual;
-    head.w_norm = w.norm;
-    head.w_down = w.down;
-    head.w_up = w.up;
-    head.eps = g.rms_eps;
-    head.lo = low;
-    head.rs = scales;
-    head.mixed = mixed;
-    kernels::fused_gr_read_multi(&head, 1, scratch, stream);
+                     float* scratch, float* low, float* scales, float* mixed, int width, void* stream) {
+    std::array<kernels::FusedGrArgs, kernels::kFusedGrMaxT> args;
+    for (int t = 0; t < width; ++t) {
+        auto& head = args[t];
+        head.R = residual + t * g.hc_dim();
+        head.w_norm = w.norm;
+        head.w_down = w.down;
+        head.w_up = w.up;
+        head.eps = g.rms_eps;
+        head.lo = low + t * g.hc_lr;
+        head.rs = scales + t * g.hc;
+        head.mixed = mixed + t * g.n_embd;
+    }
+    kernels::fused_gr_read_multi(args.data(), width, scratch, stream);
 }
 
 }  // namespace strata::model::qwen4
