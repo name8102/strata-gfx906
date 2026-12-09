@@ -17,6 +17,7 @@ struct EngineConfig {
     std::string ple;
     std::string expert_profile;
     int64_t context_cells = 33024;
+    bool graph = true;
     uint64_t reserve_bytes = 448ull << 20;
 };
 
@@ -61,6 +62,7 @@ private:
     std::unique_ptr<ExecutionContext> execution_;
     std::unique_ptr<executor::WindowExecutor> window_;
     LoadInfo info_;
+    bool graph_ = true;
 };
 
 class EngineBuilder {

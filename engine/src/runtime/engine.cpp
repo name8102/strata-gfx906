@@ -141,14 +141,13 @@ std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
 executor::WindowExecutor& InferenceEngine::window() {
     if (!sequence_) throw std::logic_error("start the sequence with Prefill before decoding");
     if (!window_)
-        window_ = std::make_unique<executor::WindowExecutor>(model_->geometry, sequence_->capacity(),
-                                                             experts_->cache, execution_->stream);
+        window_ = std::make_unique<executor::WindowExecutor>(model_->view(), *sequence_, experts_->cache, execution_->stream, graph_);
     return *window_;
 }
 
 std::span<const float> InferenceEngine::decode(int32_t token) {
     try {
-        return window().append(token, model_->view(), *sequence_);
+        return window().append(token);
     } catch (...) {
         // A failed in-place Window may have advanced only some layers.
         window_.reset();
@@ -158,12 +157,12 @@ std::span<const float> InferenceEngine::decode(int32_t token) {
 }
 
 std::span<const float> InferenceEngine::verify(std::span<const int32_t> tokens) {
-    return window().verify(tokens, model_->view(), *sequence_);
+    return window().verify(tokens);
 }
 
 void InferenceEngine::commit(int accepted) {
     try {
-        window().commit(accepted, model_->view(), *sequence_);
+        window().commit(accepted);
     } catch (...) {
         window_.reset();
         sequence_.reset();
@@ -229,6 +228,7 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
         throw std::runtime_error("this engine requires a gfx906 GPU with wave64");
 
     auto engine = std::unique_ptr<InferenceEngine>(new InferenceEngine);
+    engine->graph_ = config.graph;
     auto& model = *(engine->model_ = std::make_unique<InferenceEngine::Model>());
     auto& g = model.geometry;
     const auto shards = gguf_split_paths(config.model);

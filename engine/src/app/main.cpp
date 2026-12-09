@@ -14,7 +14,7 @@ namespace {
 constexpr auto usage =
     "Usage: strata-runtime --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE\n"
     "                      [--max-context CELLS] [--tokens-file FILE --logits-file FILE [--follow-file FILE]]\n"
-    "                      [--window-width 1..8] [--commit-prefix 1..8] [--reject-first] [--state-fingerprint]\n"
+    "                      [--window-width 1..8] [--commit-prefix 1..8] [--reject-first] [--state-fingerprint] [--eager]\n"
     "Read whitespace-separated IDs. Write the last prompt row and each committed continuation row as raw FP32 logits.\n";
 
 struct Command {
@@ -69,6 +69,7 @@ Command parse(int argc, char** argv) {
                 result > strata::runtime::InferenceEngine::max_window)
                 throw std::invalid_argument("invalid width or prefix length");
         } else if (option == "--reject-first") command.reject_first = true;
+        else if (option == "--eager") config.graph = false;
         else if (option == "--state-fingerprint") command.fingerprint = true;
         else if (option == "--max-context") {
             const auto text = value();
@@ -139,7 +140,7 @@ int main(int argc, char** argv) {
                 write_logits(out, next.first(keep * logits.size()));
                 pos += keep;
             }
-            if (!follow.empty()) std::cout << "T=" << command.width << " fixed-token Window: " << follow.size() << " tokens in "
+            if (!follow.empty()) std::cout << (command.config.graph ? "Graph" : "Eager") << " T=" << command.width << " fixed-token Window: " << follow.size() << " tokens in "
                                            << decode_seconds << " s (" << follow.size() / decode_seconds << " tok/s)\n";
             if (command.fingerprint) std::cout << "Effective state: " << std::hex << engine->state_fingerprint() << '\n';
         }

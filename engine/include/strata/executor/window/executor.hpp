@@ -12,17 +12,17 @@ namespace strata::executor {
 
 class WindowExecutor {
 public:
-    WindowExecutor(const core::ModelGeometry& geometry, int64_t capacity, core::ExpertCache& experts, void* compute);
+    WindowExecutor(const model::qwen4::ModelView& model, state::ResidentSequence& sequence,
+                   core::ExpertCache& experts, void* compute, bool graph);
     ~WindowExecutor();
     WindowExecutor(const WindowExecutor&) = delete;
     WindowExecutor& operator=(const WindowExecutor&) = delete;
 
-    std::span<const float> append(int32_t token, const model::qwen4::ModelView& model, state::ResidentSequence& sequence);
+    std::span<const float> append(int32_t token);
     // Verification leaves a pending window. Only commit publishes the accepted
     // prefix; logits are token-major and remain valid until the next window.
-    std::span<const float> verify(std::span<const int32_t> tokens, const model::qwen4::ModelView& model,
-                                  state::ResidentSequence& sequence);
-    void commit(int accepted, const model::qwen4::ModelView& model, state::ResidentSequence& sequence);
+    std::span<const float> verify(std::span<const int32_t> tokens);
+    void commit(int accepted);
 
 private:
     struct Impl;

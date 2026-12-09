@@ -1,5 +1,7 @@
 #include "strata/executor/window/executor.hpp"
 
+#include "graph.hpp"
+
 #include "strata/core/expert_cache.hpp"
 #include "strata/core/native_head.hpp"
 #include "strata/core/weights.hpp"
@@ -76,7 +78,9 @@ Buffers bind(const core::ModelGeometry& g, int64_t capacity, int64_t slots, void
 }  // namespace
 
 struct WindowExecutor::Impl {
-    core::ModelGeometry g;
+    const ModelView model;
+    state::ResidentSequence& sequence;
+    const core::ModelGeometry& g;
     hipStream_t stream;
     core::DeviceArena arena;
     Buffers b;
@@ -84,14 +88,20 @@ struct WindowExecutor::Impl {
     std::vector<float> embedding, logits;
     std::vector<int32_t> q_positions, k_positions, index_positions;
     std::array<int32_t, T> tokens;
-    state::ResidentSequence* pending = nullptr;
+    // One binding owns every address. Width is the only dynamic graph key;
+    // T=1 self-commit is a distinct compute mode.
+    const bool graph;
+    WindowGraph self_graph;
+    std::array<WindowGraph, T> verify_graphs, commit_graphs;
+    bool pending = false;
     int width = 0;
 
-    Impl(const core::ModelGeometry& geometry, int64_t capacity, core::ExpertCache& cache, void* compute)
-        : g(geometry), stream(static_cast<hipStream_t>(compute)), arena(bind(g, capacity, cache.slots()).bytes),
-          b(bind(g, capacity, cache.slots(), arena.base())), expert_base(cache.device_slot(0)),
+    Impl(const ModelView& view, state::ResidentSequence& seq, core::ExpertCache& cache, void* compute, bool use_graph)
+        : model(view), sequence(seq), g(view.geometry), stream(static_cast<hipStream_t>(compute)),
+          arena(bind(g, seq.capacity(), cache.slots()).bytes), b(bind(g, seq.capacity(), cache.slots(), arena.base())),
+          expert_base(cache.device_slot(0)),
           embedding(T*g.n_embd), logits(T*g.n_vocab), q_positions(T*g.n_head),
-          k_positions(T*g.n_head_kv), index_positions(T*g.idx_q_heads) {
+          k_positions(T*g.n_head_kv), index_positions(T*g.idx_q_heads), graph(use_graph) {
         shared_expert_set_native_bf16(true);
         if (g.n_expert != 256 || g.n_expert_used != 8 || !route_and_plan_256x8_supported())
             throw std::runtime_error("this Window requires the gfx906 256-by-8 resident Router");
@@ -111,6 +121,8 @@ struct WindowExecutor::Impl {
 
     }
 
+    ~Impl() { (void) hipStreamSynchronize(stream); }
+
     void upload(void* dst, const void* src, size_t bytes) const {
         check(hipMemcpyAsync(dst, src, bytes, hipMemcpyHostToDevice, stream), "upload Window input");
     }
@@ -128,7 +140,7 @@ struct WindowExecutor::Impl {
         return x;
     }
 
-    void record(const ModelView& model, state::ResidentSequence& sequence, bool self_commit) const {
+    void record(bool self_commit) const {
         const auto s = core::qsa_shapes(g);
         const auto& layout = cpu::expert_layout();
         auto row = b.row;
@@ -180,7 +192,7 @@ struct WindowExecutor::Impl {
         }
     }
 
-    void record_commit(const ModelView& model, state::ResidentSequence& sequence) const {
+    void record_commit() const {
         const auto s = core::qsa_shapes(g);
         QsaIndexerLayers il;
         int64_t qsa = 0;
@@ -213,8 +225,7 @@ struct WindowExecutor::Impl {
         copy_indexed(sequence.ple_history(), b.ple_snapshots, ple_size, b.ple_keep, ple_size, stream);
     }
 
-    std::span<const float> run(std::span<const int32_t> input, const ModelView& model,
-                               state::ResidentSequence& sequence, bool self_commit) {
+    std::span<const float> run(std::span<const int32_t> input, bool self_commit) {
         if (pending) throw std::logic_error("commit the pending Window first");
         const auto pos = sequence.committed();
         if (input.empty() || input.size() > T || input.size() > static_cast<size_t>(sequence.capacity()-pos) ||
@@ -246,7 +257,12 @@ struct WindowExecutor::Impl {
             upload(b.row.index_positions, index_positions.data(), width*s.idx_n_head*sizeof(int32_t));
             upload(b.ple, embedding.data(), width*g.n_embd*sizeof(float));
             if (self_commit) upload(b.row.keep, &keep, sizeof(keep));
-            record(model, sequence, self_commit);
+            if (graph) {
+                auto& executable = self_commit ? self_graph : verify_graphs[width-1];
+                executable.replay(stream, [&] { record(self_commit); });
+            } else {
+                record(self_commit);
+            }
             check(hipMemcpyAsync(logits.data(), b.logits, width*g.n_vocab*sizeof(float), hipMemcpyDeviceToHost, stream),
                   "read Window logits");
             check(hipStreamSynchronize(stream), "finish Window");
@@ -255,27 +271,28 @@ struct WindowExecutor::Impl {
             throw;
         }
         if (self_commit) sequence.publish(input);
-        else pending = &sequence;
+        else pending = true;
         return {logits.data(), static_cast<size_t>(width*g.n_vocab)};
     }
 };
 
-WindowExecutor::WindowExecutor(const core::ModelGeometry& g, int64_t capacity, core::ExpertCache& experts, void* compute)
-    : impl_(std::make_unique<Impl>(g, capacity, experts, compute)) {}
+WindowExecutor::WindowExecutor(const ModelView& model, state::ResidentSequence& sequence,
+                               core::ExpertCache& experts, void* compute, bool graph)
+    : impl_(std::make_unique<Impl>(model, sequence, experts, compute, graph)) {}
 WindowExecutor::~WindowExecutor() = default;
 
-std::span<const float> WindowExecutor::append(int32_t token, const ModelView& model, state::ResidentSequence& sequence) {
-    return impl_->run(std::span(&token, 1), model, sequence, true);
+std::span<const float> WindowExecutor::append(int32_t token) {
+    return impl_->run(std::span(&token, 1), true);
 }
 
-std::span<const float> WindowExecutor::verify(std::span<const int32_t> tokens, const ModelView& model,
-                                              state::ResidentSequence& sequence) {
-    return impl_->run(tokens, model, sequence, false);
+std::span<const float> WindowExecutor::verify(std::span<const int32_t> tokens) {
+    return impl_->run(tokens, false);
 }
 
-void WindowExecutor::commit(int accepted, const ModelView& model, state::ResidentSequence& sequence) {
+void WindowExecutor::commit(int accepted) {
     auto& m = *impl_;
-    if (m.pending != &sequence || accepted < 0 || accepted > m.width)
+    auto& sequence = m.sequence;
+    if (!m.pending || accepted < 0 || accepted > m.width)
         throw std::logic_error("invalid Window commit");
     if (accepted) {
         const int32_t keep = accepted, ple_keep = accepted-1;
@@ -285,7 +302,8 @@ void WindowExecutor::commit(int accepted, const ModelView& model, state::Residen
             m.upload(m.b.row.keep, &keep, sizeof(keep));
             m.upload(m.b.ple_keep, &ple_keep, sizeof(ple_keep));
             m.upload(m.b.commit_positions, positions, m.width*sizeof(int32_t));
-            m.record_commit(model, sequence);
+            if (m.graph) m.commit_graphs[m.width-1].replay(m.stream, [&] { m.record_commit(); });
+            else m.record_commit();
             check(hipStreamSynchronize(m.stream), "commit Window prefix");
         } catch (...) {
             (void) hipStreamSynchronize(m.stream);
@@ -293,7 +311,7 @@ void WindowExecutor::commit(int accepted, const ModelView& model, state::Residen
         }
         sequence.publish(std::span(m.tokens.data(), accepted));
     }
-    m.pending = nullptr;
+    m.pending = false;
 }
 
 }  // namespace strata::executor
