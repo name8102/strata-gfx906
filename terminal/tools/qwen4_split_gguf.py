@@ -75,10 +75,36 @@ def merged_splits(meta: dict) -> dict:
     return out
 
 
+def repack_iq1_s(data: np.ndarray) -> np.ndarray:
+    """Encode the same IQ1_S weights in the IQ1_M layout Strata's native experts take."""
+    s = data.reshape(-1, 50)
+    m = np.empty((len(s), 56), dtype=np.uint8)
+    d = s[:, :2].view("<u2")
+    qh = s[:, 34:].view("<u2")
+
+    m[:, :32] = s[:, 2:34]  # low eight bits of each codebook index
+    # IQ1_S stores one sign per 32 values; IQ1_M stores it next to each 8-value index.
+    sign = (qh >> 12) & 8
+    for pair in range(2):
+        low = ((qh >> (6 * pair)) & 7) | sign
+        high = ((qh >> (6 * pair + 3)) & 7) | sign
+        m[:, 32 + pair:48:2] = low | (high << 4)
+
+    # Repeat the 32-value scale for both halves. The high nibble of each
+    # little-endian word carries one nibble of the original FP16 base scale.
+    scales = (qh >> 12) & 7
+    scales |= scales << 3
+    words = scales[:, ::2] | (scales[:, 1::2] << 6)
+    words |= ((d >> np.arange(0, 16, 4, dtype=np.uint16)) & 15) << 12
+    m[:, 48:].view("<u2")[:] = words
+    return m.reshape(*data.shape[:-1], data.shape[-1] // 50 * 56)
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gguf", required=True, help="the model's shard 1")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--repack-iq1-s", action="store_true",
+                    help="losslessly encode routed IQ1_S tensors as native IQ1_M")
     a = ap.parse_args()
     src = Path(a.gguf)
     r = gguf.GGUFReader(str(src))
@@ -99,6 +125,7 @@ def main() -> int:
     w = gguf.GGUFWriter(a.out, arch="qwen4exp")
     w.data_alignment = r.alignment
     written = 0
+    repacked = 0
     for key, f in r.fields.items():
         # The output is one shard: split.count / split.no / split.tensors.count of the source would make the
         # engine and the packer look for shards beside it.
@@ -131,6 +158,11 @@ def main() -> int:
                 part = np.ascontiguousarray(flat[r0 * row_bytes:r1 * row_bytes]).reshape(r1 - r0, row_bytes)
                 w.add_tensor(name, part, raw_dtype=t.tensor_type)
                 written += 1
+        elif (a.repack_iq1_s and t.tensor_type == gguf.GGMLQuantizationType.IQ1_S
+              and t.name.endswith("_exps.weight")):
+            w.add_tensor(t.name, repack_iq1_s(data), raw_dtype=gguf.GGMLQuantizationType.IQ1_M)
+            repacked += 1
+            written += 1
         else:
             w.add_tensor(t.name, data, raw_dtype=t.tensor_type)
             written += 1
@@ -143,6 +175,8 @@ def main() -> int:
     w.close()
     print("wrote %s: %d tensors, trunk %d (+%d MTP left out), %d splits"
           % (a.out, written, trunk, n_mtp, sum(len(v) for v in splits.values())))
+    if repacked:
+        print("losslessly repacked %d IQ1_S expert tensors to IQ1_M" % repacked)
     return 0
 
 
