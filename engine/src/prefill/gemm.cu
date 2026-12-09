@@ -1871,7 +1871,7 @@ void Gemm::native_f16_out(const uint16_t* X, int ggml_type, const void* W_blocks
 #if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
         // The slices are not a tuning-table shape, even when their pitch matches another product.
         half_product(handle_, stream_, rocblas_state_, X, weight, Y_f16 + first, T, count, K, ldc,
-                     true, true, false);
+                     hgemm_gfx906_mode() == 2, true, false);
 #else
         const __half one = __float2half(1.0f), zero = __float2half(0.0f);
         ck(cublasGemmEx((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) count, (int) T, (int) K, &one, weight,
