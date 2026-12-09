@@ -119,9 +119,13 @@ def build_graphs(root, widths, draft=False):
     if draft:
         first, last = bounds(targets[0][2])[1], bounds(targets[-1][2])[1]
         target_ids = {cid for _, cid, _ in targets}
-        out["between_anchor_and_last_target_non_target_graph_or_eager"] = work([
-            r for r in kernel if first <= int(r["Start_Timestamp"]) and int(r["End_Timestamp"]) <= last
-            and r["Correlation_Id"] not in target_ids])
+        between = [r for r in kernel if first <= int(r["Start_Timestamp"]) and int(r["End_Timestamp"]) <= last
+                   and r["Correlation_Id"] not in target_ids]
+        out["between_anchor_and_last_target_non_target_graph_or_eager"] = work(between)
+        other_graph_ids = sorted({r["Correlation_Id"] for r in between if r["Correlation_Id"] in launches},
+                                 key=launches.get)
+        out["non_target_graphs_between_anchor_and_last_target"] = [
+            {"correlation_id": cid, **work(correlated[cid])} for cid in other_graph_ids]
     # Graph records can include copy kernels but not all transfers. The raw
     # memory-copy CSV is retained separately; these are kernel records only.
     return out
@@ -166,6 +170,8 @@ def generated(log):
 def summarize_run(root):
     run = json.loads((root / "run.json").read_text())
     process = json.loads((root / "process.json").read_text())
+    if process["returncode"] or process["stop_reason"]:
+        raise ValueError(f"{root}: run did not complete: {process}")
     log = (root / "engine.log").read_text()
     samples = [json.loads(line) for line in (root / "gpu.jsonl").read_text().splitlines()]
     case = run["case"]
@@ -209,6 +215,8 @@ def summarize_run(root):
                                       for w in sorted({r["width"] for r in rows})}
         if case.endswith("trace"):
             out["graph_dispatch"] = build_graphs(root / "trace", [r["width"] for r in rows], draft=True)
+            if case == "draft-first-trace" and (len(rows) != 1 or (rows[0]["width"], rows[0]["committed"]) != (8, 8)):
+                out["unexpected_first_round"] = True
         else:
             end, = (m["monotonic_ns"] for m in process["log_receipts"] if m["prefix"] == "Generated tokens:")
             start = end - round(decode["seconds"]*1e9)
@@ -219,9 +227,11 @@ def summarize_run(root):
     return out
 
 
-def compare_runs(root):
-    timing = json.loads((root / "draft-timing/summary.json").read_text())
-    profiled = json.loads((root / "draft-trace/summary.json").read_text())
+def compare_runs(root, timing=None, profiled=None):
+    if timing is None:
+        timing = summarize_run(root / "draft-timing")
+    profiled_ids = profiled["generated_tokens"] if profiled else []
+    profiled_widths = [r["width"] for r in profiled["windows"]] if profiled else []
     historical = REF / "stage-i-perf"
     archived = generated((historical / "draft8k-timing/engine.log").read_text())
     current = timing["generated_tokens"]
@@ -240,14 +250,45 @@ def compare_runs(root):
                                         "trace_sha256": sha256(probe), "compared_rows": 109,
                                         "different_row_indices": differences},
             "dflash2_accuracy": {"same_ids_as_stage_i_timing": current == archived,
-                                "same_ids_with_profiler": current == profiled["generated_tokens"],
-                                "same_actual_widths_with_profiler": [r["width"] for r in timing["windows"]] ==
-                                [r["width"] for r in profiled["windows"]]}}
+                                "first_different_id_index_vs_stage_i": next(
+                                    (i for i, (a, b) in enumerate(zip(current, archived, strict=False)) if a != b), None),
+                                "profiled_case": profiled["case"] if profiled else None,
+                                "profiled_token_count": len(profiled_ids),
+                                "same_ids_for_profiled_prefix": current[:len(profiled_ids)] == profiled_ids if profiled else None,
+                                "same_widths_for_profiled_prefix": (
+                                    [r["width"] for r in timing["windows"][:len(profiled_widths)]] == profiled_widths
+                                    if profiled else None)}}
+
+
+def summarize_archive(root):
+    completed, failed = {}, {}
+    for case in ("fixed-timing", "draft-timing", "fixed-trace", "draft-trace", "draft-first-trace"):
+        path = root / case
+        if not (path / "process.json").exists():
+            continue
+        try:
+            completed[case] = summarize_run(path)
+        except ValueError as exc:
+            failed[case] = {"process": json.loads((path / "process.json").read_text()), "summary_error": str(exc),
+                            "logged_dflash_windows": draft_rows((path / "engine.log").read_text())}
+    comparison = None
+    if {"fixed-trace", "draft-timing"} <= completed.keys():
+        comparison = compare_runs(root, completed["draft-timing"], completed.get("draft-trace") or
+                                  completed.get("draft-first-trace"))
+    return {"archive": str(root), "completed": completed, "failed": failed, "comparison": comparison}
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
-    p.add_argument("--compare", action="store_true", help="compare four completed arms")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--archive", action="store_true", help="summarize completed arms and record failures without writing files")
+    mode.add_argument("--compare", action="store_true", help="show available output comparisons")
     a = p.parse_args()
-    print(json.dumps(compare_runs(a.directory) if a.compare else summarize_run(a.directory), indent=2, allow_nan=False))
+    if a.archive or a.compare:
+        result = summarize_archive(a.directory)
+        if a.compare:
+            result = result["comparison"]
+    else:
+        result = summarize_run(a.directory)
+    print(json.dumps(result, indent=2, allow_nan=False))

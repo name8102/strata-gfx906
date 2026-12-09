@@ -2,7 +2,7 @@
   "schema_version": 1,
   "task_id": "stage-ii-a-window",
   "base_commit": "89d9cfb27797adc44412024b75cbd0226a4cc3e4",
-  "run_status": "archived_evidence_only",
+  "run_status": "three_current_arms_complete_full_draft_trace_timed_out",
   "power_cap_watts": 125,
   "stage_ii_executable": {
     "path": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
@@ -188,6 +188,60 @@
         "T8": 1527.97
       },
       "committed_rows": 256
+    }
+  },
+  "current": {
+    "archive": "/data/llm-reference/stage-ii-a-window",
+    "resident_experts": 10240,
+    "fixed_host": {
+      "wall_seconds": 31.951861,
+      "steady_rounds_per_width": 19,
+      "mean_ms_t1_to_t8": [15.8914, 19.2903, 23.2768, 27.6957, 31.5532, 35.9857, 40.1977, 44.0782],
+      "phase_seconds_including_capture_and_logit_writes": 4.951741356,
+      "phase_rows": 720,
+      "average_w": 118.3175,
+      "average_sclk_mhz": 1480.4414,
+      "average_mclk_mhz": 994.9344,
+      "peak_edge_junction_hbm_celsius": [43, 60, 44],
+      "card_joules_per_row": 0.813719,
+      "peak_sampled_vram_bytes": 15955410944
+    },
+    "fixed_trace": {
+      "wall_seconds": 29.526952,
+      "graph_replays_per_width": 3,
+      "verify_dispatches_t1_to_t8": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+      "commit_dispatches_t1_to_t8": [null, 4, 4, 4, 4, 4, 4, 4],
+      "median_verify_span_ns_t1_to_t8": [16231520, 18014080, 22005954, 26327840, 29974504, 34102720, 37481415, 41273966],
+      "median_commit_span_ns_t1_to_t8": [null, 558880, 510240, 683520, 624800, 717120, 789920, 828320],
+      "peak_sampled_vram_bytes": 15955431424,
+      "bitwise_equal_to_same_executable_t1_logit_rows": 109
+    },
+    "draft_host": {
+      "wall_seconds": 29.365369,
+      "decode_seconds": 1.385,
+      "generated_tokens": 128,
+      "actual_windows_by_width_t1_to_t8": [14, 13, 16, 10, 2, 0, 0, 1],
+      "accepted": 72,
+      "proposed": 90,
+      "average_w": 119.3742,
+      "average_sclk_mhz": 1525.2783,
+      "average_mclk_mhz": 997.6004,
+      "peak_edge_junction_hbm_celsius": [44, 61, 45],
+      "card_joules_per_committed_token": 1.291666,
+      "peak_sampled_vram_bytes": 16515174400,
+      "first_different_generated_id_index_vs_stage_i": 15
+    },
+    "draft_trace": {
+      "deadline_seconds": 75,
+      "wall_seconds_including_cleanup": 82.761369,
+      "exit_code": -9,
+      "completed_rounds_logged": 1,
+      "first_round_width": 8,
+      "first_round_committed": 8,
+      "csv_exported": false,
+      "process_and_lock_absent_on_followup": true,
+      "observed": "ROCProfiler queue-interposition signals stopped progressing after the first round. SIGTERM triggered failed finalization with a dangling correlation ID; SIGKILL ended the process group. The unprofiled run completed. The cause of the original stall was not isolated.",
+      "targeted_retry": "Keep graph mode, profiler flags, and width cap. Request just eight generated tokens to retain the observed first graph and avoid submitting the second draft round. This cannot validate subsequent draft graphs."
     }
   },
   "measurement_scope": {

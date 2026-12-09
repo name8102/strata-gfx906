@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from run_workstation_perf import GPU, HTTP, MODEL, REF, sample, sha256
-from summarize_workstation_windows import compare_runs, summarize_run
+from summarize_workstation_windows import compare_runs, draft_rows, summarize_run
 
 STAGE_I = REF / "stage-i-perf"
 ENGINE = STAGE_I / "dense-build/strata-qkv-f32"
@@ -55,7 +55,9 @@ def plan(case, out, timeout):
                                  "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"),
     }
     follow = ""
-    rows = 128
+    # The failed 128-token trace finished its first full T=8 round. An
+    # eight-token budget retains that same graph but stops before round two.
+    rows = 8 if case == "draft-first-trace" else 128
     if fixed:
         seed_path = checked(CAL / "calibration-follow.tokens",
                             "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1")
@@ -184,14 +186,30 @@ def run(out, record, follow, paths):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("out", type=Path, help="new directory outside prior experiment archives")
+    parser.add_argument("out", type=Path, help="new archive, or existing archive when retrying the draft trace")
     parser.add_argument("--timeout", type=int, default=75, help="per-case deadline in seconds")
+    parser.add_argument("--retry-draft-first", action="store_true",
+                        help="add only an eight-token draft-first-trace arm to an incomplete archive")
     parser.add_argument("--plan", action="store_true", help="resolve and verify inputs without GPU access or writes")
     args = parser.parse_args()
     out = args.out.resolve()
-    if args.timeout <= 0 or out.exists() or not out.parent.is_dir():
-        parser.error("use a new output directory with an existing parent and positive timeout")
-    plans = {case: plan(case, out / case, args.timeout) for case in CASES}
+    if args.timeout <= 0:
+        parser.error("timeout must be positive")
+    if args.retry_draft_first:
+        if not out.is_dir() or (out / "draft-first-trace").exists():
+            parser.error("need an existing archive without a draft-first-trace result")
+        status = [json.loads((out / case / "process.json").read_text()) for case in CASES]
+        if any(r["returncode"] or r["stop_reason"] for r in status[:-1]) or status[-1]["stop_reason"] != "timeout":
+            parser.error("retry requires the three completed arms and a timed-out draft-trace")
+        rounds = draft_rows((out / "draft-trace/engine.log").read_text())
+        if [(r["width"], r["committed"]) for r in rounds] != [(8, 8)]:
+            parser.error("the timed-out trace must show exactly one completed full T=8 round")
+        cases = ("draft-first-trace",)
+    else:
+        if out.exists() or not out.parent.is_dir():
+            parser.error("use a new output directory with an existing parent")
+        cases = CASES
+    plans = {case: plan(case, out / case, args.timeout) for case in cases}
     if args.plan:
         print(json.dumps([record for record, _ in plans.values()], indent=2))
         return
@@ -208,14 +226,16 @@ def main():
                  "power_cap_uw": hw / "power1_cap", "power_uw": hw / "power1_input",
                  "edge_millic": hw / "temp1_input", "junction_millic": hw / "temp2_input", "hbm_millic": hw / "temp3_input",
                  "sclk_hz": hw / "freq1_input", "mclk_hz": hw / "freq2_input"}
-        out.mkdir()
+        if not args.retry_draft_first:
+            out.mkdir()
         for case, (record, follow) in plans.items():
             print(f"{case}: {out / case}", flush=True)
             run(out / case, record, follow, paths)
-    for case in plans:
-        run_dir = out / case
-        dump(run_dir / "summary.json", summarize_run(run_dir))
-    dump(out / "comparison.json", compare_runs(out))
+    summaries = {case: summarize_run(out / case) for case in plans}
+    for case, summary in summaries.items():
+        dump(out / case / "summary.json", summary)
+    if not args.retry_draft_first:
+        dump(out / "comparison.json", compare_runs(out, summaries["draft-timing"], summaries["draft-trace"]))
 
 
 if __name__ == "__main__":
