@@ -4,16 +4,19 @@
 #include "strata/core/expert_cache.hpp"
 #include "strata/core/expert_source.hpp"
 #include "strata/core/family_layout.hpp"
-#include "strata/core/layer.hpp"
+#include "strata/executor/prefill/chunk_major.hpp"
+#include "strata/executor/window/executor.hpp"
 #include "strata/core/native_dense.hpp"
 #include "strata/core/native_head.hpp"
 #include "strata/kernels/cpu/expert_layout.hpp"
 #include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/ngram.hpp"
+#include "strata/model/qwen4/chunk_ple.hpp"
+#include "strata/model/qwen4/model_view.hpp"
+#include "strata/state/resident_sequence.hpp"
 
 #include <hip/hip_runtime_api.h>
 
-#include <cmath>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -38,16 +41,8 @@ public:
                            const kernels::cpu::ExpertLayout& layout,
                            const std::vector<std::pair<int32_t, int32_t>>& ranked) {
         MemoryPlan plan;
-        // This first configuration keeps the whole sequence in resident INT8 KV.
-        const auto qsa = g.n_qsa_layers();
-        const auto recurrent = g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size;
-        const auto conv = g.ssm_conv_channels * (g.ssm_d_conv - 1);
-        const auto align = [](uint64_t bytes) { return (bytes + 255) & ~255ull; };
-        plan.sequence_bytes = align((g.n_layers - qsa) * (recurrent + conv) * sizeof(float)) +
-                              align(kernels::NG_HIST * kernels::NG_HC_DIM * sizeof(float)) +
-                              align(core::qsa_state_bytes(g, config.context_cells)) +
-                              (qsa - 1) * align(core::qsa_state_bytes(g, config.context_cells, false));
-        uint64_t bytes = plan.sequence_bytes;
+        plan.sequence_bytes = state::ResidentSequenceLayout(g, config.context_cells).bytes();
+        uint64_t bytes = plan.sequence_bytes + state::RopeTables::bytes(g.n_rot, config.context_cells);
         plan.slot_bytes.reserve(ranked.size());
         for (const auto& pair : ranked) {
             const auto slot = static_cast<int64_t>(layout.blob_bytes(pair.first));
@@ -83,6 +78,14 @@ struct InferenceEngine::Model {
     core::NativeEmbed embed;
     core::NativeHead head;
     kernels::PleTable ple;
+    kernels::PleConsts ple_constants = kernels::ple_artifact_consts();
+    kernels::RopeScaling rope;
+    kernels::PleWeights ple_weights;
+    model::qwen4::HeadWeights head_weights{};
+
+    model::qwen4::ModelView view() {
+        return {geometry, weights, embed, head, ple, ple_constants, rope, ple_weights, head_weights};
+    }
 };
 
 struct InferenceEngine::ExpertMemory {
@@ -100,7 +103,7 @@ struct InferenceEngine::ExpertMemory {
 
 struct InferenceEngine::ExecutionContext {
     hipStream_t stream = nullptr;
-    std::unique_ptr<core::DeviceArena> activations;
+    ExecutionContext() { check(hipStreamCreateWithFlags(&stream, hipStreamNonBlocking), "open compute stream"); }
 
     ~ExecutionContext() {
         if (stream) {
@@ -109,28 +112,45 @@ struct InferenceEngine::ExecutionContext {
         }
     }
 
-    void check_embedding(const Model& model) {
-        check(hipStreamCreateWithFlags(&stream, hipStreamNonBlocking), "open compute stream");
-        const size_t elements = model.geometry.n_embd;
-        activations = std::make_unique<core::DeviceArena>(elements * sizeof(float));
-        auto* row = static_cast<float*>(activations->base());
-        std::vector<float> host(elements);
-        model.embed.gather_one(0, row, stream);
-        check(hipMemcpyAsync(host.data(), row, elements * sizeof(float), hipMemcpyDeviceToHost, stream),
-              "read the first embedding row");
-        check(hipStreamSynchronize(stream), "check the first embedding row");
-        bool nonzero = false;
-        for (const auto value : host) {
-            if (!std::isfinite(value)) throw std::runtime_error("embedding row is not finite");
-            nonzero |= value != 0;
-        }
-        if (!nonzero) throw std::runtime_error("embedding row is empty");
-    }
 };
 
 InferenceEngine::InferenceEngine() = default;
 InferenceEngine::~InferenceEngine() = default;
 const LoadInfo& InferenceEngine::load_info() const { return info_; }
+
+std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
+    auto& m = *model_;
+    const auto& g = m.geometry;
+    if (tokens.empty() || tokens.size() > static_cast<size_t>(info_.context_cells))
+        throw std::invalid_argument("prompt does not fit resident sequence capacity");
+    for (const auto token : tokens)
+        if (token < 0 || token >= g.n_vocab) throw std::invalid_argument("token is outside the vocabulary");
+    const auto stream = execution_->stream;
+    const auto capacity = info_.context_cells;
+    sequence_.reset();
+    if (!rope_) rope_ = std::make_unique<state::RopeTables>(g.n_rot, capacity, m.rope);
+    auto sequence = std::make_unique<state::ResidentSequence>(state::ResidentSequenceLayout(g, capacity), stream);
+    auto result = executor::run_chunk_major(tokens, m.view(), *sequence, experts_->source, experts_->cache, stream);
+    sequence_ = std::move(sequence);
+    return result;
+}
+
+std::span<const float> InferenceEngine::decode(int32_t token) {
+    if (!sequence_) throw std::logic_error("start the sequence with Prefill before decoding");
+    auto& m = *model_;
+    if (token < 0 || token >= m.geometry.n_vocab || sequence_->committed() >= sequence_->capacity())
+        throw std::invalid_argument("token or position is outside the active sequence");
+    if (!window_)
+        window_ = std::make_unique<executor::WindowExecutor>(m.geometry, sequence_->capacity(), experts_->cache, execution_->stream);
+    try {
+        return window_->append(token, m.view(), *sequence_);
+    } catch (...) {
+        // A failed in-place Window may have advanced a subset of layers, so
+        // it cannot be offered as a resumable sequence.
+        sequence_.reset();
+        throw;
+    }
+}
 
 std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config) {
     if (config.context_cells < 2 || config.context_cells > 65536)
@@ -152,6 +172,19 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
         int64_t top_k;
         if (!core::geometry_from_gguf(meta, g, top_k, err)) throw std::runtime_error(err);
         if (!(err = core::compiled_geometry_mismatch(g)).empty()) throw std::runtime_error(err);
+        const auto prefix = std::string(model_family_arch(g.family));
+        if (const auto* v = meta.get(prefix + ".rope.freq_base"); v && v->num() > 1) model.rope.freq_base = v->num();
+        if (const auto* v = meta.get(prefix + ".rope.scaling.type"); v && v->s != "none")
+            throw std::runtime_error("the resident Prefill path requires an unscaled RoPE model");
+        const auto array = [&](const char* key) {
+            std::vector<uint64_t> out;
+            if (const auto* v = meta.get(prefix + key); v && v->type == MetaType::ARRAY)
+                for (const auto& e : v->items) out.push_back(e.u);
+            return out;
+        };
+        const auto mult = array(".ple.layer_multipliers"), vocab = array(".ple.head_vocab_sizes"), offsets = array(".ple.head_offsets");
+        if ((!mult.empty() || !vocab.empty() || !offsets.empty()) &&
+            !kernels::ple_consts_from_arrays(mult, vocab, offsets, 0, model.ple_constants, err)) throw std::runtime_error(err);
     }
     if (!kernels::cpu::expert_layout_load(config.pack, g.n_layers, g.n_expert, err)) throw std::runtime_error(err);
     const auto& layout = kernels::cpu::expert_layout();
@@ -173,6 +206,8 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     if (!model.weights.load(config.pack, model.canonical->base(), canonical_bytes, err, &skip) ||
         !model.dense.load(shards, model.weights, err, true) || !model.weights.bind_qwen4(g, err))
         throw std::runtime_error(err);
+    model.ple_weights = model::qwen4::bind_ple(model.weights);
+    model.head_weights = model::qwen4::bind_head(model.weights);
     const auto* output = model.weights.find("output.weight");
     if (!output || output->ne0 != g.n_embd || output->ne1 != g.n_vocab)
         throw std::runtime_error("output weight does not match model geometry");
@@ -184,15 +219,13 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     if (!model.ple.open(config.ple, err, ple_io)) throw std::runtime_error(err);
     if (std::string_view(model.ple.format()) != "BF16") throw std::runtime_error("the PLE table must use BF16");
 
-    auto& execution = *(engine->execution_ = std::make_unique<InferenceEngine::ExecutionContext>());
-    execution.check_embedding(model);
+    engine->execution_ = std::make_unique<InferenceEngine::ExecutionContext>();
 
     std::vector<std::pair<int32_t, int32_t>> ranked;
     int64_t profile_slots;
     if (!core::read_expert_profile(config.expert_profile, g.n_layers, g.n_expert, ranked, profile_slots, err))
         throw std::runtime_error(err);
     validate_expert_order(g, ranked);
-    core::qsa_set_kv_int8(true);
     const auto plan = MemoryPlanner::plan(g, config, layout, ranked);
     auto& experts = *(engine->experts_ = std::make_unique<InferenceEngine::ExpertMemory>());
     experts.source.set_gguf(config.model);

@@ -2,7 +2,12 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
+#include <vector>
+
+namespace strata::state { class ResidentSequence; class RopeTables; }
+namespace strata::executor { class WindowExecutor; }
 
 namespace strata::runtime {
 
@@ -32,6 +37,10 @@ public:
     InferenceEngine(const InferenceEngine&) = delete;
     InferenceEngine& operator=(const InferenceEngine&) = delete;
     const LoadInfo& load_info() const;
+    // Starts a cold sequence and returns the final prompt row's logits.
+    std::vector<float> prefill(std::span<const int32_t> tokens);
+    // Commits one fixed token. The returned row is valid until the next call.
+    std::span<const float> decode(int32_t token);
 
 private:
     friend class EngineBuilder;
@@ -41,7 +50,10 @@ private:
     struct ExecutionContext;
     std::unique_ptr<Model> model_;
     std::unique_ptr<ExpertMemory> experts_;
+    std::unique_ptr<state::RopeTables> rope_;
+    std::unique_ptr<state::ResidentSequence> sequence_;
     std::unique_ptr<ExecutionContext> execution_;
+    std::unique_ptr<executor::WindowExecutor> window_;
     LoadInfo info_;
 };
 

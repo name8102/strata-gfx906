@@ -1,0 +1,31 @@
+=== chunk-attention.log ===
+Qwen4 GDN and QSA attention halves, 257 fixed tokens: 4759552 residual and GDN state values and 274560 KV bytes bitwise equal on owned and borrowed workspace; 293 expert slots verified
+=== new-prefill-8192.log ===
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 33024 cells, 457526272 bytes
+Prefill with workspace loan and final head: 8192 tokens in 6.58431 s (1244.17 tok/s); 248320 logits
+=== new-prefill-32768.log ===
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 33024 cells, 457526272 bytes
+Prefill with workspace loan and final head: 32768 tokens in 25.5403 s (1282.99 tok/s); 248320 logits
+=== new-window-8191.log ===
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 33024 cells, 457526272 bytes
+Prefill with workspace loan and final head: 8191 tokens in 6.56519 s (1247.64 tok/s); 248320 logits
+T=1 fixed-token Decode: 257 tokens in 4.23153 s (60.7346 tok/s)
+=== new-window-heldout-prose.log ===
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 33024 cells, 457526272 bytes
+Prefill with workspace loan and final head: 8191 tokens in 6.6708 s (1227.89 tok/s); 248320 logits
+T=1 fixed-token Decode: 129 tokens in 2.15898 s (59.7503 tok/s)
+=== new-window-heldout-code-math.log ===
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 33024 cells, 457526272 bytes
+Prefill with workspace loan and final head: 8191 tokens in 6.67879 s (1226.42 tok/s); 248320 logits
+T=1 fixed-token Decode: 129 tokens in 2.15858 s (59.7615 tok/s)
+=== SHA-256 ===
+21435bbe11486ecafefe57e9326bf1cf2252aa85530334331d291a44c61f0e13  prefill-8192.f32
+2a84f8a9d8b2e24389c58746486f6291350e17336673a374bf5bd67e5ad2979a  prefill-32768.f32
+3618bd8e444349619eca8bcbeda3e4e596c01898aba834f0fe95c8c97be1b7b3  window-8191.f32
+bc8746efd08d71dd0d6e624e8e2d039b354750c1afb3bebecf1a4a2edd45955e  window-heldout-prose.f32
+831b1140877c61b89751930f58528ae09bf5a2543f26fe94842932fc41415faa  window-heldout-code-math.f32

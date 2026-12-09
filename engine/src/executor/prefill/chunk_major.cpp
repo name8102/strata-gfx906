@@ -1,0 +1,129 @@
+#include "strata/executor/prefill/chunk_major.hpp"
+
+#include "strata/core/device.hpp"
+#include "strata/core/expert_cache.hpp"
+#include "strata/core/expert_source.hpp"
+#include "strata/core/native_head.hpp"
+#include "strata/executor/prefill/chunk_experts.hpp"
+#include "strata/executor/prefill/chunk_workspace.hpp"
+#include "strata/executor/prefill/expert_loan.hpp"
+#include "strata/kernels/cpu/expert_layout.hpp"
+#include "strata/kernels/ngram.hpp"
+#include "strata/model/qwen4/chunk_ple.hpp"
+#include "strata/model/qwen4/model_view.hpp"
+#include "strata/prefill/kernels.hpp"
+#include "strata/state/resident_sequence.hpp"
+
+#include <hip/hip_runtime_api.h>
+
+#include <algorithm>
+#include <memory>
+#include <stdexcept>
+
+namespace strata::executor {
+namespace {
+
+void check(hipError_t status, const char* operation) {
+    if (status != hipSuccess) throw std::runtime_error(std::string(operation) + ": " + hipGetErrorString(status));
+}
+
+}  // namespace
+
+std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model::qwen4::ModelView& m,
+                                    state::ResidentSequence& sequence, core::ArenaExpertSource& source,
+                                    core::ExpertCache& cache, void* compute) {
+    using namespace model::qwen4;
+    const auto& g = m.geometry;
+    const auto capacity = sequence.capacity();
+    const auto stream = static_cast<hipStream_t>(compute);
+    const auto shapes = core::qsa_shapes(g);
+    const int64_t total = tokens.size();
+    const int64_t num_chunks = (total + 8191) / 8192;
+    const int64_t chunk_rows = (total + num_chunks - 1) / num_chunks;
+    executor::ChunkWorkspace workspace(g, chunk_rows, capacity, prefill::gemm_dequant_side());
+    const auto& expert_layout = kernels::cpu::expert_layout();
+    std::vector<executor::ExpertSlotBacking> backing(cache.slots());
+    for (int64_t layer = 0; layer < g.n_layers; ++layer)
+        for (int64_t expert = 0; expert < g.n_expert; ++expert) {
+            const auto slot = cache.slot_of(layer, expert);
+            if (slot < 0) throw std::runtime_error("resident expert cache is not ready");
+            backing[slot] = {source.blob_at(layer, expert), static_cast<int64_t>(expert_layout.blob_bytes(layer))};
+        }
+    executor::ExpertSlotLoan loan(cache, backing, workspace.bytes(), stream);
+    prefill::Gemm gemm;
+    auto chunk = workspace.bind(loan.base(), loan.capacity(), stream, gemm);
+    auto qsa = workspace.qsa(loan.base());
+    auto moe = workspace.moe(loan.base());
+    executor::ChunkExperts grouped(g, chunk_rows, expert_layout, source, cache, loan.resident_slots(), stream);
+    grouped.initialize(moe);
+    auto* device_tokens = workspace.tokens(loan.base());
+    auto* embedding = workspace.embedding(loan.base());
+    std::vector<int32_t> steps(chunk_rows * kernels::kStepCount);
+    std::vector<uint32_t> ple_rows(chunk_rows * kernels::PLE_N_HEADS);
+    std::vector<float> ple_host(chunk_rows * g.n_embd);
+    struct Drain {
+        hipStream_t stream;
+        ~Drain() { (void) hipStreamSynchronize(stream); }
+    } drain{stream};
+
+    const float* final_residual = nullptr;
+    for (int64_t pos = 0; pos < total; pos += chunk_rows) {
+        const auto rows = std::min(chunk_rows, total - pos);
+        const auto batch = tokens.subspan(pos, rows);
+        check(hipMemcpyAsync(device_tokens, batch.data(), rows * sizeof(int32_t), hipMemcpyHostToDevice, stream), "upload tokens");
+        m.embed.gather_dev(device_tokens, rows, embedding, stream);
+        prefill::gr_broadcast(embedding, chunk.residual, rows, stream);
+        for (int64_t t = 0; t < rows; ++t) kernels::qsa_step_fill(steps.data() + t * kernels::kStepCount, pos + t, shapes);
+        check(hipMemcpyAsync(qsa.steps, steps.data(), rows * kernels::kStepCount * sizeof(int32_t), hipMemcpyHostToDevice, stream),
+              "upload QSA positions");
+        int64_t qsa_ordinal = 0, gdn_ordinal = 0;
+        for (int64_t layer = 0; layer < g.n_layers; ++layer) {
+            if (layer == 1) {
+                std::string err;
+                int32_t prev[2] = {sequence.ple_previous()[0], sequence.ple_previous()[1]};
+                for (int64_t t = 0; t < rows; ++t) {
+                    kernels::ngram_rows(batch.data() + t, prev, 1, m.ple_constants, ple_rows.data() + t * kernels::PLE_N_HEADS);
+                    prev[0] = prev[1];
+                    prev[1] = batch[t];
+                }
+                if (!m.ple.gather_batch(ple_rows.data(), rows, ple_host.data(), err)) throw std::runtime_error(err);
+                check(hipMemcpyAsync(embedding, ple_host.data(), rows * g.n_embd * sizeof(float), hipMemcpyHostToDevice, stream),
+                      "upload PLE rows");
+                ple_chunk(m.ple_weights, g, rows, embedding, sequence.ple_history(), chunk, gemm);
+            }
+            const auto& weights = *m.weights.qwen4_layer(layer);
+            if (core::is_qsa_layer(g, layer)) {
+                const auto state = sequence.qsa(qsa_ordinal++);
+                qsa_attention_half(weights, g, pos, rows, capacity, state, m.rope, chunk, qsa, gemm);
+            } else {
+                gdn_attention_half(weights, g, rows, sequence.gdn(gdn_ordinal), sequence.convolution(gdn_ordinal), chunk, gemm);
+                ++gdn_ordinal;
+            }
+            grouped.run(layer, weights, rows, chunk, moe, gemm);
+        }
+        check(hipStreamSynchronize(stream), "complete the prompt chunk");
+        sequence.publish(batch);
+        final_residual = chunk.residual + (rows - 1) * g.hc_dim();
+    }
+    const auto head_bytes = prefill_head_scratch_bytes(g);
+    // The final HC read may reuse the idle projection region. A short
+    // chunk may need a separate small region for this single output row.
+    float* head_scratch = chunk.qkv;
+    std::unique_ptr<core::DeviceArena> short_head;
+    if (head_bytes > static_cast<uint64_t>(g.ssm_conv_channels * chunk_rows) * sizeof(float)) {
+        short_head = std::make_unique<core::DeviceArena>(head_bytes);
+        head_scratch = static_cast<float*>(short_head->base());
+    }
+    prefill_head_mix(m.head_weights, g, final_residual, head_scratch, chunk.mixed, chunk.inject, stream);
+    core::DeviceArena logits_device(g.n_vocab * sizeof(float));
+    auto* logits = static_cast<float*>(logits_device.base());
+    std::string err;
+    if (!m.head.run(chunk.mixed, logits, stream, err)) throw std::runtime_error(err);
+    std::vector<float> result(g.n_vocab);
+    check(hipMemcpyAsync(result.data(), logits, result.size() * sizeof(float), hipMemcpyDeviceToHost, stream), "read prompt logits");
+    check(hipStreamSynchronize(stream), "complete prompt output projection");
+    loan.return_slots();
+    return result;
+}
+
+}  // namespace strata::executor

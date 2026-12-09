@@ -1,6 +1,10 @@
 #include "strata/runtime/engine.hpp"
 
+#include <algorithm>
 #include <charconv>
+#include <chrono>
+#include <cmath>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
@@ -9,11 +13,35 @@ namespace {
 
 constexpr auto usage =
     "Usage: strata-runtime --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE\n"
-    "                      [--max-context CELLS]\n"
-    "Load and check a single-device Workstation model.\n";
+    "                      [--max-context CELLS] [--tokens-file FILE --logits-file FILE [--follow-file FILE]]\n"
+    "Read whitespace-separated IDs. Write the last prompt row and each fixed continuation row as raw FP32 logits.\n";
 
-strata::runtime::EngineConfig parse(int argc, char** argv) {
+struct Command {
     strata::runtime::EngineConfig config;
+    std::string tokens;
+    std::string logits;
+    std::string follow;
+};
+
+std::vector<int32_t> read_tokens(const std::string& file) {
+    std::ifstream input(file);
+    std::vector<int32_t> tokens;
+    int32_t token;
+    while (input >> token) tokens.push_back(token);
+    if (!input.eof() || tokens.empty()) throw std::runtime_error("cannot read token IDs: " + file);
+    return tokens;
+}
+
+void write_logits(std::ofstream& out, std::span<const float> logits) {
+    if (!std::all_of(logits.begin(), logits.end(), [](float v) { return std::isfinite(v); }))
+        throw std::runtime_error("non-finite logits");
+    out.write(reinterpret_cast<const char*>(logits.data()), logits.size_bytes());
+    if (!out) throw std::runtime_error("cannot write logits");
+}
+
+Command parse(int argc, char** argv) {
+    Command command;
+    auto& config = command.config;
     for (int i = 1; i < argc; ++i) {
         const std::string_view option = argv[i];
         const auto value = [&]() -> std::string_view {
@@ -25,6 +53,9 @@ strata::runtime::EngineConfig parse(int argc, char** argv) {
         else if (option == "--native") config.model = value();
         else if (option == "--ple-gguf") config.ple = value();
         else if (option == "--expert-profile") config.expert_profile = value();
+        else if (option == "--tokens-file") command.tokens = value();
+        else if (option == "--logits-file") command.logits = value();
+        else if (option == "--follow-file") command.follow = value();
         else if (option == "--max-context") {
             const auto text = value();
             const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), config.context_cells);
@@ -36,7 +67,9 @@ strata::runtime::EngineConfig parse(int argc, char** argv) {
     }
     if (config.pack.empty() || config.model.empty() || config.ple.empty() || config.expert_profile.empty())
         throw std::invalid_argument("--pack, --native, --ple-gguf and --expert-profile are required");
-    return config;
+    if (command.tokens.empty() != command.logits.empty() || (!command.follow.empty() && command.tokens.empty()))
+        throw std::invalid_argument("--tokens-file and --logits-file must be used together");
+    return command;
 }
 
 }  // namespace
@@ -46,21 +79,43 @@ int main(int argc, char** argv) {
         std::cout << usage;
         return 0;
     }
-    strata::runtime::EngineConfig config;
+    Command command;
     try {
-        config = parse(argc, argv);
+        command = parse(argc, argv);
     } catch (const std::invalid_argument& error) {
         std::cerr << "strata-runtime: " << error.what() << '\n' << usage;
         return 2;
     }
     try {
-        const auto engine = strata::runtime::EngineBuilder::build(config);
+        const auto tokens = command.tokens.empty() ? std::vector<int32_t>{} : read_tokens(command.tokens);
+        const auto follow = command.follow.empty() ? std::vector<int32_t>{} : read_tokens(command.follow);
+        if (tokens.size() + follow.size() > static_cast<uint64_t>(command.config.context_cells))
+            throw std::runtime_error("prompt and continuation do not fit the selected context");
+        const auto engine = strata::runtime::EngineBuilder::build(command.config);
         const auto& info = engine->load_info();
         std::cout << "Loaded Qwen4 on " << info.device << ": " << info.layers << " bound layers, "
                   << info.dense_bytes << " device weight bytes, " << info.ple_rows << " PLE table rows, "
                   << info.resident_experts << '/' << info.total_experts << " resident experts\n"
                   << "Planned INT8 sequence storage: " << info.context_cells << " cells, "
                   << info.sequence_bytes << " bytes\n";
+        if (!tokens.empty()) {
+            const auto start = std::chrono::steady_clock::now();
+            const auto logits = engine->prefill(tokens);
+            const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            std::ofstream out(command.logits, std::ios::binary);
+            write_logits(out, logits);
+            std::cout << "Prefill with workspace loan and final head: " << tokens.size() << " tokens in " << seconds
+                      << " s (" << tokens.size() / seconds << " tok/s); " << logits.size() << " logits\n";
+            double decode_seconds = 0;
+            for (const auto token : follow) {
+                const auto window_start = std::chrono::steady_clock::now();
+                const auto next = engine->decode(token);
+                decode_seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - window_start).count();
+                write_logits(out, next);
+            }
+            if (!follow.empty()) std::cout << "T=1 fixed-token Decode: " << follow.size() << " tokens in " << decode_seconds
+                                           << " s (" << follow.size() / decode_seconds << " tok/s)\n";
+        }
     } catch (const std::exception& error) {
         std::cerr << "strata-runtime: " << error.what() << '\n';
         return 1;

@@ -183,13 +183,15 @@ Build outward from the new runtime. Move the model code, state, and operator con
 
 | Stage | Checkpoint |
 | --- | --- |
-| 1. Save and compare the controls | Keep both binaries, build records, and commands. Compare the physical-pitch and compact diagnostic paths on the same 32K input. See the [Prefill controls](workstation-results/vertical-prefill.md). |
-| 2. Build the runtime | A new application can load the real Qwen4 model, bind its weights and assemble the single-device resources. |
-| 3. Run basic inference | Chunk-major Prefill and the T=1 Window complete on the new runtime. Compare fixed-token logits, valid state and the handoff. Measure 8K and 32K. |
-| 4. Run heterogeneous execution and DFlash2 | Exercise expert residency, loans, DMA, KV placement, graphs, and accepted-prefix commit. Verify the retained state after rejection. |
-| 5. Run the CLI and HTTP workloads | Share the engine between clients. Verify streaming, authentication, tool turns and interleaved session restore at 256K. |
-| 6. Complete operator evidence | Sample the actual MoE, QSA, GDN, HC, PLE and commit paths. Keep normal runs free of the sampling costs. |
-| 7. Remove the old runtime and recover performance | Keep one engine. Retune the products at their physical pitches. Compare numerics and workload performance with both saved controls. |
+| 1. Separate state and workspace | Allocate real sequence storage and a Prefill workspace that can borrow expert slots. |
+| 2. Run Chunk-major Prefill | Execute the full Qwen4 prompt in the independent runtime. Measure 8K and 32K. |
+| 3. Run and commit a small Window | A fixed-token sequence passes from Prefill to T=1 Decode. Compare logits, valid state, and the first-window handoff. |
+| 4. Add Graph and DFlash2 | Run complete high-performance generation, with address-bound graphs and accepted-prefix commit. Verify the retained state after rejection. |
+| 5. Add long context and recovery | Use resident/host KV at 256K and restore interleaved sessions. |
+| 6. Use the new engine for HTTP | Verify streaming, authentication and tool turns. Remove the old engine. |
+| 7. Complete operator evidence and acceptance | Sample the actual MoE, QSA, GDN, HC, PLE and commit paths. Retune at physical pitches and compare against the saved controls. |
+
+Stages 1–3 form one implementation unit. The earlier [32K controls](workstation-results/vertical-prefill.md) and [runtime assembly check](workstation-results/vertical-runtime-load.md) remain as baselines.
 
 ## 10. 验证与验收
 

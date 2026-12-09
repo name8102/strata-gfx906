@@ -148,27 +148,39 @@ target_include_directories(strata_pf_own PRIVATE third_party/ggml)
 target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
 target_link_libraries(strata_pf_own PUBLIC strata_quant strata_hip_runtime)
 
-set(prompt_sources src/prefill/gemm.cu src/prefill/kernels.cu src/prefill/prefill.cpp
+set(prompt_math_sources src/prefill/gemm.cu src/prefill/kernels.cu
   src/prefill/gdn_chunk.cu src/prefill/gdn_wy_gfx906.cu src/prefill/rocblas_gemm.cpp)
-strata_hip_sources(${prompt_sources})
-add_library(strata_prefill STATIC ${prompt_sources})
-target_compile_definitions(strata_prefill PUBLIC STRATA_PREFILL_FUSED=1 PRIVATE STRATA_ROCBLAS_AVAILABLE=1)
-target_link_libraries(strata_prefill PUBLIC strata_engine strata_pf_own roc::hipblas PRIVATE roc::rocblas)
+strata_hip_sources(${prompt_math_sources})
+add_library(strata_prompt_math STATIC ${prompt_math_sources})
+target_compile_definitions(strata_prompt_math PUBLIC STRATA_PREFILL_FUSED=1 PRIVATE STRATA_ROCBLAS_AVAILABLE=1)
+target_link_libraries(strata_prompt_math PUBLIC strata_kernels strata_pf_own roc::hipblas PRIVATE roc::rocblas)
+add_library(strata_prefill STATIC src/prefill/prefill.cpp)
+target_compile_definitions(strata_prefill PRIVATE STRATA_ROCBLAS_AVAILABLE=1)
+target_link_libraries(strata_prefill PUBLIC strata_engine strata_prompt_math)
 
 add_executable(strata src/program/generate.cpp)
 target_link_libraries(strata PRIVATE strata_prefill strata_spec)
 
 # Keep the development entry independent of the old execution and service targets.
-# The shared source and layer translation units still contain unused legacy paths.
+# The expert source translation unit still contains unused legacy paths.
 add_library(strata_runtime_resources STATIC EXCLUDE_FROM_ALL
-  src/core/layer.cpp src/core/expert_source.cpp src/core/expert_cache.cpp
+  src/core/expert_source.cpp src/core/expert_cache.cpp
   src/core/native_dense.cpp src/core/native_head.cpp src/core/vmm.cpp
   src/core/conversation_memory.cpp) # Host/cgroup budget used by ArenaExpertSource.
 target_compile_options(strata_runtime_resources PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(strata_runtime_resources PUBLIC strata_kernels strata_kernels_cpu)
 add_executable(strata-runtime EXCLUDE_FROM_ALL src/app/main.cpp src/runtime/engine.cpp)
 target_link_options(strata-runtime PRIVATE -Wl,--gc-sections)
-target_link_libraries(strata-runtime PRIVATE strata_runtime_resources)
+target_link_libraries(strata-runtime PRIVATE strata_qwen4_execution)
+
+add_library(strata_qwen4_execution STATIC EXCLUDE_FROM_ALL src/model/qwen4/chunk_attention.cpp src/model/qwen4/chunk_ple.cpp
+  src/model/qwen4/window.cpp src/model/qwen4/output.cpp src/executor/window/executor.cpp
+  src/executor/prefill/chunk_major.cpp src/executor/prefill/chunk_workspace.cpp src/executor/prefill/chunk_experts.cpp
+  src/executor/prefill/expert_loan.cpp src/state/resident_sequence.cpp)
+target_link_libraries(strata_qwen4_execution PUBLIC strata_prompt_math strata_runtime_resources)
+add_executable(workstation_chunk_attention EXCLUDE_FROM_ALL tests/hip/workstation_chunk_attention.cpp)
+target_link_options(workstation_chunk_attention PRIVATE -Wl,--gc-sections)
+target_link_libraries(workstation_chunk_attention PRIVATE strata_qwen4_execution)
 
 add_executable(replay_rocblas EXCLUDE_FROM_ALL ../terminal/tools/hip/replay_rocblas.cpp)
 target_link_libraries(replay_rocblas PRIVATE hip::host roc::rocblas)

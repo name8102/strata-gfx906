@@ -1,0 +1,273 @@
+#include "strata/model/qwen4/chunk_attention.hpp"
+
+#include "strata/core/weights.hpp"
+#include "strata/kernels/native_qsa_indexer.hpp"
+#include "strata/kernels/qsa_pattn.hpp"
+#include "strata/kernels/qsa_prompt_attn.hpp"
+#include "strata/kernels/qsa_select.hpp"
+#include "strata/prefill/gemm.hpp"
+#include "strata/prefill/kernels.hpp"
+#include "strata/state/resident_sequence.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+#include <string>
+
+namespace strata::model::qwen4 {
+namespace {
+
+const core::WeightRef& weight(const LayerWeights& layer, Role role) {
+    const auto* w = layer.get(role);
+    if (!w) throw std::runtime_error(std::string("missing Qwen4 weight: ") + name(role));
+    return *w;
+}
+
+const uint16_t* bf16(const LayerWeights& layer, Role role) {
+    const auto& w = weight(layer, role);
+    if (!w.data || w.kind != core::WeightKind::Bf16InF32 || w.q8_scale)
+        throw std::runtime_error(std::string("expected a resident BF16 weight: ") + name(role));
+    return static_cast<const uint16_t*>(w.data);
+}
+
+const float* f32(const LayerWeights& layer, Role role) {
+    const auto& w = weight(layer, role);
+    if (!w.data || w.kind != core::WeightKind::F32)
+        throw std::runtime_error(std::string("expected a resident FP32 weight: ") + name(role));
+    return static_cast<const float*>(w.data);
+}
+
+void native_projection(const core::WeightRef& w, const uint16_t* input, float* output, int64_t rows,
+                       bool half_output, int64_t half_pitch, prefill::Gemm& gemm) {
+    if (!w.native_data) throw std::runtime_error("expected native GGUF blocks for a GDN projection");
+    if (half_output)
+        gemm.native_f16_out(input, w.native_type, w.native_data, reinterpret_cast<uint16_t*>(output), rows, w.ne1,
+                            w.ne0, half_pitch);
+    else
+        gemm.native(input, w.native_type, w.native_data, output, rows, w.ne1, w.ne0);
+}
+
+const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
+                        int half, ChunkAttention& x, prefill::Gemm& gemm) {
+    using namespace prefill;
+    const auto role = [half](Role r) { return hc_role(half, r); };
+    auto* stream = gemm.stream();
+    const float eps = static_cast<float>(g.rms_eps);
+    const auto d = g.hc_dim(), n = g.n_embd;
+    const auto* norm = f32(weights, role(Role::AttnNorm));
+    const auto* down = bf16(weights, role(Role::AttnDown));
+    const auto* up = bf16(weights, role(Role::AttnUp));
+    const auto* inject = bf16(weights, role(Role::AttnInject));
+    const bool raw = gemm.f16_raw_capable() && rows > 64;
+    const bool hc_half = gemm.hc_fp16_enabled() && rows >= 64;
+    const bool xn_half = hc_half || gemm.bf16_converts_x();
+    const bool mixed_half = gemm.f16_raw_capable();
+    gr_norm_rs(x.residual, norm, eps, x.row_scale, x.normalized, rows, stream, nullptr, d, xn_half);
+    gemm.bf16(x.normalized, down, x.down, rows, g.hc_lr, d, 0, 0, 0, xn_half);
+    gr_silu(x.down, x.activated, rows, stream);
+    const bool half_up = hc_half && gemm.hc_up_fp16_out(x.activated, up, reinterpret_cast<uint16_t*>(x.up),
+                                                      rows, d, g.hc_lr, 2 * d);
+    if (!half_up) gemm.bf16(x.activated, up, x.up, rows, d, g.hc_lr);
+    gemm.bf16(x.normalized, inject, x.inject, rows, g.hc, d, 0, 0, 0, xn_half);
+    auto* mixed_bf16 = raw && mixed_half && n % 256 == 0 ? nullptr : x.mixed_bf16;
+    if (half_up)
+        gr_mix_r_fp16(x.residual, x.row_scale, norm, reinterpret_cast<uint16_t*>(x.up), 2 * d, x.mixed,
+                      mixed_bf16, rows, stream, x.mixed_half);
+    else
+        gr_mix_r(x.residual, x.row_scale, norm, x.up, x.mixed, mixed_bf16, rows, stream, x.mixed_half);
+
+    return gemm.f16_raw_capable() ? x.mixed_half : mixed_bf16;
+}
+
+}  // namespace
+
+void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
+                        float* recurrence, float* convolution, ChunkAttention& x, prefill::Gemm& gemm) {
+    using namespace prefill;
+    auto* stream = gemm.stream();
+    const float eps = static_cast<float>(g.rms_eps);
+    const auto n = g.n_embd, hv = g.ssm_v_heads;
+    const auto* alpha = bf16(weights, Role::GdnAlpha);
+    const auto* beta = bf16(weights, Role::GdnBeta);
+    const auto* dt = f32(weights, Role::GdnDt);
+    const auto* decay = f32(weights, Role::GdnA);
+    const auto* conv = f32(weights, Role::GdnConv);
+    const auto* gdn_norm = f32(weights, Role::GdnNorm);
+    const auto& qkv = weight(weights, Role::GdnQkv);
+    const auto& z = weight(weights, Role::GdnGate);
+    const auto& out = weight(weights, Role::GdnOutput);
+    const bool mixed_half = gemm.f16_raw_capable();
+    const bool raw = mixed_half && rows > 64;
+    const auto* mixed = hc_read(weights, g, rows, 0, x, gemm);
+    // The half convolution consumes compact QKV. The GDN normalizer and
+    // residual writer instead consume halves at the physical pitch of an FP32 row.
+    native_projection(qkv, x.mixed_half, x.qkv, rows, raw, qkv.ne1, gemm);
+    const bool z_half = raw && z.ne0 * z.ne1 <= gemm.scratch_elems();
+    native_projection(z, x.mixed_half, x.z, rows, z_half, 2 * z.ne1, gemm);
+    const bool ab_half = raw && mixed_half && gemm.bf16_pair_f16_out(x.mixed_half, alpha, beta,
+                                                                  reinterpret_cast<uint16_t*>(x.ab), rows, hv, n);
+    if (ab_half) {
+        gdn_gates_f16(reinterpret_cast<const uint16_t*>(x.ab), dt, decay, x.gate, x.beta, rows, stream);
+    } else {
+        gemm.bf16(mixed, alpha, x.ab, rows, hv, n, 2 * hv, 0, 0, mixed_half);
+        gemm.bf16(mixed, beta, x.ab + hv, rows, hv, n, 2 * hv, 0, 0, mixed_half);
+        gdn_gates(x.ab, dt, decay, x.gate, x.beta, rows, stream);
+    }
+    if (raw)
+        gdn_conv_f16(convolution, reinterpret_cast<const uint16_t*>(x.qkv), conv, x.convolved, rows, eps, stream);
+    else
+        gdn_conv(convolution, x.qkv, conv, x.convolved, rows, eps, stream);
+    if (z_half)
+        gdn_recurrence_f16z(recurrence, x.convolved, x.gate, x.beta, reinterpret_cast<const uint16_t*>(x.z), gdn_norm,
+                           eps, x.normalized_gdn, x.normalized_gdn_half, rows, stream, 0);
+    else
+        gdn_recurrence(recurrence, x.convolved, x.gate, x.beta, x.z, gdn_norm,
+                       eps, x.normalized_gdn, x.normalized_gdn_half, rows, stream);
+    const bool out_half = raw && out.ne0 * out.ne1 <= gemm.scratch_elems();
+    native_projection(out, x.normalized_gdn_half, x.output, rows, out_half, 2 * out.ne1, gemm);
+    if (out_half)
+        gr_write_f16bo(x.residual, reinterpret_cast<const uint16_t*>(x.output), x.inject, g.hc, rows, stream);
+    else
+        gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+}
+
+void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& g, int64_t pos,
+                        int64_t rows, int64_t capacity, const state::ResidentQsa& state,
+                        const kernels::RopeScaling& rope, ChunkAttention& x, ChunkQsa& qsa, prefill::Gemm& gemm) {
+    using namespace prefill;
+    using namespace kernels;
+    const auto s = core::qsa_shapes(g);
+    const auto kv_cols = s.n_head_kv * s.head_dim, q_cols = s.n_head * s.head_dim;
+    const auto index_cols = s.idx_n_head * s.idx_dim;
+    const auto* index_k = bf16(weights, Role::IdxK);
+    const auto* index_q = bf16(weights, Role::IdxQ);
+    const auto* key_norm = f32(weights, Role::QsaKNorm);
+    const auto* query_norm = f32(weights, Role::QsaQNorm);
+    const auto* index_k_norm = f32(weights, Role::IdxKNorm);
+    const auto* index_q_norm = f32(weights, Role::IdxQNorm);
+    const auto& wk = weight(weights, Role::QsaK);
+    const auto& wv = weight(weights, Role::QsaV);
+    const auto& wq = weight(weights, Role::QsaQ);
+    const auto& wo = weight(weights, Role::QsaOutput);
+    const float eps = static_cast<float>(g.rms_eps);
+    auto* stream = gemm.stream();
+    const auto* mixed = hc_read(weights, g, rows, 0, x, gemm);
+    const bool half_input = gemm.f16_raw_capable(), raw = half_input && rows > 64;
+    const auto half_output = [&](const core::WeightRef& w) { return raw && w.ne0 * w.ne1 <= gemm.scratch_elems(); };
+    const bool k_half = half_output(wk), v_half = half_output(wv), q_half = half_output(wq);
+
+    // GDN and QSA are mutually exclusive. Reuse the projection and value rows
+    // of the active chunk; before Q normalization q stores the projected K halves.
+    auto* q_full = x.qkv;
+    auto* q = x.z;
+    auto* k = x.convolved;
+    auto* v = k + rows * kv_cols;
+    auto* attn = x.normalized_gdn;
+    native_projection(wk, x.mixed_half, k_half ? q : k, rows, k_half, 2 * kv_cols, gemm);
+    native_projection(wv, x.mixed_half, v, rows, v_half, 2 * kv_cols, gemm);
+    native_projection(wq, x.mixed_half, q_full, rows, q_half, 4 * q_cols, gemm);
+    gemm.bf16(mixed, index_k, qsa.index_key, rows, s.idx_dim, g.n_embd, 0, 0, 0, half_input);
+    gemm.bf16(mixed, index_q, qsa.index_query, rows, index_cols, g.n_embd, 0, 0, 0, half_input);
+
+    if (k_half)
+        rms_rope_rows_f16(reinterpret_cast<const uint16_t*>(q), 2 * kv_cols, s.head_dim, k, kv_cols, key_norm,
+                          rows, s.n_head_kv, s.head_dim, eps, pos, rope, stream);
+    else
+        rms_rope_rows(k, kv_cols, s.head_dim, k, kv_cols, key_norm, rows, s.n_head_kv, s.head_dim, eps, pos, rope, stream);
+    if (v_half)
+        kv_append_f16v(k, reinterpret_cast<const uint16_t*>(v), rows, pos, state.page_table, s.page_size,
+                       nullptr, nullptr, state.k, state.v, state.k_scale, state.v_scale, stream, nullptr, nullptr);
+    else
+        kv_append(k, v, rows, pos, state.page_table, s.page_size, nullptr, nullptr, state.k, state.v,
+                  state.k_scale, state.v_scale, stream);
+    if (q_half)
+        rms_rope_rows_f16(reinterpret_cast<const uint16_t*>(q_full), 4 * q_cols, 2 * s.head_dim, q, q_cols,
+                          query_norm, rows, s.n_head, s.head_dim, eps, pos, rope, stream);
+    else
+        rms_rope_rows(q_full, 2 * q_cols, 2 * s.head_dim, q, q_cols, query_norm, rows, s.n_head, s.head_dim, eps, pos, rope, stream);
+    rms_rope_rows(qsa.index_query, index_cols, s.idx_dim, qsa.index_query, index_cols, index_q_norm,
+                  rows, s.idx_n_head, s.idx_dim, eps, pos, rope, stream);
+    const QsaIndexerBuffers ib{state.index_tail, state.index_dead, state.index_pooled, state.index_position};
+    native_qsa_indexer_append_batch(qsa.index_key, rows, pos, 0, index_k_norm, eps, ib, s, capacity, rope, stream);
+
+    const auto cap = qsa.selection_capacity;
+    for (int64_t first = 0; first < rows; first += qsa.selection_batch) {
+        const auto count = std::min(qsa.selection_batch, rows - first);
+        int32_t last[kStepCount];
+        qsa_step_fill(last, pos + first + count - 1, s);
+        const auto active = last[kStepNBid] + 1;
+        const auto* steps = qsa.steps + first * kStepCount;
+        qsa_block_scores(state.index_pooled, state.index_dead, qsa.index_query + first * index_cols, steps,
+                         count, state.index_rows, s, qsa.scores, stream, active);
+        qsa_block_topk(qsa.scores, steps, count, state.index_rows, cap, s, qsa.selected + first * cap, stream, active);
+    }
+    const auto pools = state.pools();
+    if (!qsa_prompt_attn_batch(q, pools, qsa.selected, qsa.steps, cap, s, attn, rows, stream) &&
+        !qsa_pattn_batch(q, pools, qsa.selected, qsa.steps, cap, s, qsa.attention_scratch,
+                         qsa.attention_scratch_floats, attn, rows, stream)) {
+        for (int64_t first = 0; first < rows; first += qsa.attention_batch) {
+            const auto count = std::min(qsa.attention_batch, rows - first);
+            qsa_decode_attn_batch(q + first * q_cols, pools, qsa.selected + first * cap,
+                                   qsa.steps + first * kStepCount, cap, s, qsa.attention_scratch,
+                                   attn + first * q_cols, count, stream);
+        }
+    }
+    if (q_half)
+        gate_attn_f16(attn, reinterpret_cast<const uint16_t*>(q_full), x.normalized_gdn_half, rows, stream, 0);
+    else
+        gate_attn(attn, q_full, x.normalized_gdn_half, rows, stream);
+    const bool out_half = half_output(wo);
+    native_projection(wo, x.normalized_gdn_half, x.output, rows, out_half, 2 * wo.ne1, gemm);
+    if (out_half)
+        gr_write_f16bo(x.residual, reinterpret_cast<const uint16_t*>(x.output), x.inject, g.hc, rows, stream);
+    else
+        gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+}
+
+void route_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
+                 ChunkAttention& x, ChunkMoe& moe, prefill::Gemm& gemm) {
+    const auto* input = hc_read(weights, g, rows, 1, x, gemm);
+    const auto* router = bf16(weights, Role::Router);
+    const bool fp16_image = gemm.f16_raw_capable();
+    // The Router has a single policy: when using FP16 operands the scores
+    // still have FP32 accumulation and FP32 output before top-k selection.
+    gemm.bf16(input, router, x.normalized_gdn, rows, g.n_expert, g.n_embd, 0, 0, 0, fp16_image, true);
+    prefill::route(x.normalized_gdn, moe.experts, moe.weights, rows, g.n_expert, gemm.stream());
+}
+
+bool shared_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
+                   ChunkAttention& x, prefill::Gemm& gemm) {
+    using namespace prefill;
+    const auto& gate = weight(weights, Role::SharedGate);
+    const auto& up = weight(weights, Role::SharedUp);
+    const auto& down = weight(weights, Role::SharedDown);
+    const auto* scale = bf16(weights, Role::SharedScale);
+    auto* stream = gemm.stream();
+    const bool raw = gemm.f16_raw_capable();
+    native_projection(gate, x.mixed_half, x.qkv, rows, raw, gate.ne1, gemm);
+    native_projection(up, x.mixed_half, x.z, rows, raw, up.ne1, gemm);
+    if (raw)
+        swiglu_pair_f16(reinterpret_cast<const uint16_t*>(x.qkv), reinterpret_cast<const uint16_t*>(x.z),
+                        x.normalized_gdn_half, rows, stream);
+    else
+        swiglu_pair(x.qkv, x.z, x.normalized_gdn_half, rows, stream);
+    const bool half = raw && rows > 64 && down.ne0 * down.ne1 <= gemm.scratch_elems();
+    native_projection(down, x.normalized_gdn_half, x.convolved, rows, half, 2 * down.ne1, gemm);
+    if (raw && g.n_embd % 256 == 0)
+        sh_gate_dot_f16_bf16(x.mixed_half, scale, x.down, rows, g.n_embd, stream);
+    else
+        gemm.bf16(x.mixed_bf16, scale, x.down, rows, 1, g.n_embd);
+    return half;
+}
+
+void finish_experts(const core::ModelGeometry& g, int64_t rows, bool shared_half,
+                    ChunkAttention& x, const ChunkMoe& moe, void* stream) {
+    using namespace prefill;
+    if (shared_half)
+        moe_combine4_f16shared(moe.down_rows, moe.row_for_route, moe.weights, reinterpret_cast<const uint16_t*>(x.convolved),
+                              x.down, x.output, rows, stream, nullptr, false);
+    else
+        moe_combine(moe.down_rows, moe.row_for_route, moe.weights, x.convolved, x.down, x.output, rows, stream);
+    gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+}
+
+}  // namespace strata::model::qwen4
