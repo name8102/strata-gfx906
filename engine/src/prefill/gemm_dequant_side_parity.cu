@@ -72,7 +72,7 @@ int router_output_precision() {
     strata::prefill::Gemm gemm;
     std::string err;
     if (!gemm.init(nullptr, N * K, err) || !gemm.f16_raw_capable()) {
-        std::printf("FAIL: requires STRATA_HGEMM_GFX906=2: %s\n", err.c_str());
+        std::printf("FAIL: requires gfx906 raw FP16 output: %s\n", err.c_str());
         return 1;
     }
     for (bool keep_f32 : {false, true}) {
@@ -95,13 +95,12 @@ int router_output_precision() {
     return 0;
 }
 
-int raw_sliced_precision() {
+int raw_sliced_precision(const char* mode) {
     constexpr int T = 17, N = 129, K = 2048, LDC = 136, CAPACITY = 96;
     constexpr int Q8_0 = 8, BLOCK_BYTES = 34;
     constexpr uint16_t sentinel = 0x7bff;
-    const char* mode = std::getenv("STRATA_HGEMM_GFX906");
-    if (!mode || (std::strcmp(mode, "1") != 0 && std::strcmp(mode, "2") != 0)) return 2;
-    const bool half_accum = *mode == '2';
+    const bool half_accum = std::strcmp(mode, "f16") == 0;
+    if (!half_accum && std::strcmp(mode, "f32") != 0) return 2;
     std::mt19937 rng(42);
     std::vector<uint8_t> blocks(N * (K / 32) * BLOCK_BYTES);
     for (size_t i = 0; i < blocks.size(); i += BLOCK_BYTES) {
@@ -125,7 +124,8 @@ int raw_sliced_precision() {
         !ok(cudaMemcpy(reference, expected.data(), expected.size() * 2, cudaMemcpyHostToDevice), "reference padding")) return 1;
     fill_f16<<<(T * K + 255) / 256, 256, 0, stream>>>((__half*) x, T * K, 17u, 1.0f);
     {
-        strata::prefill::Gemm gemm;
+        using strata::ops::Accumulator;
+        strata::prefill::Gemm gemm(nullptr, half_accum ? Accumulator::f16 : Accumulator::f32);
         std::string err;
         if (!gemm.init(stream, CAPACITY * K, err) || !gemm.set_dequant_side(side, err)) {
             std::fprintf(stderr, "%s\n", err.c_str());
@@ -175,7 +175,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
     if (cudaGetDeviceCount(&n_dev) != cudaSuccess || n_dev < 1) { std::printf("no CUDA device (skipped)\n"); return 77; }
 #if defined(__HIPCC__) && defined(STRATA_HIP_GFX906)
     if (argc == 2 && std::strcmp(argv[1], "--gfx906-router-f32") == 0) return router_output_precision();
-    if (argc == 2 && std::strcmp(argv[1], "--gfx906-raw-sliced") == 0) return raw_sliced_precision();
+    if (argc == 3 && std::strcmp(argv[1], "--gfx906-raw-sliced") == 0) return raw_sliced_precision(argv[2]);
 #endif
     cudaStream_t st = nullptr;
     if (!ok(cudaStreamCreate(&st), "stream")) return 1;

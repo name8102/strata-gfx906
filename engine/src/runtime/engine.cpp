@@ -3,6 +3,7 @@
 #include "conversations.hpp"
 #include "dflash2.hpp"
 
+#include "strata/backend/hip/rocblas_gemm.hpp"
 #include "strata/core/device.hpp"
 #include "strata/core/expert_cache.hpp"
 #include "strata/core/expert_source.hpp"
@@ -125,16 +126,16 @@ struct InferenceEngine::ExpertMemory {
 };
 
 struct InferenceEngine::ExecutionContext {
+    backend::hip::GemmConfig gemm_config;
     hipStream_t stream = nullptr;
+    backend::hip::GemmBinding* gemm = nullptr;
     ExecutionContext() { check(hipStreamCreateWithFlags(&stream, hipStreamNonBlocking), "open compute stream"); }
 
     ~ExecutionContext() {
-        if (stream) {
-            (void) hipStreamSynchronize(stream);
-            (void) hipStreamDestroy(stream);
-        }
+        (void) hipStreamSynchronize(stream);
+        backend::hip::destroy_gemm(gemm);
+        (void) hipStreamDestroy(stream);
     }
-
 };
 
 InferenceEngine::InferenceEngine() = default;
@@ -226,7 +227,7 @@ std::vector<float> InferenceEngine::append_prompt(std::span<const int32_t> token
         return {last.begin(), last.end()};
     }
     return executor::run_chunk_major(tokens, model_->view(), *sequence_, experts_->source, experts_->cache,
-                                     execution_->stream, {}, 0, true, {}, images);
+                                     execution_->stream, execution_->gemm, diagnostics_.kv_stats, {}, 0, true, {}, images);
 }
 
 std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
@@ -365,7 +366,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
                 prefill_taps = draft->taps(static_cast<float*>(taps->base()));
             }
             executor::run_chunk_major(prompt.subspan(result.reused, bulk_end - result.reused), view,
-                                      *sequence_, experts_->source, experts_->cache, stream,
+                                      *sequence_, experts_->source, experts_->cache, stream, execution_->gemm, diagnostics_.kv_stats,
                                       prefill_taps, first, false, progress, images);
             if (sequence_->committed() != bulk_end || cancelled()) return cancel_prefill();
             if (count) draft->context(prefill_taps.rows, count, first);
@@ -387,7 +388,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             conversations_->checkpoint(*sequence_, model_->geometry);
         }
         if (!prompt_tail(last)) return cancel_prefill();
-        const auto penalty_from = kernels::penalty_window_from(last, kernels::penalty_counts_prompt(std::getenv("STRATA_PENALTY_PROMPT")));
+        const auto penalty_from = kernels::penalty_window_from(last, false);
         auto& target = generation_window();
         const auto sample = [&](int row, int64_t position, std::span<const int32_t> history,
                                 std::span<const float> saved = {}) {
@@ -411,7 +412,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         }
         result.prefill_seconds = seconds(prompt_start);
         const auto decode_start = Clock::now();
-        const bool timing = std::getenv("STRATA_RUNTIME_DECODE_TIMING") != nullptr;
+        const bool timing = diagnostics_.decode_timing;
         int64_t first = last;
         std::array<int32_t, max_window> rows;
         const auto& stop_ids = model_->stop_ids;
@@ -489,14 +490,15 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
 executor::WindowExecutor& InferenceEngine::generation_window() {
     if (!greedy_window_)
         greedy_window_ = std::make_unique<executor::WindowExecutor>(model_->view(), *sequence_, experts_->cache,
-                            execution_->stream, graph_, true, drafter_ ? drafter_->window_taps() : model::qwen4::TargetTaps{});
+                            execution_->stream, graph_, true, drafter_ ? drafter_->window_taps() : model::qwen4::TargetTaps{},
+                            diagnostics_.kv_stats);
     return *greedy_window_;
 }
 
 executor::WindowExecutor& InferenceEngine::window() {
     if (!sequence_) throw std::logic_error("start the sequence with Prefill before decoding");
     if (!window_)
-        window_ = std::make_unique<executor::WindowExecutor>(model_->view(), *sequence_, experts_->cache, execution_->stream, graph_);
+        window_ = std::make_unique<executor::WindowExecutor>(model_->view(), *sequence_, experts_->cache, execution_->stream, graph_, false, model::qwen4::TargetTaps{}, diagnostics_.kv_stats);
     return *window_;
 }
 
@@ -618,6 +620,11 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
 
     auto engine = std::unique_ptr<InferenceEngine>(new InferenceEngine);
     engine->graph_ = config.graph;
+    engine->diagnostics_ = config.diagnostics;
+    engine->execution_ = std::make_unique<InferenceEngine::ExecutionContext>();
+    auto& exec = *engine->execution_;
+    exec.gemm_config = config.gemm;
+    exec.gemm = backend::hip::bind_gemm(exec.stream, &exec.gemm_config);
     auto& model = *(engine->model_ = std::make_unique<InferenceEngine::Model>());
     auto& g = model.geometry;
     const auto shards = gguf_split_paths(config.model);
@@ -676,8 +683,6 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     if (!model.ple.open(config.ple, err, ple_io)) throw std::runtime_error(err);
     if (std::string_view(model.ple.format()) != "BF16") throw std::runtime_error("the PLE table must use BF16");
 
-    engine->execution_ = std::make_unique<InferenceEngine::ExecutionContext>();
-
     if (!config.draft_model.empty())
         engine->drafter_ = std::make_unique<Dflash2Decoder>(config.draft_model, config.draft_vocab, model.view(), config.draft_block_input);
 
@@ -719,7 +724,7 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
         files.push_back({config.draft_block_input ? "draft block input" : "draft output", config.draft_model});
     if (!config.draft_vocab.empty()) files.push_back({"draft Q4_0 head vocabulary", config.draft_vocab});
     engine->conversations_ = std::make_unique<ConversationStore>(config.session_cache_bytes, std::move(files), model.rope,
-                                                                  engine->drafter_.get());
+                                                                  engine->drafter_.get(), config.diagnostics.kv_stats);
     engine->sequence_layout_ = std::make_unique<state::ResidentSequenceLayout>(plan.sequence);
     engine->info_ = {device.name, g.n_layers, canonical_bytes + model.dense.allocated_bytes() + model.head.weight_bytes(),
                      model.ple.rows(), plan.sequence.bytes(), plan.sequence.host_bytes(), config.context_cells,

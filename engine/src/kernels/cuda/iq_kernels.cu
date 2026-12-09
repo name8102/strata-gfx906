@@ -6899,12 +6899,8 @@ namespace {
 bool g_grouped_v1 = env_on("STRATA_GROUPED_V1");
 #include "i8_expert.cuh"   // OWN-I8: our own int8 dot-product kernels (native_expert_i8 below)
 
-// OWN-I8: STRATA_EXPERT_I8, read once: 1 = on, 0 = off, -1 = not set (then the card class decides: i8_expert_rule.hpp)
 std::atomic<bool> g_i8_mmq_free{false};   // set before main by a build without MMQ (native_expert_i8_set_mmq_free)
-int i8_switch_raw() {
-    static const int s = strata::kernels::i8_switch_parse(std::getenv("STRATA_EXPERT_I8"));
-    return s;
-}
+constexpr int i8_switch_raw() { return 1; }
 int i8_switch_state() { return strata::kernels::i8_switch_effective(i8_switch_raw(), g_i8_mmq_free.load(std::memory_order_relaxed)); }
 // the current device's gcnArchName, read once per device (a HIP card; "" on a CUDA card)
 const char* i8_device_gcn() {
@@ -7131,8 +7127,7 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
     if (native_expert_i8_high_h(L)) {
         tm = 8;
 #if defined(STRATA_HIP_GFX906)
-        static const bool tiled = i8_env_int("STRATA_I8_GFX906_IQ_TILED", 1) != 0;
-        if (tiled && std::strncmp(i8_device_gcn(), "gfx906", 6) == 0) tm = 9;
+        tm = 9;
 #endif
     }
     const int bm = tm == 8 ? 128 : tm == 5 || tm == 9 ? 64 : 16 * tm;
@@ -7248,7 +7243,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     static const bool v2 = [] { const char* v = std::getenv("STRATA_EXPERT_V2"); return v && v[0] == '1'; }();
     if (v2 && !nib_layout(L) && L.had_block == 0 && L.tail_off == 0 && L.gu_type == 21 && L.d_type == 20 && L.n_embd == 2560 && L.n_ff == 640) {   // S26: see s26_gu_l_kernel
         // S26 STRATA_TSUM=1: the sums as one transposed butterfly per warp (s26_tsum.cuh; bitwise the same values)
-        static const bool ts = [] { const char* v = std::getenv("STRATA_TSUM"); return v && v[0] == '1'; }();
+        constexpr bool ts = true;
         // (+ down rows' items spread evenly over the lanes, one load group: bitwise, harness 1.09-1.12x vs 1.03-1.06x;
         // the same for gate / up was 0.6-0.8x)
         if (ts) s26_launch_l<true, true, 4, 4, true, true, true, 1>(L, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, ent_tok, X, gate, up, h,
@@ -7287,7 +7282,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     const bool q36geo = L.n_embd == 2048 && L.n_ff == 512 && L.d_type == 13;
     if (v2k && L.had_block == 0 && L.tail_off == 0 && (L.gu_type == 12 || L.gu_type == 13) &&
         (((L.d_type == 7 || L.d_type == 8) && L.n_embd == 2560 && L.n_ff == 640) || q36geo)) {
-        static const bool ts = [] { const char* v = std::getenv("STRATA_TSUM"); return v && v[0] == '1'; }();
+        constexpr bool ts = true;
         const long long nh = (long long) cap_entries * L.n_ff;
 #define STRATA_V2K(G, D) s27_launch_ts<G, D>(ts, L, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, ent_tok, X, gate, up, h, hq, out, nh)
         if (q36geo) {
@@ -7339,9 +7334,8 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     }
 #endif
 #if defined(STRATA_HIP_GFX906)
-    static const bool pair_on = env_on("STRATA_GFX906_GU_PAIR");
     const bool pair_gu = em0 == 7 && !specialized_gu_done && !v1 && !nib_layout(L) && L.had_block == 0 &&
-        L.decode_window && (pair_on || g_exp_mode == 9) &&
+        L.decode_window &&
         g_exp_phase != 2 && g_exp_phase != 3 && L.n_embd == 2048 && L.n_ff == 512 &&
         (L.gu_type == 16 || L.gu_type == 21);
     if (pair_gu) {
@@ -7573,8 +7567,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             case 21:
 #if defined(STRATA_HIP_GFX906)
             {
-                static const bool down_dpp = env_on("STRATA_GFX906_DOWN_DPP");
-                if (L.decode_window && (down_dpp || g_exp_mode == 10) && L.n_embd == 2048 && L.n_ff == 512) {
+                if (L.decode_window && L.n_embd == 2048 && L.n_ff == 512) {
                     native_down_lds_kernel<21, 256, true><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
                     break;
                 }

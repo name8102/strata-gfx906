@@ -11,7 +11,6 @@ namespace strata::executor {
 namespace {
 
 constexpr int64_t kDenseElements = 32ll << 20;
-constexpr uint64_t kDenseWorkspace = 32ull << 20;
 constexpr int64_t kSelectionBatch = 256;
 constexpr int64_t kAttentionBatch = 32;
 
@@ -21,8 +20,7 @@ template <class T> T* at(void* base, uint64_t offset) {
 
 }  // namespace
 
-ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64_t capacity, bool side_dequant)
-    : side_dequant_(side_dequant) {
+ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64_t capacity) {
     if (rows < 1 || rows > 8192) throw std::invalid_argument("prefill workspace requires 1 to 8192 rows");
     const auto take = [&](Buffer buffer, uint64_t bytes) {
         offsets_[buffer] = bytes_;
@@ -74,8 +72,7 @@ ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64
     take(ExpertScratch, routes * 2 * g.n_ff * sizeof(float));
     take(DownRows, routes * g.n_embd * sizeof(float));
     take(DenseScratch, kDenseElements * sizeof(uint16_t));
-    take(DenseWorkspace, kDenseWorkspace);
-    if (side_dequant_) take(SideScratch, kDenseElements * sizeof(uint16_t));
+    take(SideScratch, kDenseElements * sizeof(uint16_t));
 }
 
 model::qwen4::ChunkAttention ChunkWorkspace::bind(void* base, uint64_t capacity, void* stream,
@@ -85,12 +82,9 @@ model::qwen4::ChunkAttention ChunkWorkspace::bind(void* base, uint64_t capacity,
     const auto f = [&](Buffer b) { return at<float>(base, offsets_[b]); };
     const auto h = [&](Buffer b) { return at<uint16_t>(base, offsets_[b]); };
     std::string err;
-    if (!gemm.init_external(stream, h(DenseScratch), kDenseElements, f(DenseWorkspace), kDenseWorkspace, err) ||
-        !gemm.set_dequant_side(side_dequant_ ? h(SideScratch) : nullptr, err))
+    if (!gemm.init_external(stream, h(DenseScratch), kDenseElements, err) ||
+        !gemm.set_dequant_side(h(SideScratch), err))
         throw std::runtime_error(err);
-    const bool f16_io = prefill::prompt_f16();
-    gemm.set_f16_io(f16_io);
-    prefill::set_act_f16(f16_io);
     return {f(Residual), f(RowScale), h(Normalized), f(Down), h(Activated), f(Up), f(Inject), f(Mixed),
             h(MixedBf16), h(MixedHalf), f(Qkv), f(Z), f(AlphaBeta), f(Gate), f(Beta), f(Convolved),
             f(GdnNorm), h(GdnNormHalf), f(Output)};

@@ -179,13 +179,12 @@ double ms(Clock::time_point start) {
 }
 }  // namespace
 
-int serve(runtime::InferenceEngine& engine, int width, double draft_confidence) {
+int serve(runtime::InferenceEngine& engine, int width, double draft_confidence, const std::string& dump_logits) {
     const auto& info = engine.load_info();
     auto input = std::make_shared<Input>();
     std::thread reader([input] { input->read(); });
     std::cout << "INFO engine=workstation kv=int8 images=1 expert_slots=" << info.resident_experts
               << " expert_total=" << info.total_experts << "\nREADY " << info.context_cells << " stop\n" << std::flush;
-    const char* dump_logits = std::getenv("STRATA_DUMP_FIRST_LOGITS");
     size_t dump_index = 0;
     Line line;
     while (input->next(line) && line.text != "QUIT") {
@@ -212,8 +211,8 @@ int serve(runtime::InferenceEngine& engine, int width, double draft_confidence) 
                     .token = [&](int32_t id) { cout << "T " << id << '\n' << std::flush; },
                     .first_logits = {},
                 };
-                if (dump_logits) events.first_logits = [&](std::span<const float> logits) {
-                    std::ofstream file(std::string(dump_logits) + "." + std::to_string(dump_index++), std::ios::binary);
+                if (!dump_logits.empty()) events.first_logits = [&](std::span<const float> logits) {
+                    std::ofstream file(dump_logits + "." + std::to_string(dump_index++), std::ios::binary);
                     if (!file.write(reinterpret_cast<const char*>(logits.data()), logits.size_bytes()))
                         throw std::runtime_error("cannot write first logits");
                 };

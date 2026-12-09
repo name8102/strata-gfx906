@@ -16,7 +16,7 @@ class WindowExecutor {
 public:
     WindowExecutor(const model::qwen4::ModelView& model, state::ResidentSequence& sequence,
                    core::ExpertCache& experts, void* compute, bool graph, bool greedy = false,
-                   model::qwen4::TargetTaps taps = {});
+                   model::qwen4::TargetTaps taps = {}, bool kv_timing = false);
     ~WindowExecutor();
     static uint64_t workspace_bytes(const core::ModelGeometry& geometry, int64_t capacity, int64_t expert_slots);
     WindowExecutor(const WindowExecutor&) = delete;

@@ -12,8 +12,10 @@ endif()
 if((STRATA_GEOMETRY AND NOT STRATA_GEOMETRY STREQUAL "q4_lite") OR STRATA_GEOMETRY_FILE)
   message(FATAL_ERROR "The Workstation engine uses the Qwen4 q4_lite geometry")
 endif()
-set(STRATA_GEOMETRY q4_lite CACHE STRING "Workstation model geometry")
-include(${CMAKE_CURRENT_LIST_DIR}/strata_geometry.cmake)
+set(geometry_include "${CMAKE_CURRENT_BINARY_DIR}/strata_geometry")
+file(GENERATE OUTPUT "${geometry_include}/strata/core/geometry_selected.hpp"
+  CONTENT "#pragma once\n#include \"strata/core/geometries/q4_lite.hpp\"\n")
+include_directories(BEFORE "${geometry_include}")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,8 +31,7 @@ find_package(Threads REQUIRED)
 
 # Match the archived gfx906 build. GPU implementation switches do not select a CMake backend.
 add_compile_definitions(STRATA_VERSION="${PROJECT_VERSION}" STRATA_HIP_GFX906=1
-  STRATA_VERIFY_MAX_T=8 STRATA_Q6K_EXPERTS=1 STRATA_Q4_OPT=1 STRATA_HAVE_DFLASH2=1
-  STRATA_WORKSTATION=1)
+  STRATA_VERIFY_MAX_T=8 STRATA_Q6K_EXPERTS=1 STRATA_Q4_OPT=1 STRATA_HAVE_DFLASH2=1)
 add_compile_options($<$<COMPILE_LANGUAGE:CXX,HIP>:-Wall> $<$<COMPILE_LANGUAGE:CXX,HIP>:-Wextra>)
 set(gfx906_headers "${CMAKE_CURRENT_SOURCE_DIR}/include/strata/platform/hip_compat")
 add_library(strata_hip_runtime INTERFACE)
@@ -117,7 +118,6 @@ set(kernel_sources
   src/kernels/cuda/megakernel_gdn.cu
   src/kernels/cuda/vhead_bitplane.cu
   src/kernels/cuda/dense_i8_tc.cu
-  src/kernels/cuda/loop_adapter.cu
   src/kernels/cuda/nvfp4_decode_sm120_absent.cpp
   src/kernels/ngram.cpp src/ngram/ple_reader.cpp src/platform/direct_file.cpp)
 strata_hip_sources(${kernel_sources})
@@ -137,11 +137,11 @@ target_include_directories(strata_pf_own PRIVATE third_party/ggml)
 target_compile_definitions(strata_pf_own PRIVATE GGML_USE_HIP=1)
 target_link_libraries(strata_pf_own PUBLIC strata_quant strata_hip_runtime)
 
-set(prompt_math_sources src/prefill/gemm.cu src/prefill/kernels.cu
-  src/prefill/gdn_chunk.cu src/prefill/gdn_wy_gfx906.cu src/prefill/rocblas_gemm.cpp)
+set(prompt_math_sources src/ops/projection.cpp src/prefill/gemm.cu src/prefill/kernels.cu
+  src/prefill/gdn_chunk.cu src/prefill/gdn_wy_gfx906.cu src/backend/hip/rocblas_gemm.cpp)
 strata_hip_sources(${prompt_math_sources})
 add_library(strata_prompt_math STATIC ${prompt_math_sources})
-target_compile_definitions(strata_prompt_math PUBLIC STRATA_PREFILL_FUSED=1 PRIVATE STRATA_ROCBLAS_AVAILABLE=1)
+target_compile_definitions(strata_prompt_math PUBLIC STRATA_PREFILL_FUSED=1)
 target_link_libraries(strata_prompt_math PUBLIC strata_kernels strata_pf_own roc::hipblas PRIVATE roc::rocblas)
 
 add_library(strata_runtime_resources STATIC
@@ -182,12 +182,10 @@ if(STRATA_BUILD_TESTS)
   endfunction()
   workstation_test(gemm_dequant_side_parity src/prefill/gemm_dequant_side_parity.cu strata_prompt_math)
   add_test(NAME gfx906_router_f32_output COMMAND gemm_dequant_side_parity --gfx906-router-f32)
-  set_tests_properties(gfx906_router_f32_output PROPERTIES SKIP_RETURN_CODE 77
-    ENVIRONMENT "STRATA_HGEMM_GFX906=2;STRATA_ROCBLAS_TUNING=")
-  foreach(mode IN ITEMS 1 2)
-    add_test(NAME gfx906_raw_sliced_${mode} COMMAND gemm_dequant_side_parity --gfx906-raw-sliced)
-    set_tests_properties(gfx906_raw_sliced_${mode} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
-      ENVIRONMENT "STRATA_HGEMM_GFX906=${mode};STRATA_ROCBLAS_TUNING=")
+  set_tests_properties(gfx906_router_f32_output PROPERTIES SKIP_RETURN_CODE 77)
+  foreach(mode IN ITEMS f32 f16)
+    add_test(NAME gfx906_raw_sliced_${mode} COMMAND gemm_dequant_side_parity --gfx906-raw-sliced ${mode})
+    set_tests_properties(gfx906_raw_sliced_${mode} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   endforeach()
   workstation_test(gfx906_gr_upmix_parity src/prefill/gr_upmix_parity.cu strata_prompt_math --max-t 8192)
   workstation_test(gfx906_gdn_wy_parity tests/hip/gdn_wy_parity.cpp strata_prompt_math)
@@ -202,7 +200,7 @@ if(STRATA_BUILD_TESTS)
   target_include_directories(conversation_copy_test PRIVATE src/core)
   workstation_test(window_rule_test src/spec/window_rule_test.cpp strata_hip_runtime)
   add_executable(rocblas_tuning_layout_test tests/hip/rocblas_tuning_layout_test.cpp)
-  target_include_directories(rocblas_tuning_layout_test PRIVATE src/prefill)
+  target_include_directories(rocblas_tuning_layout_test PRIVATE src/backend/hip)
   add_test(NAME rocblas_tuning_layout COMMAND rocblas_tuning_layout_test
     "${CMAKE_CURRENT_BINARY_DIR}/rocblas-layout-test.txt")
 endif()

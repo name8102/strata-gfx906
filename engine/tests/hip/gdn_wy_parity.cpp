@@ -55,20 +55,6 @@ int main(int argc, char** argv) {
     cudaDeviceProp p{};
     if (cudaGetDevice(&device) != cudaSuccess || cudaGetDeviceProperties(&p, device) != cudaSuccess ||
         std::string_view(p.gcnArchName).substr(0, 6) != "gfx906") return 77;
-    // Make the FP32 reference the same quad2c recurrence as the profiled MI50 prompt path.
-#ifdef _WIN32
-    _putenv_s("STRATA_GDN_REC_HEADS", "");
-    _putenv_s("STRATA_GDN_WY", dispatch_norm ? "1" : "0");
-    _putenv_s("STRATA_GDN_NOY", "1");
-    _putenv_s("STRATA_GDN_HEAD", "1");
-    _putenv_s("STRATA_GDN_PP", "2");
-#else
-    unsetenv("STRATA_GDN_REC_HEADS");
-    setenv("STRATA_GDN_WY", dispatch_norm ? "1" : "0", 1);
-    setenv("STRATA_GDN_NOY", "1", 1);
-    setenv("STRATA_GDN_HEAD", "1", 1);
-    setenv("STRATA_GDN_PP", "2", 1);
-#endif
     int fails = 0;
     for (int T : lens) {
         if (T <= 0) return 2;

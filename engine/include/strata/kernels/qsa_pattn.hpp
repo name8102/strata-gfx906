@@ -28,9 +28,6 @@
 
 namespace strata::kernels {
 
-/// STRATA_PATTN_SM60: 0 off (default, and in a build without the sm_6x kernels); 1 on.
-int pattn_mode();
-
 /// qsa_decode_attn_batch for all `n_q` queries of a prompt chunk in one call (int8 K/V, sm_6x, experimental build).
 /// `scratch` / `scratch_floats`: the caller's attention scratch (prefill.cpp: attn_batch x qsa_decode_attn_scratch_floats).
 /// False: not applicable or a launch failed (nothing the caller can rely on was written; it runs the usual loop).

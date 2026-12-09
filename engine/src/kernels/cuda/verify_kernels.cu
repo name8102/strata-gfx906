@@ -2441,15 +2441,7 @@ void route_and_plan_256x8(const float* logits, int32_t* ids, float* weights, int
 }
 #elif defined(STRATA_HIP_GFX906)
 bool route_and_plan_256x8_supported() {
-    static const bool enabled = [] { const char* v = std::getenv("STRATA_HIP_ROUTE_PLAN"); return v == nullptr || v[0] != '0'; }();
-    if (!enabled) return false;
-    static strata::core::PerDeviceFlag<> gfx906_dev;
-    int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess) return false;
-    return gfx906_dev.get(dev, [](int d) {
-        cudaDeviceProp p;
-        return cudaGetDeviceProperties(&p, d) == cudaSuccess && gfx_arch_is_gfx906(p.gcnArchName);
-    });
+    return true;  // The runtime has already checked the only supported device architecture.
 }
 void route_and_plan_256x8(const float* logits, int32_t* ids, float* weights, int n_tok,
                           const int32_t* res_layer, const uint8_t* cache_base,

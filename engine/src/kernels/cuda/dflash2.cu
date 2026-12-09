@@ -2289,14 +2289,7 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
         if (e == nullptr) e = std::getenv("STRATA_DF2_HFMA2");
         return e != nullptr && e[0] == '1';
     }();
-    static const bool g906_gemm_on = [] {
-        const char* e = std::getenv("STRATA_DF2_GFX906");
-        if (e == nullptr) e = std::getenv("STRATA_DF2_SM60");
-        return e != nullptr && e[0] == '1';
-    }();
-    static const int tune4_g906 = [] { const char* e = std::getenv("STRATA_DF2_GEMM4"); return e ? std::atoi(e) : 0; }();
-    if ((g906_gemm_on || (mats[0].q4 && g906_fdot2_on)) && g_gemm_variant == 0 &&
-        (rows % 8) == 0 && (n_in % 512) == 0 && (!mats[0].q4 || tune4_g906 == 0)) {
+    if (g_gemm_variant == 0 && (rows % 8) == 0 && (n_in % 512) == 0) {
         const bool big16 = rows > 640 && (rows % 16) == 0;
         if (mats[0].q4) {
             if (g906_fdot2_on) {

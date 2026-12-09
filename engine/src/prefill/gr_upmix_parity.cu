@@ -149,15 +149,8 @@ double exact_mixed(const Inputs& in, int64_t t, int d) {
     return s / HC;
 }
 
-// f16 (HIP only): the FP16 prompt path, as Prefill::init sets it up (Gemm::set_f16_io + set_act_f16): lo16 holds FP16 bits, the pair's
-// GEMM writes FP16-rounded outputs, gr_upmix runs its FP16 matrix-core variant; the bound against the pair is the FP16 output rounding.
-int check(strata::prefill::Gemm& gm, cudaStream_t st, float* gated, int64_t T, uint32_t seed, bool f16 = false) {
-    if (f16) { gm.set_f16_io(true); strata::prefill::set_act_f16(true); }
-    struct Reset {
-        bool on;
-        strata::prefill::Gemm& g;
-        ~Reset() { if (on) { g.set_f16_io(false); strata::prefill::set_act_f16(false); } }
-    } reset{f16, gm};
+int check(strata::prefill::Gemm& gm, cudaStream_t st, float* gated, int64_t T, uint32_t seed) {
+    constexpr bool f16 = false;
     Inputs in(T, seed, f16);
     Outputs ref(T), got(T);
     gm.bf16(in.d_lo16, in.d_wu, gated, T, D, LR);
@@ -290,9 +283,6 @@ int main(int argc, char** argv) {
         if (major < 8) { std::printf("gr_upmix_parity: sm_%d0, the fused read needs sm_80+: skipped\n", major); return 77; }
 #endif
     }
-#if defined(STRATA_HIP_GFX906)
-    if (is_gfx906 && !std::getenv("STRATA_HGEMM_GFX906")) setenv("STRATA_HGEMM_GFX906", "2", 0);
-#endif
     bool do_bench = false;
     int64_t Tmax = 32768;   // --max-t N: smaller sizes only (an iGPU that shares its memory: 2,048 tokens need about 0.4 GB)
     for (int i = 1; i < argc; ++i) {
@@ -308,11 +298,6 @@ int main(int argc, char** argv) {
     int fails = 0;
     uint32_t seed = 101;
     for (const int64_t T : {1, 7, 16, 31, 32, 33, 48, 63, 64, 65, 96, 126, 127, 128, 129, 600, 1000, 2048, 4099, 8192, 32768}) { if (T <= Tmax) fails += check(gm, st, gated, T, seed++); }
-#if defined(__HIPCC__)
-    if (!is_gfx906)
-    // the FP16 prompt path (STRATA_HIP_PROMPT_F16=1): the up-mix reads FP16 images (it read them as BF16 before; the FP64 column is the arbiter)
-    for (const int64_t T : {33, 128, 600, 2048, 4099, 8192}) { if (T <= Tmax) fails += check(gm, st, gated, T, seed++, true); }
-#endif
     if (do_bench) {
         std::printf("--bench: the hyper-connection read's up projection + mix (medians of 20 alternating runs)\n");
         for (const int64_t T : {2048, 8192, 32768}) { if (T <= Tmax) bench(gm, st, gated, T); }

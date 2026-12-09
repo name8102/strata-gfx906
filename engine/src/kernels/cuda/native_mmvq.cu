@@ -1253,10 +1253,7 @@ int g_b6_rows = -1;
 int b6_rows_mode() { if (g_b6_rows < 0) { const char* v = std::getenv("STRATA_B6_MMVQ_ROWS"); g_b6_rows = v ? std::atoi(v) : 0; } return g_b6_rows; }
 
 // S26 STRATA_TSUM=1 (TS): warp 0's NCOLS x ROWS sums as one transposed butterfly (s26_tsum.cuh), bitwise the same
-static bool s26_tsum_on() {
-    static const bool on = [] { const char* v = std::getenv("STRATA_TSUM"); return v && v[0] == '1'; }();
-    return on;
-}
+static constexpr bool s26_tsum_on() { return true; }
 
 // S26 STRATA_LFUSE (PAIR): blocks n_out.. compute the same rows of w2 into y2 (two matrices of one shape on one
 // input in one launch; each output's code is the single matrix's)
@@ -2639,44 +2636,11 @@ void small_f32(const void* weights, const float* x, void* scratch_q8_1,
     small_mmvq<Weight, Qi>(weights, scratch_q8_1, y, n_in, n_out, ncols, stream);
 }
 
-// STRATA_Q8_SM60=1 / STRATA_Q8_GFX906=1 (opt-in): every Q8_0 dense matrix and the head get the packed planes
-// below and run q8sm60::kernel on them (q8_sm60.cuh, native sdot4 on gfx906) instead of the exact kernels.
-bool q8_sm60_on() {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
-    return false;
-#else
-    static const bool on = [] {
-        const char* v = std::getenv("STRATA_Q8_GFX906");
-        if (v == nullptr || v[0] == '\0') v = std::getenv("STRATA_Q8_SM60");
-        const bool yes = v && v[0] == '1' && v[1] == '\0';
-        if (yes) std::fprintf(stderr, "strata q8 packed-lds: Q8_0 decode GEMVs on the LDS-staged packed kernel "
-                                      "(STRATA_Q8_GFX906 / STRATA_Q8_SM60=1)\n");
-        return yes;
-    }();
-    return on;
-#endif
-}
-bool q8_inplace_on() {
-#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
-    return false;
-#else
-    static const bool on = [] {
-        const char* v = std::getenv("STRATA_Q8_INPLACE");
-        const bool yes = v && v[0] == '1' && v[1] == '\0';
-        if (yes) std::fprintf(stderr, "strata q8 inplace: eligible dense Q8_0 matrices packed in-place (+0 MiB VRAM)\n");
-        return yes;
-    }();
-    return on;
-#endif
-}
-int q8_inplace_min_out() {
-    static const int v = [] {
-        const char* e = std::getenv("STRATA_Q8_INPLACE_MIN_OUT");
-        const int n = e ? std::atoi(e) : 0;
-        return n >= 1 ? n : 640;
-    }();
-    return v;
-}
+// Keep the packed, LDS-staged decode layout. Repacking in place still requires
+// the size and alignment checks in native_q8_0_inplace_eligible().
+constexpr bool q8_sm60_on() { return true; }
+constexpr bool q8_inplace_on() { return true; }
+constexpr int q8_inplace_min_out() { return 640; }
 #if !defined(__HIPCC__) || defined(STRATA_HIP_GFX906)
 #include "q8_sm60.cuh"
 #endif

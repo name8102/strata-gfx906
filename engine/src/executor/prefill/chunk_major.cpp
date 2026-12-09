@@ -36,9 +36,9 @@ void check(hipError_t status, const char* operation) {
 // are written back. The older buffer is reused after its writeback on copy_.
 class KvStaging {
 public:
-    KvStaging(const kernels::QsaShapes& shapes, int64_t pages, int64_t layers = 0)
+    KvStaging(const kernels::QsaShapes& shapes, int64_t pages, int64_t layers = 0, bool timing = false)
         : shapes_(shapes), pages_(pages), layout_(shapes, pages),
-          waits_(pages && std::getenv("STRATA_RUNTIME_KV_STATS") ? layers : 0) {}
+          waits_(pages && timing ? layers : 0) {}
     ~KvStaging() {
         if (copy_) (void) hipStreamSynchronize(copy_);
         for (auto& b : buffers_) {
@@ -135,13 +135,13 @@ private:
 uint64_t max_chunk_loan_bytes(const core::ModelGeometry& g, int64_t capacity, bool streamed) {
     const auto s = core::qsa_shapes(g);
     const auto pages = streamed ? (capacity + s.page_size - 1) / s.page_size : 0;
-    return ChunkWorkspace(g, std::min<int64_t>(capacity, 8192), capacity, prefill::gemm_dequant_side()).bytes() +
+    return ChunkWorkspace(g, std::min<int64_t>(capacity, 8192), capacity).bytes() +
            KvStaging::storage_bytes(state::Int8KvLayout(s, pages), pages);
 }
 
 std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model::qwen4::ModelView& m,
                                     state::ResidentSequence& sequence, core::ArenaExpertSource& source,
-                                    core::ExpertCache& cache, void* compute,
+                                    core::ExpertCache& cache, void* compute, backend::hip::GemmBinding* gemm_binding, bool kv_timing,
                                     model::qwen4::TargetTaps taps, int64_t first_tap, bool return_logits,
                                     const std::function<bool(int64_t)>& stop_after_chunk,
                                     std::span<const model::qwen4::ImageInput> images) {
@@ -156,7 +156,7 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     const auto stage_pages = sequence.streamed() ? (start + total + shapes.page_size - 1) / shapes.page_size : 0;
     const int64_t num_chunks = (total + 8191) / 8192;
     const int64_t chunk_rows = (total + num_chunks - 1) / num_chunks;
-    executor::ChunkWorkspace workspace(g, chunk_rows, capacity, prefill::gemm_dequant_side());
+    executor::ChunkWorkspace workspace(g, chunk_rows, capacity);
     const auto& expert_layout = kernels::cpu::expert_layout();
     std::vector<executor::ExpertSlotBacking> backing(cache.slots());
     for (int64_t layer = 0; layer < g.n_layers; ++layer)
@@ -169,9 +169,9 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     // staging after the loan so its copies drain before the slots are refilled.
     const auto stage_bytes = KvStaging::storage_bytes(state::Int8KvLayout(shapes, stage_pages), stage_pages);
     executor::ExpertSlotLoan loan(cache, backing, workspace.bytes() + stage_bytes, stream);
-    KvStaging stage(shapes, stage_pages, g.n_qsa_layers());
+    KvStaging stage(shapes, stage_pages, g.n_qsa_layers(), kv_timing);
     stage.bind(static_cast<uint8_t*>(loan.base()) + workspace.bytes(), stream);
-    prefill::Gemm gemm;
+    prefill::Gemm gemm(gemm_binding);
     auto chunk = workspace.bind(loan.base(), loan.capacity(), stream, gemm);
     auto qsa = workspace.qsa(loan.base());
     auto moe = workspace.moe(loan.base());
@@ -207,6 +207,7 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
         else chunk_taps.rows = nullptr;
         int64_t qsa_ordinal = 0, gdn_ordinal = 0;
         for (int64_t layer = 0; layer < g.n_layers; ++layer) {
+            if (gemm_binding) gemm.trace_layer(layer);
             if (layer == 1) {
                 std::string err;
                 int32_t prev[2] = {sequence.ple_previous()[0], sequence.ple_previous()[1]};

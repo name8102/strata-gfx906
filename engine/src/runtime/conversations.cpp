@@ -106,8 +106,8 @@ std::vector<ImageGrid> validate_image(const SavedConversation& image, const Mode
 }  // namespace
 
 ConversationStore::ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs,
-                                     const kernels::RopeScaling& rope, Dflash2Decoder* draft)
-    : cache_(budget, 16), inputs_(std::move(inputs)), draft_(draft) {
+                                     const kernels::RopeScaling& rope, Dflash2Decoder* draft, bool kv_stats)
+    : cache_(budget, 16), inputs_(std::move(inputs)), draft_(draft), kv_stats_(kv_stats) {
     core::SessionConfig config;
     config.engine_version = "workstation-runtime-state-1";
     config.backend = "hip";
@@ -192,7 +192,7 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
             outgoing.next_logits = std::move(next_logits);
             outgoing.image_grid = std::move(grids);
             const auto bytes = outgoing.bytes();
-            if (cache_.put(std::move(outgoing)) && std::getenv("STRATA_RUNTIME_KV_STATS")) {
+            if (cache_.put(std::move(outgoing)) && kv_stats_) {
                 const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
                 std::fprintf(stderr, "RAM park: %zu bytes in %.6f s; %zu retained KV bytes\n", bytes, seconds, kept);
             }

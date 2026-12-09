@@ -1531,26 +1531,8 @@ bool gr_down_max4() {
     return on;
 }
 
-// the split norm with registers (gr_norm_split_fast_kernel): on by default on gfx12; CUDA opt-in (measured on sm_70 only);
-// STRATA_GR_NORM_FAST=0 / 1 forces it off / on
-bool norm_fast_on() {
-#if defined(__HIPCC__)
-    static const int env = [] { const char* e = std::getenv("STRATA_GR_NORM_FAST"); return e != nullptr ? (std::atoi(e) != 0 ? 1 : 0) : -1; }();
-    if (env >= 0) return env != 0;
-    static int per_dev[64];   // 0 unknown, 1 no, 2 yes
-    int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) return false;
-    if (!per_dev[dev]) {
-        cudaDeviceProp p;
-        per_dev[dev] = cudaGetDeviceProperties(&p, dev) == cudaSuccess && strata::kernels::gfx_arch_is_gfx12(p.gcnArchName) ? 2 : 1;
-    }
-    return per_dev[dev] == 2;
-#else
-    // CUDA: opt-in with STRATA_GR_NORM_FAST=1 (measured on sm_70 only)
-    static const bool on = [] { const char* e = std::getenv("STRATA_GR_NORM_FAST"); return e != nullptr && std::atoi(e) != 0; }();
-    return on;
-#endif
-}
+// The gfx906 HC split norm uses the register kernel.
+constexpr bool norm_fast_on() { return true; }
 
 // STRATA_QFUSE_HC_LOCAL=0 puts the atomic-tail up kernel back under STRATA_QFUSE_HC (default: the 32-column kernel)
 bool qfuse_hc_local() {
@@ -1872,11 +1854,7 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
 #if defined(STRATA_HIP_GFX906)
     // q4_lite: one pass of 32 output rows per block, with half the live
     // weight registers and twice as many blocks as the two-pass read.
-    static const bool narrow_up = [] {
-        const char* value = std::getenv("STRATA_GR_UP_GFX906");
-        return value != nullptr && value[0] == '1';
-    }();
-    if (N == 2048 && LR == 256 && HC == 4 && narrow_up && fast && !q8w && m.a[0].q8_mixed == nullptr)
+    if (N == 2048 && LR == 256 && HC == 4 && fast && !q8w && m.a[0].q8_mixed == nullptr)
         gr_up_fast_kernel<8><<<N / 8, THREADS, 0, st>>>(m);
     else
 #endif
@@ -4375,44 +4353,18 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
                                   int stamp_i0) {
 #if defined(STRATA_HIP_GFX906)
     if constexpr ((LR % 64) == 0 && (Q8_KC / 4) <= THREADS && PR <= 384 && T <= 8) {
-        static const int q8_g906 = [] {
-            const char* v = std::getenv("STRATA_GR_Q8_GFX906");
-            if (v == nullptr) v = std::getenv("STRATA_GR_Q8_SM60");
-            return v != nullptr ? std::atoi(v) : 0;   // opt-in (default 0 = off)
-        }();
-        if (q8_g906 > 0) {
-            if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0, (void*) st);
-            if (q8_g906 == 9) {
-                if constexpr (T <= 2) {
-                    gr_down_q8_gfx906_kernel<T, 2><<<dim3(LR / (WARPS * 2) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
-                    if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, (void*) st);
-                    gr_up_q8_gfx906_kernel<T, 16><<<N / 16, THREADS, 0, st>>>(m, part, ssg);
-                } else {
-                    gr_down_q8_gfx906_kernel<T, 4><<<dim3(LR / (WARPS * 4) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
-                    if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, (void*) st);
-                    gr_lo_q8_gfx906_kernel<T><<<T, 384, 0, st>>>(m, part, ssg);
-                    gr_up_q8_gfx906_lo_kernel<T, 16><<<N / 16, THREADS, 0, st>>>(m);
-                }
-                return;
-            }
-            if (q8_g906 == 2 || q8_g906 == 4 || q8_g906 == 6 || q8_g906 == 8)
-                gr_down_q8_gfx906_kernel<T, 4><<<dim3(LR / (WARPS * 4) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
-            else
-                gr_down_q8_gfx906_kernel<T, 2><<<dim3(LR / (WARPS * 2) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
+        if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0, (void*) st);
+        if constexpr (T <= 2) {
+            gr_down_q8_gfx906_kernel<T, 2><<<dim3(LR / (WARPS * 2) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
             if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, (void*) st);
-            if (q8_g906 >= 5) {
-                gr_lo_q8_gfx906_kernel<T><<<T, 384, 0, st>>>(m, part, ssg);
-                if (q8_g906 == 7 || q8_g906 == 8)
-                    gr_up_q8_gfx906_lo_kernel<T, 16><<<N / 16, THREADS, 0, st>>>(m);
-                else
-                    gr_up_q8_gfx906_lo_kernel<T, 8><<<N / 8, THREADS, 0, st>>>(m);
-            } else if (q8_g906 == 3 || q8_g906 == 4) {
-                gr_up_q8_gfx906_kernel<T, 16><<<N / 16, THREADS, 0, st>>>(m, part, ssg);
-            } else {
-                gr_up_q8_gfx906_kernel<T, 8><<<N / 8, THREADS, 0, st>>>(m, part, ssg);
-            }
-            return;
+            gr_up_q8_gfx906_kernel<T, 16><<<N / 16, THREADS, 0, st>>>(m, part, ssg);
+        } else {
+            gr_down_q8_gfx906_kernel<T, 4><<<dim3(LR / (WARPS * 4) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
+            if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, (void*) st);
+            gr_lo_q8_gfx906_kernel<T><<<T, 384, 0, st>>>(m, part, ssg);
+            gr_up_q8_gfx906_lo_kernel<T, 16><<<N / 16, THREADS, 0, st>>>(m);
         }
+        return;
     }
 #endif
     // High-wave coalesced INT8 TC path (default on sm_80+ CUDA; STRATA_HC_Q8_TC=0 disables, =1 uses fast down + TC up,
@@ -4446,7 +4398,6 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
     }
     // On CUDA sm_80+, default to the exact-FP32-activation gr_down_q8_fast_kernel<T, 4, true> + gr_up_q8_fast_kernel
     // (transposed butterfly + prefetched Q8_0 weights; beats BF16 HC across T=1..8 with 0 KLD loss on force_check.py).
-    static const int ts_env = [] { const char* v = std::getenv("STRATA_TSUM"); return v ? std::atoi(v) : -1; }();
     static const int pfs_env = [] { const char* v = std::getenv("STRATA_GR_Q8_PFS"); return v ? std::atoi(v) : -1; }();
     static const int down_mode = [] {
         const char* v = std::getenv("STRATA_GR_Q8_DOWN_MODE");
@@ -4462,7 +4413,7 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
         const char* v = std::getenv("STRATA_GR_Q8_UP_MODE");
         return (v && std::atoi(v) == 2) ? 2 : 1;
     }();
-    const bool ts = (ts_env >= 0) ? (ts_env != 0) : hc_q8_sm80_fast();
+    constexpr bool ts = true;
     const bool pfs = (pfs_env >= 0) ? (pfs_env != 0) : hc_q8_sm80_fast();
     if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0, (void*) st);
     if (ts && pfs) launch_down_fast_pfs<T>(m, part, ssg, st);

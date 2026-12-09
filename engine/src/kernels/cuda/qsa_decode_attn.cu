@@ -935,13 +935,7 @@ __global__ void __launch_bounds__(HD) attn_merge_v2_kernel(const float* __restri
 }
 
 #if defined(STRATA_HIP_GFX906)
-bool attn_fdot2_opted_in() {
-    static const bool on = [] {
-        const char* v = std::getenv("STRATA_GFX906_ATTN_FDOT2");
-        return v && std::atoi(v) != 0;
-    }();
-    return on;
-}
+constexpr bool attn_fdot2_opted_in() { return true; }
 
 // The compat backend can target other architectures. Check the calling thread's current device,
 // caching only its last ordinal so a layer split or another thread cannot reuse the wrong answer.

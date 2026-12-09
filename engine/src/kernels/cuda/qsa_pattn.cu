@@ -33,30 +33,6 @@
 
 namespace strata::kernels {
 
-// STRATA_PATTN_SM60=1 or STRATA_PATTN_GFX906=1 turns it on (opt-in, read once).
-int pattn_mode() {
-    static const int m = [] {
-        const char* v = std::getenv("STRATA_PATTN_GFX906");
-        if (v == nullptr || *v == '\0') v = std::getenv("STRATA_PATTN_SM60");
-        const int x = v != nullptr && *v != '\0' ? std::atoi(v) : 0;
-        if (x == 0) return 0;
-#if STRATA_PATTN_BUILT
-#if defined(STRATA_HIP_GFX906)
-        std::fprintf(stderr, "strata pattn: gfx906 opt-in (%d): QSA prompt attention on score/value kernels "
-                             "(int8 K/V)\n", x);
-#else
-        std::fprintf(stderr, "strata pattn: STRATA_PATTN_SM60=%d: the prompt path's QSA attention on the sm_6x score / "
-                             "value kernels (bit for bit qsa_decode_attn_batch; int8 K/V)\n", x);
-#endif
-        return 1;
-#else
-        std::fprintf(stderr, "strata pattn: STRATA_PATTN_SM60 / STRATA_PATTN_GFX906 is set, but this build has no "
-                             "score/value kernels; the usual attention runs\n");
-        return 0;
-#endif
-    }();
-    return m;
-}
 
 #if STRATA_PATTN_BUILT
 namespace {
@@ -631,10 +607,7 @@ bool qsa_pattn_batch_any_arch(const float* q, const QsaAttnPools& pools, const i
     if (n_chunks > NCM) return false;   // a longer selection keeps the usual path
     // the scratch holds the blocks of one batch of queries (probabilities, rows, m and l of every chunk), evenly split
 #if defined(STRATA_HIP_GFX906)
-    static const bool fdot2 = [] {
-        const char* v = std::getenv("STRATA_PATTN_GFX906_FDOT2");
-        return v && std::atoi(v) != 0;
-    }();
+    constexpr bool fdot2 = true;
     const uint64_t packed_q = fdot2 ? (uint64_t) s.n_head * (HD / 8) * (sizeof(QPack<true>) / sizeof(float)) : 0;
 #else
     const uint64_t packed_q = 0;

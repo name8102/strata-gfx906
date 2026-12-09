@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strata/backend/hip/gemm_config.hpp"
 #include "strata/kernels/sampler.hpp"
 #include "strata/model/qwen4/input.hpp"
 
@@ -18,6 +19,11 @@ namespace strata::runtime {
 class Dflash2Decoder;
 class ConversationStore;
 
+struct DiagnosticsConfig {
+    bool kv_stats = false;
+    bool decode_timing = false;
+};
+
 struct EngineConfig {
     std::string pack;
     std::string model;
@@ -31,6 +37,8 @@ struct EngineConfig {
     bool graph = true;
     uint64_t reserve_bytes = 448ull << 20;
     uint64_t session_cache_bytes = 0;
+    backend::hip::GemmConfig gemm;
+    DiagnosticsConfig diagnostics;
 };
 
 struct LoadInfo {
@@ -130,6 +138,7 @@ private:
     std::unique_ptr<ConversationStore> conversations_;
     LoadInfo info_;
     bool graph_ = true;
+    DiagnosticsConfig diagnostics_;
 };
 
 class EngineBuilder {

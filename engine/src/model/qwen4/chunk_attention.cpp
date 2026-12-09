@@ -38,12 +38,13 @@ const float* f32(const LayerWeights& layer, Role role) {
 
 void native_projection(const core::WeightRef& w, const uint16_t* input, float* output, int64_t rows,
                        bool half_output, int64_t half_pitch, prefill::Gemm& gemm) {
-    if (!w.native_data) throw std::runtime_error("expected native GGUF blocks for a GDN projection");
+    if (!w.native_data) throw std::runtime_error("expected resident GGUF blocks for a projection");
+    const ops::GgufRows weight{w.native_data, w.native_type, w.ne1, w.ne0, w.native_bytes / w.ne1};
+    const ops::F16Rows x{input, rows, w.ne0, w.ne0};
     if (half_output)
-        gemm.native_f16_out(input, w.native_type, w.native_data, reinterpret_cast<uint16_t*>(output), rows, w.ne1,
-                            w.ne0, half_pitch);
+        gemm.project(x, weight, ops::F16Output{reinterpret_cast<uint16_t*>(output), rows, w.ne1, half_pitch});
     else
-        gemm.native(input, w.native_type, w.native_data, output, rows, w.ne1, w.ne0);
+        gemm.project(x, weight, ops::F32Output{output, rows, w.ne1, w.ne1});
 }
 
 const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
@@ -206,8 +207,8 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
         const auto active = last[kStepNBid] + 1;
         const auto* steps = qsa.steps + first * kStepCount;
         const auto* queries = qsa.index_query + first * index_cols;
-        // Use the legacy prompt dispatch (including its opt-in gfx906 tiled
-        // scorer). It is independent of the KV storage tier.
+        // Score the live extent, not the reserved context. KV placement does
+        // not change the indexer's representation or the scorer choice.
         if (!qsa_block_scores_tc(state.index_pooled, state.index_dead, queries, steps,
                                  count, state.index_rows, s, qsa.scores, stream, active))
             qsa_block_scores(state.index_pooled, state.index_dead, queries, steps,
@@ -241,10 +242,13 @@ void route_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int6
                  ChunkAttention& x, ChunkMoe& moe, prefill::Gemm& gemm) {
     const auto* input = hc_read(weights, g, rows, 1, x, gemm);
     const auto* router = bf16(weights, Role::Router);
-    const bool fp16_image = gemm.f16_raw_capable();
-    // The Router has a single policy: when using FP16 operands the scores
-    // still have FP32 accumulation and FP32 output before top-k selection.
-    gemm.bf16(input, router, x.normalized_gdn, rows, g.n_expert, g.n_embd, 0, 0, 0, fp16_image, true);
+    const ops::BF16Rows weight_rows{router, g.n_expert, g.n_embd, g.n_embd};
+    const ops::F32Output scores{x.normalized_gdn, rows, g.n_expert, g.n_expert};
+    // The Prefill Router selects from FP32 scores computed with FP32 accumulation.
+    if (gemm.f16_raw_capable())
+        gemm.project(ops::F16Rows{input, rows, g.n_embd, g.n_embd}, weight_rows, scores, ops::FloatProjection::fp32_product);
+    else
+        gemm.project(ops::BF16Rows{input, rows, g.n_embd, g.n_embd}, weight_rows, scores, ops::FloatProjection::fp32_product);
     prefill::route(x.normalized_gdn, moe.experts, moe.weights, rows, g.n_expert, gemm.stream());
 }
 

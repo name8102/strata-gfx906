@@ -16,7 +16,7 @@ class Dflash2Decoder;
 class ConversationStore {
 public:
     ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs, const kernels::RopeScaling& rope,
-                      Dflash2Decoder* draft);
+                      Dflash2Decoder* draft, bool kv_stats);
 
     // Select the deepest complete state that prefixes the requested tokens.
     // Park the current state if another conversation needs the device binding.
@@ -38,6 +38,7 @@ private:
     std::optional<core::SessionFileIdentity> identity_;
     uint64_t config_key_;
     Dflash2Decoder* draft_;
+    const bool kv_stats_;
 };
 
 }  // namespace strata::runtime

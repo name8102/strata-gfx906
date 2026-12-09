@@ -37,20 +37,7 @@ inline int blocks_per_cu() {
     return env;
 }
 
-inline int mode() {
-    static const int m = [] {
-        const char* v = std::getenv("STRATA_KQ_DENSE_GFX906");
-        const int x = (v != nullptr && v[0] != '\0') ? std::atoi(v) : 0;
-        if (x == 1)
-            std::fprintf(stderr, "strata kq906: MI50 gfx906 LDS-staged sdot4 dense MMVQ active "
-                                 "(STRATA_KQ_DENSE_GFX906=1, tuned: Q8_0/Q4_0/IQ4_NL n_out>=512, Q5_K head n_out>=16384)\n");
-        else if (x >= 2)
-            std::fprintf(stderr, "strata kq906: MI50 gfx906 LDS-staged sdot4 dense MMVQ active "
-                                 "(STRATA_KQ_DENSE_GFX906=%d, force-all: Q8_0/Q4_0/IQ4_NL/Q4_K/Q5_K/Q6_K/IQ4_XS)\n", x);
-        return x;
-    }();
-    return m;
-}
+inline constexpr int mode() { return 1; }
 
 inline bool enabled() { return mode() > 0; }
 

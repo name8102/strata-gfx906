@@ -23,6 +23,8 @@ constexpr auto usage =
     "                      [--save-session FILE] [--restore-session FILE] [--check-resume FILE]\n"
     "                      [--interleave-file FILE --session-cache-mib MIB] [--extend-file FILE] [--vision-embeddings FILE]\n"
     "                      [--serve [--window-width 1..8] [--draft-model PACK --draft-vocab FILE --draft-conf P --draft-tap STYLE]]\n"
+    "                      [--rocblas-tuning PATH] [--trace-gemm] [--gemm-fixture PREFIX --gemm-fixture-shape T,N,K,LDC]\n"
+    "                      [--kv-stats] [--decode-timing] [--dump-first-logits PREFIX]\n"
     "Read whitespace-separated token IDs. Generate greedy tokens, or write committed fixed-token logits as FP32.\n";
 
 struct Command {
@@ -31,6 +33,7 @@ struct Command {
     std::string logits;
     std::string follow;
     std::string embeddings;
+    std::string dump_first_logits;
     std::string save, restore, interleave, extend, check_resume;
     int width = 0;
     int max_new = 0;
@@ -72,6 +75,26 @@ Command parse(int argc, char** argv) {
         else if (option == "--native") config.model = value();
         else if (option == "--ple-gguf") config.ple = value();
         else if (option == "--expert-profile") config.expert_profile = value();
+        else if (option == "--rocblas-tuning") config.gemm.tuning_table = value();
+        else if (option == "--kv-stats") config.diagnostics.kv_stats = true;
+        else if (option == "--decode-timing") config.diagnostics.decode_timing = true;
+        else if (option == "--dump-first-logits") command.dump_first_logits = value();
+        else if (option == "--trace-gemm") config.gemm.diagnostics.trace = true;
+        else if (option == "--gemm-fixture") config.gemm.diagnostics.fixture_prefix = value();
+        else if (option == "--gemm-fixture-shape") {
+            auto text = value();
+            auto& shape = config.gemm.diagnostics.fixture_shape;
+            for (size_t n = 0; n < shape.size(); ++n) {
+                const auto comma = text.find(',');
+                const auto field = text.substr(0, comma);
+                const auto [end, error] = std::from_chars(field.data(), field.data() + field.size(), shape[n]);
+                if (error != std::errc{} || end != field.data() + field.size() || shape[n] <= 0 ||
+                    (comma == std::string_view::npos) != (n == shape.size() - 1))
+                    throw std::invalid_argument("--gemm-fixture-shape requires T,N,K,LDC in physical elements");
+                if (comma != std::string_view::npos) text.remove_prefix(comma + 1);
+            }
+            if (shape[3] < shape[1]) throw std::invalid_argument("GEMM fixture output stride is less than N");
+        }
         else if (option == "--tokens-file") command.tokens = value();
         else if (option == "--logits-file") command.logits = value();
         else if (option == "--follow-file") command.follow = value();
@@ -130,6 +153,8 @@ Command parse(int argc, char** argv) {
             throw std::invalid_argument("unknown option: " + std::string(option));
         }
     }
+    if (config.gemm.diagnostics.fixture_prefix.empty() != (config.gemm.diagnostics.fixture_shape[0] == 0))
+        throw std::invalid_argument("--gemm-fixture and --gemm-fixture-shape must be used together");
     if (config.pack.empty() || config.model.empty() || config.ple.empty() || config.expert_profile.empty())
         throw std::invalid_argument("--pack, --native, --ple-gguf and --expert-profile are required");
     if (command.window_cycle && (command.serve || command.max_new || command.follow.empty() || command.width || command.reject_first))
@@ -144,6 +169,7 @@ Command parse(int argc, char** argv) {
         if (!command.width) command.width = config.draft_model.empty() ? 1 : strata::runtime::InferenceEngine::max_window;
         return command;
     }
+    if (!command.dump_first_logits.empty()) throw std::invalid_argument("--dump-first-logits requires --serve");
     if ((!command.restore.empty() || !command.save.empty() || !command.interleave.empty() || !command.extend.empty() || !command.embeddings.empty()) &&
         command.tokens.empty())
         throw std::invalid_argument("session options require --tokens-file");
@@ -193,7 +219,7 @@ int main(int argc, char** argv) {
         const auto engine = strata::runtime::EngineBuilder::build(command.config);
         if (command.serve) {
             engine->prepare_generation(command.width);
-            return strata::app::serve(*engine, command.width, command.draft_confidence);
+            return strata::app::serve(*engine, command.width, command.draft_confidence, command.dump_first_logits);
         }
         const auto& info = engine->load_info();
         const auto images = command.embeddings.empty() ? std::vector<strata::model::qwen4::ImageInput>{} :
@@ -338,7 +364,7 @@ int main(int argc, char** argv) {
             }
             if (command.fingerprint) std::cout << "Effective state: " << std::hex << engine->state_fingerprint() << std::dec << '\n';
         }
-        if (std::getenv("STRATA_RUNTIME_KV_STATS")) engine->report_kv_stats();
+        if (command.config.diagnostics.kv_stats) engine->report_kv_stats();
         if (!command.save.empty() && !check_resume) {
             const auto start = std::chrono::steady_clock::now();
             const auto bytes = engine->save_session(command.save);

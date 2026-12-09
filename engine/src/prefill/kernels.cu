@@ -3162,31 +3162,15 @@ void gdn_gates_f16(const uint16_t* ab, const float* dt, const float* ssm_a, floa
     check("gdn_gates_f16");
 }
 void gdn_conv(float* history, const float* qkv, const float* conv_w, float* h, int64_t T, float eps, void* stream) {
-    static const bool serial = std::getenv("STRATA_GDN_CONV_SERIAL") != nullptr;   // the old walk (A/B)
-    if (serial || T <= CONV_TILE) {
-        gdn_conv_kernel<<<C / 128, 128, 0, (cudaStream_t) stream>>>(history, qkv, conv_w, h, T);
+    const auto cs = static_cast<cudaStream_t>(stream);
+    if (T <= CONV_TILE) {
+        gdn_conv_kernel<<<C / 128, 128, 0, cs>>>(history, qkv, conv_w, h, T);
+        gdn_l2_kernel<<<dim3(2 * HK, (unsigned) T), S, 0, cs>>>(h, eps);
     } else {
-        static const int fused_mode = [] { const char* v = std::getenv("STRATA_GDN_CONVL2"); return v ? std::atoi(v) : 0; }();
-        const bool fused = fused_mode != 0;
-        if (fused_mode >= 2) {
-            gdn_conv_w_kernel<<<dim3(C / 128, (unsigned) ((T + 4 * CONVW_TOK - 1) / (4 * CONVW_TOK))), 128, 0,
-                                (cudaStream_t) stream>>>(history, qkv, conv_w, h, T, eps);
-            gdn_conv_hist_kernel<<<C / 128, 128, 0, (cudaStream_t) stream>>>(history, qkv, T);
-            check("gdn_conv");
-            return;
-        }
-        if (fused) {
-            gdn_conv_l2_kernel<<<dim3(C / 128, (unsigned) ((T + CONV_TILE - 1) / CONV_TILE)), 128, 0,
-                                 (cudaStream_t) stream>>>(history, qkv, conv_w, h, T, eps);
-            gdn_conv_hist_kernel<<<C / 128, 128, 0, (cudaStream_t) stream>>>(history, qkv, T);
-            check("gdn_conv");
-            return;
-        }
-        gdn_conv_tiled_kernel<<<dim3(C / 128, (unsigned) ((T + CONV_TILE - 1) / CONV_TILE)), 128, 0,
-                                (cudaStream_t) stream>>>(history, qkv, conv_w, h, T);
-        gdn_conv_hist_kernel<<<C / 128, 128, 0, (cudaStream_t) stream>>>(history, qkv, T);
+        gdn_conv_w_kernel<<<dim3(C / 128, (unsigned) ((T + 4 * CONVW_TOK - 1) / (4 * CONVW_TOK))), 128, 0, cs>>>(
+            history, qkv, conv_w, h, T, eps);
+        gdn_conv_hist_kernel<<<C / 128, 128, 0, cs>>>(history, qkv, T);
     }
-    gdn_l2_kernel<<<dim3(2 * HK, (unsigned) T), S, 0, (cudaStream_t) stream>>>(h, eps);
     check("gdn_conv");
 }
 // The recurrence dispatch, shared by the two entry points below so the state-only form cannot drift from the full
@@ -3199,15 +3183,11 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     static const bool serial = std::getenv("STRATA_GDN_REC_HEADS") != nullptr;   // the one-block-per-head kernel (A/B)
 #if defined(__HIPCC__)
 #if defined(STRATA_HIP_GFX906)
-    static const bool wy = [] { const char* v = std::getenv("STRATA_GDN_WY"); return v && v[0] == '1'; }();
-    if (wy && !serial && (variant == 0 || variant == 1) && T >= 256 &&
+    if (!serial && (variant == 0 || variant == 1) && T >= 256 &&
         gdn_wy_gfx906(state, h, gate, beta, y, T, stream)) {
         if (with_out) {
-            static const bool noy = [] { const char* v = std::getenv("STRATA_GDN_NOY"); return v && std::atoi(v) != 0; }();
-            const unsigned n = (unsigned) std::min<int64_t>(T * HV, 4096);
-            const auto cs = (cudaStream_t) stream;
-            if (noy) gdn_out_norm_loop_kernel<false><<<n, S, 0, cs>>>(z, gamma, eps, y, y16, T * HV, ld16);
-            else gdn_out_norm_loop_kernel<true><<<n, S, 0, cs>>>(z, gamma, eps, y, y16, T * HV, ld16);
+            const auto n = static_cast<unsigned>(std::min<int64_t>(T * HV, 4096));
+            gdn_out_norm_loop_kernel<false><<<n, S, 0, static_cast<cudaStream_t>(stream)>>>(z, gamma, eps, y, y16, T * HV, ld16);
         }
         check("gdn_recurrence (gfx906 WY)");
         return;
@@ -3248,19 +3228,10 @@ static void gdn_recurrence_impl(int variant, float* state, const float* h, const
     }
     if (variant == 1) {
         if (T > 0) {
-            static const int pp = [] { const char* v = std::getenv("STRATA_GDN_PP"); return v ? std::atoi(v) : 0; }();
-            if (pp == 2)
-                gdn_rec_quad2c_kernel<<<HV * (S / C2CB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
-            else if (pp)
-                gdn_rec_quad_pp_kernel<<<HV * (S / QCB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
-            else
-                gdn_rec_quad_kernel<<<HV * (S / QCB), QTH, 0, (cudaStream_t) stream>>>(state, h, gate, beta, y, T);
-            static const bool noy = [] { const char* v = std::getenv("STRATA_GDN_NOY"); return v && std::atoi(v) != 0; }();
-            if (with_out && noy)
-                gdn_out_norm_loop_kernel<false><<<(unsigned) std::min<int64_t>(T * HV, 4096), S, 0, (cudaStream_t) stream>>>(
-                    z, gamma, eps, y, y16, T * HV, ld16);
-            else if (with_out)
-                gdn_out_norm_loop_kernel<true><<<(unsigned) std::min<int64_t>(T * HV, 4096), S, 0, (cudaStream_t) stream>>>(
+            const auto cs = static_cast<cudaStream_t>(stream);
+            gdn_rec_quad2c_kernel<<<HV * (S / C2CB), QTH, 0, cs>>>(state, h, gate, beta, y, T);
+            if (with_out)
+                gdn_out_norm_loop_kernel<false><<<(unsigned) std::min<int64_t>(T * HV, 4096), S, 0, cs>>>(
                     z, gamma, eps, y, y16, T * HV, ld16);
         }
         check("gdn_recurrence (quad)");
@@ -3412,19 +3383,12 @@ void gdn_recurrence_variant(int variant, float* state, const float* h, const flo
 }
 void gdn_recurrence(float* state, const float* h, const float* gate, const float* beta, const float* z,
                     const float* gamma, float eps, float* y, uint16_t* y16, int64_t T, void* stream, int64_t ld16) {
-    // Aurora (S23): four lanes per column + the grid-stride norm, the same bits (tests/hip/gdn_rec_head.cpp);
-    // STRATA_GDN_HEAD=1 (on by default on gfx1151; off with STRATA_GDN_HEAD=0 or STRATA_GDN_REC_HEADS) takes them
-    // (AMD builds only; the arch defaults set STRATA_GDN_HEAD=1 on gfx1151 and leave other cards on the earlier kernels)
-    static const bool head = [] { const char* v = std::getenv("STRATA_GDN_HEAD"); return v != nullptr && std::atoi(v) != 0; }();
-    static const bool serial = std::getenv("STRATA_GDN_REC_HEADS") != nullptr;
-    gdn_recurrence_impl(head && !serial ? 1 : 0, state, h, gate, beta, z, gamma, eps, y, y16, T, stream, ld16, true);
+    gdn_recurrence_impl(1, state, h, gate, beta, z, gamma, eps, y, y16, T, stream, ld16, true);
 }
 #if defined(STRATA_HIP_GFX906)
 void gdn_recurrence_f16z(float* state, const float* h, const float* gate, const float* beta, const uint16_t* z,
                     const float* gamma, float eps, float* y, uint16_t* y16, int64_t T, void* stream, int64_t ld16) {
-    static const bool head = [] { const char* v = std::getenv("STRATA_GDN_HEAD"); return v != nullptr && std::atoi(v) != 0; }();
-    static const bool serial = std::getenv("STRATA_GDN_REC_HEADS") != nullptr;
-    gdn_recurrence_impl(head && !serial ? 1 : 0, state, h, gate, beta, z, gamma, eps, y, y16, T, stream, ld16, true);
+    gdn_recurrence_impl(1, state, h, gate, beta, z, gamma, eps, y, y16, T, stream, ld16, true);
 }
 #endif
 /// KVA: the same recurrence, bit for bit, without the output normalisation (its readers - the output projection
@@ -3443,9 +3407,7 @@ bool gdn_conv_recurrence_fused(float* history, const float* qkv, const float* co
 }
 void gdn_recurrence_state_only(float* state, const float* h, const float* gate, const float* beta, float* y,
                                int64_t T, void* stream) {
-    static const bool head = [] { const char* v = std::getenv("STRATA_GDN_HEAD"); return v != nullptr && std::atoi(v) != 0; }();
-    static const bool serial = std::getenv("STRATA_GDN_REC_HEADS") != nullptr;
-    gdn_recurrence_impl(head && !serial ? 1 : 0, state, h, gate, beta, static_cast<const float*>(nullptr), nullptr, 0.0f, y, nullptr, T,
+    gdn_recurrence_impl(5, state, h, gate, beta, static_cast<const float*>(nullptr), nullptr, 0.0f, y, nullptr, T,
                         stream, 0, /*with_out=*/false);
 }
 void route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t n_expert, void* stream) {

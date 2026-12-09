@@ -103,27 +103,8 @@ int main() {
         ok=run(gemm,stream,true,17,48,2560,64,1) && ok;
         ok=run(gemm,stream,false,32,640,2560,648,0) && ok;
         ok=run(gemm,stream,false,64,2560,640,2560,1) && ok;
-        // RDNA2 (gfx103x) runs N >= 64 as an SGEMM on FP32 copies, the activations in slices of 32M floats
-        // (Gemm::rdna2_sgemm): at K = 10240 a slice is 3,276 rows, so these cross a slice boundary (padded ldy, beta 1).
-        // Other cards run them on the native path.
         ok=run(gemm,stream,false,3300,64,10240,72,1) && ok;
         ok=run(gemm,stream,true,3300,64,10240,64,0) && ok;
-    }
-    {
-        // The FP16-io mode.  The scratch holds 64 rows at K = 2560, so bf16()'s W conversion slices N = 96 in two
-        // (64 + 32 rows, the second written at Y + 64).  ldy > N and the odd N check widen_rows_f16's in-place
-        // walk (FP16 halves at the start of each FP32 row); T = 1 is a single block.
-        strata::prefill::Gemm gemm;
-        std::string error;
-        if (!gemm.init(stream,64*2560,error)) { std::fprintf(stderr,"%s\n",error.c_str()); return 2; }
-        gemm.set_f16_io(true);
-        ok=run(gemm,stream,true,16,96,2560,96,0,true) && ok;
-        ok=run(gemm,stream,true,17,48,2560,64,0,true) && ok;
-        ok=run(gemm,stream,false,32,640,2560,648,0,true) && ok;
-        ok=run(gemm,stream,false,64,2560,640,2560,0,true) && ok;
-        ok=run(gemm,stream,false,33,257,640,264,0,true) && ok;
-        ok=run(gemm,stream,false,1,96,2560,96,0,true) && ok;
-        ok=run(gemm,stream,false,17,48,2560,64,1,true) && ok;
     }
     CHECK(hipStreamDestroy(stream));
     return ok?0:1;

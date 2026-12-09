@@ -107,7 +107,7 @@ struct WindowExecutor::Impl {
     bool pending = false;
     int width = 0;
 
-    Impl(const ModelView& view, state::ResidentSequence& seq, core::ExpertCache& cache, void* compute, bool use_graph, bool use_greedy, TargetTaps target_taps)
+    Impl(const ModelView& view, state::ResidentSequence& seq, core::ExpertCache& cache, void* compute, bool use_graph, bool use_greedy, TargetTaps target_taps, bool timing)
         : model(view), sequence(seq), g(view.geometry), stream(static_cast<hipStream_t>(compute)),
           arena(bind(g, seq.capacity(), cache.slots()).bytes), b(bind(g, seq.capacity(), cache.slots(), arena.base())),
           expert_base(cache.device_slot(0)),
@@ -130,7 +130,6 @@ struct WindowExecutor::Impl {
         check(hipMemcpy(b.offsets, offsets.data(), offsets.size() * sizeof(unsigned long long), hipMemcpyHostToDevice),
               "bind expert slot offsets");
         if (graph && seq.streamed() && seq.capacity() >= kLongSelectAt) {
-            const bool timing = std::getenv("STRATA_RUNTIME_KV_STATS") != nullptr;
             timespec start{}, end{};
             if (timing) clock_gettime(CLOCK_MONOTONIC, &start);
             // Capture commands only. No synthetic position or uninitialized
@@ -322,8 +321,8 @@ struct WindowExecutor::Impl {
 };
 
 WindowExecutor::WindowExecutor(const ModelView& model, state::ResidentSequence& sequence,
-                               core::ExpertCache& experts, void* compute, bool graph, bool greedy, TargetTaps taps)
-    : impl_(std::make_unique<Impl>(model, sequence, experts, compute, graph, greedy, taps)) {}
+                               core::ExpertCache& experts, void* compute, bool graph, bool greedy, TargetTaps taps, bool kv_timing)
+    : impl_(std::make_unique<Impl>(model, sequence, experts, compute, graph, greedy, taps, kv_timing)) {}
 WindowExecutor::~WindowExecutor() = default;
 
 uint64_t WindowExecutor::workspace_bytes(const core::ModelGeometry& g, int64_t capacity, int64_t expert_slots) {

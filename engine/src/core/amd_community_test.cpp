@@ -3,7 +3,7 @@
 // Built twice by CMake: once as the default build (EXPECT_DOT_BUILT=1) and once with STRATA_AMD_COMMUNITY_DOT_OFF defined
 // (EXPECT_DOT_BUILT=0), which is what cmake -DSTRATA_AMD_COMMUNITY_TUNING=OFF does.  Run from the source directory.
 #include "strata/core/amd_community.hpp"
-#include "../prefill/rocblas_tuning.hpp"
+#include "../backend/hip/rocblas_tuning.hpp"
 
 #include <cstdio>
 #include <cstdlib>

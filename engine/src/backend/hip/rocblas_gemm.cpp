@@ -1,7 +1,6 @@
-#include "rocblas_gemm.hpp"
+#include "strata/backend/hip/rocblas_gemm.hpp"
 
 #include "rocblas_tuning.hpp"
-#include "strata/core/amd_community.hpp"
 
 #include <hip/hip_fp16.h>
 #include <hip/hip_runtime.h>
@@ -12,15 +11,13 @@
 #include <map>
 #include <memory>
 #include <tuple>
-#include <atomic>
 #include <stdexcept>
 
-namespace strata::prefill::rocblas_backend {
+namespace strata::backend::hip {
 
-// The rocBLAS solution table of f16_inplace (STRATA_ROCBLAS_TUNING: a table file, or a directory holding
-// <arch>-rocblas-<version>.txt for this card and rocBLAS build; src/prefill/rocblas_tuning.hpp).  rocBLAS's own
-// pick for some shapes is up to 6x slower than the best kernel it holds for them (gfx1030: tools/hip/tune_rocblas.cpp).
-struct Tuning {
+struct GemmBinding {
+    const GemmDiagnostics* diagnostics;
+    int64_t layer = -1;
     rocblas_handle handle = nullptr;
     strata::prefill::rocblas_tuning::Table table;
     struct Pick { bool tuned = false; int solution = 0; int refusals = 0; };
@@ -29,8 +26,8 @@ struct Tuning {
     uint64_t tuned_launches = 0;
     uint64_t fallbacks = 0;
 
-    ~Tuning() {
-        if (std::getenv("STRATA_ROCBLAS_VERBOSE")) {
+    ~GemmBinding() {
+        if (diagnostics->trace) {
             std::fprintf(stderr, "prefill gemm: rocBLAS tuning summary tuned_launches=%llu fallbacks=%llu\n",
                          (unsigned long long) tuned_launches, (unsigned long long) fallbacks);
         }
@@ -38,29 +35,20 @@ struct Tuning {
     }
 };
 
-Tuning* create(hipStream_t stream) {
-    const char* path = std::getenv("STRATA_ROCBLAS_TUNING");
-    if (!path || !*path) return nullptr;
-    auto state = std::make_unique<Tuning>();
-    if (rocblas_create_handle(&state->handle) != rocblas_status_success) {
-        std::fprintf(stderr, "prefill gemm: rocBLAS handle creation failed; its default kernels run\n");
+GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config) {
+    if (!config || (config->tuning_table.empty() && !config->diagnostics.trace && config->diagnostics.fixture_prefix.empty()))
         return nullptr;
-    }
-    rocblas_set_stream(state->handle, stream);
+    auto state = std::make_unique<GemmBinding>();
+    state->diagnostics = &config->diagnostics;
+    if (config->tuning_table.empty()) return state.release();
+    if (rocblas_create_handle(&state->handle) != rocblas_status_success ||
+        rocblas_set_stream(state->handle, stream) != rocblas_status_success)
+        throw std::runtime_error("cannot bind rocBLAS tuning to the compute stream");
     char version[128] = {0};
-    if (rocblas_get_version_string(version, sizeof version) != rocblas_status_success) {
-        std::fprintf(stderr, "prefill gemm: rocBLAS version query failed; its default kernels run\n");
-        return nullptr;
-    }
-    int device = 0;
-    hipDeviceProp_t properties{};
-    if (hipGetDevice(&device) != hipSuccess || hipGetDeviceProperties(&properties, device) != hipSuccess) {
-        std::fprintf(stderr, "prefill gemm: HIP device query failed; rocBLAS's default kernels run\n");
-        return nullptr;
-    }
-    std::string arch(properties.gcnArchName);
-    if (const auto suffix = arch.find(':'); suffix != std::string::npos) arch.resize(suffix);
-    std::filesystem::path file(path);
+    if (rocblas_get_version_string(version, sizeof version) != rocblas_status_success)
+        throw std::runtime_error("cannot read rocBLAS version for tuning table");
+    const std::string arch = "gfx906";
+    std::filesystem::path file(config->tuning_table);
     std::error_code ec;
     if (std::filesystem::is_directory(file, ec)) {
         // the table of this card and this rocBLAS build (its version string, trailing dots dropped)
@@ -68,18 +56,9 @@ Tuning* create(hipStream_t stream) {
         while (!tag.empty() && tag.back() == '.') tag.pop_back();
         file /= arch + "-rocblas-" + tag + ".txt";
     }
-    // The community-made tables (strata/core/amd_community.hpp) load only with STRATA_AMD_COMMUNITY_TUNING on (the default).
-    if (!strata::amd_community::rocblas_table_allowed(arch, version)) {
-        std::fprintf(stderr, "prefill gemm: the rocBLAS table for %s / %s is community-made and STRATA_AMD_COMMUNITY_TUNING=0; "
-                             "rocBLAS's default kernels run\n", arch.c_str(), version);
-        return nullptr;
-    }
     std::string error;
-    if (!state->table.load(file.string(), arch, version, error)) {
-        std::fprintf(stderr, "prefill gemm: %s (%s); rocBLAS's default kernels run\n", error.c_str(),
-                     file.string().c_str());
-        return nullptr;
-    }
+    if (!state->table.load(file.string(), arch, version, error))
+        throw std::runtime_error("rocBLAS tuning table " + file.string() + ": " + error);
     // rocBLAS loads its kernel library on the first product through a handle; a solution-index call before that
     // fails (rocblas_status_internal_error) although the index is valid.  One tiny default product opens it.
     {
@@ -110,11 +89,11 @@ Tuning* create(hipStream_t stream) {
     return state.release();
 }
 
-void destroy(Tuning* tuning) { delete tuning; }
+void destroy_gemm(GemmBinding* binding) { delete binding; }
 
-static bool verbose() {
-    static const bool enabled = std::getenv("STRATA_ROCBLAS_VERBOSE") != nullptr;
-    return enabled;
+void set_gemm_layer(GemmBinding* binding, int64_t layer) {
+    if (binding && (binding->diagnostics->trace || !binding->diagnostics->fixture_prefix.empty()))
+        binding->layer = layer;
 }
 
 static unsigned alignment(const void* ptr) {
@@ -123,32 +102,27 @@ static unsigned alignment(const void* ptr) {
     return static_cast<unsigned>(bits & -bits);
 }
 
-static void record(const Product& p, const char* path, int solution, int status) {
-    if (!verbose()) return;
-    std::fprintf(stderr, "prefill gemm: %s %s solution=%d status=%d T=%lld N=%lld K=%lld ldc_f16=%lld\n",
-                 path, p.half_accumulator ? "f16c" : "f16o", solution, status,
-                 (long long) p.tokens, (long long) p.columns, (long long) p.inner, (long long) p.output_pitch);
+template<class Output>
+static void record(const GemmDiagnostics& diagnostics, const Projection<Output>& p,
+                   const char* path, int solution, int status) {
+    if (!diagnostics.trace) return;
+    const char* mode = std::is_same_v<Output, ops::F32Output> ? "f32-out" :
+                       p.accumulator == ops::Accumulator::f16 ? "f16c" : "f16o";
+    std::fprintf(stderr, "prefill gemm: %s %s solution=%d status=%d T=%lld N=%lld K=%lld ldc=%lld\n",
+                 path, mode, solution, status, (long long) p.y.rows, (long long) p.y.columns,
+                 (long long) p.x.columns, (long long) p.y.stride);
 }
 
-// A fixture records one actual launch, before the caller can widen or reuse its output.
-static void capture(hipStream_t stream, const Product& p, bool tuned, int solution, bool f32_output) {
-    static const char* const prefix = std::getenv("STRATA_GEMM_FIXTURE");
-    if (!prefix || !*prefix) return;
-    static const auto match = [] {
-        std::array<long long, 4> dims{};
-        const char* text = std::getenv("STRATA_GEMM_FIXTURE_SHAPE");
-        char extra = 0;
-        if (!text || std::sscanf(text, "%lld,%lld,%lld,%lld%c", &dims[0], &dims[1], &dims[2], &dims[3], &extra) != 4)
-            throw std::runtime_error("STRATA_GEMM_FIXTURE_SHAPE must be T,N,K,LDC in physical elements");
-        return dims;
-    }();
-    if (match != std::array<long long, 4>{p.tokens, p.columns, p.inner, p.output_pitch}) return;
+// Record the actual operands and output before the caller can widen or reuse the storage.
+template<class Output>
+static void capture(const GemmBinding& binding, hipStream_t stream, const Projection<Output>& p,
+                    bool tuned, int solution) {
+    const auto& diagnostics = *binding.diagnostics;
+    if (diagnostics.fixture_prefix.empty() || diagnostics.captured ||
+        diagnostics.fixture_shape != std::array{p.y.rows, p.y.columns, p.x.columns, p.y.stride}) return;
     hipStreamCaptureStatus active;
     if (hipStreamIsCapturing(stream, &active) != hipSuccess || active != hipStreamCaptureStatusNone) return;
-    static std::atomic_flag captured;
-    if (captured.test_and_set()) return;
-
-    const std::string base(prefix);
+    const auto& base = diagnostics.fixture_prefix;
     for (const char* suffix : {".x.f16", ".w.f16", ".y", ".json"}) {
         if (std::filesystem::exists(base + suffix)) throw std::runtime_error("GEMM fixture already exists: " + base + suffix);
     }
@@ -162,38 +136,50 @@ static void capture(hipStream_t stream, const Product& p, bool tuned, int soluti
         if (!file.write(host.data(), static_cast<std::streamsize>(host.size())))
             throw std::runtime_error("cannot write GEMM fixture: " + base + suffix);
     };
-    dump(".x.f16", p.x, p.tokens, p.inner * 2, p.inner * 2);
-    dump(".w.f16", p.weight, p.columns, p.inner * 2, p.inner * 2);
-    const size_t elem = f32_output ? 4 : 2;
-    dump(".y", p.output, p.tokens, p.columns * elem, p.output_pitch * elem);
+    dump(".x.f16", p.x.data, p.x.rows, p.x.columns * 2, p.x.stride * 2);
+    dump(".w.f16", p.weight.data, p.weight.rows, p.weight.columns * 2, p.weight.stride * 2);
+    constexpr size_t elem = sizeof(typename Output::Scalar);
+    dump(".y", p.y.data, p.y.rows, p.y.columns * elem, p.y.stride * elem);
 
     char version[128]{};
     (void) rocblas_get_version_string(version, sizeof version);
-    const char* mode = f32_output ? "default-f32-out" : p.half_accumulator ?
+    const char* mode = elem == 4 ? "default-f32-out" : p.accumulator == ops::Accumulator::f16 ?
                        (tuned ? "tuned-f16c" : "default-f16c") : (tuned ? "tuned-f16o" : "default-f16o");
     std::ofstream meta(base + ".json");
-    meta << "{\n  \"T\": " << p.tokens << ", \"N\": " << p.columns << ", \"K\": " << p.inner
-         << ",\n  \"lda\": " << p.inner << ", \"ldb\": " << p.inner << ", \"ldc\": " << p.output_pitch
-         << ",\n  \"alignment_bytes\": {\"x\": " << alignment(p.x) << ", \"weight\": " << alignment(p.weight)
-         << ", \"output\": " << alignment(p.output) << "},\n  \"operation\": \"X * W^T\", \"beta\": 0, \"mode\": \"" << mode
-         << "\", \"solution\": " << solution << ", \"rocblas\": \"" << version << "\"\n}\n";
+    meta << "{\n  \"T\": " << p.y.rows << ", \"N\": " << p.y.columns << ", \"K\": " << p.x.columns
+         << ",\n  \"lda\": " << p.weight.stride << ", \"ldb\": " << p.x.stride << ", \"ldc\": " << p.y.stride
+         << ",\n  \"alignment_bytes\": {\"x\": " << alignment(p.x.data) << ", \"weight\": " << alignment(p.weight.data)
+         << ", \"output\": " << alignment(p.y.data) << "},\n  \"operation\": \"X * W^T\", \"beta\": 0, \"mode\": \"" << mode
+         << "\", \"solution\": " << solution << ", \"rocblas\": \"" << version << "\",\n"
+         << "  \"phase\": \"prefill\", \"layer\": " << binding.layer << ", \"weight_operand\": \"f16\", "
+         << "\"activation_operand\": \"f16\", \"accumulator\": \""
+         << (p.accumulator == ops::Accumulator::f16 ? "f16" : "f32") << "\", \"output\": \""
+         << (elem == 4 ? "f32" : "f16") << "\"\n}\n";
     if (!meta) throw std::runtime_error("cannot write GEMM fixture metadata: " + base);
+    diagnostics.captured = true;
 }
 
-void record_default(hipStream_t stream, const Product& product, bool f32_output) {
-    if (!f32_output) record(product, "hipblas_default", 0, 0);
-    capture(stream, product, false, 0, f32_output);
+void record_default(GemmBinding* binding, hipStream_t stream, const FloatProjection& product) {
+    if (!binding) return;
+    record(*binding->diagnostics, product, "hipblas_default", 0, 0);
+    capture(*binding, stream, product, false, 0);
 }
 
-bool try_launch(Tuning* state, hipStream_t stream, const Product& p) {
-    const auto [X, W, Y, T, N, K, ldc, f16_compute] = p;
-    if (!state || T <= 0 || N <= 0 || K <= 0 || T > INT_MAX || N > INT_MAX || K > INT_MAX || ldc < N || ldc > INT_MAX)
+static bool try_solution(GemmBinding* state, hipStream_t stream, const HalfProjection& p) {
+    if (!state || !state->handle) return false;
+    const auto [Y, T, N, ldc] = p.y;
+    const auto [X, x_rows, K, ldx] = p.x;
+    const auto [W, w_rows, w_columns, ldw] = p.weight;
+    const bool f16_compute = p.accumulator == ops::Accumulator::f16;
+    // V1/V2 tuning tables only describe compact input and weight rows.
+    if (x_rows != T || w_rows != N || w_columns != K || ldx != K || ldw != K ||
+        T <= 0 || N <= 0 || K <= 0 || T > INT_MAX || N > INT_MAX || K > INT_MAX || ldc < N || ldc > INT_MAX)
         return false;
     const auto key = std::make_tuple((int) T, (int) N, (int) K, (int) ldc, f16_compute,
                                      alignment(X), alignment(W), alignment(Y));
     auto it = state->cache.find(key);
     if (it == state->cache.end()) {
-        Tuning::Pick pick;
+        GemmBinding::Pick pick;
         if (const auto* row = state->table.closest((int) N, (int) K, (int) ldc, (int) T, f16_compute); row && row->tuned) {
             pick.tuned = true;
             pick.solution = row->solution;
@@ -220,15 +206,15 @@ bool try_launch(Tuning* state, hipStream_t stream, const Product& p) {
     }
     if (status == rocblas_status_success) {
         ++state->tuned_launches;
-        record(p, "rocblas_solution", it->second.solution, (int) status);
-        capture(stream, p, true, it->second.solution, false);
+        record(*state->diagnostics, p, "rocblas_solution", it->second.solution, (int) status);
+        capture(*state, stream, p, true, it->second.solution);
         return true;
     }
     // A refusal writes nothing (the default kernel runs now).  The first one can be rocBLAS still setting up for the
     // kernel (its device workspace: seen as invalid_value once, success after); a solution refused three times is
     // dropped for this shape.
     ++state->fallbacks;
-    record(p, "rocblas_refused", it->second.solution, (int) status);
+    record(*state->diagnostics, p, "rocblas_refused", it->second.solution, (int) status);
     if (++it->second.refusals >= 3) {
         std::fprintf(stderr, "prefill gemm: rocBLAS solution %d refused three times (status %d); "
                              "disable it for T=%lld N=%lld K=%lld ldc_f16=%lld\n", it->second.solution,
@@ -238,4 +224,25 @@ bool try_launch(Tuning* state, hipStream_t stream, const Product& p) {
     return false;
 }
 
-}  // namespace strata::prefill::rocblas_backend
+void launch_half(GemmBinding* binding, hipblasHandle_t handle, hipStream_t stream,
+                 const HalfProjection& p, bool allow_solution) {
+    if (allow_solution && try_solution(binding, stream, p)) return;
+    const bool half = p.accumulator == ops::Accumulator::f16;
+    const __half half_one = __float2half(1.0f), half_zero = __float2half(0.0f);
+    const float one = 1.0f, zero = 0.0f;
+    const void* alpha = half ? static_cast<const void*>(&half_one) : &one;
+    const void* beta = half ? static_cast<const void*>(&half_zero) : &zero;
+    const auto status = hipblasGemmEx(handle, HIPBLAS_OP_T, HIPBLAS_OP_N, p.y.columns, p.y.rows,
+                                    p.x.columns, alpha, p.weight.data, HIP_R_16F, p.weight.stride,
+                                    p.x.data, HIP_R_16F, p.x.stride, beta, p.y.data, HIP_R_16F,
+                                    p.y.stride, half ? HIPBLAS_COMPUTE_16F : HIPBLAS_COMPUTE_32F,
+                                    HIPBLAS_GEMM_DEFAULT);
+    if (status != HIPBLAS_STATUS_SUCCESS)
+        throw std::runtime_error("hipblasGemmEx FP16 output: status " + std::to_string(status));
+    if (binding) {
+        record(*binding->diagnostics, p, "hipblas_default", 0, 0);
+        capture(*binding, stream, p, false, 0);
+    }
+}
+
+}  // namespace strata::backend::hip
