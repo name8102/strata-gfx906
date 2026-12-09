@@ -28,6 +28,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -201,7 +202,9 @@ std::vector<float> InferenceEngine::append_prompt(std::span<const int32_t> token
 std::vector<float> InferenceEngine::prefill(std::span<const int32_t> tokens) {
     start_sequence(tokens);
     try {
-        return append_prompt(tokens);
+        auto logits = append_prompt(tokens);
+        conversations_->next_logits = logits;
+        return logits;
     } catch (...) {
         discard_sequence();
         throw;
@@ -218,7 +221,10 @@ std::vector<float> InferenceEngine::prefill_reusing(const std::vector<int32_t>& 
             if (drafter_) drafter_->clear_context();
         }
         reused = sequence_->committed();
-        return append_prompt(std::span(tokens).subspan(reused));
+        if (reused == static_cast<int64_t>(tokens.size())) return {};
+        auto logits = append_prompt(std::span(tokens).subspan(reused));
+        conversations_->next_logits = logits;
+        return logits;
     } catch (...) {
         discard_sequence();
         throw;
@@ -243,7 +249,8 @@ size_t InferenceEngine::restore_session(const std::string& path) {
 }
 
 Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
-                                     bool reuse_prefix) {
+                                     bool reuse_prefix, const GenerationEvents& events,
+                                     const kernels::SamplerParams* sampling, int64_t turn_prefix) {
     if (max_new < 1 || max_width < 1 || max_width > max_window || !std::isfinite(draft_confidence) ||
         draft_confidence < 0 || draft_confidence > 1 || prompt.size() + max_new > static_cast<size_t>(info_.context_cells))
         throw std::invalid_argument("invalid generation limits or sequence exceeds resident capacity");
@@ -252,6 +259,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
     Generation result;
     result.tokens.reserve(max_new);
     auto* draft = max_width > 1 ? drafter_.get() : nullptr;
+    const auto cancelled = [&] { return events.cancelled && events.cancelled(); };
     validate_prompt(prompt);
     require_committed_window();
     try {
@@ -262,8 +270,25 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             if (conversations_->select(*sequence_, model_->geometry, ids)) result.reused = sequence_->committed();
             else start_sequence(prompt);
         } else start_sequence(prompt);
-        if (result.reused == static_cast<int64_t>(prompt.size()))
-            throw std::invalid_argument("generation needs at least one new prompt token after the restored prefix");
+        auto& prediction = conversations_->next_logits;
+        if (result.reused == static_cast<int64_t>(prompt.size()) && prediction.empty()) {
+            // A snapshot made by the fixed-token tools may not contain a prediction.
+            start_sequence(prompt);
+            result.reused = 0;
+        }
+        if (events.resumed) events.resumed(result.reused);
+        auto progress = [&](int64_t position) {
+            result.prompt_read = position - result.reused;
+            if (events.prompt_progress) events.prompt_progress(position);
+            return cancelled();
+        };
+        const auto cancel_prefill = [&] {
+            result.finish = Generation::Finish::cancelled;
+            result.prefill_seconds = seconds(prompt_start);
+            if (sequence_->committed() > result.reused) prediction.clear();
+            return result;
+        };
+        if (cancelled()) return cancel_prefill();
         if (draft) {
             if (!draft->has_context(result.reused)) draft->clear_context();
             draft->prepare(max_width);
@@ -279,63 +304,132 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         };
         // Leave the final prompt token for the target's pick and the first
         // draft round. Short extensions use the same Window as decode.
-        if (last - result.reused > 64) {
-            const auto count = draft ? std::min<int64_t>(last - result.reused, Dflash2Decoder::prefill_rows) : 0;
-            const auto first = last-count;
+        const bool exact = result.reused > last;
+        if (!exact) prediction.clear();
+        // The template can re-encode the assistant turn on a tool result or
+        // edited retry. Capture the running state before its short header.
+        const bool checkpoint = !exact && turn_prefix > 0 && turn_prefix >= result.reused && turn_prefix <= last;
+        const auto bulk_end = checkpoint ? turn_prefix : last;
+        if (bulk_end - result.reused > 64) {
+            const auto count = draft ? std::min<int64_t>(bulk_end - result.reused, Dflash2Decoder::prefill_rows) : 0;
+            const auto first = bulk_end-count;
             std::unique_ptr<core::DeviceArena> taps;
-            auto target = model::qwen4::TargetTaps{};
+            auto prefill_taps = model::qwen4::TargetTaps{};
             if (count) {
                 const auto taps_per_row = draft->window_taps().layers.size()*view.geometry.n_embd;
                 taps = std::make_unique<core::DeviceArena>(count*taps_per_row*sizeof(float));
-                target = draft->taps(static_cast<float*>(taps->base()));
+                prefill_taps = draft->taps(static_cast<float*>(taps->base()));
             }
-            executor::run_chunk_major(prompt.subspan(result.reused, last - result.reused), view,
+            executor::run_chunk_major(prompt.subspan(result.reused, bulk_end - result.reused), view,
                                       *sequence_, experts_->source, experts_->cache, stream,
-                                      target, first, false);
-            if (count) draft->context(target.rows, count, first);
-        } else {
-            auto& target = bind_greedy();
-            for (auto first = result.reused; first < last;) {
-                const auto rows = prompt.subspan(first, std::min<int64_t>(max_window, last - first));
+                                      prefill_taps, first, false, progress);
+            if (sequence_->committed() != bulk_end || cancelled()) return cancel_prefill();
+            if (count) draft->context(prefill_taps.rows, count, first);
+        }
+        const auto prompt_tail = [&](int64_t end) {
+            for (auto first = sequence_->committed(); first < end;) {
+                auto& target = bind_greedy();
+                const auto rows = prompt.subspan(first, std::min<int64_t>(max_window, end-first));
                 target.pick(rows, rows.size() == 1);
                 if (rows.size() > 1) target.commit(rows.size());
                 if (draft) draft->context(draft->window_taps().rows, rows.size(), first);
                 first += rows.size();
+                if (progress(first)) return false;
             }
+            return true;
+        };
+        if (checkpoint) {
+            if (!prompt_tail(turn_prefix)) return cancel_prefill();
+            conversations_->checkpoint(*sequence_, model_->geometry);
         }
+        if (!prompt_tail(last)) return cancel_prefill();
+        const auto penalty_from = kernels::penalty_window_from(last, kernels::penalty_counts_prompt(std::getenv("STRATA_PENALTY_PROMPT")));
         auto& target = bind_greedy();
-        int32_t anchor = target.pick(prompt.last(1), true).front();
+        const auto sample = [&](int row, int64_t position, std::span<const int32_t> history,
+                                std::span<const float> saved = {}) {
+            auto params = sampling ? *sampling : kernels::SamplerParams{};
+            if (!sampling) params.greedy = true;
+            params.counter = position;
+            return target.sample(row, params, history, saved);
+        };
+        int32_t anchor;
+        int keep = 0;
+        if (exact) anchor = sample(0, last, sequence_->tokens().subspan(penalty_from), prediction);
+        else {
+            keep = 1;
+            anchor = target.pick(prompt.last(1), true).front();
+            if (sampling) anchor = sample(0, last, sequence_->tokens().subspan(penalty_from));
+            progress(sequence_->committed());
+        }
         result.prefill_seconds = seconds(prompt_start);
         const auto decode_start = Clock::now();
-        int keep = 1;
+        const bool timing = std::getenv("STRATA_RUNTIME_DECODE_TIMING") != nullptr;
         int64_t first = last;
         std::array<int32_t, max_window> rows;
         const auto& stop_ids = model_->stop_ids;
         const auto stop = [&](int32_t id) { return std::find(stop_ids.begin(), stop_ids.end(), id) != stop_ids.end(); };
         while (static_cast<int>(result.tokens.size()) < max_new) {
+            if (cancelled()) {
+                result.finish = Generation::Finish::cancelled;
+                break;
+            }
             rows[0] = anchor;
             const auto cap = std::min(max_width, max_new-static_cast<int>(result.tokens.size()));
             int width = 1;
-            if (draft) {
+            const auto draft_start = timing ? Clock::now() : Clock::time_point{};
+            if (draft && keep) {
                 if (cap > 1 && !stop(anchor)) width = draft->propose(rows.data(), cap, keep, first, draft_confidence);
                 else draft->context(draft->window_taps().rows, keep, first);
             }
+            const auto verify_start = timing ? Clock::now() : Clock::time_point{};
             first = sequence_->committed();
             const auto proposed = std::span(rows).first(width);
             const auto picks = target.pick(proposed, width == 1);
-            keep = spec::matching_prefix(rows.data(), picks.data(), width);
-            const auto end = std::find_if(proposed.begin(), proposed.begin()+keep, stop);
-            const bool stopped = end != proposed.begin()+keep;
-            if (stopped) keep = end-proposed.begin()+1;
+            int32_t next = -1;
+            if (!sampling) {
+                keep = spec::matching_prefix(rows.data(), picks.data(), width);
+                const auto end = std::find_if(proposed.begin(), proposed.begin()+keep, stop);
+                if (end != proposed.begin()+keep) keep = end-proposed.begin()+1;
+                next = picks[keep-1];
+            } else {
+                // Each prediction must count only tokens visible to that row.
+                // A proposal that fails the target's draw is not committed.
+                std::vector<int32_t> pending_history;
+                auto history = sequence_->tokens().subspan(penalty_from);
+                if (width > 1 && sampling->penalty_last_n > 0) {
+                    history = history.last(std::min<size_t>(history.size(), sampling->penalty_last_n));
+                    pending_history.assign(history.begin(), history.end());
+                    pending_history.insert(pending_history.end(), proposed.begin(), proposed.end());
+                }
+                for (keep = 1; ; ++keep) {
+                    const auto visible = pending_history.empty() ? history : std::span<const int32_t>(pending_history).first(history.size()+keep);
+                    next = sample(keep-1, first+keep-1, visible);
+                    if (keep == width || stop(rows[keep-1]) || next != rows[keep]) break;
+                }
+            }
+            const auto commit_start = timing ? Clock::now() : Clock::time_point{};
             if (width > 1) target.commit(keep);
+            if (timing) {
+                const auto elapsed_ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b-a).count(); };
+                std::fprintf(stderr, "Decode window: pos=%lld width=%d proposed=%d accepted=%d committed=%d draft_ms=%.4f verify_ms=%.4f commit_ms=%.4f\n",
+                             static_cast<long long>(first), width, width-1, keep-1, keep, elapsed_ms(draft_start, verify_start),
+                             elapsed_ms(verify_start, commit_start), elapsed_ms(commit_start, Clock::now()));
+            }
             result.proposed += width-1;
             result.accepted += keep-1;
             ++result.windows;
             result.tokens.insert(result.tokens.end(), rows.begin(), rows.begin()+keep);
-            if (stopped) break;
-            anchor = picks[keep-1];
+            if (events.token) for (const auto id : proposed.first(keep)) events.token(id);
+            if (stop(rows[keep-1])) {
+                result.finish = Generation::Finish::stop;
+                break;
+            }
+            anchor = next;
         }
-        if (draft) draft->context(draft->window_taps().rows, keep, first);
+        if (keep) {
+            if (draft) draft->context(draft->window_taps().rows, keep, first);
+            prediction = target.read_logits(keep-1);
+        }
         result.decode_seconds = seconds(decode_start);
         return result;
     } catch (...) {
@@ -353,7 +447,9 @@ executor::WindowExecutor& InferenceEngine::window() {
 
 std::span<const float> InferenceEngine::decode(int32_t token) {
     try {
-        return window().append(token);
+        const auto logits = window().append(token);
+        conversations_->next_logits.assign(logits.begin(), logits.end());
+        return logits;
     } catch (...) {
         // A failed in-place Window may have advanced only some layers.
         discard_sequence();
@@ -368,6 +464,7 @@ std::span<const float> InferenceEngine::verify(std::span<const int32_t> tokens) 
 void InferenceEngine::commit(int accepted) {
     try {
         window().commit(accepted);
+        if (accepted) conversations_->next_logits = window().read_logits(accepted-1);
     } catch (...) {
         discard_sequence();
         throw;
@@ -524,7 +621,7 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     engine->execution_ = std::make_unique<InferenceEngine::ExecutionContext>();
 
     if (!config.draft_model.empty())
-        engine->drafter_ = std::make_unique<Dflash2Decoder>(config.draft_model, model.view(), config.draft_block_input);
+        engine->drafter_ = std::make_unique<Dflash2Decoder>(config.draft_model, config.draft_vocab, model.view(), config.draft_block_input);
 
     std::vector<std::pair<int32_t, int32_t>> ranked;
     int64_t profile_slots;
@@ -562,6 +659,7 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     files.push_back({"dense pack", config.pack + "/dense.bin", true});
     if (!config.draft_model.empty())
         files.push_back({config.draft_block_input ? "draft block input" : "draft output", config.draft_model});
+    if (!config.draft_vocab.empty()) files.push_back({"draft Q4_0 head vocabulary", config.draft_vocab});
     engine->conversations_ = std::make_unique<ConversationStore>(config.session_cache_bytes, std::move(files), model.rope,
                                                                   engine->drafter_.get());
     engine->sequence_layout_ = std::make_unique<state::ResidentSequenceLayout>(plan.sequence);

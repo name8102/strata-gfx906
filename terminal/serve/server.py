@@ -3947,6 +3947,12 @@ def engine_args(cfg: dict, exe: str | None = None, *, announce: bool = True) -> 
     layer_split_value). `exe` is the engine program that will start: the drafter's flags follow what that program takes
     (strata_control/drafting.py engine_form). `announce=False` builds the arguments without the "[strata] drafting" lines
     and without leaving a note for the next engine start (the retry arguments of mtp_retry_args)."""
+    if cfg.get("runtime") == "workstation":
+        # This runtime owns its device plan and drafter. Do not apply the old
+        # engine's model-dependent flags to the CLI used by --serve.
+        if cfg.get("parallel", 1) != 1 or layer_split_of(cfg) or cfg.get("vision"):
+            raise ValueError("the Workstation runtime takes one GPU and text requests")
+        return user_args.merge(list(cfg["args"]), user_args.capture(cfg))
     if qwen4_kind.is_strata_build(cfg) and not cfg.get(qwen4_kind.SPLIT_MARK):        # a .strata build runs on the standalone strata-q4-lite: its own, short flag list (an unknown flag is exit 2)
         return qwen4_kind.strata_engine_args(cfg, exe, announce=announce)
     if qwen4_kind.is_qwen4(cfg) and not cfg.get(qwen4_kind.SPLIT_MARK):    # Qwen4-35B-A3B runs on the Strata engine program: the generic start, then its sidecar / Loop / picture flags (serve/qwen4_kind.py)

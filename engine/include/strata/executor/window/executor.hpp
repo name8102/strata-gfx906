@@ -1,5 +1,6 @@
 #pragma once
 
+#include "strata/kernels/sampler.hpp"
 #include "strata/state/resident_sequence.hpp"
 #include "strata/model/qwen4/taps.hpp"
 
@@ -27,6 +28,10 @@ public:
     std::span<const float> verify(std::span<const int32_t> tokens);
     // In greedy mode only the target picks are copied back.
     std::span<const int32_t> pick(std::span<const int32_t> tokens, bool self_commit);
+    // Access a row from the last compute Window, or sample a saved prediction.
+    std::vector<float> read_logits(int row);
+    int32_t sample(int row, kernels::SamplerParams params, std::span<const int32_t> history,
+                   std::span<const float> saved = {});
     void commit(int accepted);
     bool pending() const;
 

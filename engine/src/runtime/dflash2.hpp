@@ -1,6 +1,9 @@
 #pragma once
 
+#include "strata/core/device.hpp"
 #include "strata/core/dflash2.hpp"
+
+#include <memory>
 #include "strata/model/qwen4/taps.hpp"
 
 namespace strata::model::qwen4 { struct ModelView; }
@@ -9,7 +12,7 @@ namespace strata::runtime {
 
 class Dflash2Decoder {
 public:
-    Dflash2Decoder(const std::string& pack, const model::qwen4::ModelView& model, bool block_input);
+    Dflash2Decoder(const std::string& pack, const std::string& vocab_path, const model::qwen4::ModelView& model, bool block_input);
 
     void prepare(int max_width);
     void clear_context();
@@ -25,6 +28,7 @@ public:
     static constexpr int prefill_rows = core::Dflash2Drafter::kRing2048 - 1;
 
 private:
+    std::unique_ptr<core::DeviceArena> subset_head_;
     core::Dflash2Drafter draft_;
     std::vector<int> layers_;
     bool block_input_;

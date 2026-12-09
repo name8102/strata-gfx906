@@ -1,4 +1,5 @@
 #include "strata/runtime/engine.hpp"
+#include "serve.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -19,6 +20,7 @@ constexpr auto usage =
     "                      [--tokens-file FILE --max-new N [--draft-model PACK --draft-conf P --draft-tap STYLE]]\n"
     "                      [--save-session FILE] [--restore-session FILE] [--check-resume FILE]\n"
     "                      [--interleave-file FILE --session-cache-mib MIB] [--extend-file FILE]\n"
+    "                      [--serve [--window-width 1..8] [--draft-model PACK --draft-vocab FILE --draft-conf P --draft-tap STYLE]]\n"
     "Read whitespace-separated token IDs. Generate greedy tokens, or write committed fixed-token logits as FP32.\n";
 
 struct Command {
@@ -33,6 +35,7 @@ struct Command {
     int keep = strata::runtime::InferenceEngine::max_window;
     bool reject_first = false;
     bool fingerprint = false;
+    bool serve = false;
 };
 
 std::vector<int32_t> read_tokens(const std::string& file) {
@@ -73,15 +76,18 @@ Command parse(int argc, char** argv) {
         else if (option == "--interleave-file") command.interleave = value();
         else if (option == "--extend-file") command.extend = value();
         else if (option == "--check-resume") command.check_resume = value();
-        else if (option == "--session-cache-mib") {
+        else if (option == "--serve") command.serve = true;
+        else if (option == "--session-cache-mib" || option == "--vram-reserve-mib") {
             const auto text = value();
             uint64_t mib = 0;
             const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), mib);
             if (err != std::errc{} || end != text.data() + text.size() || mib > (UINT64_MAX >> 20))
-                throw std::invalid_argument("invalid --session-cache-mib value");
-            config.session_cache_bytes = mib << 20;
+                throw std::invalid_argument("invalid " + std::string(option) + " value");
+            if (option == "--session-cache-mib") config.session_cache_bytes = mib << 20;
+            else config.reserve_bytes = mib << 20;
         }
         else if (option == "--draft-model") config.draft_model = value();
+        else if (option == "--draft-vocab") config.draft_vocab = value();
         else if (option == "--draft-tap") {
             const auto text = value();
             if (text == "block-input") config.draft_block_input = true;
@@ -120,6 +126,16 @@ Command parse(int argc, char** argv) {
     }
     if (config.pack.empty() || config.model.empty() || config.ple.empty() || config.expert_profile.empty())
         throw std::invalid_argument("--pack, --native, --ple-gguf and --expert-profile are required");
+    if (!config.draft_vocab.empty() && config.draft_model.empty())
+        throw std::invalid_argument("--draft-vocab requires --draft-model");
+    if (command.serve) {
+        if (!command.tokens.empty() || !command.logits.empty() || !command.follow.empty() || command.max_new ||
+            !command.save.empty() || !command.restore.empty() || !command.check_resume.empty() ||
+            !command.interleave.empty() || !command.extend.empty() || command.reject_first || command.fingerprint)
+            throw std::invalid_argument("--serve does not accept CLI workload options");
+        if (!command.width) command.width = config.draft_model.empty() ? 1 : strata::runtime::InferenceEngine::max_window;
+        return command;
+    }
     if ((!command.restore.empty() || !command.save.empty() || !command.interleave.empty() || !command.extend.empty()) &&
         command.tokens.empty())
         throw std::invalid_argument("session options require --tokens-file");
@@ -166,6 +182,7 @@ int main(int argc, char** argv) {
         if (tokens.size() + suffix.size() + follow.size() + command.max_new > static_cast<uint64_t>(command.config.context_cells))
             throw std::runtime_error("prompt and continuation do not fit the selected context");
         const auto engine = strata::runtime::EngineBuilder::build(command.config);
+        if (command.serve) return strata::app::serve(*engine, command.width, command.draft_confidence);
         const auto& info = engine->load_info();
         std::cout << "Loaded Qwen4 on " << info.device << ": " << info.layers << " bound layers, "
                   << info.dense_bytes << " device weight bytes, " << info.ple_rows << " PLE table rows, "

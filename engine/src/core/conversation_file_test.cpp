@@ -362,6 +362,22 @@ int main() {
         check(session_file_read(draft_path, id, restored, n, error, draft_limits) &&
               restored.draft_context == meta.draft_context && same_checkpoint(restored.live, original.live),
               "DFlash2 image round trip");
+        const auto prediction_path = (dir / "prediction.bin").string();
+        meta.next_logits = {0.25f, -3.0f, 1.0f};
+        check(session_file_write(prediction_path, meta, sources, id, written, error), "write prediction after DFlash2 context");
+        check(!session_file_read(prediction_path, id, restored, n, error, draft_limits), "prediction requires opt-in");
+        draft_limits.next_logits_count = meta.next_logits.size()+1;
+        check(!session_file_read(prediction_path, id, restored, n, error, draft_limits), "prediction requires exact vocabulary size");
+        --draft_limits.next_logits_count;
+        check(session_file_read(prediction_path, id, restored, n, error, draft_limits) &&
+              restored.draft_context == meta.draft_context && restored.next_logits == meta.next_logits,
+              "prediction and DFlash2 context round trip together");
+        meta.draft_context.clear();
+        draft_limits.max_draft_context_bytes = 0;
+        check(session_file_write(prediction_path, meta, sources, id, written, error) &&
+              session_file_read(prediction_path, id, restored, n, error, draft_limits) &&
+              restored.next_logits == meta.next_logits && restored.draft_context.empty(),
+              "prediction round trip without DFlash2 context");
         // a failing source leaves no file
         auto broken = sources;
         broken[1].read = [](size_t, size_t, void*, size_t) { return false; };

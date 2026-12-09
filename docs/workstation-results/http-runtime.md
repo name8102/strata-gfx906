@@ -1,0 +1,26 @@
+# Workstation HTTP runtime
+
+The Workstation build can run `strata-runtime --serve` behind the existing Python service. Set `runtime` to `workstation` in the development run configuration and give it the path to this executable in `exe`. Keep the installed model name and tokenizer. Put the runtime's CLI options in `args`; the server does not add legacy placement and drafting options to this mode. For this model the main options are:
+
+```text
+--pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE
+--max-context 262144 --kv-resident 32768 --session-cache-mib 8192
+--draft-model PACK --draft-vocab terminal/data/draft_vocab.bin
+--draft-tap block-input --draft-conf 0.55 --window-width 8
+```
+
+Use an absolute vocabulary path if the service runs from another directory. Omit the draft options for ordinary Decode. With a draft pack and no vocabulary file the runtime uses the full native head. The installed service instead used a 106,299-row Q4_0 draft head; `--draft-vocab` uses the same vocabulary (`b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91`) and the existing Q4_0 quantizer. The draft head does not change target weights or the target sampler.
+
+This development mode serves text on one GPU. The deployed configuration also advertises an external vision encoder; the new runtime does not yet accept image embeddings. The archived performance slots are text-only. Do not reuse the production configuration unchanged. This work did not start or modify the production service or its package.
+
+The Python server keeps its request FIFO, authentication and model, template and tool handlers. Set `slot_save_path` to a dedicated directory to use its existing explicit save and restore API, `POST /slots/0?action=save|restore`. These are named files, not automatic spill files. The runtime leaves 4 GiB free when writing and does not remove operator-named files. RAM parking is separate and uses the configured byte limit. Use complete committed state for an exact match or an extension. A template retry can also use the saved state just before the assistant header. That rewind shares target K/V with the live image but does not use draft rows from the abandoned reply.
+
+## Initial checks
+
+The Workstation test archive is `/data/llm-reference/strata-http.AM67IYet/`. `verify-http` holds the loopback run's requests, responses and logs. Tests used ROCm 7.14, a single MI50 at 125 W, the deployed IQ3_XXS model with BF16 PLE, INT8 K/V, and 32,768 resident cells out of 262,144 logical cells.
+
+- Valid API key: `/v1/models` and regular and streaming chat succeeded. An unauthenticated request returned 401. The SSE content assembled to the same answer as the regular response. Two requests with the same seed and sampling settings returned the same text.
+- A forced `lookup_value` call produced a tool call. The next request supplied its tool result; the assistant reported the result.
+- A cold 8,038-token chat reused zero tokens. After a different conversation, retrying that chat reused 8,033 tokens and read five new tokens. After a save and service restart, the next turn reused 8,041 tokens and read 15 new tokens. The request logs show one long compute-graph capture in each engine process, not a new capture on each conversation switch.
+- A streaming client disconnected during a roughly 32K prompt. The service recorded cancellation, with zero generated tokens, and the next chat completed.
+- The session codec passed 221 checks, including bounded prediction payloads with and without DFlash2 context. The existing Python tests for context overflow, tool-result formatting, API keys, script startup, and cancellation passed 38 checks.

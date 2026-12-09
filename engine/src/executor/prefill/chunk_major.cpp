@@ -142,7 +142,8 @@ uint64_t max_chunk_loan_bytes(const core::ModelGeometry& g, int64_t capacity, bo
 std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model::qwen4::ModelView& m,
                                     state::ResidentSequence& sequence, core::ArenaExpertSource& source,
                                     core::ExpertCache& cache, void* compute,
-                                    model::qwen4::TargetTaps taps, int64_t first_tap, bool return_logits) {
+                                    model::qwen4::TargetTaps taps, int64_t first_tap, bool return_logits,
+                                    const std::function<bool(int64_t)>& stop_after_chunk) {
     using namespace model::qwen4;
     const auto& g = m.geometry;
     const auto capacity = sequence.capacity();
@@ -244,6 +245,10 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
         stage.sample_waits();
         sequence.publish(batch);
         final_residual = chunk.residual + (rows - 1) * g.hc_dim();
+        if (stop_after_chunk && stop_after_chunk(sequence.committed())) {
+            loan.return_slots();
+            return {};
+        }
     }
     stage.report();
     if (!return_logits) {

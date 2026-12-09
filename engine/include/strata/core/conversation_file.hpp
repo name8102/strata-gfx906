@@ -221,6 +221,7 @@ struct SessionReadLimits {
     uint64_t max_checkpoints = UINT64_MAX;
     uint64_t max_kv_layers = UINT64_MAX;
     uint64_t max_draft_context_bytes = 0;  // Only runtimes that understand the DFlash2 image opt in.
+    uint64_t next_logits_count = 0;  // Expected vocabulary size; zero refuses this optional payload.
     // the runtime's geometry and layer range: a file with others is refused before its state arrays are read
     std::optional<std::array<int64_t, 18>> geometry;
     std::optional<std::pair<int64_t, int64_t>> layer_range;

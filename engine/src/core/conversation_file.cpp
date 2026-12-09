@@ -687,6 +687,7 @@ void put_checkpoint(Out& o, const ConversationCheckpoint& c) {
 }
 
 constexpr uint64_t kDraftContextMagic = 0x3158544332464444ull;
+constexpr uint64_t kNextLogitsMagic = 0x31535449474f4c4eull;  // NLOGITS1
 
 void put_payload(Out& o, const SavedConversation& s, const std::vector<SessionKvSource>* sources = nullptr) {
     for (int64_t g : s.geometry) o.i64(g);
@@ -714,6 +715,7 @@ void put_payload(Out& o, const SavedConversation& s, const std::vector<SessionKv
     if (s.loop_key != 0) { o.u64(kLoopKeyMagic); o.u64(s.loop_key); }
 #endif
     if (!s.draft_context.empty()) { o.u64(kDraftContextMagic); o.vec(s.draft_context); }
+    if (!s.next_logits.empty()) { o.u64(kNextLogitsMagic); o.vec(s.next_logits); }
 }
 
 // ---- parsing: every count is checked against the bytes left and the caller's limits before anything is allocated
@@ -811,9 +813,15 @@ bool get_payload(In& in, SavedConversation& s) {
         if (!in.u64(magic)) return false;
     }
 #endif
-    if (magic != kDraftContextMagic || !in.limits.max_draft_context_bytes)
+    if (magic == kDraftContextMagic && in.limits.max_draft_context_bytes) {
+        if (!in.vec(s.draft_context, in.limits.max_draft_context_bytes) || s.draft_context.empty()) return false;
+        if (!in.left) return true;
+        if (!in.u64(magic)) return false;
+    }
+    if (magic != kNextLogitsMagic || !in.limits.next_logits_count)
         return in.fail("unsupported trailing session payload");
-    return in.vec(s.draft_context, in.limits.max_draft_context_bytes) && !s.draft_context.empty();
+    return in.vec(s.next_logits, in.limits.next_logits_count) &&
+           (s.next_logits.size() == in.limits.next_logits_count || in.fail("invalid prediction size"));
 }
 
 bool has_stage_parts(const SavedConversation& s) {
@@ -1093,6 +1101,7 @@ uint64_t session_read_max_file_bytes(const SessionReadLimits& l) {
         for (uint64_t b : l.max_kv_bytes[(size_t) i]) n = sat_add(n, sat_add(8, b));
     }
     if (l.max_draft_context_bytes) n = sat_add(n, sat_add(16, l.max_draft_context_bytes));
+    if (l.next_logits_count) n = sat_add(n, sat_add(16, sat_mul(l.next_logits_count, sizeof(float))));
     return std::min(n, l.max_file_bytes);
 }
 

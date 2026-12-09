@@ -47,7 +47,7 @@ struct Buffers {
     float *index_tail, *index_dead, *ple_work, *ple_snapshots;
     int32_t *index_position, *tokens, *commit_positions, *ple_keep, *residency;
     unsigned long long* offsets;
-    int32_t* picks;
+    int32_t *picks, *sample_history;
     uint64_t bytes;
 };
 
@@ -78,7 +78,7 @@ Buffers bind(const core::ModelGeometry& g, int64_t capacity, int64_t slots, void
     const auto gh = T * g.n_gdn_layers() * g.ssm_v_heads;
     return {row, f(T*n), f(T*n), f(T*g.n_vocab), f(gc), f(gc), f(gh), f(gh), f(T*g.n_qsa_layers()*s.idx_dim),
             f((s.idx_block-1)*s.idx_dim), f(s.idx_dim), f(ple_size), f(T*ple_size), i(1), i(T), i(T), i(1),
-            i(g.n_layers*g.n_expert), take.operator()<unsigned long long>(slots), i(T), used};
+            i(g.n_layers*g.n_expert), take.operator()<unsigned long long>(slots), i(T), i(capacity), used};
 }
 
 }  // namespace
@@ -342,6 +342,42 @@ std::span<const int32_t> WindowExecutor::pick(std::span<const int32_t> tokens, b
     if (!impl_->greedy) throw std::logic_error("Window was not bound for greedy generation");
     impl_->run(tokens, self_commit);
     return {impl_->picks.data(), tokens.size()};
+}
+
+std::vector<float> WindowExecutor::read_logits(int row) {
+    auto& m = *impl_;
+    if (row < 0 || row >= m.width) throw std::logic_error("invalid Window logit row");
+    if (!m.greedy) {
+        const auto logits = m.logit_view().subspan(row*m.g.n_vocab, m.g.n_vocab);
+        return {logits.begin(), logits.end()};
+    }
+    std::vector<float> logits(m.g.n_vocab);
+    check(hipMemcpy(logits.data(), m.b.logits + row*m.g.n_vocab, logits.size()*sizeof(float), hipMemcpyDeviceToHost),
+          "read committed prediction");
+    return logits;
+}
+
+int32_t WindowExecutor::sample(int row, SamplerParams params, std::span<const int32_t> history,
+                               std::span<const float> saved) {
+    auto& m = *impl_;
+    if (saved.empty() ? (row < 0 || row >= m.width) : (row != 0 || saved.size() != size_t(m.g.n_vocab)))
+        throw std::logic_error("invalid Window sample row");
+    const size_t count = std::min<size_t>(params.penalty_last_n, history.size());
+    params.penalty_last_n = count;
+    auto* logits = m.b.logits + row*m.g.n_vocab;
+    int32_t id = -1;
+    try {
+        if (!saved.empty()) m.upload(logits, saved.data(), saved.size_bytes());
+        if (count) m.upload(m.b.sample_history, history.last(count).data(), count*sizeof(int32_t));
+        sample_tokens(logits, 1, m.g.n_vocab, count ? m.b.sample_history : nullptr, count, params, m.b.picks, m.stream);
+        check(hipMemcpyAsync(&id, m.b.picks, sizeof(id), hipMemcpyDeviceToHost, m.stream), "read sampled token");
+        check(hipStreamSynchronize(m.stream), "finish sampling");
+    } catch (...) {
+        (void) hipStreamSynchronize(m.stream);
+        throw;
+    }
+    if (id < 0 || id >= m.g.n_vocab) throw std::runtime_error("sampler did not return a valid token");
+    return id;
 }
 
 bool WindowExecutor::pending() const { return impl_->pending; }

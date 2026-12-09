@@ -1,6 +1,9 @@
 #pragma once
 
+#include "strata/kernels/sampler.hpp"
+
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -20,6 +23,7 @@ struct EngineConfig {
     std::string ple;
     std::string expert_profile;
     std::string draft_model;
+    std::string draft_vocab;  // Empty uses the full target head.
     bool draft_block_input = true;
     int64_t context_cells = 33024;
     int64_t resident_kv_cells = 0;  // Zero means all logical cells.
@@ -41,7 +45,17 @@ struct LoadInfo {
     int64_t total_experts = 0;
 };
 
+struct GenerationEvents {
+    std::function<bool()> cancelled;
+    std::function<void(int64_t)> resumed;
+    std::function<void(int64_t)> prompt_progress;
+    std::function<void(int32_t)> token;
+};
+
 struct Generation {
+    enum class Finish { length, stop, cancelled };
+    Finish finish = Finish::length;
+    int64_t prompt_read = 0;
     std::vector<int32_t> tokens;
     int proposed = 0;
     int accepted = 0;
@@ -70,7 +84,8 @@ public:
     std::span<const float> verify(std::span<const int32_t> tokens);
     void commit(int accepted);
     Generation generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
-                        bool reuse_prefix = false);
+                        bool reuse_prefix = false, const GenerationEvents& events = {},
+                        const kernels::SamplerParams* sampling = nullptr, int64_t turn_prefix = 0);
     // Diagnostic only: hash the effective sequence, not spare or rejected rows.
     uint64_t state_fingerprint() const;
     uint64_t draft_context_fingerprint() const;

@@ -23,11 +23,15 @@ public:
                 const std::vector<int32_t>& prompt);
     size_t save(const std::string& path, state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     size_t restore(const std::string& path, state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
-    void invalidate_live_reuse() { cache_.limit_reuse(0); }
+    void checkpoint(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
+    void invalidate_live_reuse() { cache_.limit_reuse(0); next_logits.clear(); checkpoints_.clear(); }
+    std::vector<float> next_logits;
 
 private:
     const core::SessionFileIdentity& identity();
     core::ConversationCache cache_;
+    // One turn boundary, sharing all K/V pages with the complete live state.
+    std::vector<core::ConversationCheckpoint> checkpoints_;
     std::vector<core::SessionModelFile> inputs_;
     std::optional<core::SessionFileIdentity> identity_;
     uint64_t config_key_;
