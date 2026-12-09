@@ -21,7 +21,7 @@
     "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
   },
   "disposition": {
-    "moe": "Use the current matched trace to confirm the split. Historical 8K IQ3_S dominates Down; Down is not the whole routed GEMM envelope. Its FP32 rows go to Combine in expert-rank order. B1 saves logical write/read traffic; B2 targets the H15 dot pipeline (measure same-operand arithmetic and throughput); B3 targets the much smaller Combine-to-HC intermediate and must preserve shared gating/summation.",
+    "moe": "Both 8K traces confirm that IQ3_S dominates Down; Down is not the whole routed GEMM envelope. Its FP32 rows go to Combine in expert-rank order. B1 saves logical write/read traffic; B2 targets the H15 dot pipeline (measure same-operand arithmetic and throughput); B3 targets the much smaller Combine-to-HC intermediate and must preserve shared gating/summation.",
     "hc": "HC Inject is 80 tiny-N GEMMs (not a cheap output simply because N=4), and HC Up+Mix materializes four streams at pitched FP16. Norm forms a reduced-precision image for Down/Inject and Mix recomputes normalization from FP32 residual/scale. Fuse only with equivalent rounding/ownership. GDN alpha/beta and shared Gate/Up merit a capped experiment, not a global accumulation change. Shared Down is already FP16 consumed directly by Combine.",
     "qsa": "8K Value reads resolved V rows and uses per-query softmax block metadata produced by Score; its four waves split active selected chunks, not total context. At 256K the contemporary per-stage evidence singles out Select growth, not a measured Value slowdown. Reuse current 8K and long stage logs before requesting a long trace; request a targeted steady late-chunk profiler window if a Value/Score or Select change needs attribution."
   },
@@ -67,104 +67,2718 @@
         "total": 10240
       }
     },
-    "trace_status": "not run; diagnostic trace delegated to parent only",
-    "current_delta_to_verify": "30 compact GDN QKV products request f16 operands and output with f32 compute; other projection policies unchanged in source. Routed work, placement and timings may still change with the new activations. Do not substitute the old QKV sum into the current wall profile.",
-    "diagnostic_plan": {
-      "case": "prefill8k",
-      "mode": "trace",
-      "source_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
-      "executable": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
-      "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
-      "argv": [
-        "timeout",
-        "--kill-after=10s",
-        "90",
-        "numactl",
-        "--cpunodebind=0",
-        "--membind=0",
-        "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/rocprofv3",
-        "--hip-runtime-trace",
-        "--kernel-trace",
-        "--memory-copy-trace",
-        "--output-format",
-        "csv",
-        "-d",
-        "/data/llm-reference/stage-ii-prefill-a/scoped-8k/trace",
-        "-o",
-        "dispatch",
-        "--",
-        "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
-        "--max-context",
-        "262144",
-        "--kv-resident",
-        "32768",
-        "--vram-reserve-mib",
-        "448",
-        "--window-width",
-        "1",
-        "--pack",
-        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
-        "--native",
-        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
-        "--ple-gguf",
-        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
-        "--expert-profile",
-        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
-        "--rocblas-tuning",
-        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
-        "--tokens-file",
-        "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
-        "--max-new",
-        "1",
-        "--trace-gemm"
-      ],
-      "env": {
-        "HOME": "/root",
-        "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
-        "LC_ALL": "C"
-      },
-      "prompt_tokens": 8192,
-      "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
-      "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
-      "model_artifacts": {
-        "--native": {
-          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
-          "bytes": 15051128128,
-          "mtime_ns": 1796747865831668458
-        },
-        "--ple-gguf": {
-          "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
-          "bytes": 40960917696,
-          "mtime_ns": 1796747550247724413
-        },
-        "--expert-profile": {
-          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
-          "bytes": 81944,
-          "mtime_ns": 1796747897143837827
-        },
-        "--rocblas-tuning": {
-          "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
-          "bytes": 2585,
-          "mtime_ns": 1796792951913779353
-        },
-        "--tokens-file": {
-          "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
-          "bytes": 46597,
-          "mtime_ns": 1796821684516429584
-        }
-      },
-      "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
-      "follow_sha256": null,
-      "draft_vocab_sha256": null,
-      "gpu_bdf": "0000:19:00.0",
-      "power_cap_watts": 125,
-      "timeout_seconds": 90
-    },
-    "launch_from_worktree": "ssh workstation 'mkdir -p /data/llm-reference/stage-ii-prefill-a && python3 - prefill8k /data/llm-reference/stage-ii-prefill-a/scoped-8k --mode trace --trace-gemm --engine /data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32 --source-commit 8458f69a33a44d09716c0ff74b863b88914f783c --timeout 90' < /home/charl/Documents/Project/strata-stage-ii-a-prefill/terminal/tools/hip/run_workstation_perf.py",
-    "expected_wall_seconds_approx": 30,
+    "trace_status": "completed; existing parent-run archive parsed offline",
+    "launch_from_worktree": "ssh workstation 'mkdir -p /data/llm-reference/stage-ii-prefill-a && python3 - prefill8k /data/llm-reference/stage-ii-prefill-a/scoped-8k-repeat --mode trace --trace-gemm --engine /data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32 --source-commit 8458f69a33a44d09716c0ff74b863b88914f783c --timeout 90' < /home/charl/Documents/Project/strata-stage-ii-a-prefill/terminal/tools/hip/run_workstation_perf.py",
     "runner_safety": "Development CLI only. Requires shared MI50 lock, 125 W cap, idle BDF and inactive strata.service; never changes the host state. 90 s plus 10 s forced process-group timeout. No new reference.",
     "summarize_after_sync": "python3 terminal/tools/hip/summarize_workstation_prefill.py LOCAL_COPY_OF_SCOPED_8K --table LOCAL_COPY_OF_PHYSICAL_PITCH_V1",
-    "additional_validation": "Reuse saved calibration and held-out scores; a single generated token in the trace is an identity/smoke observation, not a numerical parity test."
+    "additional_validation": "Reuse saved calibration and held-out scores; a single generated token in the trace is an identity/smoke observation, not a numerical parity test.",
+    "trace": {
+      "run": {
+        "case": "prefill8k",
+        "mode": "trace",
+        "source_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+        "executable": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+        "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+        "argv": [
+          "timeout",
+          "--kill-after=10s",
+          "90",
+          "numactl",
+          "--cpunodebind=0",
+          "--membind=0",
+          "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/rocprofv3",
+          "--hip-runtime-trace",
+          "--kernel-trace",
+          "--memory-copy-trace",
+          "--output-format",
+          "csv",
+          "-d",
+          "/data/llm-reference/stage-ii-prefill-a/scoped-8k/trace",
+          "-o",
+          "dispatch",
+          "--",
+          "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+          "--max-context",
+          "262144",
+          "--kv-resident",
+          "32768",
+          "--vram-reserve-mib",
+          "448",
+          "--window-width",
+          "1",
+          "--pack",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+          "--native",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "--ple-gguf",
+          "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "--expert-profile",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "--rocblas-tuning",
+          "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "--tokens-file",
+          "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+          "--max-new",
+          "1",
+          "--trace-gemm"
+        ],
+        "env": {
+          "HOME": "/root",
+          "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+          "LC_ALL": "C"
+        },
+        "prompt_tokens": 8192,
+        "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+        "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+        "model_artifacts": {
+          "--native": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+            "bytes": 15051128128,
+            "mtime_ns": 1796747865831668458
+          },
+          "--ple-gguf": {
+            "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+            "bytes": 40960917696,
+            "mtime_ns": 1796747550247724413
+          },
+          "--expert-profile": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+            "bytes": 81944,
+            "mtime_ns": 1796747897143837827
+          },
+          "--rocblas-tuning": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "bytes": 2585,
+            "mtime_ns": 1796792951913779353
+          },
+          "--tokens-file": {
+            "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+            "bytes": 46597,
+            "mtime_ns": 1796821684516429584
+          }
+        },
+        "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "follow_sha256": null,
+        "draft_vocab_sha256": null,
+        "gpu_bdf": "0000:19:00.0",
+        "power_cap_watts": 125,
+        "timeout_seconds": 90
+      },
+      "result": {
+        "exit_code": 0,
+        "wall_seconds": 28.46217815799173,
+        "peak_sampled_vram_bytes": 15992606720,
+        "gpu_samples": 188,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "cli": {
+        "prompt": {
+          "boundary": "generation_through_first_pick_and_optional_draft_context",
+          "new_tokens": 8192,
+          "reused_tokens": 0,
+          "seconds": 6.16215,
+          "tokens_per_second": 1329.4061325998232
+        },
+        "decode": {
+          "boundary": "generation_after_first_pick_through_final_context_and_readback",
+          "tokens": 1,
+          "seconds": 0.0178378,
+          "windows": 1,
+          "tokens_per_second": 56.0607249772954
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        },
+        "generated_token_ids": [
+          42
+        ]
+      },
+      "scope": "chunk embed through last HC write; not the CLI whole-Prefill boundary",
+      "model_chunk_tokens": 8191,
+      "first_dispatch": 217,
+      "last_dispatch": 9152,
+      "queue_sums": {
+        "1": {
+          "dispatches": 8686,
+          "sum_ns": 5733955845,
+          "union_ns": 5733920478
+        },
+        "2": {
+          "dispatches": 244,
+          "sum_ns": 115249743,
+          "union_ns": 115249743
+        },
+        "4": {
+          "dispatches": 6,
+          "sum_ns": 3495999,
+          "union_ns": 3495999
+        }
+      },
+      "timeline": {
+        "scope": "explicit_timestamp_clip",
+        "start_ns": 476996130853825,
+        "end_ns": 477001931943988,
+        "copy_stream_filter": null,
+        "recorded_span_ns": 5801090163,
+        "recorded_union_ns": 5745253087,
+        "gap_with_no_record_ns": 55837076,
+        "critical_path_ns": null,
+        "kernel_dispatches": 8936,
+        "kernel_sum_ns": 5852701587,
+        "kernel_union_ns": 5734290001,
+        "kernel_and_copy_overlap_ns": 152972095,
+        "copies_by_stream_and_direction": {
+          "1:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 40,
+            "sum_ns": 879840,
+            "union_ns": 879840,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 879840,
+            "bytes": null
+          },
+          "1:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 83,
+            "sum_ns": 6936319,
+            "union_ns": 6936319,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 6936319,
+            "bytes": null
+          },
+          "2:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 40,
+            "sum_ns": 6226719,
+            "union_ns": 6226719,
+            "overlap_with_kernel_ns": 6226719,
+            "outside_kernel_union_ns": 0,
+            "bytes": null
+          },
+          "4:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 1646,
+            "sum_ns": 149892303,
+            "union_ns": 149892303,
+            "overlap_with_kernel_ns": 146745376,
+            "outside_kernel_union_ns": 3146927,
+            "bytes": null
+          }
+        }
+      },
+      "gemms": [
+        {
+          "role": "gdn.qkv",
+          "T": 8191,
+          "N": 8192,
+          "K": 2048,
+          "ldc_elements": 8192,
+          "operand_dtype": "f16",
+          "compute_dtype": "f32",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HHS_BH_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU2_K1_KLA_LPA0_LPB0_LDL2_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM1",
+          "nearest_tuning_row": null,
+          "observed_api_choice": [
+            "hipblas_default",
+            0
+          ],
+          "algorithmic_flops": 8245330575360,
+          "resources": {
+            "LDS_Block_Size": [
+              16384
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              112
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 662963767,
+          "union_ns": 662963767
+        },
+        {
+          "role": "gdn.z",
+          "T": 8191,
+          "N": 4096,
+          "K": 2048,
+          "ldc_elements": 8192,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM4",
+          "nearest_tuning_row": [
+            "f16c",
+            4096,
+            2048,
+            8192,
+            8192,
+            "-605559648"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559648
+          ],
+          "algorithmic_flops": 4122665287680,
+          "resources": {
+            "LDS_Block_Size": [
+              16384
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              64
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 334711162,
+          "union_ns": 334711162
+        },
+        {
+          "role": "gdn.out",
+          "T": 8191,
+          "N": 2048,
+          "K": 4096,
+          "ldc_elements": 4096,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+          "nearest_tuning_row": [
+            "f16c",
+            2048,
+            4096,
+            4096,
+            8192,
+            "-605559636"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559636
+          ],
+          "algorithmic_flops": 4122665287680,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              76
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 329462843,
+          "union_ns": 329462843
+        },
+        {
+          "role": "hc.inject",
+          "T": 8191,
+          "N": 4,
+          "K": 8192,
+          "ldc_elements": 8,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT256x64x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS0_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA8_LPB8_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR0_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO1_VAW2_VS1_VW8_VWB8_WG32_8_1_WGM1",
+          "nearest_tuning_row": null,
+          "observed_api_choice": [
+            "hipblas_default",
+            0
+          ],
+          "algorithmic_flops": 42944430080,
+          "resources": {
+            "LDS_Block_Size": [
+              21504
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              64
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 80,
+          "sum_ns": 302466842,
+          "union_ns": 302466842
+        },
+        {
+          "role": "hc.down",
+          "T": 8191,
+          "N": 256,
+          "K": 8192,
+          "ldc_elements": 512,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT64x64x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG8_8_4_WGM4",
+          "nearest_tuning_row": [
+            "f16c",
+            256,
+            8192,
+            512,
+            8192,
+            "-605559655"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559655
+          ],
+          "algorithmic_flops": 2748443525120,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              68
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 80,
+          "sum_ns": 275159648,
+          "union_ns": 275159648
+        },
+        {
+          "role": "qsa.q_gate",
+          "T": 8191,
+          "N": 8192,
+          "K": 2048,
+          "ldc_elements": 16384,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM4",
+          "nearest_tuning_row": [
+            "f16c",
+            8192,
+            2048,
+            16384,
+            8192,
+            "-605559648"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559648
+          ],
+          "algorithmic_flops": 2748443525120,
+          "resources": {
+            "LDS_Block_Size": [
+              16384
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              64
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 212476298,
+          "union_ns": 212476298
+        },
+        {
+          "role": "hc.up",
+          "T": 8191,
+          "N": 8192,
+          "K": 256,
+          "ldc_elements": 16384,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM4",
+          "nearest_tuning_row": [
+            "f16c",
+            8192,
+            256,
+            16384,
+            8192,
+            "-605559648"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559648
+          ],
+          "algorithmic_flops": 2748443525120,
+          "resources": {
+            "LDS_Block_Size": [
+              16384
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              64
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 80,
+          "sum_ns": 187994065,
+          "union_ns": 187994065
+        },
+        {
+          "role": "qsa.out",
+          "T": 8191,
+          "N": 2048,
+          "K": 4096,
+          "ldc_elements": 4096,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+          "nearest_tuning_row": [
+            "f16c",
+            2048,
+            4096,
+            4096,
+            8192,
+            "-605559636"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559636
+          ],
+          "algorithmic_flops": 1374221762560,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              76
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 111518548,
+          "union_ns": 111518548
+        },
+        {
+          "role": "moe.shared_up",
+          "T": 8191,
+          "N": 512,
+          "K": 2048,
+          "ldc_elements": 512,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT64x128x16_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA4_GLVWB4_GRVW4_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW4_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT4_8_USFGRO0_VAW2_VS1_VW4_VWB4_WG16_16_1_WGM8",
+          "nearest_tuning_row": null,
+          "observed_api_choice": [
+            "hipblas_default",
+            0
+          ],
+          "algorithmic_flops": 687110881280,
+          "resources": {
+            "LDS_Block_Size": [
+              14336
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              44
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 73408311,
+          "union_ns": 73408311
+        },
+        {
+          "role": "moe.shared_gate",
+          "T": 8191,
+          "N": 512,
+          "K": 2048,
+          "ldc_elements": 512,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT64x128x16_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA4_GLVWB4_GRVW4_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW4_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT4_8_USFGRO0_VAW2_VS1_VW4_VWB4_WG16_16_1_WGM8",
+          "nearest_tuning_row": null,
+          "observed_api_choice": [
+            "hipblas_default",
+            0
+          ],
+          "algorithmic_flops": 687110881280,
+          "resources": {
+            "LDS_Block_Size": [
+              14336
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              44
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 67061753,
+          "union_ns": 67061753
+        },
+        {
+          "role": "moe.shared_down",
+          "T": 8191,
+          "N": 2048,
+          "K": 512,
+          "ldc_elements": 4096,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+          "nearest_tuning_row": [
+            "f16c",
+            2048,
+            512,
+            4096,
+            8192,
+            "default"
+          ],
+          "observed_api_choice": [
+            "hipblas_default",
+            0
+          ],
+          "algorithmic_flops": 687110881280,
+          "resources": {
+            "LDS_Block_Size": [
+              16384
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              64
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 47197436,
+          "union_ns": 47197436
+        },
+        {
+          "role": "moe.router",
+          "T": 8191,
+          "N": 256,
+          "K": 2048,
+          "ldc_elements": 256,
+          "operand_dtype": "f16",
+          "compute_dtype": "f32",
+          "result_dtype": "f32",
+          "kernel": "Cijk_Alik_Bljk_HSS_BH_MT64x64x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA4_GLVWB4_GRVW4_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW4_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT4_4_USFGROn1_VAW2_VSn1_VW4_VWB4_WG16_16_1_WGM8",
+          "nearest_tuning_row": null,
+          "observed_api_choice": [
+            "hipblas_default",
+            0
+          ],
+          "algorithmic_flops": 343555440640,
+          "resources": {
+            "LDS_Block_Size": [
+              8192
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              36
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 40969277,
+          "union_ns": 40969277
+        },
+        {
+          "role": "qsa.v",
+          "T": 8191,
+          "N": 512,
+          "K": 2048,
+          "ldc_elements": 1024,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+          "nearest_tuning_row": [
+            "f16c",
+            512,
+            2048,
+            1024,
+            8192,
+            "-605559636"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559636
+          ],
+          "algorithmic_flops": 171777720320,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              76
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 27456635,
+          "union_ns": 27456635
+        },
+        {
+          "role": "ple.key",
+          "T": 8191,
+          "N": 8192,
+          "K": 2048,
+          "ldc_elements": 16384,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM4",
+          "nearest_tuning_row": [
+            "f16c",
+            8192,
+            2048,
+            16384,
+            8192,
+            "-605559648"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559648
+          ],
+          "algorithmic_flops": 274844352512,
+          "resources": {
+            "LDS_Block_Size": [
+              16384
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              64
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 22380796,
+          "union_ns": 22380796
+        },
+        {
+          "role": "qsa.index_q",
+          "T": 8191,
+          "N": 512,
+          "K": 2048,
+          "ldc_elements": 1024,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+          "nearest_tuning_row": [
+            "f16c",
+            512,
+            2048,
+            1024,
+            8192,
+            "-605559636"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559636
+          ],
+          "algorithmic_flops": 171777720320,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              76
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 15110237,
+          "union_ns": 15110237
+        },
+        {
+          "role": "gdn.alpha",
+          "T": 8191,
+          "N": 32,
+          "K": 2048,
+          "ldc_elements": 128,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT64x128x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG8_16_2_WGM4",
+          "nearest_tuning_row": [
+            "f16c",
+            32,
+            2048,
+            128,
+            8192,
+            "-605559652"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559652
+          ],
+          "algorithmic_flops": 32208322560,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              72
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 14212798,
+          "union_ns": 14212798
+        },
+        {
+          "role": "qsa.k",
+          "T": 8191,
+          "N": 512,
+          "K": 2048,
+          "ldc_elements": 1024,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+          "nearest_tuning_row": [
+            "f16c",
+            512,
+            2048,
+            1024,
+            8192,
+            "-605559636"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559636
+          ],
+          "algorithmic_flops": 171777720320,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              76
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 12539519,
+          "union_ns": 12539519
+        },
+        {
+          "role": "gdn.beta",
+          "T": 8191,
+          "N": 32,
+          "K": 2048,
+          "ldc_elements": 128,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT64x128x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG8_16_2_WGM4",
+          "nearest_tuning_row": [
+            "f16c",
+            32,
+            2048,
+            128,
+            8192,
+            "-605559652"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559652
+          ],
+          "algorithmic_flops": 32208322560,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              72
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 12380800,
+          "union_ns": 12380800
+        },
+        {
+          "role": "qsa.index_k",
+          "T": 8191,
+          "N": 128,
+          "K": 2048,
+          "ldc_elements": 256,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT64x64x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG8_8_4_WGM4",
+          "nearest_tuning_row": [
+            "f16c",
+            128,
+            2048,
+            256,
+            8192,
+            "-605559655"
+          ],
+          "observed_api_choice": [
+            "rocblas_solution",
+            -605559655
+          ],
+          "algorithmic_flops": 42944430080,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              68
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 5565600,
+          "union_ns": 5565600
+        },
+        {
+          "role": "ple.value",
+          "T": 8191,
+          "N": 2048,
+          "K": 2048,
+          "ldc_elements": 4096,
+          "operand_dtype": "f16",
+          "compute_dtype": "f16",
+          "result_dtype": "f16",
+          "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+          "nearest_tuning_row": null,
+          "observed_api_choice": [
+            "hipblas_default",
+            0
+          ],
+          "algorithmic_flops": 68711088128,
+          "resources": {
+            "LDS_Block_Size": [
+              32768
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              76
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              80
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 5297760,
+          "union_ns": 5297760
+        }
+      ],
+      "kernels": {
+        "down_h15: moe_iq_kernel<21, false, true, 1, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              22528
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 335,
+          "sum_ns": 552654663,
+          "union_ns": 552654663
+        },
+        "gate_up_swiglu_h15: moe_iq_kernel<21, true, true, 2, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              32256
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 203,
+          "sum_ns": 396045399,
+          "union_ns": 396045399
+        },
+        "ps_value_waves_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              13824
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              80
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 860,
+          "sum_ns": 301109236,
+          "union_ns": 301109236
+        },
+        "ps_score_x_kernel<1, true>": {
+          "resources": {
+            "LDS_Block_Size": [
+              19968
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              68
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 860,
+          "sum_ns": 263599024,
+          "union_ns": 263599024
+        },
+        "wy_scan": {
+          "resources": {
+            "LDS_Block_Size": [
+              54272
+            ],
+            "Scratch_Size": [
+              108
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 480,
+          "sum_ns": 231340775,
+          "union_ns": 231340775
+        },
+        "gate_up_swiglu_h15: moe_iq_kernel<22, true, false, 1, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              25088
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 94,
+          "sum_ns": 215614857,
+          "union_ns": 215614857
+        },
+        "gate_up_swiglu_h15: moe_iq_kernel<16, true, true, 2, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              32256
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              124
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 61,
+          "sum_ns": 101779662,
+          "union_ns": 101779662
+        },
+        "gate_up_swiglu_h15: moe_iq_kernel<17, true, true, 2, true>": {
+          "resources": {
+            "LDS_Block_Size": [
+              31744
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 42,
+          "sum_ns": 94204788,
+          "union_ns": 94204788
+        },
+        "gr_norm_rs_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              512
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              16
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              48
+            ]
+          },
+          "dispatches": 80,
+          "sum_ns": 93006710,
+          "union_ns": 93006710
+        },
+        "down_h15: moe_iq_kernel<22, false, true, 1, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              29184
+            ],
+            "Scratch_Size": [
+              24
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 43,
+          "sum_ns": 88664631,
+          "union_ns": 88664631
+        },
+        "down_h15: moe_iq_kernel<18, false, true, 1, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              21504
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 39,
+          "sum_ns": 70248313,
+          "union_ns": 70248313
+        },
+        "dequant_kernel<23, strata::kernels::H16, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 69721753,
+          "union_ns": 69721753
+        },
+        "gate_up_swiglu_h15: moe_iq_kernel<18, true, true, 2, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              31232
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              124
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 60689914,
+          "union_ns": 60689914
+        },
+        "gr_mix_r_fp16_vec_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              32
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 80,
+          "sum_ns": 55148636,
+          "union_ns": 55148636
+        },
+        "gr_write_kernel<float>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 44919353,
+          "union_ns": 44919353
+        },
+        "gr_write_kernel<unsigned short>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 44315834,
+          "union_ns": 44315834
+        },
+        "moe_combine4_kernel<unsigned short>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              52
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 33823516,
+          "union_ns": 33823516
+        },
+        "swiglu_pair_f16_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 31184638,
+          "union_ns": 31184638
+        },
+        "dequant_kernel<14, strata::kernels::H16, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              24
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 9,
+          "sum_ns": 27387996,
+          "union_ns": 27387996
+        },
+        "block_topk_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              3584
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              28
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              48
+            ]
+          },
+          "dispatches": 320,
+          "sum_ns": 24433119,
+          "union_ns": 24433119
+        },
+        "gate_up_swiglu_h15: moe_iq_kernel<29, true, true, 2, true>": {
+          "resources": {
+            "LDS_Block_Size": [
+              30208
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 12,
+          "sum_ns": 24406878,
+          "union_ns": 24406878
+        },
+        "wy_gram": {
+          "resources": {
+            "LDS_Block_Size": [
+              8704
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              36
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              96
+            ]
+          },
+          "dispatches": 480,
+          "sum_ns": 23647679,
+          "union_ns": 23647679
+        },
+        "gdn_conv_w_f16_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              48
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 21363197,
+          "union_ns": 21363197
+        },
+        "down_h15: moe_iq_kernel<17, false, true, 1, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              25088
+            ],
+            "Scratch_Size": [
+              16
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 13,
+          "sum_ns": 20889279,
+          "union_ns": 20889279
+        },
+        "bf16_to_f16_rows": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              24
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 384,
+          "sum_ns": 18731517,
+          "union_ns": 18731254
+        },
+        "down_h15: moe_iq_kernel<16, false, true, 1, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              22528
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 12,
+          "sum_ns": 17722398,
+          "union_ns": 17722398
+        },
+        "i8_quantize_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 17701439,
+          "union_ns": 17701439
+        },
+        "gdn_out_norm_loop_kernel<false, unsigned short>": {
+          "resources": {
+            "LDS_Block_Size": [
+              512
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              24
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 16702239,
+          "union_ns": 16702239
+        },
+        "sh_gate_dot_f16_bf16_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              16
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 16615833,
+          "union_ns": 16615833
+        },
+        "block_scores_simt2_fdot2_kernel<32, 128, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              16896
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              128
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              112
+            ]
+          },
+          "dispatches": 320,
+          "sum_ns": 16291037,
+          "union_ns": 16291037
+        },
+        "rms_rope_rows_kernel<false, unsigned short>": {
+          "resources": {
+            "LDS_Block_Size": [
+              1536
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              48
+            ]
+          },
+          "dispatches": 20,
+          "sum_ns": 15557917,
+          "union_ns": 15557917
+        },
+        "dequant_kernel<13, strata::kernels::H16, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              28
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 51,
+          "sum_ns": 11928957,
+          "union_ns": 11928957
+        },
+        "wy_prepare": {
+          "resources": {
+            "LDS_Block_Size": [
+              2560
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              32
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 480,
+          "sum_ns": 9050716,
+          "union_ns": 9050716
+        },
+        "gate_attn_kernel<unsigned short>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 5709439,
+          "union_ns": 5709439
+        },
+        "widen_rows_f16_inplace_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              28
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 102,
+          "sum_ns": 5496000,
+          "union_ns": 5496000
+        },
+        "dequant_q8_0_packed_kernel<strata::kernels::H16, true>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              24
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              48
+            ]
+          },
+          "dispatches": 120,
+          "sum_ns": 5265279,
+          "union_ns": 5265279
+        },
+        "ps_pack_query_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 860,
+          "sum_ns": 4820799,
+          "union_ns": 4820799
+        },
+        "kv_append_kernel<unsigned short>": {
+          "resources": {
+            "LDS_Block_Size": [
+              512
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              64
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 4579840,
+          "union_ns": 4579840
+        },
+        "rms_rep_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              512
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              16
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 3,
+          "sum_ns": 3915519,
+          "union_ns": 3915519
+        },
+        "dequant_kernel<12, strata::kernels::H16, false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              24
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 20,
+          "sum_ns": 3779197,
+          "union_ns": 3779197
+        },
+        "gr_silu_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 80,
+          "sum_ns": 3384000,
+          "union_ns": 3384000
+        },
+        "rms_rope_rows_kernel<false, float>": {
+          "resources": {
+            "LDS_Block_Size": [
+              1536
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              48
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 2676960,
+          "union_ns": 2676960
+        },
+        "i8_tiles_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              1024
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 442,
+          "sum_ns": 2672639,
+          "union_ns": 2672639
+        },
+        "conv_residual_batch_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 2659200,
+          "union_ns": 2659200
+        },
+        "route_kernel<8>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              40
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 40,
+          "sum_ns": 2595840,
+          "union_ns": 2595840
+        },
+        "pack_bf16_pair_f16": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 2408479,
+          "union_ns": 2408479
+        },
+        "embed_rows_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              28
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              48
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 2074560,
+          "union_ns": 2074560
+        },
+        "widen_rows_f16_generic_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              12
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 80,
+          "sum_ns": 2054400,
+          "union_ns": 2054400
+        },
+        "i8_put_record_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              8
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 442,
+          "sum_ns": 1972638,
+          "union_ns": 1972638
+        },
+        "block_scores_tail_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 320,
+          "sum_ns": 1402400,
+          "union_ns": 1402400
+        },
+        "broadcast_batch_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              8
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 1148800,
+          "union_ns": 1148800
+        },
+        "gr_broadcast_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              8
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 884480,
+          "union_ns": 884480
+        },
+        "dequant_q8_0_kernel<strata::kernels::H16>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              16
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 20,
+          "sum_ns": 662560,
+          "union_ns": 662560
+        },
+        "gate_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              512
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              16
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 574240,
+          "union_ns": 574240
+        },
+        "gdn_gates_kernel<unsigned short>": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 434560,
+          "union_ns": 434560
+        },
+        "append_blocks<false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              1024
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 288320,
+          "union_ns": 288320
+        },
+        "to_bf16_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              16
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 146400,
+          "union_ns": 146400
+        },
+        "gdn_conv_hist_f16_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              8
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 30,
+          "sum_ns": 132000,
+          "union_ns": 132000
+        },
+        "append_first<false>": {
+          "resources": {
+            "LDS_Block_Size": [
+              1024
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              20
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 76160,
+          "union_ns": 76160
+        },
+        "append_tail": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              4
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              32
+            ]
+          },
+          "dispatches": 10,
+          "sum_ns": 44000,
+          "union_ns": 44000
+        },
+        "history_batch_kernel": {
+          "resources": {
+            "LDS_Block_Size": [
+              0
+            ],
+            "Scratch_Size": [
+              0
+            ],
+            "VGPR_Count": [
+              16
+            ],
+            "Accum_VGPR_Count": [
+              0
+            ],
+            "SGPR_Count": [
+              16
+            ]
+          },
+          "dispatches": 1,
+          "sum_ns": 6880,
+          "union_ns": 6880
+        }
+      },
+      "energy": {
+        "scope": "sampled GPU board power over the chunk interval, not request energy",
+        "clock": "GPU trace translated to host monotonic clock by profiler; compare against raw sample times",
+        "samples_in_chunk": 38,
+        "samples": {
+          "power_uw": {
+            "min": 96000000,
+            "median": 122000000.0,
+            "max": 234000000
+          },
+          "sclk_hz": {
+            "min": 847000000,
+            "median": 1130000000.0,
+            "max": 1429000000
+          },
+          "mclk_hz": {
+            "min": 1000000000,
+            "median": 1000000000.0,
+            "max": 1000000000
+          },
+          "temp_millic": {
+            "min": 33000,
+            "median": 42000.0,
+            "max": 43000
+          },
+          "gpu_busy_pct": {
+            "min": 94,
+            "median": 100.0,
+            "max": 100
+          },
+          "vram_used_bytes": {
+            "min": 15919517696,
+            "median": 15992606720.0,
+            "max": 15992606720
+          },
+          "power_cap_uw": {
+            "min": 125000000,
+            "median": 125000000.0,
+            "max": 125000000
+          }
+        },
+        "covered_ns": 5801090163,
+        "joules": 725.2376041686724,
+        "joules_per_chunk_token": 0.08854078917942527
+      },
+      "archive": "/data/llm-reference/stage-ii-prefill-a/scoped-8k",
+      "evidence_sha256": {
+        "engine.log": "1b5eb17bc0fa6b9ed9d860a0cf9f9d8fd8950196f8f811b6245d0a60b80a12eb",
+        "gpu.jsonl": "92b408535bc2be4adf9f907676bc59f4f1edc44b3b4e383b2fa1c976e22f0936",
+        "result.json": "79c23cc73c23769f6a63ac57009ac1089c107470c5aeca9ebd54ef903ae2103f",
+        "run.json": "c339a3b901c28b1821518303e86bb6b8f6d6e9edcbd2b5e95e9556f123a022ca",
+        "trace/dispatch_agent_info.csv": "d285fb268f7136f673594f9c63157ada965977105c467dd16ad3b4f5dfd773b4",
+        "trace/dispatch_hip_api_trace.csv": "9daeb3b1a2f42e00fe0c71444a27613c4609d65545edda7100368570c7e37f7d",
+        "trace/dispatch_kernel_trace.csv": "6dbc52891ba713b18ad0aec77044f63d6ebc661a1581c88f775dfac641d6ee5f",
+        "trace/dispatch_memory_copy_trace.csv": "a303d3783d602a8f23e10bc5a5d97afab514640d308564a6e364e2817a231e69"
+      },
+      "api_path_counts": {
+        "tuned_launches": 341,
+        "fallbacks_after_refusal": 0,
+        "default_launches_in_chunk": 271,
+        "default_solution_note": "API requests default algorithm with index argument 0; the internal default Tensile index is not logged. The actual kernel symbol is recorded."
+      }
+    },
+    "comparison_to_baseline_8k": {
+      "conditions": "Same hashed prompt and tuning table, same model artifact paths/stat, pack index, KV capacity and 125 W cap. Single profiled run each; the scoped run also emits GEMM diagnostics. Chunk ends before refill/first Window. Neither diagnostic run is a clean paired throughput or energy benchmark.",
+      "gemm_group_counts_and_times": {
+        "gdn.qkv": {
+          "count": 30,
+          "scoped_ns": 662963767,
+          "baseline_ns": 617456621,
+          "delta_ns": 45507146
+        },
+        "gdn.z": {
+          "count": 30,
+          "scoped_ns": 334711162,
+          "baseline_ns": 334114055,
+          "delta_ns": 597107
+        },
+        "gdn.out": {
+          "count": 30,
+          "scoped_ns": 329462843,
+          "baseline_ns": 326113106,
+          "delta_ns": 3349737
+        },
+        "hc.inject": {
+          "count": 80,
+          "scoped_ns": 302466842,
+          "baseline_ns": 302686396,
+          "delta_ns": -219554
+        },
+        "hc.down": {
+          "count": 80,
+          "scoped_ns": 275159648,
+          "baseline_ns": 273489932,
+          "delta_ns": 1669716
+        },
+        "qsa.q_gate": {
+          "count": 10,
+          "scoped_ns": 212476298,
+          "baseline_ns": 211867888,
+          "delta_ns": 608410
+        },
+        "hc.up": {
+          "count": 80,
+          "scoped_ns": 187994065,
+          "baseline_ns": 186299096,
+          "delta_ns": 1694969
+        },
+        "qsa.out": {
+          "count": 10,
+          "scoped_ns": 111518548,
+          "baseline_ns": 110364260,
+          "delta_ns": 1154288
+        },
+        "moe.shared_up": {
+          "count": 40,
+          "scoped_ns": 73408311,
+          "baseline_ns": 73056759,
+          "delta_ns": 351552
+        },
+        "moe.shared_gate": {
+          "count": 40,
+          "scoped_ns": 67061753,
+          "baseline_ns": 65855162,
+          "delta_ns": 1206591
+        },
+        "moe.shared_down": {
+          "count": 40,
+          "scoped_ns": 47197436,
+          "baseline_ns": 47224932,
+          "delta_ns": -27496
+        },
+        "moe.router": {
+          "count": 40,
+          "scoped_ns": 40969277,
+          "baseline_ns": 41043017,
+          "delta_ns": -73740
+        },
+        "qsa.v": {
+          "count": 10,
+          "scoped_ns": 27456635,
+          "baseline_ns": 27012624,
+          "delta_ns": 444011
+        },
+        "ple.key": {
+          "count": 1,
+          "scoped_ns": 22380796,
+          "baseline_ns": 22582227,
+          "delta_ns": -201431
+        },
+        "qsa.index_q": {
+          "count": 10,
+          "scoped_ns": 15110237,
+          "baseline_ns": 15129912,
+          "delta_ns": -19675
+        },
+        "gdn.alpha": {
+          "count": 30,
+          "scoped_ns": 14212798,
+          "baseline_ns": 13914716,
+          "delta_ns": 298082
+        },
+        "qsa.k": {
+          "count": 10,
+          "scoped_ns": 12539519,
+          "baseline_ns": 12448473,
+          "delta_ns": 91046
+        },
+        "gdn.beta": {
+          "count": 30,
+          "scoped_ns": 12380800,
+          "baseline_ns": 12326234,
+          "delta_ns": 54566
+        },
+        "qsa.index_k": {
+          "count": 10,
+          "scoped_ns": 5565600,
+          "baseline_ns": 5584957,
+          "delta_ns": -19357
+        },
+        "ple.value": {
+          "count": 1,
+          "scoped_ns": 5297760,
+          "baseline_ns": 5138558,
+          "delta_ns": 159202
+        }
+      },
+      "focus_kernel_groups": {
+        "gate_up_swiglu_h15": {
+          "scoped": {
+            "dispatches": 442,
+            "sum_ns": 892741498
+          },
+          "baseline": {
+            "dispatches": 446,
+            "sum_ns": 888173591
+          }
+        },
+        "down_h15": {
+          "scoped": {
+            "dispatches": 442,
+            "sum_ns": 750179284
+          },
+          "baseline": {
+            "dispatches": 446,
+            "sum_ns": 747489839
+          }
+        },
+        "moe_combine4": {
+          "scoped": {
+            "dispatches": 40,
+            "sum_ns": 33823516
+          },
+          "baseline": {
+            "dispatches": 40,
+            "sum_ns": 33387180
+          }
+        },
+        "ps_value": {
+          "scoped": {
+            "dispatches": 860,
+            "sum_ns": 301109236
+          },
+          "baseline": {
+            "dispatches": 860,
+            "sum_ns": 299018241
+          }
+        },
+        "ps_score": {
+          "scoped": {
+            "dispatches": 860,
+            "sum_ns": 263599024
+          },
+          "baseline": {
+            "dispatches": 860,
+            "sum_ns": 262272657
+          }
+        },
+        "ps_pack": {
+          "scoped": {
+            "dispatches": 860,
+            "sum_ns": 4820799
+          },
+          "baseline": {
+            "dispatches": 860,
+            "sum_ns": 4790719
+          }
+        },
+        "block_topk": {
+          "scoped": {
+            "dispatches": 320,
+            "sum_ns": 24433119
+          },
+          "baseline": {
+            "dispatches": 320,
+            "sum_ns": 24360630
+          }
+        },
+        "block_scores": {
+          "scoped": {
+            "dispatches": 640,
+            "sum_ns": 17693437
+          },
+          "baseline": {
+            "dispatches": 640,
+            "sum_ns": 17557105
+          }
+        },
+        "gr_norm_rs": {
+          "scoped": {
+            "dispatches": 80,
+            "sum_ns": 93006710
+          },
+          "baseline": {
+            "dispatches": 80,
+            "sum_ns": 92697865
+          }
+        },
+        "gr_mix_r": {
+          "scoped": {
+            "dispatches": 80,
+            "sum_ns": 55148636
+          },
+          "baseline": {
+            "dispatches": 80,
+            "sum_ns": 54833570
+          }
+        },
+        "gr_write": {
+          "scoped": {
+            "dispatches": 80,
+            "sum_ns": 89235187
+          },
+          "baseline": {
+            "dispatches": 80,
+            "sum_ns": 89693870
+          }
+        },
+        "wy_scan": {
+          "scoped": {
+            "dispatches": 480,
+            "sum_ns": 231340775
+          },
+          "baseline": {
+            "dispatches": 480,
+            "sum_ns": 230248837
+          }
+        },
+        "dequant_": {
+          "scoped": {
+            "dispatches": 250,
+            "sum_ns": 118745742
+          },
+          "baseline": {
+            "dispatches": 250,
+            "sum_ns": 118268259
+          }
+        }
+      },
+      "chunk_span_delta_ns": 111796916,
+      "kernel_dispatch_sum_delta_ns": 71604583,
+      "no_record_gap_delta_ns": 41026182,
+      "cli_prefill_delta_s": 0.10910999999999937,
+      "energy_joules_delta": 8.019306161294708,
+      "energy_delta_joules_per_chunk_token": 0.000979038720705011,
+      "scoped_mean_chunk_board_watts": 125.01746806045503,
+      "baseline_mean_chunk_board_watts": 126.06456845682395,
+      "energy_limits": "Gross board energy from linearly interpolated approximately 150 ms sysfs samples over the synchronized chunk bounds, with full sample coverage. The cap readback stayed 125 W; power samples can exceed the cap. Sparse sampling, temperature/clock differences and profiling prevent small differences from establishing an energy-efficiency regression. No system energy or energy per operator is measured.",
+      "timing_limits": "The matched kernel change is 30 compact GDN QKV calls (f16 operands and output, f32 compute) at 663.0 ms vs 617.5 ms. Remaining GEMM kernel symbols match, but routed group counts and trace gaps changed; do not assign the entire wall delta to QKV or infer a slowdown without non-instrumented paired runs."
+    }
   },
   "baseline_8k": {
     "run": {
