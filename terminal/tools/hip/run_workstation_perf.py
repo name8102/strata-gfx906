@@ -46,9 +46,12 @@ def main():
     p.add_argument("--engine", type=Path, default=PRECISION / "build/strata")
     p.add_argument("--source-commit", help="source identity (required when overriding --engine)")
     p.add_argument("--rocprof", type=Path, help="override profiler from archived toolchain")
+    p.add_argument("--trace-gemm", action="store_true", help="record GEMM dispatch choices in trace mode")
     p.add_argument("--timeout", type=int, help="seconds, default 150 short or 480 long, plus 10 s to stop")
     p.add_argument("--plan", action="store_true", help="print resolved run record only; do not create files or use the GPU")
     a = p.parse_args()
+    if a.trace_gemm and a.mode != "trace":
+        p.error("--trace-gemm requires --mode trace")
     if a.mode == "timing" and a.case not in ("greedy8k", "draft8k", "long256k"):
         p.error("this case has no useful CLI stage timer; choose normal or trace")
     if a.engine != p.get_default("engine") and not a.source_commit:
@@ -103,6 +106,8 @@ def main():
             argv += ["--kv-stats"]
         elif a.case in ("greedy8k", "draft8k"):
             argv += ["--decode-timing"]
+    if a.trace_gemm:
+        argv += ["--trace-gemm"]
     if a.mode == "trace":
         rocprof = a.rocprof
         if rocprof is None:
@@ -138,7 +143,8 @@ def main():
         state = subprocess.check_output(["systemctl", "show", "strata.service", "-p", "ActiveState", "--value"], text=True).strip()
         initial = sample(paths)
         vram = initial["vram_used_bytes"]
-        if state != "inactive" or initial["power_cap_uw"] != 125_000_000 or vram is None or vram >= 100_000_000:
+        if (state != "inactive" or initial["power_cap_uw"] != 125_000_000 or
+                initial["gpu_busy_pct"] != 0 or vram is None or vram >= 100_000_000):
             p.error(f"expected inactive strata.service and idle MI50 at 125 W: {state}, {initial}")
         if shutil.disk_usage(out.parent).free < 4 * 1024**3:
             p.error("need 4 GiB free in the output filesystem")

@@ -1,0 +1,3212 @@
+{
+  "schema_version": 1,
+  "task_id": "stage-ii-a-prefill",
+  "base_sha": "89d9cfb27",
+  "conditions": {
+    "host": "Workstation",
+    "gpu": "MI50 gfx906 (AMD Radeon Pro VII), 16 GiB class",
+    "gpu_bdf": "0000:19:00.0",
+    "power_cap_watts": 125,
+    "numa_node": 0,
+    "pcie_link_observed": "16 GT/s x16",
+    "rocm": "7.14.0",
+    "rocblas": "5.5.0.cd957402309",
+    "model": "Qwen4-35B-A3B GSQ-RCO IQ3_XXS, BF16 PLE, INT8 KV",
+    "model_identities": "final-acceptance/summary.json#/inputs/model_identities_reused_from_resource_run",
+    "logical_kv_cells": 262144,
+    "resident_kv_cells": 32768,
+    "decode_resident_experts": 10240,
+    "prefill_chunk_limit": 8192,
+    "tuning_table": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+    "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+  },
+  "disposition": {
+    "moe": "Use the current matched trace to confirm the split. Historical 8K IQ3_S dominates Down; Down is not the whole routed GEMM envelope. Its FP32 rows go to Combine in expert-rank order. B1 saves logical write/read traffic; B2 targets the H15 dot pipeline (measure same-operand arithmetic and throughput); B3 targets the much smaller Combine-to-HC intermediate and must preserve shared gating/summation.",
+    "hc": "HC Inject is 80 tiny-N GEMMs (not a cheap output simply because N=4), and HC Up+Mix materializes four streams at pitched FP16. Norm forms a reduced-precision image for Down/Inject and Mix recomputes normalization from FP32 residual/scale. Fuse only with equivalent rounding/ownership. GDN alpha/beta and shared Gate/Up merit a capped experiment, not a global accumulation change. Shared Down is already FP16 consumed directly by Combine.",
+    "qsa": "8K Value reads resolved V rows and uses per-query softmax block metadata produced by Score; its four waves split active selected chunks, not total context. At 256K the contemporary per-stage evidence singles out Select growth, not a measured Value slowdown. Reuse current 8K and long stage logs before requesting a long trace; request a targeted steady late-chunk profiler window if a Value/Score or Select change needs attribution."
+  },
+  "current_scoped": {
+    "source_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+    "executable": {
+      "path": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+      "bytes": 12013808,
+      "sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c"
+    },
+    "identity_verification": "Recomputed archived binary SHA-256 on Workstation and compared dense-build/source-commit with the engine tree at 89d9cfb27 (git diff --quiet ... -- engine). The engine trees match; runner scripts and documentation need not.",
+    "measured_current_binary": {
+      "source": "precision-i/dense.json#/model_pairs/scoped/calibration-w1/candidate",
+      "prompt_boundary": "different calibration input and fixed-token full Prefill, not the archived traced history input",
+      "prefill": {
+        "tokens": 8192,
+        "seconds": 7.48165,
+        "tokens_per_second": 1094.95,
+        "reused": 0
+      },
+      "numerics_vs_independent_fp32": {
+        "rows": 256,
+        "kld": {
+          "mean": 0.061607452208023036,
+          "p50": 0.034160510533676934,
+          "p95": 0.12514100485995527,
+          "p99": 0.6849604883151101,
+          "max": 1.8081162587010597
+        },
+        "reference_nll": 4.137017395503955,
+        "candidate_nll": 4.054879025875909,
+        "delta_nll": -0.08213836962804599,
+        "top1_agreement": 0.734375,
+        "high_margin_reference_top1": {
+          "margin_at_least": 1.0,
+          "rows": 58,
+          "changed": 4
+        }
+      },
+      "peak_sampled_vram_bytes": 15955415040,
+      "experts": {
+        "resident": 10240,
+        "total": 10240
+      }
+    },
+    "trace_status": "not run; diagnostic trace delegated to parent only",
+    "current_delta_to_verify": "30 compact GDN QKV products request f16 operands and output with f32 compute; other projection policies unchanged in source. Routed work, placement and timings may still change with the new activations. Do not substitute the old QKV sum into the current wall profile.",
+    "diagnostic_plan": {
+      "case": "prefill8k",
+      "mode": "trace",
+      "source_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+      "executable": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+      "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "90",
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/rocprofv3",
+        "--hip-runtime-trace",
+        "--kernel-trace",
+        "--memory-copy-trace",
+        "--output-format",
+        "csv",
+        "-d",
+        "/data/llm-reference/stage-ii-prefill-a/scoped-8k/trace",
+        "-o",
+        "dispatch",
+        "--",
+        "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+        "--max-context",
+        "262144",
+        "--kv-resident",
+        "32768",
+        "--vram-reserve-mib",
+        "448",
+        "--window-width",
+        "1",
+        "--pack",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+        "--native",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "--ple-gguf",
+        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--expert-profile",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "--rocblas-tuning",
+        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "--tokens-file",
+        "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+        "--max-new",
+        "1",
+        "--trace-gemm"
+      ],
+      "env": {
+        "HOME": "/root",
+        "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+        "LC_ALL": "C"
+      },
+      "prompt_tokens": 8192,
+      "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+      "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+      "model_artifacts": {
+        "--native": {
+          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "bytes": 15051128128,
+          "mtime_ns": 1796747865831668458
+        },
+        "--ple-gguf": {
+          "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "bytes": 40960917696,
+          "mtime_ns": 1796747550247724413
+        },
+        "--expert-profile": {
+          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "bytes": 81944,
+          "mtime_ns": 1796747897143837827
+        },
+        "--rocblas-tuning": {
+          "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "bytes": 2585,
+          "mtime_ns": 1796792951913779353
+        },
+        "--tokens-file": {
+          "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+          "bytes": 46597,
+          "mtime_ns": 1796821684516429584
+        }
+      },
+      "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+      "follow_sha256": null,
+      "draft_vocab_sha256": null,
+      "gpu_bdf": "0000:19:00.0",
+      "power_cap_watts": 125,
+      "timeout_seconds": 90
+    },
+    "launch_from_worktree": "ssh workstation 'mkdir -p /data/llm-reference/stage-ii-prefill-a && python3 - prefill8k /data/llm-reference/stage-ii-prefill-a/scoped-8k --mode trace --trace-gemm --engine /data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32 --source-commit 8458f69a33a44d09716c0ff74b863b88914f783c --timeout 90' < /home/charl/Documents/Project/strata-stage-ii-a-prefill/terminal/tools/hip/run_workstation_perf.py",
+    "expected_wall_seconds_approx": 30,
+    "runner_safety": "Development CLI only. Requires shared MI50 lock, 125 W cap, idle BDF and inactive strata.service; never changes the host state. 90 s plus 10 s forced process-group timeout. No new reference.",
+    "summarize_after_sync": "python3 terminal/tools/hip/summarize_workstation_prefill.py LOCAL_COPY_OF_SCOPED_8K --table LOCAL_COPY_OF_PHYSICAL_PITCH_V1",
+    "additional_validation": "Reuse saved calibration and held-out scores; a single generated token in the trace is an identity/smoke observation, not a numerical parity test."
+  },
+  "baseline_8k": {
+    "run": {
+      "case": "prefill8k",
+      "mode": "trace",
+      "source_commit": "024499326e7aedd3706162619851ab8bdba080ae",
+      "executable": "/data/llm-reference/strata-precision-i.P6RnIAwo/build/strata",
+      "executable_sha256": "0b9784835064b1354571f086633d777764b0f9160eb1cf4a544d9150bc150591",
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "150",
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/rocprofv3",
+        "--hip-runtime-trace",
+        "--kernel-trace",
+        "--memory-copy-trace",
+        "--output-format",
+        "csv",
+        "-d",
+        "/data/llm-reference/stage-i-perf/prefill8k-trace/trace",
+        "-o",
+        "dispatch",
+        "--",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/build/strata",
+        "--max-context",
+        "262144",
+        "--kv-resident",
+        "32768",
+        "--vram-reserve-mib",
+        "448",
+        "--window-width",
+        "1",
+        "--pack",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+        "--native",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "--ple-gguf",
+        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--expert-profile",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "--rocblas-tuning",
+        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "--tokens-file",
+        "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+        "--max-new",
+        "1"
+      ],
+      "env": {
+        "HOME": "/root",
+        "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+        "LC_ALL": "C"
+      },
+      "prompt_tokens": 8192,
+      "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+      "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+      "model_artifacts": {
+        "--native": {
+          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "bytes": 15051128128,
+          "mtime_ns": 1796747865831668458
+        },
+        "--ple-gguf": {
+          "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "bytes": 40960917696,
+          "mtime_ns": 1796747550247724413
+        },
+        "--expert-profile": {
+          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "bytes": 81944,
+          "mtime_ns": 1796747897143837827
+        },
+        "--rocblas-tuning": {
+          "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "bytes": 2585,
+          "mtime_ns": 1796792951913779353
+        },
+        "--tokens-file": {
+          "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+          "bytes": 46597,
+          "mtime_ns": 1796821684516429584
+        }
+      },
+      "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+      "follow_sha256": null,
+      "draft_vocab_sha256": null,
+      "gpu_bdf": "0000:19:00.0",
+      "power_cap_watts": 125,
+      "timeout_seconds": 150
+    },
+    "result": {
+      "exit_code": 0,
+      "wall_seconds": 27.966682052996475,
+      "peak_sampled_vram_bytes": 15989202944,
+      "gpu_samples": 185,
+      "all_sampled_caps_125w": true,
+      "raw_log": "engine.log",
+      "raw_samples": "gpu.jsonl"
+    },
+    "cli": {
+      "prompt": {
+        "boundary": "generation_through_first_pick_and_optional_draft_context",
+        "new_tokens": 8192,
+        "reused_tokens": 0,
+        "seconds": 6.05304,
+        "tokens_per_second": 1353.3695465419028
+      },
+      "decode": {
+        "boundary": "generation_after_first_pick_through_final_context_and_readback",
+        "tokens": 1,
+        "seconds": 0.0177001,
+        "windows": 1,
+        "tokens_per_second": 56.49685594996639
+      },
+      "experts": {
+        "resident": 10240,
+        "total": 10240
+      },
+      "generated_token_ids": [
+        42
+      ]
+    },
+    "scope": "chunk embed through last HC write; not the CLI whole-Prefill boundary",
+    "model_chunk_tokens": 8191,
+    "first_dispatch": 217,
+    "last_dispatch": 9168,
+    "queue_sums": {
+      "1": {
+        "dispatches": 8702,
+        "sum_ns": 5662828745,
+        "union_ns": 5662770008
+      },
+      "2": {
+        "dispatches": 244,
+        "sum_ns": 114910023,
+        "union_ns": 114910023
+      },
+      "4": {
+        "dispatches": 6,
+        "sum_ns": 3358236,
+        "union_ns": 3358236
+      }
+    },
+    "timeline": {
+      "scope": "explicit_timestamp_clip",
+      "start_ns": 470247612428633,
+      "end_ns": 470253301721880,
+      "copy_stream_filter": null,
+      "recorded_span_ns": 5689293247,
+      "recorded_union_ns": 5674482353,
+      "gap_with_no_record_ns": 14810894,
+      "critical_path_ns": null,
+      "kernel_dispatches": 8952,
+      "kernel_sum_ns": 5781097004,
+      "kernel_union_ns": 5663115014,
+      "kernel_and_copy_overlap_ns": 153602330,
+      "copies_by_stream_and_direction": {
+        "1:MEMORY_COPY_DEVICE_TO_HOST": {
+          "copies": 40,
+          "sum_ns": 884800,
+          "union_ns": 884800,
+          "overlap_with_kernel_ns": 0,
+          "outside_kernel_union_ns": 884800,
+          "bytes": null
+        },
+        "1:MEMORY_COPY_HOST_TO_DEVICE": {
+          "copies": 83,
+          "sum_ns": 6816317,
+          "union_ns": 6816317,
+          "overlap_with_kernel_ns": 0,
+          "outside_kernel_union_ns": 6816317,
+          "bytes": null
+        },
+        "2:MEMORY_COPY_DEVICE_TO_HOST": {
+          "copies": 40,
+          "sum_ns": 6224155,
+          "union_ns": 6224155,
+          "overlap_with_kernel_ns": 6224155,
+          "outside_kernel_union_ns": 0,
+          "bytes": null
+        },
+        "4:MEMORY_COPY_HOST_TO_DEVICE": {
+          "copies": 1658,
+          "sum_ns": 151044397,
+          "union_ns": 151044397,
+          "overlap_with_kernel_ns": 147378175,
+          "outside_kernel_union_ns": 3666222,
+          "bytes": null
+        }
+      }
+    },
+    "gemms": [
+      {
+        "role": "gdn.qkv",
+        "T": 8191,
+        "N": 8192,
+        "K": 2048,
+        "ldc_elements": 8192,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+        "nearest_tuning_row": null,
+        "observed_api_choice": null,
+        "algorithmic_flops": 8245330575360,
+        "resources": {
+          "LDS_Block_Size": [
+            16384
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            64
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 617456621,
+        "union_ns": 617456621
+      },
+      {
+        "role": "gdn.z",
+        "T": 8191,
+        "N": 4096,
+        "K": 2048,
+        "ldc_elements": 8192,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM4",
+        "nearest_tuning_row": [
+          "f16c",
+          4096,
+          2048,
+          8192,
+          8192,
+          "-605559648"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 4122665287680,
+        "resources": {
+          "LDS_Block_Size": [
+            16384
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            64
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 334114055,
+        "union_ns": 334114055
+      },
+      {
+        "role": "gdn.out",
+        "T": 8191,
+        "N": 2048,
+        "K": 4096,
+        "ldc_elements": 4096,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+        "nearest_tuning_row": [
+          "f16c",
+          2048,
+          4096,
+          4096,
+          8192,
+          "-605559636"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 4122665287680,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            76
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 326113106,
+        "union_ns": 326113106
+      },
+      {
+        "role": "hc.inject",
+        "T": 8191,
+        "N": 4,
+        "K": 8192,
+        "ldc_elements": 8,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT256x64x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS0_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA8_LPB8_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR0_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO1_VAW2_VS1_VW8_VWB8_WG32_8_1_WGM1",
+        "nearest_tuning_row": null,
+        "observed_api_choice": null,
+        "algorithmic_flops": 42944430080,
+        "resources": {
+          "LDS_Block_Size": [
+            21504
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            64
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 80,
+        "sum_ns": 302686396,
+        "union_ns": 302686396
+      },
+      {
+        "role": "hc.down",
+        "T": 8191,
+        "N": 256,
+        "K": 8192,
+        "ldc_elements": 512,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT64x64x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG8_8_4_WGM4",
+        "nearest_tuning_row": [
+          "f16c",
+          256,
+          8192,
+          512,
+          8192,
+          "-605559655"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 2748443525120,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            68
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 80,
+        "sum_ns": 273489932,
+        "union_ns": 273489932
+      },
+      {
+        "role": "qsa.q_gate",
+        "T": 8191,
+        "N": 8192,
+        "K": 2048,
+        "ldc_elements": 16384,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM4",
+        "nearest_tuning_row": [
+          "f16c",
+          8192,
+          2048,
+          16384,
+          8192,
+          "-605559648"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 2748443525120,
+        "resources": {
+          "LDS_Block_Size": [
+            16384
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            64
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 211867888,
+        "union_ns": 211867888
+      },
+      {
+        "role": "hc.up",
+        "T": 8191,
+        "N": 8192,
+        "K": 256,
+        "ldc_elements": 16384,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM4",
+        "nearest_tuning_row": [
+          "f16c",
+          8192,
+          256,
+          16384,
+          8192,
+          "-605559648"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 2748443525120,
+        "resources": {
+          "LDS_Block_Size": [
+            16384
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            64
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 80,
+        "sum_ns": 186299096,
+        "union_ns": 186299096
+      },
+      {
+        "role": "qsa.out",
+        "T": 8191,
+        "N": 2048,
+        "K": 4096,
+        "ldc_elements": 4096,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+        "nearest_tuning_row": [
+          "f16c",
+          2048,
+          4096,
+          4096,
+          8192,
+          "-605559636"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 1374221762560,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            76
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 110364260,
+        "union_ns": 110364260
+      },
+      {
+        "role": "moe.shared_up",
+        "T": 8191,
+        "N": 512,
+        "K": 2048,
+        "ldc_elements": 512,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT64x128x16_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA4_GLVWB4_GRVW4_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW4_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT4_8_USFGRO0_VAW2_VS1_VW4_VWB4_WG16_16_1_WGM8",
+        "nearest_tuning_row": null,
+        "observed_api_choice": null,
+        "algorithmic_flops": 687110881280,
+        "resources": {
+          "LDS_Block_Size": [
+            14336
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            44
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 73056759,
+        "union_ns": 73056759
+      },
+      {
+        "role": "moe.shared_gate",
+        "T": 8191,
+        "N": 512,
+        "K": 2048,
+        "ldc_elements": 512,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT64x128x16_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA4_GLVWB4_GRVW4_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW4_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT4_8_USFGRO0_VAW2_VS1_VW4_VWB4_WG16_16_1_WGM8",
+        "nearest_tuning_row": null,
+        "observed_api_choice": null,
+        "algorithmic_flops": 687110881280,
+        "resources": {
+          "LDS_Block_Size": [
+            14336
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            44
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 65855162,
+        "union_ns": 65855162
+      },
+      {
+        "role": "moe.shared_down",
+        "T": 8191,
+        "N": 2048,
+        "K": 512,
+        "ldc_elements": 4096,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+        "nearest_tuning_row": [
+          "f16c",
+          2048,
+          512,
+          4096,
+          8192,
+          "default"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 687110881280,
+        "resources": {
+          "LDS_Block_Size": [
+            16384
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            64
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 47224932,
+        "union_ns": 47224932
+      },
+      {
+        "role": "moe.router",
+        "T": 8191,
+        "N": 256,
+        "K": 2048,
+        "ldc_elements": 256,
+        "operand_dtype": "f16",
+        "compute_dtype": "f32",
+        "result_dtype": "f32",
+        "kernel": "Cijk_Alik_Bljk_HSS_BH_MT64x64x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA4_GLVWB4_GRVW4_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW4_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT4_4_USFGROn1_VAW2_VSn1_VW4_VWB4_WG16_16_1_WGM8",
+        "nearest_tuning_row": null,
+        "observed_api_choice": null,
+        "algorithmic_flops": 343555440640,
+        "resources": {
+          "LDS_Block_Size": [
+            8192
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            36
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 41043017,
+        "union_ns": 41043017
+      },
+      {
+        "role": "qsa.v",
+        "T": 8191,
+        "N": 512,
+        "K": 2048,
+        "ldc_elements": 1024,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+        "nearest_tuning_row": [
+          "f16c",
+          512,
+          2048,
+          1024,
+          8192,
+          "-605559636"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 171777720320,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            76
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 27012624,
+        "union_ns": 27012624
+      },
+      {
+        "role": "ple.key",
+        "T": 8191,
+        "N": 8192,
+        "K": 2048,
+        "ldc_elements": 16384,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x16_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL1_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG16_16_1_WGM4",
+        "nearest_tuning_row": [
+          "f16c",
+          8192,
+          2048,
+          16384,
+          8192,
+          "-605559648"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 274844352512,
+        "resources": {
+          "LDS_Block_Size": [
+            16384
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            64
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 22582227,
+        "union_ns": 22582227
+      },
+      {
+        "role": "qsa.index_q",
+        "T": 8191,
+        "N": 512,
+        "K": 2048,
+        "ldc_elements": 1024,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+        "nearest_tuning_row": [
+          "f16c",
+          512,
+          2048,
+          1024,
+          8192,
+          "-605559636"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 171777720320,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            76
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 15129912,
+        "union_ns": 15129912
+      },
+      {
+        "role": "gdn.alpha",
+        "T": 8191,
+        "N": 32,
+        "K": 2048,
+        "ldc_elements": 128,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT64x128x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG8_16_2_WGM4",
+        "nearest_tuning_row": [
+          "f16c",
+          32,
+          2048,
+          128,
+          8192,
+          "-605559652"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 32208322560,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            72
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 13914716,
+        "union_ns": 13914716
+      },
+      {
+        "role": "qsa.k",
+        "T": 8191,
+        "N": 512,
+        "K": 2048,
+        "ldc_elements": 1024,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+        "nearest_tuning_row": [
+          "f16c",
+          512,
+          2048,
+          1024,
+          8192,
+          "-605559636"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 171777720320,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            76
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 12448473,
+        "union_ns": 12448473
+      },
+      {
+        "role": "gdn.beta",
+        "T": 8191,
+        "N": 32,
+        "K": 2048,
+        "ldc_elements": 128,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT64x128x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG8_16_2_WGM4",
+        "nearest_tuning_row": [
+          "f16c",
+          32,
+          2048,
+          128,
+          8192,
+          "-605559652"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 32208322560,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            72
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 12326234,
+        "union_ns": 12326234
+      },
+      {
+        "role": "qsa.index_k",
+        "T": 8191,
+        "N": 128,
+        "K": 2048,
+        "ldc_elements": 256,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT64x64x32_SE_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGROn1_VAW2_VSn1_VW8_VWB8_WG8_8_4_WGM4",
+        "nearest_tuning_row": [
+          "f16c",
+          128,
+          2048,
+          256,
+          8192,
+          "-605559655"
+        ],
+        "observed_api_choice": null,
+        "algorithmic_flops": 42944430080,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            68
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 5584957,
+        "union_ns": 5584957
+      },
+      {
+        "role": "ple.value",
+        "T": 8191,
+        "N": 2048,
+        "K": 2048,
+        "ldc_elements": 4096,
+        "operand_dtype": "f16",
+        "compute_dtype": "f16",
+        "result_dtype": "f16",
+        "kernel": "Cijk_Alik_Bljk_HB_MT128x128x32_SN_APM1_AF0EM2_AF1EM1_AMAS3_ASAE01_ASCE01_ASEM2_BL1_BS1_DTLA0_DTLB0_EPS1_FL0_GLVWA8_GLVWB8_GRVW8_GSU1_GSUASB_ISA906_IU1_K1_KLA_LPA0_LPB0_LDL1_LRVW8_MDA2_MMFGLC_NLCA1_NLCB1_ONLL1_PK0_PGR1_PLR1_SIA1_SU32_SUM0_SUS256_SVW4_SNLL0_TT8_8_USFGRO0_VAW2_VS1_VW8_VWB8_WG16_16_1_WGM8",
+        "nearest_tuning_row": null,
+        "observed_api_choice": null,
+        "algorithmic_flops": 68711088128,
+        "resources": {
+          "LDS_Block_Size": [
+            32768
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            76
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            80
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 5138558,
+        "union_ns": 5138558
+      }
+    ],
+    "kernels": {
+      "down_h15: moe_iq_kernel<21, false, true, 1, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            22528
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 338,
+        "sum_ns": 550688660,
+        "union_ns": 550688660
+      },
+      "gate_up_swiglu_h15: moe_iq_kernel<21, true, true, 2, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            32256
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 206,
+        "sum_ns": 394550189,
+        "union_ns": 394550189
+      },
+      "ps_value_waves_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            13824
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            80
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 860,
+        "sum_ns": 299018241,
+        "union_ns": 299018241
+      },
+      "ps_score_x_kernel<1, true>": {
+        "resources": {
+          "LDS_Block_Size": [
+            19968
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            68
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 860,
+        "sum_ns": 262272657,
+        "union_ns": 262272657
+      },
+      "wy_scan": {
+        "resources": {
+          "LDS_Block_Size": [
+            54272
+          ],
+          "Scratch_Size": [
+            108
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 480,
+        "sum_ns": 230248837,
+        "union_ns": 230248837
+      },
+      "gate_up_swiglu_h15: moe_iq_kernel<22, true, false, 1, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            25088
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 96,
+        "sum_ns": 213965480,
+        "union_ns": 213965480
+      },
+      "gate_up_swiglu_h15: moe_iq_kernel<16, true, true, 2, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            32256
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            124
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 59,
+        "sum_ns": 100628266,
+        "union_ns": 100628266
+      },
+      "gate_up_swiglu_h15: moe_iq_kernel<17, true, true, 2, true>": {
+        "resources": {
+          "LDS_Block_Size": [
+            31744
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 43,
+        "sum_ns": 93456103,
+        "union_ns": 93456103
+      },
+      "gr_norm_rs_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            512
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            16
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            48
+          ]
+        },
+        "dispatches": 80,
+        "sum_ns": 92697865,
+        "union_ns": 92697865
+      },
+      "down_h15: moe_iq_kernel<22, false, true, 1, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            29184
+          ],
+          "Scratch_Size": [
+            24
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 44,
+        "sum_ns": 87740116,
+        "union_ns": 87740116
+      },
+      "down_h15: moe_iq_kernel<18, false, true, 1, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            21504
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 70364921,
+        "union_ns": 70364921
+      },
+      "dequant_kernel<23, strata::kernels::H16, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 69415324,
+        "union_ns": 69415324
+      },
+      "gate_up_swiglu_h15: moe_iq_kernel<18, true, true, 2, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            31232
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            124
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 61007968,
+        "union_ns": 61007968
+      },
+      "gr_mix_r_fp16_vec_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            32
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 80,
+        "sum_ns": 54833570,
+        "union_ns": 54833570
+      },
+      "gr_write_kernel<float>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 45009255,
+        "union_ns": 45009255
+      },
+      "gr_write_kernel<unsigned short>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 44684615,
+        "union_ns": 44684615
+      },
+      "moe_combine4_kernel<unsigned short>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            52
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 33387180,
+        "union_ns": 33387180
+      },
+      "swiglu_pair_f16_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 30951342,
+        "union_ns": 30951342
+      },
+      "dequant_kernel<14, strata::kernels::H16, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            24
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 9,
+        "sum_ns": 26926067,
+        "union_ns": 26926067
+      },
+      "gate_up_swiglu_h15: moe_iq_kernel<29, true, true, 2, true>": {
+        "resources": {
+          "LDS_Block_Size": [
+            30208
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 12,
+        "sum_ns": 24565585,
+        "union_ns": 24565585
+      },
+      "block_topk_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            3584
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            28
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            48
+          ]
+        },
+        "dispatches": 320,
+        "sum_ns": 24360630,
+        "union_ns": 24360630
+      },
+      "wy_gram": {
+        "resources": {
+          "LDS_Block_Size": [
+            8704
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            36
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            96
+          ]
+        },
+        "dispatches": 480,
+        "sum_ns": 23517428,
+        "union_ns": 23517428
+      },
+      "gdn_conv_w_f16_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            48
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 21199025,
+        "union_ns": 21199025
+      },
+      "down_h15: moe_iq_kernel<17, false, true, 1, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            25088
+          ],
+          "Scratch_Size": [
+            16
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 12,
+        "sum_ns": 21029750,
+        "union_ns": 21029750
+      },
+      "bf16_to_f16_rows": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            24
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 384,
+        "sum_ns": 18311032,
+        "union_ns": 18308091
+      },
+      "down_h15: moe_iq_kernel<16, false, true, 1, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            22528
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 12,
+        "sum_ns": 17666392,
+        "union_ns": 17666392
+      },
+      "i8_quantize_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 17367833,
+        "union_ns": 17367833
+      },
+      "gdn_out_norm_loop_kernel<false, unsigned short>": {
+        "resources": {
+          "LDS_Block_Size": [
+            512
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            24
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 16565907,
+        "union_ns": 16565907
+      },
+      "sh_gate_dot_f16_bf16_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            16
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 16532470,
+        "union_ns": 16532470
+      },
+      "block_scores_simt2_fdot2_kernel<32, 128, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            16896
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            128
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            112
+          ]
+        },
+        "dispatches": 320,
+        "sum_ns": 16180625,
+        "union_ns": 16180625
+      },
+      "rms_rope_rows_kernel<false, unsigned short>": {
+        "resources": {
+          "LDS_Block_Size": [
+            1536
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            48
+          ]
+        },
+        "dispatches": 20,
+        "sum_ns": 15339194,
+        "union_ns": 15339194
+      },
+      "dequant_kernel<13, strata::kernels::H16, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            28
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 51,
+        "sum_ns": 12134395,
+        "union_ns": 12134395
+      },
+      "wy_prepare": {
+        "resources": {
+          "LDS_Block_Size": [
+            2560
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            32
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 480,
+        "sum_ns": 9009275,
+        "union_ns": 9009275
+      },
+      "gate_attn_kernel<unsigned short>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 5854397,
+        "union_ns": 5854397
+      },
+      "widen_rows_f16_inplace_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            28
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 102,
+        "sum_ns": 5341435,
+        "union_ns": 5341435
+      },
+      "dequant_q8_0_packed_kernel<strata::kernels::H16, true>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            24
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            48
+          ]
+        },
+        "dispatches": 120,
+        "sum_ns": 5110876,
+        "union_ns": 5110876
+      },
+      "ps_pack_query_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 860,
+        "sum_ns": 4790719,
+        "union_ns": 4790719
+      },
+      "kv_append_kernel<unsigned short>": {
+        "resources": {
+          "LDS_Block_Size": [
+            512
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            64
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 4573275,
+        "union_ns": 4573275
+      },
+      "dequant_kernel<12, strata::kernels::H16, false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            24
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 20,
+        "sum_ns": 4064158,
+        "union_ns": 4064158
+      },
+      "rms_rep_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            512
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            16
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 3,
+        "sum_ns": 3794878,
+        "union_ns": 3794878
+      },
+      "gr_silu_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 80,
+        "sum_ns": 3347998,
+        "union_ns": 3347998
+      },
+      "i8_tiles_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            1024
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 446,
+        "sum_ns": 2686077,
+        "union_ns": 2686077
+      },
+      "rms_rope_rows_kernel<false, float>": {
+        "resources": {
+          "LDS_Block_Size": [
+            1536
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            48
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 2652319,
+        "union_ns": 2652319
+      },
+      "route_kernel<8>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            40
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 40,
+        "sum_ns": 2587678,
+        "union_ns": 2587678
+      },
+      "conv_residual_batch_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 2402879,
+        "union_ns": 2402879
+      },
+      "pack_bf16_pair_f16": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 2354239,
+        "union_ns": 2354239
+      },
+      "embed_rows_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            28
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            48
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 2083199,
+        "union_ns": 2083199
+      },
+      "widen_rows_f16_generic_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            12
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 80,
+        "sum_ns": 2030559,
+        "union_ns": 2030559
+      },
+      "i8_put_record_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            8
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 446,
+        "sum_ns": 1985918,
+        "union_ns": 1985918
+      },
+      "broadcast_batch_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            8
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 1383839,
+        "union_ns": 1383839
+      },
+      "block_scores_tail_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 320,
+        "sum_ns": 1376480,
+        "union_ns": 1376480
+      },
+      "gr_broadcast_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            8
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 873760,
+        "union_ns": 873760
+      },
+      "dequant_q8_0_kernel<strata::kernels::H16>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            16
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 20,
+        "sum_ns": 617439,
+        "union_ns": 617439
+      },
+      "gate_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            512
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            16
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 574400,
+        "union_ns": 574400
+      },
+      "gdn_gates_kernel<unsigned short>": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 545280,
+        "union_ns": 545280
+      },
+      "append_blocks<false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            1024
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 287680,
+        "union_ns": 287680
+      },
+      "to_bf16_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            16
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 184960,
+        "union_ns": 184960
+      },
+      "gdn_conv_hist_f16_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            8
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 30,
+        "sum_ns": 131040,
+        "union_ns": 131040
+      },
+      "append_first<false>": {
+        "resources": {
+          "LDS_Block_Size": [
+            1024
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            20
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 75360,
+        "union_ns": 75360
+      },
+      "append_tail": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            4
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            32
+          ]
+        },
+        "dispatches": 10,
+        "sum_ns": 44320,
+        "union_ns": 44320
+      },
+      "history_batch_kernel": {
+        "resources": {
+          "LDS_Block_Size": [
+            0
+          ],
+          "Scratch_Size": [
+            0
+          ],
+          "VGPR_Count": [
+            16
+          ],
+          "Accum_VGPR_Count": [
+            0
+          ],
+          "SGPR_Count": [
+            16
+          ]
+        },
+        "dispatches": 1,
+        "sum_ns": 6720,
+        "union_ns": 6720
+      }
+    },
+    "energy": {
+      "scope": "sampled GPU board power over the chunk interval, not request energy",
+      "clock": "GPU trace translated to host monotonic clock by profiler; compare against raw sample times",
+      "samples_in_chunk": 37,
+      "samples": {
+        "power_uw": {
+          "min": 103000000,
+          "median": 124000000,
+          "max": 178000000
+        },
+        "sclk_hz": {
+          "min": 848000000,
+          "median": 1129000000,
+          "max": 1534000000
+        },
+        "mclk_hz": {
+          "min": 1000000000,
+          "median": 1000000000,
+          "max": 1000000000
+        },
+        "temp_millic": {
+          "min": 30000,
+          "median": 38000,
+          "max": 40000
+        },
+        "gpu_busy_pct": {
+          "min": 99,
+          "median": 100,
+          "max": 100
+        },
+        "vram_used_bytes": {
+          "min": 15989161984,
+          "median": 15989202944,
+          "max": 15989202944
+        },
+        "power_cap_uw": {
+          "min": 125000000,
+          "median": 125000000,
+          "max": 125000000
+        }
+      },
+      "covered_ns": 5689293247,
+      "joules": 717.2182980073777,
+      "joules_per_chunk_token": 0.08756175045872026
+    },
+    "archive": "/data/llm-reference/stage-i-perf/prefill8k-trace",
+    "evidence_sha256": {
+      "gpu.jsonl": "d2a3650c145b689a1aa924334c466a9c8004e64c963fd76e70bbe1ec28b62e21",
+      "engine.log": "fba30825b7b49c9a651ac16f7c93397710909b247281b786f5584cd3e9fe7abf",
+      "run.json": "b129bae15f5445d50c412d74f054438da01e601a07f1926fb7ea4ff3ff446050",
+      "result.json": "e03845e16805c28d42e1021aac6ba5fbba466aea77886a836d892cf0f8b4434b",
+      "trace/dispatch_hip_api_trace.csv": "64a47f0cadbc4b079a29353a4a9472eba84fc5b73c8e96ee3126f3c035a384b6",
+      "trace/dispatch_kernel_trace.csv": "8eedac1781eea639bbe7dc49c3a1404e259563b65cf86a15d5a6beaa26a58d18",
+      "trace/dispatch_memory_copy_trace.csv": "9a667ca5e55a313de7d32e9235d8871dcaf7b9a259273ac742c912d90968b5ff",
+      "trace/dispatch_agent_info.csv": "d285fb268f7136f673594f9c63157ada965977105c467dd16ad3b4f5dfd773b4"
+    },
+    "gemm_scope": "Call roles and physical pitches are from model source order, checked against every recorded grid and archived Stage I diagnostic shapes. Kernel symbols and counts are measured. The baseline did not enable --trace-gemm: nearest_tuning_row is a lookup, not proof of selection or refusal. Null means no matching physical key (Router bypasses half tuning). FP16/FP32 compute is the requested API type, not an independent ISA-level accumulation proof.",
+    "rollups": {
+      "all_rocblas": {
+        "dispatches": 612,
+        "sum_ns": 2703708925
+      },
+      "routed_gate_up_swiglu_h15": {
+        "dispatches": 446,
+        "sum_ns": 888173591
+      },
+      "routed_down_h15": {
+        "dispatches": 446,
+        "sum_ns": 747489839
+      },
+      "routed_combine": {
+        "dispatches": 40,
+        "sum_ns": 33387180
+      },
+      "routed_quantize_group_setup": {
+        "dispatches": 932,
+        "sum_ns": 22039828
+      },
+      "shared_three_gemms": {
+        "dispatches": 120,
+        "sum_ns": 186136853
+      },
+      "hc_three_gemms": {
+        "dispatches": 240,
+        "sum_ns": 762475424
+      },
+      "hc_residual_write": {
+        "dispatches": 80,
+        "sum_ns": 89693870
+      },
+      "qsa_indexer_gemms": {
+        "dispatches": 20,
+        "sum_ns": 20714869
+      },
+      "qsa_indexer_append": {
+        "dispatches": 30,
+        "sum_ns": 407360
+      },
+      "qsa_select_score": {
+        "dispatches": 640,
+        "sum_ns": 17557105
+      },
+      "qsa_select_topk": {
+        "dispatches": 320,
+        "sum_ns": 24360630
+      },
+      "qsa_attention_query_pack_score_value": {
+        "dispatches": 2580,
+        "sum_ns": 566081617
+      },
+      "gdn_conv_gates": {
+        "dispatches": 90,
+        "sum_ns": 21875345
+      },
+      "gdn_wy": {
+        "dispatches": 1440,
+        "sum_ns": 262775540
+      },
+      "gdn_norm_output_epilogue_not_gemm": {
+        "dispatches": 30,
+        "sum_ns": 16565907
+      },
+      "native_dequant": {
+        "dispatches": 250,
+        "sum_ns": 118268259
+      }
+    },
+    "interval_limits": "The compute queue wall span covers chunk dependency stalls, not the workspace loan, refill, first Window or head. Queue sums can overlap. The trace has no reconstructed dependency critical path. Copy CSV has no Bytes column; copies do not count mapped host reads or HBM traffic. Report power as sampled gross GPU board energy, not system energy."
+  },
+  "logical_bytes_8k": {
+    "classification": "Analytic payload across all relevant layers of the 8191-token chunk; no HBM counters. Caching, padding, extra code/scale reloads and transaction amplification can change actual DRAM bytes. Do not sum this list as total HBM traffic.",
+    "payload_bytes": {
+      "moe_routed_down_output_fp32_write_read": 42944430080,
+      "moe_routed_down_output_fp16_write_read_savings": 21472215040,
+      "moe_h15_gu_write_one_logical_down_read": 5703557120,
+      "moe_combine_fp32_output_write_hc_read": 5368053760,
+      "hc_up_fp16_materialize_write_read": 21472215040,
+      "hc_inject_fp16_normalized_input_logical_read": 10736107520,
+      "qsa_value_int8_codes_and_scale_one_per_selected_cell_head": 77602620480,
+      "qsa_score_value_block_payload_one_write_one_read_per_active_chunk_head": 24824194560
+    },
+    "qsa_cells_per_layer": 14697466,
+    "qsa_active_chunks_per_layer": 236511,
+    "reference_hbm_triad_gb_per_s": 698.785138034,
+    "interpretation": "Reference triad is a separate hardware sample at 125 W, not a bandwidth estimate for these kernels. At that rate the standalone logical Down FP16 output saving corresponds to about 31 ms, not a model throughput prediction."
+  },
+  "historical_long": {
+    "limited_kernel_trace": {
+      "profile_config_path": "/home/charl/.cache/workstation-inference/gfx906-20261209/profile.json",
+      "engine": "/nix/store/qfaiksflyw1hwgpd9zi2dxrshw5w6kg9-strata-gfx906-0.1.75.2-57471502/bin/strata",
+      "exe_sha256": "f72e52099fdaeec568adea7827cb793967ef908bc51ee7a0a2ec6d94b12ad8c7",
+      "archive": "/home/charl/.cache/workstation-inference/gfx906-20261209/profile256-trace/workstation/3099478_1_results.db",
+      "archive_auxiliary_paths": [
+        "/home/charl/.cache/workstation-inference/gfx906-20261209/profile256-summary.txt",
+        "/home/charl/.cache/workstation-inference/gfx906-20261209/profile256-rocprof.log",
+        "/home/charl/.cache/workstation-inference/gfx906-20261209/profile256.jsonl"
+      ],
+      "cold_request": {
+        "prompt_tokens": 262144,
+        "reused_tokens": 0,
+        "prompt_tps": 870.9,
+        "ttft_s": 301.313,
+        "request_start_s": 370337.75572152,
+        "request_end_s": 370641.158237496
+      },
+      "first_kernel_start_ns": 370493522323219,
+      "last_kernel_end_ns": 370563580591237,
+      "dispatches": 333401,
+      "kernel_sum_ns": 64423094244,
+      "kernel_union_ns": 64406363186,
+      "top_non_gemm_rows_in_archived_summary": [
+        {
+          "name": "strata::kernels::(anonymous namespace)::ps_value_d4_kernel(strata::kernels::QsaAttnPools, int const*, float const*, int, int, float*)",
+          "n": 6150,
+          "ms": 5397.467066,
+          "vgpr": 116,
+          "sgpr": 112,
+          "lds": 5768,
+          "spill": 0
+        },
+        {
+          "name": "void strata::kernels::(anonymous namespace)::ps_score_x_kernel<1>(float const*, strata::kernels::QsaAttnPools, int const*, int const*, int, int, float, float*, int, int)",
+          "n": 6150,
+          "ms": 3476.971638,
+          "vgpr": 96,
+          "sgpr": 112,
+          "lds": 19968,
+          "spill": 0
+        },
+        {
+          "name": "void strata::kernels::(anonymous namespace)::block_topk_wide_kernel<false>(float const*, int const*, long, long, int*)",
+          "n": 2400,
+          "ms": 3196.0485129999997,
+          "vgpr": 52,
+          "sgpr": 112,
+          "lds": 33032,
+          "spill": 0
+        },
+        {
+          "name": "void strata::kernels::(anonymous namespace)::block_scores_simt2_fdot2_kernel<32, 128>(float const*, float const*, int const*, long, long, long, float*)",
+          "n": 2400,
+          "ms": 3062.4470039999997,
+          "vgpr": 192,
+          "sgpr": 112,
+          "lds": 16896,
+          "spill": 0
+        },
+        {
+          "name": "strata::prefill::(anonymous namespace)::gdn_rec_quad2c_kernel(float*, float const*, float const*, float const*, float*, long)",
+          "n": 225,
+          "ms": 2967.631262,
+          "vgpr": 176,
+          "sgpr": 112,
+          "lds": 11328,
+          "spill": 0
+        },
+        {
+          "name": "gfx906::widen_rows_f16_inplace_kernel(float*, int, int, int, unsigned long long*)",
+          "n": 86547,
+          "ms": 2353.352571,
+          "vgpr": 28,
+          "sgpr": 32,
+          "lds": 0,
+          "spill": 0
+        },
+        {
+          "name": "strata::kernels::(anonymous namespace)::dequant_gu_kernel(int, void const*, void const*, long, __half*, float const*)",
+          "n": 40978,
+          "ms": 2243.369893,
+          "vgpr": 28,
+          "sgpr": 48,
+          "lds": 0,
+          "spill": 0
+        },
+        {
+          "name": "void strata::kernels::(anonymous namespace)::dequant_flat_kernel<__half>(int, void const*, __half*, float const*)",
+          "n": 40978,
+          "ms": 1040.132633,
+          "vgpr": 28,
+          "sgpr": 32,
+          "lds": 0,
+          "spill": 0
+        },
+        {
+          "name": "strata::prefill::(anonymous namespace)::bf16_to_f16_rows(unsigned short const*, __half*, long)",
+          "n": 7232,
+          "ms": 895.111137,
+          "vgpr": 12,
+          "sgpr": 32,
+          "lds": 0,
+          "spill": 0
+        },
+        {
+          "name": "strata::prefill::(anonymous namespace)::gr_write_norm_rs_kernel(float*, float const*, float const*, long, float const*, float, float*, unsigned short*, unsigned short*, long, int)",
+          "n": 584,
+          "ms": 615.032963,
+          "vgpr": 36,
+          "sgpr": 96,
+          "lds": 8320,
+          "spill": 0
+        },
+        {
+          "name": "strata::prefill::(anonymous namespace)::gr_mix_r_kernel(float const*, float const*, float const*, float const*, float*, unsigned short*, long, unsigned short*, unsigned short*)",
+          "n": 600,
+          "ms": 606.72872,
+          "vgpr": 20,
+          "sgpr": 32,
+          "lds": 0,
+          "spill": 0
+        },
+        {
+          "name": "void strata::kernels::(anonymous namespace)::dequant_kernel<23, strata::kernels::(anonymous namespace)::H16, false>(unsigned char const*, long, long, long, long, long, strata::kernels::(anonymous namespace)::H16*)",
+          "n": 233,
+          "ms": 498.46142699999996,
+          "vgpr": 20,
+          "sgpr": 32,
+          "lds": 0,
+          "spill": 0
+        },
+        {
+          "name": "strata::prefill::(anonymous namespace)::swiglu_il_kernel(float const*, unsigned short*, long)",
+          "n": 40978,
+          "ms": 316.26514599999996,
+          "vgpr": 12,
+          "sgpr": 16,
+          "lds": 0,
+          "spill": 0
+        }
+      ],
+      "limitations": "70 s attach in the middle of a 301.313 s request; older service engine, different expert path (rocBLAS + explicit dequant) and ps_value_d4, not the 8K H15/Value-Waves implementation. Do not extrapolate to full request or compare per-kernel ratios to the current engine. No decode kernels were captured."
+    },
+    "merged_http_phase_events": {
+      "config_path": "/home/charl/.cache/workstation-inference/gfx906-20261209/final-long256.json",
+      "raw_paths": [
+        "/home/charl/.cache/workstation-inference/gfx906-20261209/final-long256.engine.log",
+        "/home/charl/.cache/workstation-inference/gfx906-20261209/final-long256.jsonl"
+      ],
+      "source_head": "bd1edf1b909dab8a14dc7013105a353d454fb41b",
+      "exe": "/home/charl/.cache/workstation-inference/gfx906-20261209/final-results/merged-engine/bin/strata",
+      "exe_sha256": "536b0e9057fa6fbf0275b4f5c4cba8e8d11f30375e5e8b91d2eddf44946d1371",
+      "input_identity": "Archived HTTP synthetic needle workload as recorded in final-long256.jsonl. Not the history-8192 CLI input or the pinned 261888 CLI fixture.",
+      "conditions": "H15, WY, INT8 KV; 125 W, DFlash2, 32768 GPU KV cells, 262144 context, full 10240 cache.",
+      "requests": [
+        {
+          "request_prompt_tokens": 8192,
+          "reused_tokens": 0,
+          "prefill_ms": 6216.7,
+          "ttft_seconds": 6.258,
+          "engine_prompt_tokens_per_second": 1317.7,
+          "gpu_chunk_tokens": 8187,
+          "gpu_timeline_ms": 5885,
+          "chunk_wall_ms": 5924,
+          "host_staging_ms": 80,
+          "sampled_peak_vram_bytes": 16701456384,
+          "sampled_peak_cgroup_ram_bytes": 19582029824,
+          "engine_phase_intervals": {
+            "embed+steps": {
+              "ms": 3,
+              "timeline_percent": 0.1
+            },
+            "hc read": {
+              "ms": 3,
+              "timeline_percent": 0.0
+            },
+            "gdn": {
+              "ms": 1024,
+              "timeline_percent": 17.4
+            },
+            "qsa proj": {
+              "ms": 401,
+              "timeline_percent": 6.8
+            },
+            "qsa indexer": {
+              "ms": 1,
+              "timeline_percent": 0.0
+            },
+            "qsa select": {
+              "ms": 49,
+              "timeline_percent": 0.8
+            },
+            "qsa attn": {
+              "ms": 621,
+              "timeline_percent": 10.6
+            },
+            "router+shared": {
+              "ms": 204,
+              "timeline_percent": 3.5
+            },
+            "host grouping": {
+              "ms": 18,
+              "timeline_percent": 0.3
+            },
+            "gather": {
+              "ms": 17,
+              "timeline_percent": 0.3
+            },
+            "wait copy": {
+              "ms": 5,
+              "timeline_percent": 0.1
+            },
+            "dequant": {
+              "ms": 12,
+              "timeline_percent": 0.2
+            },
+            "gemm gate/up": {
+              "ms": 1818,
+              "timeline_percent": 30.9
+            },
+            "combine": {
+              "ms": 37,
+              "timeline_percent": 0.6
+            },
+            "ple": {
+              "ms": 52,
+              "timeline_percent": 0.9
+            },
+            "kv stage": {
+              "ms": 0,
+              "timeline_percent": 0.0
+            },
+            "gdn conv+gates": {
+              "ms": 23,
+              "timeline_percent": 0.4
+            },
+            "gdn recurrence": {
+              "ms": 305,
+              "timeline_percent": 5.2
+            },
+            "gdn out proj": {
+              "ms": 337,
+              "timeline_percent": 5.7
+            },
+            "hc write": {
+              "ms": 89,
+              "timeline_percent": 1.5
+            },
+            "hc read: down+silu": {
+              "ms": 270,
+              "timeline_percent": 4.6
+            },
+            "hc read: up": {
+              "ms": 204,
+              "timeline_percent": 3.5
+            },
+            "hc read: inject": {
+              "ms": 307,
+              "timeline_percent": 5.2
+            },
+            "hc read: mix": {
+              "ms": 59,
+              "timeline_percent": 1.0
+            },
+            "qsa: indexer gemms": {
+              "ms": 24,
+              "timeline_percent": 0.4
+            },
+            "qsa: norm/rope/kv append/q prep": {
+              "ms": 3,
+              "timeline_percent": 0.0
+            }
+          }
+        },
+        {
+          "request_prompt_tokens": 32768,
+          "reused_tokens": 0,
+          "prefill_ms": 24364.1,
+          "ttft_seconds": 24.417,
+          "engine_prompt_tokens_per_second": 1344.9,
+          "gpu_chunk_tokens": 32763,
+          "gpu_timeline_ms": 23999,
+          "chunk_wall_ms": 24035,
+          "host_staging_ms": 202,
+          "sampled_peak_vram_bytes": 16760860672,
+          "sampled_peak_cgroup_ram_bytes": 19864518656,
+          "engine_phase_intervals": {
+            "embed+steps": {
+              "ms": 30,
+              "timeline_percent": 0.1
+            },
+            "hc read": {
+              "ms": 13,
+              "timeline_percent": 0.1
+            },
+            "gdn": {
+              "ms": 4125,
+              "timeline_percent": 17.2
+            },
+            "qsa proj": {
+              "ms": 1598,
+              "timeline_percent": 6.7
+            },
+            "qsa indexer": {
+              "ms": 1,
+              "timeline_percent": 0.0
+            },
+            "qsa select": {
+              "ms": 666,
+              "timeline_percent": 2.8
+            },
+            "qsa attn": {
+              "ms": 2637,
+              "timeline_percent": 11.0
+            },
+            "router+shared": {
+              "ms": 822,
+              "timeline_percent": 3.4
+            },
+            "host grouping": {
+              "ms": 74,
+              "timeline_percent": 0.3
+            },
+            "gather": {
+              "ms": 75,
+              "timeline_percent": 0.3
+            },
+            "wait copy": {
+              "ms": 15,
+              "timeline_percent": 0.1
+            },
+            "dequant": {
+              "ms": 37,
+              "timeline_percent": 0.2
+            },
+            "gemm gate/up": {
+              "ms": 7187,
+              "timeline_percent": 29.9
+            },
+            "combine": {
+              "ms": 151,
+              "timeline_percent": 0.6
+            },
+            "ple": {
+              "ms": 170,
+              "timeline_percent": 0.7
+            },
+            "kv stage": {
+              "ms": 39,
+              "timeline_percent": 0.2
+            },
+            "gdn conv+gates": {
+              "ms": 92,
+              "timeline_percent": 0.4
+            },
+            "gdn recurrence": {
+              "ms": 1143,
+              "timeline_percent": 4.8
+            },
+            "gdn out proj": {
+              "ms": 1336,
+              "timeline_percent": 5.6
+            },
+            "hc write": {
+              "ms": 352,
+              "timeline_percent": 1.5
+            },
+            "hc read: down+silu": {
+              "ms": 1061,
+              "timeline_percent": 4.4
+            },
+            "hc read: up": {
+              "ms": 815,
+              "timeline_percent": 3.4
+            },
+            "hc read: inject": {
+              "ms": 1233,
+              "timeline_percent": 5.1
+            },
+            "hc read: mix": {
+              "ms": 228,
+              "timeline_percent": 1.0
+            },
+            "qsa: indexer gemms": {
+              "ms": 91,
+              "timeline_percent": 0.4
+            },
+            "qsa: norm/rope/kv append/q prep": {
+              "ms": 8,
+              "timeline_percent": 0.0
+            }
+          }
+        },
+        {
+          "request_prompt_tokens": 261888,
+          "reused_tokens": 0,
+          "prefill_ms": 213870.6,
+          "ttft_seconds": 214.143,
+          "engine_prompt_tokens_per_second": 1224.5,
+          "gpu_chunk_tokens": 261883,
+          "gpu_timeline_ms": 213490,
+          "chunk_wall_ms": 213527,
+          "host_staging_ms": 1253,
+          "sampled_peak_vram_bytes": 16760872960,
+          "sampled_peak_cgroup_ram_bytes": 20477464576,
+          "engine_phase_intervals": {
+            "embed+steps": {
+              "ms": 567,
+              "timeline_percent": 0.3
+            },
+            "hc read": {
+              "ms": 100,
+              "timeline_percent": 0.0
+            },
+            "gdn": {
+              "ms": 32119,
+              "timeline_percent": 15.0
+            },
+            "qsa proj": {
+              "ms": 12926,
+              "timeline_percent": 6.1
+            },
+            "qsa indexer": {
+              "ms": 12,
+              "timeline_percent": 0.0
+            },
+            "qsa select": {
+              "ms": 21651,
+              "timeline_percent": 10.1
+            },
+            "qsa attn": {
+              "ms": 23075,
+              "timeline_percent": 10.8
+            },
+            "router+shared": {
+              "ms": 6657,
+              "timeline_percent": 3.1
+            },
+            "host grouping": {
+              "ms": 627,
+              "timeline_percent": 0.3
+            },
+            "gather": {
+              "ms": 583,
+              "timeline_percent": 0.3
+            },
+            "wait copy": {
+              "ms": 127,
+              "timeline_percent": 0.1
+            },
+            "dequant": {
+              "ms": 303,
+              "timeline_percent": 0.1
+            },
+            "gemm gate/up": {
+              "ms": 57537,
+              "timeline_percent": 27.0
+            },
+            "combine": {
+              "ms": 1217,
+              "timeline_percent": 0.6
+            },
+            "ple": {
+              "ms": 1347,
+              "timeline_percent": 0.6
+            },
+            "kv stage": {
+              "ms": 3166,
+              "timeline_percent": 1.5
+            },
+            "gdn conv+gates": {
+              "ms": 743,
+              "timeline_percent": 0.3
+            },
+            "gdn recurrence": {
+              "ms": 9326,
+              "timeline_percent": 4.4
+            },
+            "gdn out proj": {
+              "ms": 10827,
+              "timeline_percent": 5.1
+            },
+            "hc write": {
+              "ms": 2836,
+              "timeline_percent": 1.3
+            },
+            "hc read: down+silu": {
+              "ms": 8617,
+              "timeline_percent": 4.0
+            },
+            "hc read: up": {
+              "ms": 6582,
+              "timeline_percent": 3.1
+            },
+            "hc read: inject": {
+              "ms": 9944,
+              "timeline_percent": 4.7
+            },
+            "hc read: mix": {
+              "ms": 1793,
+              "timeline_percent": 0.8
+            },
+            "qsa: indexer gemms": {
+              "ms": 735,
+              "timeline_percent": 0.3
+            },
+            "qsa: norm/rope/kv append/q prep": {
+              "ms": 73,
+              "timeline_percent": 0.0
+            }
+          }
+        }
+      ],
+      "limits": "Same historical binary and recipe for 8K/32K/256K; lengths and input content differ. Parent phases and diagnostic children overlap in accounting. In this grouped H15 path the label gemm gate/up includes Down. Select is 49/666/21651 ms (0.8/2.8/10.1%); attention share remains about 11%; separate long Score and Value times are unknown."
+    },
+    "newer_cli_transfer_record": {
+      "source": "final-acceptance/summary.json#/runs/cold",
+      "source_commit": "645c44a7f3df8345c4b0fc428e97ec34dfbfb919",
+      "executable_sha256": "ca7f31b29355b1c1c84139c8d3091c472bfc526a7036a9ccec282a1979c61393",
+      "mode": "--kv-stats --decode-timing",
+      "new_tokens": 261888,
+      "reused_tokens": 0,
+      "prompt_seconds_including_first_pick_and_draft_context": 213.335,
+      "staged_h2d_bytes": 42865827840,
+      "staged_d2h_bytes": 2765537280,
+      "layer_input_wait_event_sum_ms": 1.735,
+      "peak_sampled_vram_bytes": 16578654208,
+      "h2d_dma_union_ns": null,
+      "h2d_kernel_overlap_ns": null,
+      "final_writeback_join_ms": null,
+      "dependency_critical_path_ns": null,
+      "read_write_pcie_bus_bytes": null,
+      "limitation": "The prompt completed; command later exited 1 in a capacity check after the save (see linked record). The layer waits are compute-stream event intervals; they neither time DMA nor measure the final writeback join. Effective KV H2D/whole prompt is about 0.20 GB/s, not PCIe throughput."
+    },
+    "final_packaged_prefill_energy": {
+      "source": "/home/charl/.cache/workstation-inference/gfx906-20261209/benchmark-final/df2-256/dflash2/summary.json",
+      "exe": "/nix/store/zqw9046d21d9k8m0nnhxvh8syg4y4yls-strata-gfx906-0.1.75.2-57471502-mi50.2/bin/strata",
+      "exe_sha256": "aa336e20df8874e240476993f0d930bdb13419ac20b5953ba75538535ff6a2cc",
+      "requests": [
+        {
+          "prompt_tokens": 8192,
+          "ttft_seconds": 6.267,
+          "gpu_board_prefill": {
+            "sample_coverage": 1.0,
+            "mean_power_w": 121.91719387723386,
+            "mean_sclk_mhz": 1179.442808001338,
+            "mean_mclk_mhz": 988.0642898126191,
+            "mean_busy_pct": 99.29195936602993,
+            "joules": 758.617547185095,
+            "joules_per_token": 0.09260468105286804,
+            "tokens_per_joule": 10.798590186052255,
+            "peak_edge_c": 57.0,
+            "peak_junction_c": 73.0,
+            "peak_hbm_c": 57.0,
+            "peak_vram_bytes": 16685678592.0
+          }
+        },
+        {
+          "prompt_tokens": 261888,
+          "ttft_seconds": 212.171,
+          "gpu_board_prefill": {
+            "sample_coverage": 1.0,
+            "mean_power_w": 123.27000315913558,
+            "mean_sclk_mhz": 1139.7633611980646,
+            "mean_mclk_mhz": 997.8066721389076,
+            "mean_busy_pct": 99.50948945813609,
+            "joules": 26120.174049398316,
+            "joules_per_token": 0.09973795687239705,
+            "tokens_per_joule": 10.026273159769877,
+            "peak_edge_c": 72.0,
+            "peak_junction_c": 89.0,
+            "peak_hbm_c": 74.0,
+            "peak_vram_bytes": 16758882304.0
+          }
+        }
+      ],
+      "limits": "This is the separate packaged DFlash2 HTTP series, not the profiled series. Use archived measured power \u00d7 request-to-first-content integration, not 125 W \u00d7 latency; no energy attribution to individual operators."
+    }
+  }
+}
