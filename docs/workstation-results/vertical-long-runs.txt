@@ -1,0 +1,275 @@
+Archive: /data/llm-reference/strata-long.lPGHfokx
+
+== Input SHA256 ==
+afd8345295245cd5a39d7fcc5c760f96162af7832e617d40b13eecc9865077e0  prompt-65536.tokens
+e63c57882dfd0dfd896b48eb8831c431c3f50e173669085a3c6716043cda50cd  prompt-131072.tokens
+0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660  prompt-261888.tokens
+2224d008ec458e8e6868f3b6c3e183d2df7fdc2f1d791ed4dc25ac7c58424195  suffix-24.tokens
+
+== Binary SHA256 ==
+54d69bf67d629b675028ea4235aadc08f0dac4c10cae97bc73f49871715205cf  runtime-host-kv-checkpoint
+2b8ba2914e7431277e78fe36cb3d4c6fddda0bedbe5cfac4307c7791561138cd  build/strata-runtime
+1606ca0f90a546705fa94a38c9cf820ff7e348be0a5556a721b8eb61adf04b89  final-bin/strata-runtime
+
+== resident.log ==
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 33024 logical cells, 33024 resident cells, 457526272 device bytes, 0 pinned host bytes
+Prefill with workspace loan and final head: 32764 tokens in 25.7987 s (1269.99 tok/s); 248320 logits
+Rejected first window (8 tokens); effective state unchanged
+Graph T=8 fixed-token Window: 256 tokens in 3.82545 s (66.9202 tok/s)
+Effective state: 8f5c5eb1c6ca2fd9
+Peak sample: 15598157824 bytes
+
+== hosted.log ==
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 33024 logical cells, 32768 resident cells, 456461312 device bytes, 348733440 pinned host bytes
+Prefill with workspace loan and final head: 32764 tokens in 26.3024 s (1245.67 tok/s); 248320 logits
+Rejected first window (8 tokens); effective state unchanged
+Graph T=8 fixed-token Window: 256 tokens in 3.85852 s (66.3467 tok/s)
+Effective state: 8f5c5eb1c6ca2fd9
+Peak sample: 15610462208 bytes
+
+== long256.log ==
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prefill with workspace loan and final head: 261888 tokens in 311.548 s (840.603 tok/s); 248320 logits
+Rejected first window (8 tokens); effective state unchanged
+Graph T=8 fixed-token Window: 256 tokens in 4.10602 s (62.3474 tok/s)
+Effective state: a34bdab2788a748e
+Peak sample: 15967510528 bytes
+
+== exact-short-eager.log ==
+Prefill KV: H2D 0 bytes, D2H 86465280 bytes, layer input wait 0.055 ms
+Window KV: 21111 selected-page misses / 1324840 lookups, 89172864 miss-fill bytes (mapped host reads), 2580 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prefill with workspace loan and final head: 8188 tokens in 8.52556 s (960.406 tok/s); 0 reused; 248320 logits
+Rejected first window (1 tokens); effective state unchanged
+Eager T=1 fixed-token Window: 257 tokens in 4.29498 s (59.8374 tok/s)
+Effective state: 40f6dcbd7942f932
+Peak sample: 15914409984 bytes
+
+== exact-short-graph.log ==
+Prefill KV: H2D 0 bytes, D2H 86465280 bytes, layer input wait 0.060 ms
+Long Window capture: 9 graphs in 114.166 ms
+Window KV: 21111 selected-page misses / 1360780 lookups, 89172864 miss-fill bytes (mapped host reads), 340 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prefill with workspace loan and final head: 8188 tokens in 8.47636 s (965.981 tok/s); 0 reused; 248320 logits
+Rejected first window (8 tokens); effective state unchanged
+Graph T=8 fixed-token Window: 257 tokens in 1.46371 s (175.581 tok/s)
+Effective state: 40f6dcbd7942f932
+Peak sample: 15914426368 bytes
+
+== final-65536.log ==
+Prefill KV: H2D 2422210560 bytes, D2H 692060160 bytes, layer input wait 0.447 ms
+Window KV: 0 selected-page misses / 0 lookups, 0 miss-fill bytes (mapped host reads), 0 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prefill with workspace loan and final head: 65536 tokens in 52.0936 s (1258.04 tok/s); 0 reused; 248320 logits
+Effective state: 9ddb33f8844ccb35
+SSD save: 842393904 bytes in 3.02593 s
+Peak sample: 15967506432 bytes
+
+== long-eager.log ==
+Window KV: 182381 selected-page misses / 1319700 lookups, 770377344 miss-fill bytes (mapped host reads), 2570 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+SSD restore: 842393904 bytes in 6.04176 s
+Prefill with workspace loan and final head: 0 tokens in 6.4942e-05 s (0 tok/s); 65536 reused; 0 logits
+Rejected first window (1 tokens); effective state unchanged
+Restore to first fixed Window output: 8.19844 s
+Eager T=1 fixed-token Window: 256 tokens in 4.39609 s (58.2335 tok/s)
+Effective state: c4bf8870f902515b
+Peak sample: 15737995264 bytes
+
+== long-graph.log ==
+Long Window capture: 9 graphs in 238.455 ms
+Window KV: 177553 selected-page misses / 1355640 lookups, 749983872 miss-fill bytes (mapped host reads), 330 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+SSD restore: 842393904 bytes in 5.96994 s
+Prefill with workspace loan and final head: 0 tokens in 6.5882e-05 s (0 tok/s); 65536 reused; 0 logits
+Rejected first window (8 tokens); effective state unchanged
+Restore to first fixed Window output: 8.25603 s
+Graph T=8 fixed-token Window: 256 tokens in 1.5024 s (170.394 tok/s)
+Effective state: c4bf8870f902515b
+Peak sample: 15730147328 bytes
+
+== long-partial.log ==
+Long Window capture: 9 graphs in 227.547 ms
+Window KV: 179738 selected-page misses / 3512330 lookups, 759213312 miss-fill bytes (mapped host reads), 870 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+SSD restore: 842393904 bytes in 6.11728 s
+Prefill with workspace loan and final head: 0 tokens in 6.544e-05 s (0 tok/s); 65536 reused; 0 logits
+Rejected first window (8 tokens); effective state unchanged
+Restore to first fixed Window output: 8.41445 s
+Graph T=8 fixed-token Window: 256 tokens in 3.90137 s (65.6179 tok/s)
+Effective state: c4bf8870f902515b
+Peak sample: 15747837952 bytes
+
+== final-131072.log ==
+Prefill KV: H2D 10380902400 bytes, D2H 1384120320 bytes, layer input wait 0.883 ms
+Window KV: 0 selected-page misses / 0 lookups, 0 miss-fill bytes (mapped host reads), 0 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prefill with workspace loan and final head: 131072 tokens in 103.677 s (1264.24 tok/s); 0 reused; 248320 logits
+Effective state: fb104f5fe5a76af1
+Peak sample: 15967514624 bytes
+
+== final-261888.log ==
+Prefill KV: H2D 42865827840 bytes, D2H 2765537280 bytes, layer input wait 1.743 ms
+Long Window capture: 9 graphs in 146.096 ms
+Window KV: 152297 selected-page misses / 492930 lookups, 643302528 miss-fill bytes (mapped host reads), 510 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prompt with first Window and draft context: 261888 new tokens, 0 reused, in 217.747 s
+Generated 64 tokens in 1.31449 s (48.6882 tok/s), 49 windows
+DFlash2 accepted 15/25 proposed tokens (60%)
+Effective state: dff7ad5eca5c7f57
+SSD save: 3189716560 bytes in 12.4227 s
+SSD generation resume: 261952 reused, 24 new; restore 14.7565 s; restore to first pick 14.9244 s; 17/25 accepted; equal tokens, state, and draft counts
+Peak sample: 16368984064 bytes
+
+== resumed-generation-1.log ==
+Long Window capture: 9 graphs in 233.434 ms
+Window KV: 143744 selected-page misses / 451880 lookups, 607174656 miss-fill bytes (mapped host reads), 680 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+SSD restore: 3189716560 bytes in 17.5324 s
+Restore to first pick: 17.9574 s
+Prompt with first Window and draft context: 24 new tokens, 261952 reused, in 0.424832 s
+Generated 64 tokens in 1.15582 s (55.3719 tok/s), 64 windows
+DFlash2 accepted 0/0 proposed tokens (0%)
+Effective state: e2651c5388980987
+Peak sample: 16067510272 bytes
+
+== resumed-generation-8.log ==
+Long Window capture: 9 graphs in 122.652 ms
+Window KV: 152296 selected-page misses / 492930 lookups, 643298304 miss-fill bytes (mapped host reads), 510 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+SSD restore: 3189716560 bytes in 16.9838 s
+Restore to first pick: 17.4521 s
+Prompt with first Window and draft context: 24 new tokens, 261952 reused, in 0.468091 s
+Generated 64 tokens in 1.22436 s (52.2724 tok/s), 47 windows
+DFlash2 accepted 17/25 proposed tokens (68%)
+Effective state: e2651c5388980987
+Peak sample: 16114253824 bytes
+
+== save-final.log ==
+Prefill KV: H2D 0 bytes, D2H 86507520 bytes, layer input wait 0.057 ms
+Window KV: 0 selected-page misses / 0 lookups, 0 miss-fill bytes (mapped host reads), 0 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prefill with workspace loan and final head: 8191 tokens in 8.38985 s (976.299 tok/s); 0 reused; 248320 logits
+Effective state: 3a73697589e8e0bb
+SSD save: 163206444 bytes in 1.0303 s
+Peak sample: 15914422272 bytes
+
+== uninterrupted-final.log ==
+Prefill KV: H2D 0 bytes, D2H 86507520 bytes, layer input wait 0.054 ms
+Long Window capture: 9 graphs in 113.339 ms
+Window KV: 21173 selected-page misses / 3609890 lookups, 89434752 miss-fill bytes (mapped host reads), 890 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prefill with workspace loan and final head: 8191 tokens in 8.35709 s (980.126 tok/s); 0 reused; 248320 logits
+Incremental Prefill: 8191 reused, 24 new in 0.268645 s
+Graph T=8 fixed-token Window: 257 tokens in 3.80184 s (67.5989 tok/s)
+Effective state: 71f7bed1e9069e3a
+Peak sample: 15914418176 bytes
+
+== disk-final.log ==
+Long Window capture: 9 graphs in 236.451 ms
+Window KV: 21173 selected-page misses / 3609890 lookups, 89434752 miss-fill bytes (mapped host reads), 890 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+SSD restore: 163206444 bytes in 2.92801 s
+Prefill with workspace loan and final head: 0 tokens in 1.0708e-05 s (0 tok/s); 8191 reused; 0 logits
+Incremental Prefill: 8191 reused, 24 new in 0.400197 s
+Restore to first fixed Window output: 3.37437 s
+Graph T=8 fixed-token Window: 257 tokens in 3.8016 s (67.6031 tok/s)
+Effective state: 71f7bed1e9069e3a
+Peak sample: 15730122752 bytes
+
+== ram-validated.log ==
+Prefill KV: H2D 0 bytes, D2H 86507520 bytes, layer input wait 0.055 ms
+Long Window capture: 9 graphs in 127.461 ms
+Prefill KV: H2D 0 bytes, D2H 86507520 bytes, layer input wait 0.055 ms
+Window KV: 21173 selected-page misses / 3609890 lookups, 89434752 miss-fill bytes (mapped host reads), 890 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prefill with workspace loan and final head: 8191 tokens in 8.28668 s (988.453 tok/s); 0 reused; 248320 logits
+RAM restore: 8191 reused, 0 reread in 0.159656 s
+Incremental Prefill: 8191 reused, 24 new in 0.149334 s
+Restore to first fixed Window output: 0.560189 s
+Graph T=8 fixed-token Window: 257 tokens in 3.80168 s (67.6016 tok/s)
+Effective state: 71f7bed1e9069e3a
+Peak sample: 15956844544 bytes
+
+== draft-resume.log ==
+Prefill KV: H2D 0 bytes, D2H 86507520 bytes, layer input wait 0.054 ms
+Long Window capture: 9 graphs in 115.301 ms
+Window KV: 19532 selected-page misses / 559710 lookups, 82503168 miss-fill bytes (mapped host reads), 250 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+Prompt with first Window and draft context: 8191 new tokens, 0 reused, in 8.6668 s
+Generated 64 tokens in 1.0102 s (63.3539 tok/s), 39 windows
+DFlash2 accepted 25/32 proposed tokens (78.125%)
+Effective state: bae869057f0d5d4e
+SSD save: 184936012 bytes in 0.762844 s
+SSD generation resume: 8255 reused, 24 new; restore 1.04605 s; restore to first pick 1.19765 s; 43/64 accepted; equal tokens, state, and draft counts
+Peak sample: 16302120960 bytes
+
+== exact-long-disk.log ==
+Long Window capture: 9 graphs in 236.762 ms
+Window KV: 187895 selected-page misses / 780520 lookups, 793668480 miss-fill bytes (mapped host reads), 190 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+SSD restore: 3189716560 bytes in 16.5291 s
+Prefill with workspace loan and final head: 0 tokens in 0.000309581 s (0 tok/s); 261952 reused; 0 logits
+Incremental Prefill: 261952 reused, 24 new in 0.418195 s
+Restore to first fixed Window output: 17.0001 s
+Graph T=8 fixed-token Window: 128 tokens in 0.779376 s (164.234 tok/s)
+Effective state: 18cd703c505eb5d7
+Peak sample: 16049733632 bytes
+
+== exact-long-ram.log ==
+Long Window capture: 9 graphs in 235.603 ms
+RAM park: 3189722456 bytes in 0.071680 s; 3101511680 retained KV bytes
+Prefill KV: H2D 0 bytes, D2H 86507520 bytes, layer input wait 0.052 ms
+RAM park: 163208756 bytes in 0.096359 s; 0 retained KV bytes
+Window KV: 187898 selected-page misses / 780520 lookups, 793681152 miss-fill bytes (mapped host reads), 190 resolves
+Loaded Qwen4 on AMD Radeon Pro VII: 40 bound layers, 2476732928 device weight bytes, 160003584 PLE table rows, 10240/10240 resident experts
+Planned INT8 sequence storage: 262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes
+SSD restore: 3189716560 bytes in 16.5496 s
+Prefill with workspace loan and final head: 0 tokens in 0.000278848 s (0 tok/s); 261952 reused; 0 logits
+RAM restore: 261952 reused, 0 reread in 0.280942 s
+Incremental Prefill: 261952 reused, 24 new in 0.162958 s
+Restore to first fixed Window output: 0.495875 s
+Graph T=8 fixed-token Window: 128 tokens in 0.781276 s (163.834 tok/s)
+Effective state: 18cd703c505eb5d7
+Peak sample: 16282456064 bytes
+
+== Logit SHA256 ==
+b66345388d8ddd0a6e9ed4e402372755be36f270d9eb1348f061fa6f9e913054  resident.f32
+b66345388d8ddd0a6e9ed4e402372755be36f270d9eb1348f061fa6f9e913054  hosted.f32
+f69ff1ec67bf019ce305bb276696c5e81bf8ea622f4f0018514e4c5edea55618  long-eager.f32
+f69ff1ec67bf019ce305bb276696c5e81bf8ea622f4f0018514e4c5edea55618  long-graph.f32
+f69ff1ec67bf019ce305bb276696c5e81bf8ea622f4f0018514e4c5edea55618  long-partial.f32
+5a3c10c3bd7f4230cd380ef3409ffd4734fb70717d72f6250e306b7e4fd619e3  exact-short-eager.f32
+5a3c10c3bd7f4230cd380ef3409ffd4734fb70717d72f6250e306b7e4fd619e3  exact-short-graph.f32
+65671418812c1d863d954b3a1ad8fa140dd1f9a5a9409b8d0198d42d37fb8067  exact-long-disk.f32
+65671418812c1d863d954b3a1ad8fa140dd1f9a5a9409b8d0198d42d37fb8067  exact-long-ram.f32
+
+== control-261888-df2.log ==
+speculation              49 rounds of 8, drafts accepted 15 of 28 (0.536), 1.31 tokens per round
+accepted per round       0:37 1:9 2:3 3:0 4:0 5:0 6:0 7:0
+decode                   64 tokens in 1277.7 ms  ->  50.09 tok/s
+prefill                  261887 tokens in 212608.1 ms  ->  1231.78 tok/s  (time to first token 213342.8 ms)
+Peak sample: 16517386240 bytes
+
+== CPU-only checks ==
+conversation_file_test: 216 checks passed
+conversation_cache_test: 14408 checks passed
