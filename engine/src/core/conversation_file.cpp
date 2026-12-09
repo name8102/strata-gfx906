@@ -686,6 +686,8 @@ void put_checkpoint(Out& o, const ConversationCheckpoint& c) {
     o.u64(c.used);
 }
 
+constexpr uint64_t kDraftContextMagic = 0x3158544332464444ull;
+
 void put_payload(Out& o, const SavedConversation& s, const std::vector<SessionKvSource>* sources = nullptr) {
     for (int64_t g : s.geometry) o.i64(g);
     o.i64(s.layer_lo); o.i64(s.layer_hi); o.u64(s.cvec ? 1 : 0);
@@ -701,19 +703,17 @@ void put_payload(Out& o, const SavedConversation& s, const std::vector<SessionKv
             put_kv_header(o, k.format, k.cells, k.heads, k.head_dim, k.page_size, k.pooled_rows, k.idx_dim);
             for (size_t part = 0; part < 5; ++part) o.source(k, part);
         }
-#ifdef STRATA_WITH_LOOP
-        if (s.loop_key != 0) { o.u64(kLoopKeyMagic); o.u64(s.loop_key); }
-#endif
-        return;
-    }
-    o.u64(s.kv.size());
-    for (const auto& k : s.kv) {
-        put_kv_header(o, k.format, k.cells, k.heads, k.head_dim, k.page_size, k.pooled_rows, k.idx_dim);
-        o.buffer(k.k); o.buffer(k.v); o.buffer(k.k_scale); o.buffer(k.v_scale); o.buffer(k.pooled);
+    } else {
+        o.u64(s.kv.size());
+        for (const auto& k : s.kv) {
+            put_kv_header(o, k.format, k.cells, k.heads, k.head_dim, k.page_size, k.pooled_rows, k.idx_dim);
+            o.buffer(k.k); o.buffer(k.v); o.buffer(k.k_scale); o.buffer(k.v_scale); o.buffer(k.pooled);
+        }
     }
 #ifdef STRATA_WITH_LOOP
     if (s.loop_key != 0) { o.u64(kLoopKeyMagic); o.u64(s.loop_key); }
 #endif
+    if (!s.draft_context.empty()) { o.u64(kDraftContextMagic); o.vec(s.draft_context); }
 }
 
 // ---- parsing: every count is checked against the bytes left and the caller's limits before anything is allocated
@@ -801,16 +801,19 @@ bool get_payload(In& in, SavedConversation& s) {
         if (!in.buffer(k.k, 0) || !in.buffer(k.v, 1) || !in.buffer(k.k_scale, 2) || !in.buffer(k.v_scale, 3) ||
             !in.buffer(k.pooled, 4)) return false;
     }
+    if (!in.left) return true;
+    uint64_t magic = 0;
+    if (!in.u64(magic)) return false;
 #ifdef STRATA_WITH_LOOP
-    s.loop_key = 0;
-    if (in.left == 16) {
-        uint64_t magic = 0, lk = 0;
-        if (!in.u64(magic) || !in.u64(lk)) return false;
-        if (magic != 0x4c4f4f504b455931ull) return in.fail("invalid trailing payload bytes");
-        s.loop_key = lk;
+    if (magic == 0x4c4f4f504b455931ull) {
+        if (!in.u64(s.loop_key)) return false;
+        if (!in.left) return true;
+        if (!in.u64(magic)) return false;
     }
 #endif
-    return true;
+    if (magic != kDraftContextMagic || !in.limits.max_draft_context_bytes)
+        return in.fail("unsupported trailing session payload");
+    return in.vec(s.draft_context, in.limits.max_draft_context_bytes) && !s.draft_context.empty();
 }
 
 bool has_stage_parts(const SavedConversation& s) {
@@ -1089,6 +1092,7 @@ uint64_t session_read_max_file_bytes(const SessionReadLimits& l) {
         n = sat_add(n, 7 * 8);
         for (uint64_t b : l.max_kv_bytes[(size_t) i]) n = sat_add(n, sat_add(8, b));
     }
+    if (l.max_draft_context_bytes) n = sat_add(n, sat_add(16, l.max_draft_context_bytes));
     return std::min(n, l.max_file_bytes);
 }
 

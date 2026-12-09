@@ -220,6 +220,7 @@ struct SavedConversation {
     ConversationCheckpoint live;
     std::vector<ConversationCheckpoint> checkpoints;
     std::vector<ConversationKv> kv; // main layers followed by the draft layer
+    std::vector<uint8_t> draft_context; // optional Workstation DFlash2 image
     bool cvec = true;
 #ifdef STRATA_WITH_LOOP
     uint64_t loop_key = 0; // looped adapter execution mode key (0 = stock, 1 = T=1 bypass, >=2 = looped config hash)
@@ -240,7 +241,7 @@ struct SavedConversation {
 
     size_t bytes() const {
         size_t n = live.bytes() + checkpoints.capacity() * sizeof(ConversationCheckpoint) +
-                   kv.capacity() * sizeof(ConversationKv);
+                   kv.capacity() * sizeof(ConversationKv) + draft_context.capacity();
         for (const auto& s : stage_images) n += s.bytes();
         for (const auto& c : checkpoints) n += c.bytes();
         for (const auto& k : kv) n += k.bytes();
@@ -268,10 +269,11 @@ bool conversation_covers(const ConversationCheckpoint& c, const std::vector<Toke
 
 template<class Token>
 int64_t conversation_prefix(const ConversationCheckpoint& c, const std::vector<Token>& prompt,
-                            const std::vector<ConversationImageKey>& images) {
+                            const std::vector<ConversationImageKey>& images, bool allow_exact = false) {
     const size_t n = c.ids.size();
-    // The last prompt token always starts the next verify window.
-    if (n == 0 || n >= prompt.size() || !std::equal(c.ids.begin(), c.ids.end(), prompt.begin())) return 0;
+    // Legacy generation needs one uncommitted row for its first Window.
+    if (n == 0 || n > prompt.size() || (!allow_exact && n == prompt.size()) ||
+        !std::equal(c.ids.begin(), c.ids.end(), prompt.begin())) return 0;
     size_t j = 0;
     for (const auto& image : images) {
         if (image.start >= (int64_t) n) continue;
@@ -405,9 +407,10 @@ public:
     template<class Token>
 #ifdef STRATA_WITH_LOOP
     Match best(const std::vector<Token>& prompt, const std::vector<ConversationImageKey>& images, bool cvec,
-               uint64_t loop_key = 0) const {
+               uint64_t loop_key = 0, bool allow_exact = false) const {
 #else
-    Match best(const std::vector<Token>& prompt, const std::vector<ConversationImageKey>& images, bool cvec) const {
+    Match best(const std::vector<Token>& prompt, const std::vector<ConversationImageKey>& images, bool cvec,
+               bool allow_exact = false) const {
 #endif
         Match best;
         // Ties prefer the most recently parked branch. The caller prefers its
@@ -420,7 +423,7 @@ public:
             if (e.cvec != cvec) continue;
 #endif
             auto consider = [&](const ConversationCheckpoint& c, bool live) {
-                const int64_t n = conversation_prefix(c, prompt, images);
+                const int64_t n = conversation_prefix(c, prompt, images, allow_exact);
                 if (n > best.tokens) best = {i, n, live, serials_[i]};
             };
             consider(e.live, true);

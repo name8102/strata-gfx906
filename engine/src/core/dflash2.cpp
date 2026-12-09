@@ -1328,6 +1328,82 @@ bool Dflash2Drafter::draft_finish(int32_t* drafts, float* probs, std::string& er
     return true;
 }
 
+size_t Dflash2Drafter::context_image_limit() const {
+    return 2 * sizeof(int64_t) + size_t(window_) * NKV_ * HD_ * sizeof(float) * 2 * L_;
+}
+
+namespace {
+// Visit the one or two physical runs of each plane in logical position order.
+template<class Copy>
+bool context_planes(float* const* k, float* const* v, int layers, int heads, int dim, int64_t first, int64_t end, Copy copy) {
+    constexpr auto slots = Dflash2Drafter::kRing;
+    for (int l = 0; l < layers; ++l) {
+        for (auto* plane : {k[l], v[l]}) {
+            for (int h = 0; h < heads; ++h) {
+                for (auto pos = first; pos < end;) {
+                    const auto slot = pos % slots;
+                    const auto rows = std::min<int64_t>(end - pos, slots - slot);
+                    if (!copy(plane + (h * slots + slot) * dim, rows * dim * sizeof(float))) return false;
+                    pos += rows;
+                }
+            }
+        }
+    }
+    return true;
+}
+}  // namespace
+
+bool Dflash2Drafter::save_context_image(std::vector<uint8_t>& image, int64_t first, int64_t end, std::string& err) {
+    const OnDevice on_device(device_);
+    if (!context_wait(err)) return false;
+    first = std::max(first, end - window_);
+    if (first < 0 || first >= end || end != ring_hi_ || launched_) {
+        err = "dflash2: no committed context interval to save";
+        return false;
+    }
+    const int64_t range[] = {first, end};
+    const size_t stride = size_t(NKV_) * HD_;
+    image.resize(sizeof(range) + (end - first) * stride * sizeof(float) * 2 * L_);
+    std::memcpy(image.data(), range, sizeof(range));
+    auto* out = image.data() + sizeof(range);
+    if (context_planes(kring_, vring_, L_, NKV_, HD_, first, end, [&](const float* plane, size_t bytes) {
+            if (cudaMemcpy(out, plane, bytes, cudaMemcpyDeviceToHost) != cudaSuccess) return false;
+            out += bytes;
+            return true;
+        })) return true;
+    err = "dflash2: save context planes failed";
+    return false;
+}
+
+bool Dflash2Drafter::restore_context_image(std::span<const uint8_t> image, int64_t end, int64_t& first, std::string& err) {
+    const OnDevice on_device(device_);
+    int64_t range[2];
+    if (image.size() < sizeof(range)) { err = "dflash2: truncated context image"; return false; }
+    std::memcpy(range, image.data(), sizeof(range));
+    first = range[0];
+    const size_t stride = size_t(NKV_) * HD_;
+    if (first < 0 || first >= end || range[1] != end || end > INT32_MAX || end - first > window_ ||
+        image.size() != sizeof(range) + (end - first) * stride * sizeof(float) * 2 * L_) {
+        err = "dflash2: invalid context image extent";
+        return false;
+    }
+    if (!context_wait(err)) return false;
+    reset();
+    auto* src = image.data() + sizeof(range);
+    const bool ok = context_planes(kring_, vring_, L_, NKV_, HD_, first, end, [&](float* plane, size_t bytes) {
+        if (cudaMemcpy(plane, src, bytes, cudaMemcpyHostToDevice) != cudaSuccess) return false;
+        src += bytes;
+        return true;
+    });
+    for (auto pos = first; pos < end; ++pos) slot_pos_[pos % kRing] = (int64_t(epoch_) << 32) | pos;
+    if (!ok || cudaMemcpy(tag_, slot_pos_, sizeof(slot_pos_), cudaMemcpyHostToDevice) != cudaSuccess) {
+        err = "dflash2: restore context planes failed";
+        return false;
+    }
+    have_ctx_ = ring_hi_ = end;
+    return true;
+}
+
 bool Dflash2Drafter::debug_ring(std::vector<float>& kv, std::vector<int64_t>& tags, std::string& err) {
     const OnDevice on_device(device_);
     if (!context_wait(err)) return false;

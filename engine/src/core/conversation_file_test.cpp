@@ -349,6 +349,19 @@ int main() {
         const fs::path p = dir / "streamed.bin";
         check(session_file_write(p.string(), meta, sources, id, written, error), "streamed write succeeds");
         check(slurp(p) == image, "streamed write equals the captured-image write");
+        const auto draft_path = (dir / "draft.bin").string();
+        meta.draft_context = {4, 6, 2, 1};
+        check(session_file_write(draft_path, meta, sources, id, written, error), "streamed write with DFlash2 context");
+        SavedConversation restored;
+        size_t n = 0;
+        SessionReadLimits draft_limits;
+        check(!session_file_read(draft_path, id, restored, n, error, draft_limits), "DFlash2 image requires opt-in");
+        draft_limits.max_draft_context_bytes = meta.draft_context.size() - 1;
+        check(!session_file_read(draft_path, id, restored, n, error, draft_limits), "DFlash2 image obeys the byte limit");
+        ++draft_limits.max_draft_context_bytes;
+        check(session_file_read(draft_path, id, restored, n, error, draft_limits) &&
+              restored.draft_context == meta.draft_context && same_checkpoint(restored.live, original.live),
+              "DFlash2 image round trip");
         // a failing source leaves no file
         auto broken = sources;
         broken[1].read = [](size_t, size_t, void*, size_t) { return false; };

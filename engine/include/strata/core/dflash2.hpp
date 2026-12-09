@@ -25,6 +25,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -163,6 +164,10 @@ public:
     bool debug_rows(std::vector<float>& rows, std::string& err);
     /// Tests: the whole ring as it is now (layer-major: per layer K then V, each [8 heads][kRing slots][128]) and its slot tags (epoch << 32 | position, -1 none).
     bool debug_ring(std::vector<float>& kv, std::vector<int64_t>& tags, std::string& err);
+    size_t context_image_limit() const;
+    // Only the committed interval is transferred; tags are rebuilt under a new epoch.
+    bool save_context_image(std::vector<uint8_t>& image, int64_t first, int64_t end, std::string& err);
+    bool restore_context_image(std::span<const uint8_t> image, int64_t end, int64_t& first, std::string& err);
 
     double ms_draft = 0, ms_gpu = 0, ms_ctx = 0, ms_capture = 0;
     int64_t rounds = 0;
