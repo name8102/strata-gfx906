@@ -12,6 +12,8 @@ The correction keeps the FP16 input and converted weight, keeps the accumulator 
 
 ## Execution-layer handoff
 
+See the [execution-layer review and refactor design](WORKSTATION-EXECUTION.md) for the proposed order of changes and their validation gates.
+
 | Area | What to preserve or change |
 | --- | --- |
 | GEMM (`engine/src/prefill/gemm.cu`, `rocblas_tuning.hpp`) | Distinguish operand representation, accumulator, output representation and physical leading dimension. `bf16()` can convert operands, call an FP16-output kernel, then widen; a `float*` at its boundary does not mean FP32 arithmetic. `try_rocblas_f16o()` accepts `ldy` in float units except for compact raw FP16, and the tuning key does not name the output layout. Record the kernel actually launched, including refusal of a tuned solution and default fallback. |
