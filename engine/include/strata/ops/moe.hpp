@@ -41,8 +41,11 @@ struct SharedExpertScratch {
     F32Output gate, up, scale;
     Q8Output hidden;
 };
-void shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWeights& weights,
-                   const SharedExpertScratch& scratch, F32Output output, void* stream);
+// Project the ungated shared row and its separate gate logit. The epilogue
+// can apply the gate while consuming the row, or materialize it for fallback.
+void project_shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWeights& weights,
+                           const SharedExpertScratch& scratch, F32Output output, void* stream);
+void apply_shared_expert_gate(F32Output output, const float* gate_logits, void* stream);
 
 // Window outputs are already in token-major, then rank order.
 void combine_experts(F32Rows routed, F32Rows route_weights, F32Rows shared, F32Output output, void* stream);
@@ -64,7 +67,8 @@ struct HcWrite {
 };
 // Fused epilogue for compact residual/inject views in the compiled geometry.
 // Return false without launching if the vector path is not available.
-bool try_combine_experts_hc(F32Rows routed, F32Rows weights, F32Rows shared, HcWrite hc, void* stream);
+bool try_combine_experts_hc(F32Rows routed, F32Rows weights, F32Rows ungated_shared,
+                            const float* shared_gate_logits, HcWrite hc, void* stream);
 bool try_combine_experts_hc(GroupedReduction routes, F32Rows shared, HcWrite hc, void* stream);
 bool try_combine_experts_hc(GroupedReduction routes, F16Rows shared, HcWrite hc, void* stream);
 

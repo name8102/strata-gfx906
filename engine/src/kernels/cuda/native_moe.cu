@@ -52,7 +52,8 @@ constexpr int HC = strata::core::kCompiledGeometry.hc;
 template<bool WriteResidual = false>
 __global__ void combine_vec4(const float4* __restrict__ parts4, const float* __restrict__ weights,
                              const float4* __restrict__ shared4, float4* __restrict__ output4,
-                             int64_t n4, const float* __restrict__ inject = nullptr) {
+                             int64_t n4, const float* __restrict__ inject = nullptr,
+                             const float* __restrict__ gate_logits = nullptr) {
     const int64_t tk = blockIdx.y;
     parts4 += tk * KU * n4;
     weights += tk * KU;
@@ -75,7 +76,12 @@ __global__ void combine_vec4(const float4* __restrict__ parts4, const float* __r
         sum.z = fmaf(p.z, w, sum.z);
         sum.w = fmaf(p.w, w, sum.w);
     }
-    const float4 sh = shared4[c4];
+    float4 sh = shared4[c4];
+    if constexpr (WriteResidual) {
+        const float gt = __fdividef(1.0f, 1.0f + __expf(-__ldg(gate_logits + tk)));
+        // Keep the rounding of the former scale-rows store before the routed sum.
+        sh = make_float4(__fmul_rn(sh.x, gt), __fmul_rn(sh.y, gt), __fmul_rn(sh.z, gt), __fmul_rn(sh.w, gt));
+    }
     sum.x += sh.x;
     sum.y += sh.y;
     sum.z += sh.z;
@@ -146,14 +152,15 @@ void native_moe_combine_multi(const float* parts, const float* weights, const fl
 }
 
 void native_moe_combine_hc(const float* parts, const float* weights, const float* shared,
-                           float* residual, const float* inject, int n_tok, void* stream) {
+                           const float* shared_gate_logits, float* residual, const float* inject,
+                           int n_tok, void* stream) {
     constexpr int64_t n4 = strata::core::kCompiledGeometry.n_embd / 4;
     // One wave per block spreads a short Window across more CUs.
     constexpr unsigned threads = 64;
     combine_vec4<true><<<dim3(unsigned((n4 + threads - 1) / threads), unsigned(n_tok)), threads, 0,
                          static_cast<cudaStream_t>(stream)>>>(
         reinterpret_cast<const float4*>(parts), weights, reinterpret_cast<const float4*>(shared),
-        reinterpret_cast<float4*>(residual), n4, inject);
+        reinterpret_cast<float4*>(residual), n4, inject, shared_gate_logits);
     const auto error = cudaGetLastError();
     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
 }

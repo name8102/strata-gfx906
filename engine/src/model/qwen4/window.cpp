@@ -268,18 +268,20 @@ void window_moe(const LayerWeights& w, const core::ModelGeometry& g, const ops::
     const auto& gate = get(w, Role::SharedGate);
     const auto& up = get(w, Role::SharedUp);
     const auto& down = get(w, Role::SharedDown);
-    ops::shared_expert({x.mixed, x.width, g.n_embd, g.n_embd}, ops::Q8Rows::compact(x.activation, x.width, g.n_embd),
-                       {gate.native_rows(), up.native_rows(), down.native_rows(),
-                        {data<uint16_t>(w, Role::SharedScale), 1, g.n_embd, g.n_embd}},
-                       {{x.wide_a, x.width, g.n_ff, g.n_ff}, {x.wide_b, x.width, g.n_ff, g.n_ff},
-                        {x.gate, x.width, 1, 1}, ops::Q8Output::compact(x.shared_activation, x.width, g.n_ff)},
-                       {x.shared, x.width, g.n_embd, g.n_embd}, stream);
     const auto n = g.n_embd;
+    const ops::F32Output shared_output{x.shared, x.width, n, n};
+    ops::project_shared_expert({x.mixed, x.width, n, n}, ops::Q8Rows::compact(x.activation, x.width, n),
+                              {gate.native_rows(), up.native_rows(), down.native_rows(),
+                               {data<uint16_t>(w, Role::SharedScale), 1, n, n}},
+                              {{x.wide_a, x.width, g.n_ff, g.n_ff}, {x.wide_b, x.width, g.n_ff, g.n_ff},
+                               {x.gate, x.width, 1, 1}, ops::Q8Output::compact(x.shared_activation, x.width, g.n_ff)},
+                              shared_output, stream);
     const ops::F32Rows routed{x.parts, entries, n, n}, weights{x.route_weights, x.width, k, k}, shared{x.shared, x.width, n, n};
 #if defined(STRATA_HIP_GFX906)
     const ops::HcWrite hc{{x.residual, x.width, g.hc_dim(), g.hc_dim()}, {x.inject, x.width, g.hc, g.hc}};
-    if (ops::try_combine_experts_hc(routed, weights, shared, hc, stream)) return;
+    if (ops::try_combine_experts_hc(routed, weights, shared, x.gate, hc, stream)) return;
 #endif
+    ops::apply_shared_expert_gate(shared_output, x.gate, stream);
     ops::combine_experts(routed, weights, shared, {x.output, x.width, n, n}, stream);
     write_hc(g, x, stream);
 }

@@ -122,12 +122,13 @@ bool combine_grouped_hc(GroupedReduction r, Shared shared, HcWrite hc, bool f16,
 
 }  // namespace
 
-bool try_combine_experts_hc(F32Rows routed, F32Rows weights, F32Rows shared, HcWrite hc, void* stream) {
+bool try_combine_experts_hc(F32Rows routed, F32Rows weights, F32Rows shared,
+                            const float* shared_gate_logits, HcWrite hc, void* stream) {
     if (!supports_hc(routed, weights, hc, shared.data) || shared.rows != weights.rows ||
-        shared.columns != routed.columns || shared.stride != shared.columns)
+        shared.columns != routed.columns || shared.stride != shared.columns || !shared_gate_logits)
         return false;
-    kernels::native_moe_combine_hc(routed.data, weights.data, shared.data, hc.residual.data,
-                                  hc.inject.data, shared.rows, stream);
+    kernels::native_moe_combine_hc(routed.data, weights.data, shared.data, shared_gate_logits,
+                                  hc.residual.data, hc.inject.data, shared.rows, stream);
     return true;
 }
 

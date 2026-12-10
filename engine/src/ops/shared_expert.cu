@@ -46,8 +46,8 @@ void launch_sigmoid_scale_rows(float* out, const float* g, int n_embd, int n_tok
 
 }  // namespace
 
-void shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWeights& w,
-                   const SharedExpertScratch& s, F32Output output, void* stream) {
+void project_shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWeights& w,
+                           const SharedExpertScratch& s, F32Output output, void* stream) {
     assert(s.hidden.rows == input.rows && s.hidden.columns == w.down.columns);
     assert(s.hidden.row_bytes == activation_row_bytes(ActivationFormat::q8_1, s.hidden.columns));
     project(quantized, w.gate, s.gate, stream);
@@ -55,7 +55,11 @@ void shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWeights& w
     kernels::native_swiglu_quantize_q8_1(s.gate.data, s.up.data, s.hidden.data, s.hidden.columns, s.hidden.rows, stream);
     project(Q8Rows{s.hidden.data, s.hidden.rows, s.hidden.columns, s.hidden.row_bytes}, w.down, output, stream);
     project(input, w.scale, s.scale, stream);
-    launch_sigmoid_scale_rows(output.data, s.scale.data, output.columns, output.rows, static_cast<hipStream_t>(stream));
+}
+
+void apply_shared_expert_gate(F32Output output, const float* gate_logits, void* stream) {
+    assert(output.stride == output.columns);
+    launch_sigmoid_scale_rows(output.data, gate_logits, output.columns, output.rows, static_cast<hipStream_t>(stream));
     const auto status = hipGetLastError();
     if (status != hipSuccess) throw std::runtime_error(std::string("shared expert: ") + hipGetErrorString(status));
 }
