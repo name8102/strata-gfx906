@@ -156,7 +156,7 @@ int main() {
     check(hipGetDeviceProperties(&prop, 0));
     if (prop.warpSize != 64 || !std::string_view(prop.gcnArchName).starts_with("gfx906")) return 77;
     bool ok = true;
-    for (const int ctx : {16383, 16384, 262144, 262147}) ok = run_case(ctx, 256, false) && ok;
+    for (const int ctx : {16383, 16384, 262144, 262147, 524288}) ok = run_case(ctx, 256, false) && ok;
     ok = run_case(16387, 255, false) && ok;
     ok = run_case(16387, 256, true) && ok;
     return ok ? 0 : 1;

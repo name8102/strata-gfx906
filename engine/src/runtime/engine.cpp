@@ -598,8 +598,8 @@ uint64_t InferenceEngine::state_fingerprint() const {
 }
 
 std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config) {
-    if (config.context_cells < 2 || config.context_cells > 262144)
-        throw std::invalid_argument("logical context capacity must be between 2 and 262144 cells");
+    if (config.context_cells < 2 || config.context_cells > 524288)
+        throw std::invalid_argument("logical context capacity must be between 2 and 524288 cells");
     if (config.resident_kv_cells < 0 || config.resident_kv_cells > config.context_cells)
         throw std::invalid_argument("resident KV capacity exceeds logical context or is negative");
     check(hipSetDevice(0), "select the Workstation GPU");
