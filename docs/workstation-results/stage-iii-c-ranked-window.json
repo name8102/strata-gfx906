@@ -1,0 +1,384 @@
+{
+  "schema_version": 1,
+  "candidate": "5a18f1320a7e4f97dadfdcd656e9c4955396ebd7",
+  "baseline": "7a3d149e903ab396de32de20057a60b50fbbb9b9",
+  "scope": "T=1 fully resident Window route and Q8_1 expert producer/consumer screen. The same executable ran both arms. Candidate routing is disabled by default.",
+  "workstation_build": {
+    "artifacts": {
+      "strata": {
+        "path": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/build/strata",
+        "bytes": 12284768,
+        "sha256": "cc311f963ae494d89032b0e61e44ae759cf81df9941f22696c0a6cd5f342ff8e"
+      },
+      "gfx906_expert_i8": {
+        "path": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/build/gfx906_expert_i8",
+        "bytes": 6343464,
+        "sha256": "b36af12252ccefad139a4b8848be2525ccd8d9f1c215f8133543af05eb6d61f1"
+      }
+    },
+    "toolchain": {
+      "CMAKE_CXX_COMPILER": "/nix/store/r5ri78axx1qggkjq3vawywlzglg70b5w-gcc-wrapper-16.2.0/bin/c++",
+      "CMAKE_HIP_ARCHITECTURES": "gfx906",
+      "CMAKE_HIP_COMPILER": "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/amdclang++",
+      "CMAKE_HIP_COMPILER_ROCM_ROOT": "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427",
+      "CMAKE_MAKE_PROGRAM": "/nix/store/nyjr5b3ib747yls4n9jq5ijr6wqg6wdc-ninja-1.13.2/bin/ninja",
+      "CMAKE_COMMAND": "/nix/store/9xdayymn5yh1c98hg12d13d3ir0sxd4x-cmake-4.4.4/bin/cmake",
+      "CMAKE_CTEST_COMMAND": "/nix/store/9xdayymn5yh1c98hg12d13d3ir0sxd4x-cmake-4.4.4/bin/ctest"
+    },
+    "raw_build_log": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/build.log"
+  },
+  "archive": {
+    "preparation": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/handoff.json",
+    "analysis": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/analysis.json",
+    "runner": {
+      "path": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/staged.sh",
+      "bytes": 5596,
+      "sha256": "82ce4c32966a26df44ca04d9bf9b1835f539f82b15f0aab27681f36032ca010b"
+    }
+  },
+  "test_conditions": {
+    "gpu": "Workstation MI50 (gfx906)",
+    "power_cap_watts": 125,
+    "resident_experts": 10240,
+    "max_context": 262144,
+    "kv_resident": 32768,
+    "vram_reserve_mib": 448,
+    "arm_switch": "STRATA_WINDOW_RANKED_T1"
+  },
+  "model_inputs": {
+    "fixed-timing": {
+      "reference": "/data/llm-reference/stage-ii-a-window/fixed-timing/run.json",
+      "follow": {
+        "path": "/data/llm-reference/stage-ii-a-window/fixed-timing/follow.tokens",
+        "bytes": 4134,
+        "sha256": "37bc1a187d8f915381ffb62f8cb5a443c59a2675c8e4600633a6aadc4d1d9f15"
+      },
+      "follow_rows": 720
+    },
+    "--native": {
+      "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "bytes": 15051128128,
+      "mtime_ns": 1796747865831668458,
+      "full_sha256_rechecked": false
+    },
+    "--ple-gguf": {
+      "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+      "bytes": 40960917696,
+      "mtime_ns": 1796747550247724413,
+      "full_sha256_rechecked": false
+    },
+    "--expert-profile": {
+      "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+      "bytes": 81944,
+      "mtime_ns": 1796747897143837827,
+      "full_sha256_rechecked": false
+    },
+    "--rocblas-tuning": {
+      "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "bytes": 2585,
+      "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+    },
+    "--tokens-file": {
+      "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+      "bytes": 46689,
+      "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a"
+    },
+    "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3"
+  },
+  "fixture": {
+    "raw": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results/fixture/operator.log",
+    "exact": 8,
+    "cases": [
+      [
+        "IQ2_XXS/IQ3_S",
+        "0"
+      ],
+      [
+        "IQ2_XXS/IQ3_S",
+        "1"
+      ],
+      [
+        "IQ2_XXS/IQ3_S",
+        "2"
+      ],
+      [
+        "IQ2_XXS/IQ3_S",
+        "3"
+      ],
+      [
+        "IQ3_S/IQ3_S",
+        "0"
+      ],
+      [
+        "IQ3_S/IQ3_S",
+        "1"
+      ],
+      [
+        "IQ3_S/IQ3_S",
+        "2"
+      ],
+      [
+        "IQ3_S/IQ3_S",
+        "3"
+      ]
+    ],
+    "argv": [
+      "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/build/gfx906_expert_i8",
+      "--ranked"
+    ],
+    "rng_seed": 20261112,
+    "checks": [
+      "selected IDs and weights",
+      "rank-ordered resident blob addresses",
+      "routed output bits"
+    ]
+  },
+  "model": {
+    "arm_order": [
+      0,
+      1
+    ],
+    "prompt_tokens": 8192,
+    "fixed_follow": {
+      "path": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results/model/follow.tokens",
+      "bytes": 2070,
+      "sha256": "73e7ac133a49951fcadf429c9c4d140f72b01717830d6a35ca282737453a7539"
+    },
+    "follow_tokens": 360,
+    "runs": [
+      {
+        "switch": 0,
+        "log": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results/model/cycle.0.log",
+        "effective_state": "236e0591815b4ba7",
+        "resident_experts": 10240,
+        "logits": {
+          "path": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results/model/cycle.0.f32",
+          "bytes": 358574080,
+          "sha256": "c48cc1ca9bb17851c2a34bf3181263c4928e38338515881fbf763ab8804f5b11"
+        },
+        "windows": {
+          "1": {
+            "rounds": 9,
+            "mean_ms": 16.3838
+          },
+          "2": {
+            "rounds": 9,
+            "mean_ms": 18.3031
+          },
+          "3": {
+            "rounds": 9,
+            "mean_ms": 22.3549
+          },
+          "4": {
+            "rounds": 9,
+            "mean_ms": 26.1976
+          },
+          "5": {
+            "rounds": 9,
+            "mean_ms": 30.2155
+          },
+          "6": {
+            "rounds": 9,
+            "mean_ms": 34.5548
+          },
+          "7": {
+            "rounds": 9,
+            "mean_ms": 38.6474
+          },
+          "8": {
+            "rounds": 9,
+            "mean_ms": 42.8659
+          }
+        },
+        "prefill": {
+          "seconds": 7.16859,
+          "tok_s": 1142.76
+        },
+        "telemetry": {
+          "raw": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results/model/cycle.0.gpu",
+          "samples": 114,
+          "median_sample_interval_s": 0.2573249340057373,
+          "peak_vram_bytes": 15955632128,
+          "sample_span_s": 29.06210684776306,
+          "cap_watts": 125,
+          "valid_power_samples": 0,
+          "edge_temp_C": {
+            "start": 28.0,
+            "peak": 41.0
+          },
+          "busy_tail_proxy": {
+            "n": 8,
+            "start_epoch_s": 1796896100.1171699,
+            "end_epoch_s": 1796896101.9016755,
+            "core_mhz": {
+              "min": 1416.0,
+              "median": 1536.5,
+              "mean": 1524.0,
+              "max": 1566.0
+            },
+            "memory_mhz": {
+              "min": 350.0,
+              "median": 1000.0,
+              "mean": 918.75,
+              "max": 1000.0
+            },
+            "edge_C": {
+              "min": 40.0,
+              "median": 40.0,
+              "mean": 40.375,
+              "max": 41.0
+            }
+          }
+        }
+      },
+      {
+        "switch": 1,
+        "log": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results/model/cycle.1.log",
+        "effective_state": "236e0591815b4ba7",
+        "resident_experts": 10240,
+        "logits": {
+          "path": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results/model/cycle.1.f32",
+          "bytes": 358574080,
+          "sha256": "c48cc1ca9bb17851c2a34bf3181263c4928e38338515881fbf763ab8804f5b11"
+        },
+        "windows": {
+          "1": {
+            "rounds": 9,
+            "mean_ms": 16.3027
+          },
+          "2": {
+            "rounds": 9,
+            "mean_ms": 18.5462
+          },
+          "3": {
+            "rounds": 9,
+            "mean_ms": 22.4927
+          },
+          "4": {
+            "rounds": 9,
+            "mean_ms": 26.3277
+          },
+          "5": {
+            "rounds": 9,
+            "mean_ms": 30.4015
+          },
+          "6": {
+            "rounds": 9,
+            "mean_ms": 35.544
+          },
+          "7": {
+            "rounds": 9,
+            "mean_ms": 38.6721
+          },
+          "8": {
+            "rounds": 9,
+            "mean_ms": 43.0089
+          }
+        },
+        "prefill": {
+          "seconds": 7.36,
+          "tok_s": 1113.04
+        },
+        "telemetry": {
+          "raw": "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results/model/cycle.1.gpu",
+          "samples": 115,
+          "median_sample_interval_s": 0.25738513469696045,
+          "peak_vram_bytes": 15955623936,
+          "sample_span_s": 29.302106142044067,
+          "cap_watts": 125,
+          "valid_power_samples": 0,
+          "edge_temp_C": {
+            "start": 34.0,
+            "peak": 43.0
+          },
+          "busy_tail_proxy": {
+            "n": 8,
+            "start_epoch_s": 1796896129.6292436,
+            "end_epoch_s": 1796896131.4244134,
+            "core_mhz": {
+              "min": 1431.0,
+              "median": 1543.5,
+              "mean": 1532.625,
+              "max": 1561.0
+            },
+            "memory_mhz": {
+              "min": 350.0,
+              "median": 1000.0,
+              "mean": 918.75,
+              "max": 1000.0
+            },
+            "edge_C": {
+              "min": 42.0,
+              "median": 42.5,
+              "mean": 42.5,
+              "max": 43.0
+            }
+          }
+        }
+      }
+    ],
+    "comparison": {
+      "logits_exact": true,
+      "state_exact": true,
+      "ranked_minus_grouped_window_latency": {
+        "1": {
+          "ms": -0.08109999999999928,
+          "percent": -0.495001159682118
+        },
+        "2": {
+          "ms": 0.24309999999999832,
+          "percent": 1.3281903065600842
+        },
+        "3": {
+          "ms": 0.1377999999999986,
+          "percent": 0.6164196663818622
+        },
+        "4": {
+          "ms": 0.13009999999999877,
+          "percent": 0.4966103765230434
+        },
+        "5": {
+          "ms": 0.18599999999999994,
+          "percent": 0.6155780973341463
+        },
+        "6": {
+          "ms": 0.9891999999999967,
+          "percent": 2.86269924872955
+        },
+        "7": {
+          "ms": 0.02470000000000283,
+          "percent": 0.06391115573105566
+        },
+        "8": {
+          "ms": 0.14299999999999358,
+          "percent": 0.33359850137286706
+        }
+      }
+    },
+    "windows_per_width_per_arm": 10,
+    "logits_rows_per_arm": 361,
+    "logits_columns": 248320
+  },
+  "interpretation": {
+    "telemetry_phase_proxy": "Samples with busy >= 25% in the last 2.0 s ending at the last such active sample in each run. Approximate model tail, not per-width or kernel-aligned. No usable power samples.",
+    "timing": "One ordered model pair. T1 changed by less than one percent and unchanged widths drifted both near and above that scale; Prefill also drifted although this switch cannot affect its kernels. Core clock medians in the busy-tail proxy are close; initial and tail temperatures differ. Do not claim a speed or power gain or a T>=2 regression.",
+    "correctness_scope": "Exact same-build fixed rows and effective-state fingerprint. Does not test forced T1 verify rejection, held-out quality, draft trajectory, or long state."
+  },
+  "sol_proposed_follow_up": {
+    "operator_screen": "Keep opt-in. If scheduling another screen, first alternate grouped/ranked T1 graph replays on the existing operator fixture in one process with warmup, correcting neither arm by estimated clocks. Time the route and end-to-end producer/consumer chain separately; split GU and Down only if attribution is needed. Repeat the full model in reverse order only after a repeatable operator gain justifies it.",
+    "prepared_optional_reverse": [
+      "bash",
+      "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/staged.sh",
+      "reverse",
+      "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/build",
+      "/data/llm-reference/stage-iii-c-ranked.uE2Qfe/results"
+    ],
+    "executed": false
+  },
+  "agy_decision": {
+    "candidate_policy": "Retain the C candidate as opt-in. Do not promote it on one ordered model pair.",
+    "combination_status": "Defer the current combination.",
+    "model_retest": "Do not repeat the model run or schedule the prepared reverse pair.",
+    "next_priority": "Work on HC and MMVQ first."
+  }
+}
