@@ -133,7 +133,7 @@ int main(int argc, char** argv) try {
     require(expert_layout.native, "not a native expert pack");
 
     Stream stream;
-    executor::ChunkWorkspace workspace(g, rows, 33024);
+    executor::ChunkWorkspace workspace(g, rows, 33024, rows);
     const kernels::RopeScaling rope;
     Result reference;
     {

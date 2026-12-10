@@ -100,7 +100,7 @@ struct InferenceEngine::Model {
     model::qwen4::ModelView view() {
         return {geometry, weights, embed, head, ple, ple_constants, rope, ple_weights, head_weights, expert_weights,
                 diagnostics.trace_operators, diagnostics.qsa_fixture, diagnostics.qsa_fixture_layer,
-                diagnostics.moe_fixture, diagnostics.moe_fixture_layer};
+                diagnostics.qsa_fixture_last, diagnostics.moe_fixture, diagnostics.moe_fixture_layer};
     }
 };
 

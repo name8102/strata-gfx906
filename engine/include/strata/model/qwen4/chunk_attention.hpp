@@ -53,6 +53,13 @@ struct ChunkQsa {
     int64_t selection_batch;
     int64_t attention_batch;
     int64_t selection_capacity;
+    uint32_t* packed_key = nullptr;
+    uint32_t* packed_query = nullptr;
+    int64_t packed_key_capacity = 0;
+
+    bool can_prepack(int64_t cells, int64_t cells_per_block) const {
+        return packed_key_capacity > 0 && cells > selection_capacity && cells / cells_per_block <= packed_key_capacity;
+    }
 };
 
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& geometry,

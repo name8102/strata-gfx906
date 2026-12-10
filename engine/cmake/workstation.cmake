@@ -154,6 +154,10 @@ target_link_libraries(replay_hc_inject PRIVATE strata_prompt_math)
 add_executable(tune_rocblas EXCLUDE_FROM_ALL ../terminal/tools/hip/tune_rocblas.cpp)
 target_link_libraries(tune_rocblas PRIVATE hip::host roc::rocblas)
 
+add_executable(qsa_select_bench EXCLUDE_FROM_ALL src/kernels/qsa_select_bench.cpp src/kernels/cuda/qsa_select.cu)
+target_compile_definitions(qsa_select_bench PRIVATE STRATA_QSA_SCORE_BENCH=1)
+target_link_libraries(qsa_select_bench PRIVATE strata_hip_runtime)
+
 if(STRATA_BUILD_TESTS)
   enable_testing()
   function(workstation_test name source library)
@@ -203,6 +207,7 @@ if(STRATA_BUILD_TESTS)
   target_compile_definitions(conversation_copy_test PRIVATE STRATA_RESOURCE_TEST_HOOKS=1)
   workstation_test(window_rule_test src/spec/window_rule_test.cpp strata_hip_runtime)
   workstation_test(sampler_parity src/kernels/sampler_parity.cpp strata_kernels --selftest)
+  workstation_test(prefill_qsa_workspace_test tests/prefill/qsa_workspace_test.cpp strata_qwen4_execution)
   add_executable(rocblas_tuning_layout_test tests/hip/rocblas_tuning_layout_test.cpp)
   target_include_directories(rocblas_tuning_layout_test PRIVATE src/backend/hip)
   add_test(NAME rocblas_tuning_layout COMMAND rocblas_tuning_layout_test

@@ -256,23 +256,31 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
     const QsaIndexerBuffers ib{state.index_tail, state.index_dead, state.index_pooled, state.index_position};
     native_qsa_indexer_append_batch(qsa.index_key, rows, pos, 0, index_k_norm, eps, ib, s, capacity, rope, stream);
 
-    diagnostics::operator_dispatch("qsa rows=%lld q=f32 q-pitch=%lld index=f32 score=fdot2-f16/f32 tail=f32 score-pitch=%lld kv=int8/f16-scale attention=packed-fdot2/f32-or-chunk-fallback visible=steps rope=f32-fast-math",
-                                   (long long)rows, (long long)q_cols, (long long)state.index_rows);
+    const auto complete_blocks = (pos + rows) / s.idx_block;
+    const bool prepack = qsa.can_prepack(pos + rows, s.idx_block);
+    if (prepack)
+        qsa_pack_score_operands(state.index_pooled, qsa.index_query, complete_blocks, rows,
+                               qsa.packed_key, qsa.packed_query, stream);
+    diagnostics::operator_dispatch("qsa rows=%lld q=f32 q-pitch=%lld index=f32 score=fdot2-%s/f32 tail=f32 score-pitch=%lld kv=int8/f16-scale attention=packed-fdot2/f32-or-chunk-fallback visible=steps rope=f32-fast-math",
+                                   (long long)rows, (long long)q_cols, prepack ? "packed-f16" : "f16", (long long)state.index_rows);
     const auto cap = qsa.selection_capacity;
     std::optional<QsaFixture> fixture;
     const auto sample = rows - std::min<int64_t>(8, rows);
+    const bool full_fixture = pos == 0;
     if (!fixture_path.empty()) {
-        // Only copy fully populated selection rows. A short causal prefix leaves
-        // padding beyond kStepWidth in the selection workspace unwritten.
-        if (pos != 0 || sample + 1 < cap || rows % s.page_size != 0)
-            throw std::runtime_error("QSA fixture needs a cold chunk with complete pages and a full selection budget");
+        // The indexer pools span the prefix, but the projected attention K/V
+        // below only span this chunk. Capture those only for the cold fixture.
+        if (pos + sample + 1 < cap || (full_fixture && rows % s.page_size != 0))
+            throw std::runtime_error("QSA fixture needs a full selection budget and complete pages for cold K/V");
         fixture.emplace(fixture_path, static_cast<hipStream_t>(stream));
         fixture->dump("index-q.f32", qsa.index_query + sample * index_cols, rows - sample, index_cols, index_cols);
-        fixture->dump("index-k.f32", state.index_pooled, rows / s.idx_block, s.idx_dim, s.idx_dim);
-        fixture->dump("q.f32", q + sample * q_cols, rows - sample, q_cols, q_cols);
-        fixture->dump("k.f32", k, rows, kv_cols, kv_cols);
-        if (v_half) fixture->dump("v.f16", reinterpret_cast<const uint16_t*>(v), rows, kv_cols, 2 * kv_cols);
-        else fixture->dump("v.f32", v, rows, kv_cols, kv_cols);
+        fixture->dump("index-k.f32", state.index_pooled, (pos + rows) / s.idx_block, s.idx_dim, s.idx_dim);
+        if (full_fixture) {
+            fixture->dump("q.f32", q + sample * q_cols, rows - sample, q_cols, q_cols);
+            fixture->dump("k.f32", k, rows, kv_cols, kv_cols);
+            if (v_half) fixture->dump("v.f16", reinterpret_cast<const uint16_t*>(v), rows, kv_cols, 2 * kv_cols);
+            else fixture->dump("v.f32", v, rows, kv_cols, kv_cols);
+        }
     }
     for (int64_t first = 0; first < rows; first += qsa.selection_batch) {
         const auto count = std::min(qsa.selection_batch, rows - first);
@@ -283,15 +291,18 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
         const auto* queries = qsa.index_query + first * index_cols;
         // Score the live extent, not the reserved context. KV placement does
         // not change the indexer's representation or the scorer choice.
-        if (!qsa_block_scores_tc(state.index_pooled, state.index_dead, queries, steps,
-                                 count, state.index_rows, s, qsa.scores, stream, active))
+        if (prepack)
+            qsa_block_scores_packed(state.index_dead, queries, qsa.packed_key, qsa.packed_query + first * (index_cols / 2),
+                                    steps, count, state.index_rows, active, qsa.scores, stream);
+        else if (!qsa_block_scores_tc(state.index_pooled, state.index_dead, queries, steps,
+                                      count, state.index_rows, s, qsa.scores, stream, active))
             qsa_block_scores(state.index_pooled, state.index_dead, queries, steps,
                              count, state.index_rows, s, qsa.scores, stream, active);
         qsa_block_topk(qsa.scores, steps, count, state.index_rows, cap, s, qsa.selected + first * cap, stream, active);
         if (fixture) {
             for (auto row = std::max(first, sample); row < first + count; ++row) {
-                const auto name = "score-" + std::to_string(row) + ".f32";
-                const auto live = (row + 1) / s.idx_block;
+                const auto name = "score-" + std::to_string(pos + row) + ".f32";
+                const auto live = (pos + row + 1) / s.idx_block;
                 fixture->dump(name.c_str(), qsa.scores + (row - first) * state.index_rows, 1, live, state.index_rows);
             }
         }
@@ -309,10 +320,12 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
     }
     if (fixture) {
         fixture->dump("selected.i32", qsa.selected + sample * cap, rows - sample, cap, cap);
-        fixture->dump("attention.f32", attn + sample * q_cols, rows - sample, q_cols, q_cols);
-        fixture->pools(pools, s, rows);
+        if (full_fixture) {
+            fixture->dump("attention.f32", attn + sample * q_cols, rows - sample, q_cols, q_cols);
+            fixture->pools(pools, s, rows);
+        }
         std::ofstream meta(fixture->path / "fixture.json");
-        meta << "{\"cells\":" << rows << ",\"first_query\":" << sample
+        meta << "{\"cells\":" << pos + rows << ",\"first_query\":" << pos + sample
              << ",\"query_heads\":" << s.n_head << ",\"kv_heads\":" << s.n_head_kv << ",\"head_dim\":" << s.head_dim
              << ",\"index_heads\":" << s.idx_n_head << ",\"index_dim\":" << s.idx_dim << ",\"block\":" << s.idx_block
              << ",\"page\":" << s.page_size << ",\"cap\":" << cap << ",\"top_k_cells\":" << s.idx_top_k

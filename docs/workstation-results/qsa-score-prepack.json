@@ -1,0 +1,1087 @@
+{
+  "schema_version": 1,
+  "development_base": "28ac45998",
+  "experiment": {
+    "kind": "isolated scorer microbenchmark; no model or engine changes",
+    "source_inputs": [
+      "engine/src/kernels/cuda/qsa_select.cu",
+      "engine/src/kernels/qsa_select_bench.cpp"
+    ],
+    "tested_locally": "build, device-code inspection, and runner plan only",
+    "bench_binary_sha256": "e6a1283f86a47b0210795c6d424b561e4569a497b0c2fb75fe427c90646d7b9c",
+    "new_gpu_runs": false,
+    "local_toolchain": "ROCm 7.14.0 gfx906 / AMD Clang 23 / GCC 16.2 / -O3"
+  },
+  "baseline_binary_evidence": {
+    "symbol_value_columns": [
+      "device_code_bytes",
+      "sha256"
+    ],
+    "identical_to_base_amd_device_code": {
+      "_ZN6strata7kernels12_GLOBAL__N_124block_scores_tail_kernelEPKfS3_PKilPf": [
+        740,
+        "5bc97ea4f611253bb0b8b9578ddb6f9f126f11ff9fb168567e25b9ce50e3767f"
+      ],
+      "_ZN6strata7kernels12_GLOBAL__N_131block_scores_simt2_fdot2_kernelILi32ELi128ELb0EEEvPKfS4_PKilllPf": [
+        6592,
+        "c3df6ada6e55d3697b23bd866efd02ce3c71afde97720c7e2ab444d7716a3df4"
+      ],
+      "_ZN6strata7kernels12_GLOBAL__N_122block_topk_wide_kernelILb0EEEvPKfPKillPi": [
+        8428,
+        "698837c97cb1920842f896c84cb3af3fafbe1ba56412836ef64911ae39c37792"
+      ],
+      "_ZN6strata7kernels12_GLOBAL__N_128block_scores_dx_fdot2_kernelILi1EEEvPKfS4_PKilPf": [
+        3160,
+        "a164a64f5c9ce2975924b31f440b67cc8606a42be79e6907a1c027714c95a2c3"
+      ],
+      "_ZN6strata7kernels12_GLOBAL__N_128block_scores_dx_fdot2_kernelILi2EEEvPKfS4_PKilPf": [
+        3604,
+        "de08ca78f7cf457ea26f9d40981a44c714ef6477409cc565e4cf0466f2a13448"
+      ],
+      "_ZN6strata7kernels12_GLOBAL__N_128block_scores_dx_fdot2_kernelILi3EEEvPKfS4_PKilPf": [
+        3848,
+        "a55701c60b44069e9bc3602760d5fe3c277d73be234b0c010dfe3c4514ca02fe"
+      ],
+      "_ZN6strata7kernels12_GLOBAL__N_128block_scores_dx_fdot2_kernelILi4EEEvPKfS4_PKilPf": [
+        4060,
+        "e081a498ebcc43456f34754d59107879155f3be22ff09e16a88e4aaf7d7b4080"
+      ],
+      "_ZN6strata7kernels12_GLOBAL__N_131block_scores_simt2_fdot2_kernelILi8ELi128ELb1EEEvPKfS4_PKilllPf": [
+        2932,
+        "39a4c4b9f48fc676be2421f772226ae33d756ca8fdf6cd42f85a26df618ec243"
+      ]
+    }
+  },
+  "resource_columns": [
+    "variant",
+    "vgpr",
+    "sgpr",
+    "lds_bytes",
+    "private_segment_bytes_per_thread"
+  ],
+  "resources": [
+    [
+      "FP32 inline 32x128 no prefetch (control)",
+      127,
+      44,
+      16896,
+      0
+    ],
+    [
+      "FP32 inline 32x128 prefetch",
+      128,
+      48,
+      16896,
+      132
+    ],
+    [
+      "FP16 packed 32x128 no prefetch",
+      112,
+      44,
+      16896,
+      0
+    ],
+    [
+      "FP16 packed 32x128 prefetch",
+      128,
+      48,
+      16896,
+      36
+    ],
+    [
+      "FP16 packed 16x128 prefetch",
+      93,
+      40,
+      12800,
+      0
+    ],
+    [
+      "FP16 pack kernel",
+      7,
+      20,
+      0,
+      0
+    ]
+  ],
+  "analytical_floor": {
+    "cells": 262144,
+    "query_rows": 256,
+    "latest_full_blocks": 65536,
+    "causal_dot_pairs": 16768960,
+    "active_inner_tile_dot_pairs": 16777216,
+    "flops_per_pair": 1024,
+    "tile_dot_flops": 17179869184,
+    "device_assumption": {
+      "cu": 60,
+      "lanes_per_cu_per_cycle": 64,
+      "flops_per_lane_per_dot2": 4,
+      "hbm_peak_bytes_per_second": 1024000000000
+    },
+    "clock_samples": {
+      "source": "/data/llm-reference/stage-i-perf/prefill8k-trace/gpu.jsonl",
+      "time_bounds_ns": [
+        470247612428633,
+        470253301721880
+      ],
+      "power_cap_w": 125,
+      "sample_count": 37,
+      "sclk_ghz_min_med_max": [
+        0.848,
+        1.129,
+        1.534
+      ]
+    },
+    "ideal_dot_ms_at_clock_min_med_max": [
+      1.31896,
+      0.99068,
+      0.72913
+    ],
+    "minimum_bytes_assuming_perfect_reuse": 101187584,
+    "ideal_hbm_floor_ms": 0.098816,
+    "limit": "A throughput floor for the dot instructions only. The archived mixed prompt SCLK is not the clock of this benchmark. Excludes conversion, loads, issue conflicts, tail, selection, and epilogue. The actual sustained floor is higher."
+  },
+  "historical_comparison": {
+    "source": "docs/gfx906-results/20261206-mi50-special-kernels/microbench_raw.log",
+    "sha256": "725463824582538c22fc904246485b783a9ae47561c6e98b4284b1d816f6f2a4",
+    "cells": 131072,
+    "queries": 256,
+    "fp16_dot2_ms": 0.861,
+    "limit": "Old code, half the context; timing only. Its old FP32-level test gate failed for FP16 operands. Do not treat it as a current 125 W sample."
+  },
+  "packing": {
+    "full_keys_bytes_256k": 16777216,
+    "full_q_bytes_8192": 8388608,
+    "query_bytes_per_256_batch": 262144,
+    "layer_scratch_bytes_all_q": 25165824,
+    "stream_reuse": "Pack causally complete keys after append and queries after normalization/RoPE. Use scratch for this Prefill layer/chunk only. Keep persistent F32 pools, index dead/tail, Window rollback, checkpoint contents and state fingerprints unchanged.",
+    "conversion": "Clamp each F32 value with fminf(fmaxf(x, -65504), 65504) before round-to-nearest-even FP16. Do not replace the tail scorer; it uses the original F32 dead row and query.",
+    "candidate_gate": "Compare all live scores including the tail and emitted cell IDs bit for bit. Baseline first. If timed headroom remains, test packed 32x128 no prefetch and packed 16x128 prefetch, then account for the one-time pack per Prefill layer/chunk. The 32x128 prefetch variants are diagnostic due to spills; there is no GPU timing or parity claim yet."
+  },
+  "scope": {
+    "prefill_baseline_only": false,
+    "standalone_repeated_prompt_capture": false,
+    "approximate_int8": "Still open; this probe does not evaluate it."
+  },
+  "measured_microbenchmark": {
+    "archive": "/data/llm-reference/stage-ii-qsa-prepack",
+    "source_commit": "37ef6415a",
+    "executable_sha256": "e6a1283f86a47b0210795c6d424b561e4569a497b0c2fb75fe427c90646d7b9c",
+    "conditions": {
+      "cap_watts": 125,
+      "context_cells": 262144,
+      "query_rows": 256,
+      "repetitions_per_arm": 6,
+      "input": "synthetic, seed 7",
+      "fast_score_hash_both_arms": "e8d3a68d80a57359"
+    },
+    "sha256": {
+      "base": {
+        "run.json": "0967f3f59896095adb6cef2c76b8eb43ab6e2206b05aa4292d49f1746e6a4600",
+        "result.json": "9ab48dc648a16eed8c5d4ee02ed459e2de8ae662f59b43e6ae5462df42dc9cba",
+        "bench.log": "a172033ce1a978d44c89c6cd81321c7c15fcaebc1e4f59d7169adc3ed06208b8",
+        "gpu.jsonl": "ca60089901ced35997625c901e2a789e9bd3eaa9f34878c6b8de8d71febc530f"
+      },
+      "probe": {
+        "run.json": "7575835695ea1298ff6f39b13e0b801461f4508fa6442a082ee890db790324be",
+        "result.json": "86dfe19fe64a28c0b6e1d1f4d259392b6c0bda9f63b2f86be50ca70641f04f0a",
+        "bench.log": "abab83833831540dc9dfea734f804819c66179ec47e10c0e079bc846cd21b6de",
+        "gpu.jsonl": "0e9545857a14b73878ae67c5d300246d920b3ad1d8cf1565edaa5e4b4da33dda"
+      }
+    },
+    "arm_columns": [
+      "arm",
+      "wall_s",
+      "reference_scorer_ms",
+      "fast_scorer_ms",
+      "reference_topk_ms",
+      "fast_topk_ms",
+      "peak_sampled_vram_bytes",
+      "peak_sampled_power_w",
+      "hardware_samples"
+    ],
+    "arms": [
+      [
+        "base",
+        0.871251579024829,
+        19.706,
+        2.288,
+        8.034,
+        1.397,
+        389337088,
+        165,
+        17
+      ],
+      [
+        "probe",
+        1.0259127269964665,
+        19.775,
+        2.268,
+        7.956,
+        1.394,
+        423813120,
+        179,
+        20
+      ]
+    ],
+    "variant_columns": [
+      "variant",
+      "scorer_ms",
+      "random_score_rows_differing",
+      "random_id_rows_differing",
+      "clamp_score_rows_differing",
+      "clamp_id_rows_differing"
+    ],
+    "variants": [
+      [
+        "inline 32x128 prefetch",
+        2.826,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        "packed 32x128 no prefetch",
+        1.444,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        "packed 32x128 prefetch",
+        1.546,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        "packed 16x128 prefetch",
+        1.559,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "random_rows": 256,
+    "clamp_rows": 255,
+    "pack_ms_for_65536_keys_and_256_queries": 0.067,
+    "conclusion": "Use only the packed 32x128 no-prefetch variant in the model trial. The scorer dispatch time fell 36.3% before the separate one-time pack. Control and probe timed their scorer over the same synthetic case and returned identical score hashes. Reference top-k and FP32 warp timing are diagnostics, not the tuned Prefill path. Do not convert these measurements to model throughput."
+  },
+  "measured_trial_policy": {
+    "flag": "--qsa-prefill-prepack",
+    "scope": "Historical opt-in binary used for the measured tests, not the automatic development policy.",
+    "default": false,
+    "minimum_complete_blocks_for_chunk": 2048,
+    "minimum_rows": 256,
+    "persistent_bytes_added": 0,
+    "workspace_bytes_added": 0,
+    "policy": "Build half2 scratch once per qualifying layer/chunk in the unused suffix of the attention phase that becomes MoE workspace. If there is not enough room, use the inline scorer. Score causality, top-k, Window, snapshots and the FP32 tail are unchanged.",
+    "model_replay": {
+      "input": "calibration.tokens",
+      "prompt_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+      "follow_first_32_sha256": "1d007f63b9adb4b4249e97635058f146ebd98ed72a4f5b37c54aab53c3381c04",
+      "snapshot_prefix_tokens": 4093,
+      "prefix_sha256": "5a9ab3e4302da40c5c977368db706324a732ba90ae963efdca4f121373673ad1",
+      "runner": "terminal/tools/hip/run_workstation_perf.py",
+      "checker": "terminal/tools/hip/check_workstation_qsa_prepack.py",
+      "status": "Passed on Workstation; see real_model_replay."
+    },
+    "local_cpu_checks": {
+      "executable_sha256": "831e2324f4a237c12ef1599520198015a877d2a8f19ffe5b78ad9c277f56cf23",
+      "compiled": [
+        "strata",
+        "qsa_select_bench",
+        "prefill_qsa_workspace_test"
+      ],
+      "runner_plans": [
+        "qsa8k",
+        "qsa8k-prefix"
+      ],
+      "checker_rejects_changed_score_bytes": true,
+      "workspace_columns": [
+        "rows",
+        "capacity",
+        "offered_end_cells",
+        "uses_prepack",
+        "unchanged_loan_workspace_bytes"
+      ],
+      "workspaces": [
+        [
+          8192,
+          262144,
+          8192,
+          1,
+          2788851968
+        ],
+        [
+          4099,
+          262144,
+          8192,
+          1,
+          1462509056
+        ],
+        [
+          8192,
+          262144,
+          261888,
+          1,
+          2788851968
+        ],
+        [
+          8192,
+          524288,
+          524288,
+          1,
+          2788851968
+        ],
+        [
+          4096,
+          262144,
+          8191,
+          0,
+          1461534976
+        ],
+        [
+          256,
+          524288,
+          524288,
+          0,
+          345806848
+        ]
+      ],
+      "byte_identical_device_code_to_measured_probe": {
+        "inline": "c3df6ada6e55d3697b23bd866efd02ce3c71afde97720c7e2ab444d7716a3df4",
+        "packed": "508fc2f4190dd76d3f40001522a1968128258d8621a7c80a82f67d7b5ba1aa09",
+        "tail": "5bc97ea4f611253bb0b8b9578ddb6f9f126f11ff9fb168567e25b9ce50e3767f",
+        "pack": "6b9bd41b2358ab1d3753ef78137fbfb3da91e081e0669d316e2868350d7269c0"
+      }
+    }
+  },
+  "real_model_replay": {
+    "archive": "/data/llm-reference/stage-ii-qsa-e2e",
+    "identity": {
+      "source_commit": "c5270810d",
+      "executable_sha256": "831e2324f4a237c12ef1599520198015a877d2a8f19ffe5b78ad9c277f56cf23",
+      "prompt_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+      "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+      "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+      "follow_sha256": "1d007f63b9adb4b4249e97635058f146ebd98ed72a4f5b37c54aab53c3381c04"
+    },
+    "artifact_sha256": {
+      "checker": "9e205c00cdbcd2311acb7906b60ed2c28105d09546dc4733a1f652c9eafb28b1",
+      "runner": "961a7bc7b57ccec651922b7ac799f419a27c2a2ba8b11a360bf0d09cfe863f60",
+      "saved_control_snapshot": "acade4fb46062c3a5b17d76a413ba6564acce82090a1cf80843e54cb8275e83c"
+    },
+    "sequence": {
+      "capacity": 262144,
+      "resident_cells": 32768,
+      "device_bytes": 752026112,
+      "pinned_host_bytes": 2768240640,
+      "resident_experts": 10240
+    },
+    "pairs": {
+      "cold": {
+        "restored_prefix": 0,
+        "effective_fingerprint": "76b8bd436b60297a",
+        "sequence_storage": "262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes",
+        "same_bytes": {
+          "logits.f32": {
+            "bytes": 32778240,
+            "sha256": "5973daaa2c84891ede5ebab79f3f4ceb648c2e2e158be1899d5f20a31ed73ea5"
+          },
+          "qsa/fixture.json": {
+            "bytes": 197,
+            "sha256": "18dbef99d19878acaf6da0d25270e9f9c3fcadf54f6169993a06549ebc685d7c"
+          },
+          "qsa/selected.i32": {
+            "bytes": 65632,
+            "sha256": "eb4dc1254b974e4f2ffc05280561dbc3bd860ea41bd2d822fde4efebe9b1fc04"
+          },
+          "qsa/index-k.f32": {
+            "bytes": 1048576,
+            "sha256": "a7d539ffe07350f615e88ea0a732c7272739fef91f5f2694bf3379ce6901a64d"
+          },
+          "qsa/index-q.f32": {
+            "bytes": 16384,
+            "sha256": "874e3f21bf6291c71b850fb4e245d08e3ff497f6638adcfeab874dce7f22d810"
+          },
+          "qsa/attention.f32": {
+            "bytes": 131072,
+            "sha256": "6466038f3050bb629b31c25ec4540d76c376dd8260a5e649a0e49dbae2e5332e"
+          },
+          "qsa/score-8184.f32": {
+            "bytes": 8184,
+            "sha256": "cd194762920709e5eb9ae76b5ce5a740dd6dad59ef1c6b1ad539ab811ae6908e"
+          },
+          "qsa/score-8185.f32": {
+            "bytes": 8184,
+            "sha256": "17e4b6ad5e21b13b8d30dc905d542d4bf94637c2d77d94619c1cfbde77f108b6"
+          },
+          "qsa/score-8186.f32": {
+            "bytes": 8184,
+            "sha256": "83841cf79c88eead3aa74587663bcd8556a5cf50acf6b7cbe353849dbeebe2b7"
+          },
+          "qsa/score-8187.f32": {
+            "bytes": 8188,
+            "sha256": "4f83bb49d279b75975f4a7e37d7d00142475075b4112a6bec848ed17e7dcf5ed"
+          },
+          "qsa/score-8188.f32": {
+            "bytes": 8188,
+            "sha256": "d13ee81930e02d38ab9e13f907bc485f840edd18e3808bdf0f37a9d00e87a42b"
+          },
+          "qsa/score-8189.f32": {
+            "bytes": 8188,
+            "sha256": "540b690bb2afa651b23d9022c38c4c304d0ff29049b74aef9ca3c4d46028160d"
+          },
+          "qsa/score-8190.f32": {
+            "bytes": 8188,
+            "sha256": "4777812da21d4c6d7e9aae3a57cb664c0c98df447050f2e4b5c6575e1bd7caa4"
+          },
+          "qsa/score-8191.f32": {
+            "bytes": 8192,
+            "sha256": "b6ec3a1b52685e18c8cdbf8d562bdf6fbd4a7a5ba4948588cd803d1e94f1626f"
+          }
+        },
+        "arm_sampled_peak_vram_bytes": [15955480576, 15955484672]
+      },
+      "restored": {
+        "restored_prefix": 4093,
+        "effective_fingerprint": "4e41881a89b85c2a",
+        "sequence_storage": "262144 logical cells, 32768 resident cells, 752026112 device bytes, 2768240640 pinned host bytes",
+        "same_bytes": {
+          "logits.f32": {
+            "bytes": 32778240,
+            "sha256": "811e6ecee10a69ce7da3eb202345904343b3466c27e760d33767118214329876"
+          }
+        },
+        "arm_sampled_peak_vram_bytes": [15940730880, 15940734976]
+      }
+    },
+    "arms": {
+      "control": {
+        "exit_code": 0,
+        "wall_seconds": 28.30062374996487,
+        "peak_sampled_vram_bytes": 15955480576,
+        "gpu_samples": 187,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl",
+        "prefill_tokens": 8192,
+        "prefill_s": 8.01571,
+        "prefill_tok_per_s": 1021.99,
+        "reused": 0,
+        "fixed_window_tokens": 32,
+        "fixed_window_s": 0.180151,
+        "snapshot_io": null,
+        "prefill_qsa_dispatch_by_layer": {
+          "3": "fdot2-f16/f32",
+          "7": "fdot2-f16/f32",
+          "11": "fdot2-f16/f32",
+          "15": "fdot2-f16/f32",
+          "19": "fdot2-f16/f32",
+          "23": "fdot2-f16/f32",
+          "27": "fdot2-f16/f32",
+          "31": "fdot2-f16/f32",
+          "35": "fdot2-f16/f32",
+          "39": "fdot2-f16/f32"
+        },
+        "initial_gpu": {
+          "monotonic_ns": 479421676164383,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 19000000,
+          "temp_millic": 33000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        },
+        "busy_ge_80_samples": 48,
+        "busy_min_median_max": {
+          "power_uw": [55000000, 124000000.0, 159000000],
+          "temp_millic": [33000, 42000.0, 44000],
+          "sclk_hz": [843000000, 1172000000.0, 1702000000],
+          "mclk_hz": [800000000, 1000000000.0, 1000000000]
+        },
+        "sha256": {
+          "run.json": "d14f420974faac942c2f882f6c06c7e00dc4b26f2bd2c55c762e7fb68ae40658",
+          "result.json": "66c84bba53e004f3ddf007b74f65f1ef6c4d12ed860aaa0286c0dcbaa898e65a",
+          "engine.log": "c0c1a7eba48764a49bc3fb407ddd0c77e56fc5276e9477ab7badeb338850dd26",
+          "gpu.jsonl": "583d849fa85377e67c4597225c97cc5d0211fb732437f735d77e7b2fedbe013d",
+          "logits.f32": "5973daaa2c84891ede5ebab79f3f4ceb648c2e2e158be1899d5f20a31ed73ea5"
+        }
+      },
+      "candidate": {
+        "exit_code": 0,
+        "wall_seconds": 29.17406393197598,
+        "peak_sampled_vram_bytes": 15955484672,
+        "gpu_samples": 193,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl",
+        "prefill_tokens": 8192,
+        "prefill_s": 8.41968,
+        "prefill_tok_per_s": 972.958,
+        "reused": 0,
+        "fixed_window_tokens": 32,
+        "fixed_window_s": 0.178492,
+        "snapshot_io": null,
+        "prefill_qsa_dispatch_by_layer": {
+          "3": "fdot2-packed-f16/f32",
+          "7": "fdot2-packed-f16/f32",
+          "11": "fdot2-packed-f16/f32",
+          "15": "fdot2-packed-f16/f32",
+          "19": "fdot2-packed-f16/f32",
+          "23": "fdot2-packed-f16/f32",
+          "27": "fdot2-packed-f16/f32",
+          "31": "fdot2-packed-f16/f32",
+          "35": "fdot2-packed-f16/f32",
+          "39": "fdot2-packed-f16/f32"
+        },
+        "initial_gpu": {
+          "monotonic_ns": 479450139253275,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 19000000,
+          "temp_millic": 37000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        },
+        "busy_ge_80_samples": 49,
+        "busy_min_median_max": {
+          "power_uw": [54000000, 120000000, 183000000],
+          "temp_millic": [33000, 43000, 45000],
+          "sclk_hz": [858000000, 1138000000, 1699000000],
+          "mclk_hz": [800000000, 1000000000, 1000000000]
+        },
+        "sha256": {
+          "run.json": "ed4b5db730f402037262fe9aa68b16830a8b0080520133dba20c53d0df4f08cf",
+          "result.json": "3ac1ce9fa30e96f0134532732f942f2e48e573d52be8d1243238fb6e2fd1f7eb",
+          "engine.log": "c7ea923af8143fb3c3e95ea192668882635ee506d2f2d79bb8bd6db7eaa8728b",
+          "gpu.jsonl": "850f3f58861ec65e69122e81fe9875c1799b6af0813c55129d482e4ce49ec082",
+          "logits.f32": "5973daaa2c84891ede5ebab79f3f4ceb648c2e2e158be1899d5f20a31ed73ea5"
+        }
+      },
+      "prefix": {
+        "exit_code": 0,
+        "wall_seconds": 27.83713679696666,
+        "peak_sampled_vram_bytes": 15938576384,
+        "gpu_samples": 184,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl",
+        "prefill_tokens": 4093,
+        "prefill_s": 8.17636,
+        "prefill_tok_per_s": 500.589,
+        "reused": 0,
+        "fixed_window_tokens": null,
+        "fixed_window_s": null,
+        "snapshot_io": {
+          "op": "save",
+          "bytes": 115686708,
+          "s": 0.573162
+        },
+        "prefill_qsa_dispatch_by_layer": {},
+        "initial_gpu": {
+          "monotonic_ns": 479479984873932,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 19000000,
+          "temp_millic": 36000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        },
+        "busy_ge_80_samples": 29,
+        "busy_min_median_max": {
+          "power_uw": [54000000, 120000000, 182000000],
+          "temp_millic": [35000, 40000, 43000],
+          "sclk_hz": [876000000, 1267000000, 1703000000],
+          "mclk_hz": [800000000, 1000000000, 1000000000]
+        },
+        "sha256": {
+          "run.json": "4394544338146a8b47618856d6a3135421d1b9ee93ddadac8ce272cff3fbdda7",
+          "result.json": "3e8bf370de0f143a21166fb9ce5bf6734698efc422000de8040a64a74c85b1f0",
+          "engine.log": "47813217b093f1a475f87cea99792731d10c470e883360ce6814f6b20b8a5537",
+          "gpu.jsonl": "ee8d0ced6fbe47e84630b23119126aa441e865e38a307c8205f234f067c85f13",
+          "logits.f32": "563cad2c05c93b4621742fba7b121653e5204257d25651bf39209df88f0000a0"
+        }
+      },
+      "warm-control": {
+        "exit_code": 0,
+        "wall_seconds": 26.157728493970353,
+        "peak_sampled_vram_bytes": 15940730880,
+        "gpu_samples": 173,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl",
+        "prefill_tokens": 4099,
+        "prefill_s": 3.25513,
+        "prefill_tok_per_s": 1259.24,
+        "reused": 4093,
+        "fixed_window_tokens": 32,
+        "fixed_window_s": 0.178383,
+        "snapshot_io": {
+          "op": "restore",
+          "bytes": 115686708,
+          "s": 2.60459
+        },
+        "prefill_qsa_dispatch_by_layer": {
+          "3": "fdot2-f16/f32",
+          "7": "fdot2-f16/f32",
+          "11": "fdot2-f16/f32",
+          "15": "fdot2-f16/f32",
+          "19": "fdot2-f16/f32",
+          "23": "fdot2-f16/f32",
+          "27": "fdot2-f16/f32",
+          "31": "fdot2-f16/f32",
+          "35": "fdot2-f16/f32",
+          "39": "fdot2-f16/f32"
+        },
+        "initial_gpu": {
+          "monotonic_ns": 479508422953799,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 19000000,
+          "temp_millic": 36000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        },
+        "busy_ge_80_samples": 30,
+        "busy_min_median_max": {
+          "power_uw": [54000000, 118500000.0, 152000000],
+          "temp_millic": [33000, 40500.0, 43000],
+          "sclk_hz": [875000000, 1269500000.0, 1699000000],
+          "mclk_hz": [800000000, 1000000000.0, 1000000000]
+        },
+        "sha256": {
+          "run.json": "daaf115fa9779494a12d37b21d6e86cad779c2a2fed7ae511decd4849ec4dd09",
+          "result.json": "04c5b1f8fdd8007de21c8d68663907a1de0807663e3a4964fd0294af31501c52",
+          "engine.log": "dd5a342930b6bbe20a16502fbcba0603375ea8872b75f4e85de56c28164ca984",
+          "gpu.jsonl": "34f0890fcf03adc91aa4d7cf2b55d8e7a84bf78b1b5e53b4bf19b0564630861c",
+          "logits.f32": "811e6ecee10a69ce7da3eb202345904343b3466c27e760d33767118214329876"
+        }
+      },
+      "warm-candidate": {
+        "exit_code": 0,
+        "wall_seconds": 25.398603233974427,
+        "peak_sampled_vram_bytes": 15940734976,
+        "gpu_samples": 168,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl",
+        "prefill_tokens": 4099,
+        "prefill_s": 3.2563,
+        "prefill_tok_per_s": 1258.79,
+        "reused": 4093,
+        "fixed_window_tokens": 32,
+        "fixed_window_s": 0.178881,
+        "snapshot_io": {
+          "op": "restore",
+          "bytes": 115686708,
+          "s": 1.98459
+        },
+        "prefill_qsa_dispatch_by_layer": {
+          "3": "fdot2-packed-f16/f32",
+          "7": "fdot2-packed-f16/f32",
+          "11": "fdot2-packed-f16/f32",
+          "15": "fdot2-packed-f16/f32",
+          "19": "fdot2-packed-f16/f32",
+          "23": "fdot2-packed-f16/f32",
+          "27": "fdot2-packed-f16/f32",
+          "31": "fdot2-packed-f16/f32",
+          "35": "fdot2-packed-f16/f32",
+          "39": "fdot2-packed-f16/f32"
+        },
+        "initial_gpu": {
+          "monotonic_ns": 479535028365591,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 19000000,
+          "temp_millic": 35000,
+          "sclk_hz": 856000000,
+          "mclk_hz": 350000000
+        },
+        "busy_ge_80_samples": 30,
+        "busy_min_median_max": {
+          "power_uw": [48000000, 121500000.0, 145000000],
+          "temp_millic": [32000, 40000.0, 43000],
+          "sclk_hz": [994000000, 1220000000.0, 1699000000],
+          "mclk_hz": [800000000, 1000000000.0, 1000000000]
+        },
+        "sha256": {
+          "run.json": "ef33939741dea00980dd44643c0bf479b9fe240f3be555b7e8e31416b324ddfc",
+          "result.json": "df0168636d8ad9955de201c90193d1c21a3cdc505addc23b679861a40bd30a3a",
+          "engine.log": "290669f284bac228812a5c2f4704e242d73e8ff816ac6389f7a8bc15c270b9c0",
+          "gpu.jsonl": "3d0c9f548bb17d752c29ebc6198021f841807f1b30857b8121c7f9fae49ce741",
+          "logits.f32": "811e6ecee10a69ce7da3eb202345904343b3466c27e760d33767118214329876"
+        }
+      }
+    },
+    "scope": "Real 8K cold fixed-token and 4093 restored/4099 new, 32 fixed Window tokens per arm, rejected first T=8. Captured cold scores cover completed blocks at layer 3, positions 8184\u20138191; the warm run compares logits and effective state, not a tensor dump. The restored file was saved by the inline control; no candidate-authored snapshot was written.",
+    "timing_limits": "A single traced numerical pair at each shape. Cold uses a blocking fixture and has different observed temperature/clock samples. Busy samples include any phase with reported utilization >=80%, not Prefill-only samples. Warm elapsed process time includes snapshot I/O. Short arm timings do not establish a speed or energy change."
+  },
+  "long_speed_experiment": {
+    "status": "Completed on Workstation; see measured_long_speed. No GPU run in this evidence review.",
+    "runner": "/data/llm-reference/stage-ii-qsa-e2e/run_workstation_perf.py",
+    "output_parent": "/data/llm-reference/stage-ii-qsa-long",
+    "case": "long256k",
+    "mode": "timing",
+    "per_arm_timeout_s": 480,
+    "kill_grace_s": 10,
+    "estimated_gpu_minutes_for_pair": [7, 9],
+    "executable": "/data/llm-reference/stage-ii-qsa-e2e/strata",
+    "source_commit": "c5270810d",
+    "executable_sha256": "831e2324f4a237c12ef1599520198015a877d2a8f19ffe5b78ad9c277f56cf23",
+    "prompt_sha256": "0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660",
+    "prompt_tokens": 261888,
+    "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+    "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+    "argv_control": [
+      "timeout",
+      "--kill-after=10s",
+      "480",
+      "numactl",
+      "--cpunodebind=0",
+      "--membind=0",
+      "/data/llm-reference/stage-ii-qsa-e2e/strata",
+      "--max-context",
+      "262144",
+      "--kv-resident",
+      "32768",
+      "--vram-reserve-mib",
+      "448",
+      "--window-width",
+      "1",
+      "--pack",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+      "--native",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "--ple-gguf",
+      "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+      "--expert-profile",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+      "--rocblas-tuning",
+      "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "--tokens-file",
+      "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens",
+      "--max-new",
+      "1",
+      "--kv-stats"
+    ],
+    "command_common": "python3 /data/llm-reference/stage-ii-qsa-e2e/run_workstation_perf.py long256k OUT --engine /data/llm-reference/stage-ii-qsa-e2e/strata --source-commit c5270810d --mode timing",
+    "candidate_extra_flag": "--qsa-prefill-prepack",
+    "comparison": {
+      "primary": "CLI cold prompt-to-first-pick seconds, includes final T=1 Window/head, excludes model load; derive tokens/s from 261888 new and 0 reused.",
+      "checks": [
+        "Both exits 0, same executable/model/tuning/token hashes and active options except the experiment flag.",
+        "Require 125 W sampled caps, 10240 resident experts, 262144 logical/32768 resident KV cells and identical planned storage. Compare sampled VRAM, HBM and temperature/clock history alongside identical-size KV staging counts.",
+        "Compare the first generated token as a smoke check only; this speed run does not archive logits or deep score rows."
+      ],
+      "repeat_only_if": "If the delta is near run-to-run noise or starting conditions differ, add a reversed pair before drawing a conclusion. Use a bounded trace only if the matched whole-run result needs attribution."
+    },
+    "sizing_estimate": {
+      "bulk_prefill_rows": 261887,
+      "chunks": 32,
+      "max_chunk_rows": 8184,
+      "qualified_layer_chunks": 310,
+      "qualified_32x128_tiles": 20972800,
+      "equivalent_full_256_query_65536_key_batches": 5120.3125,
+      "scaled_microbench_scorer_delta_only_s": 4.2191375,
+      "limits": "Sizing check only: assumes constant per-tile cost from the one synthetic long shape. Excludes packing, cache, short-tail tiles, clock and overlap differences. Not a predicted model gain or an acceptance threshold."
+    },
+    "no_fixture": "Use the archived performance prompt for timing only, without profilers, per-operator tracing, fixture dumps, or snapshots. A future real deep score fixture should piggyback a nonrepeated accuracy run.",
+    "run_order": ["control", "candidate"]
+  },
+  "measured_long_speed": {
+    "archive": "/data/llm-reference/stage-ii-qsa-long",
+    "verified_identity": {
+      "case": "long256k",
+      "mode": "timing",
+      "source_commit": "c5270810d",
+      "executable": "/data/llm-reference/stage-ii-qsa-e2e/strata",
+      "executable_sha256": "831e2324f4a237c12ef1599520198015a877d2a8f19ffe5b78ad9c277f56cf23",
+      "env": {
+        "HOME": "/root",
+        "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+        "LC_ALL": "C"
+      },
+      "prompt_tokens": 261888,
+      "prompt_sha256": "0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660",
+      "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+      "model_artifacts": {
+        "--native": {
+          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "bytes": 15051128128,
+          "mtime_ns": 1796747865831668458
+        },
+        "--ple-gguf": {
+          "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "bytes": 40960917696,
+          "mtime_ns": 1796747550247724413
+        },
+        "--expert-profile": {
+          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "bytes": 81944,
+          "mtime_ns": 1796747897143837827
+        },
+        "--rocblas-tuning": {
+          "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "bytes": 2585,
+          "mtime_ns": 1796792951913779353
+        },
+        "--tokens-file": {
+          "path": "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens",
+          "bytes": 1493969,
+          "mtime_ns": 1796800968000814361
+        }
+      },
+      "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+      "follow_sha256": null,
+      "prefix_sha256": null,
+      "restore_sha256": null,
+      "draft_vocab_sha256": null,
+      "gpu_bdf": "0000:19:00.0",
+      "power_cap_watts": 125,
+      "timeout_seconds": 480
+    },
+    "only_argv_delta": "--qsa-prefill-prepack",
+    "arms": {
+      "control": {
+        "status": {
+          "exit_code": 0,
+          "wall_seconds": 235.5751961399801,
+          "peak_sampled_vram_bytes": 16059498496,
+          "gpu_samples": 1558,
+          "all_sampled_caps_125w": true,
+          "raw_log": "engine.log",
+          "raw_samples": "gpu.jsonl"
+        },
+        "initial_gpu": {
+          "monotonic_ns": 479857092121776,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 20000000,
+          "temp_millic": 52000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        },
+        "last_gpu": {
+          "monotonic_ns": 480092517302203,
+          "vram_used_bytes": 12242944,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 20000000,
+          "temp_millic": 64000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        },
+        "sample_bounds_ns": [479857094257626, 480092517302203],
+        "sample_step_s_min_median_max": [0.15051258, 0.15114618000000002, 0.15781957300000002],
+        "sensor_summary": {
+          "busy_ge_80": {
+            "count": 1406,
+            "min_median_max": {
+              "temp_millic": [47000, 66000.0, 70000],
+              "sclk_hz": [837000000, 1129000000.0, 1703000000],
+              "mclk_hz": [800000000, 1000000000.0, 1000000000],
+              "power_uw": [55000000, 124000000.0, 185000000],
+              "gpu_busy_pct": [91, 100.0, 100]
+            }
+          },
+          "process": {
+            "count": 1558,
+            "min_median_max": {
+              "temp_millic": [46000, 65000.0, 70000],
+              "sclk_hz": [837000000, 1127000000.0, 1703000000],
+              "mclk_hz": [350000000, 1000000000.0, 1000000000],
+              "power_uw": [19000000, 123000000.0, 185000000],
+              "gpu_busy_pct": [0, 100.0, 100]
+            }
+          }
+        },
+        "sampled_process_gpu_energy_j": 26762.725954998503,
+        "sampled_process_seconds": 235.423044577,
+        "sample_covered_fraction_of_process": 0.9993541274061396,
+        "sampled_process_mean_gpu_w": 113.67929593759541,
+        "prefill": {
+          "tokens_new": 261888,
+          "tokens_reused": 0,
+          "first_pick_s": 214.22,
+          "tokens_per_s": 1222.518905797778,
+          "kv_h2d_bytes": 42865827840,
+          "kv_d2h_bytes": 2765537280,
+          "reported_kv_layer_input_wait_ms": 1.799
+        },
+        "startup": {
+          "long_window_graphs": 9,
+          "long_window_capture_ms": 159.861,
+          "wall_minus_first_pick_s": 21.35519613998011
+        },
+        "window": {
+          "first_generated_id": 14367,
+          "generated_tokens": 1,
+          "seconds": 0.018408,
+          "windows": 1,
+          "kv_selected_page_misses": 7659,
+          "kv_lookups": 10270,
+          "kv_miss_fill_bytes": 32351616,
+          "kv_resolves": 20
+        },
+        "allocation": {
+          "capacity_cells": 262144,
+          "kv_resident_cells": 32768,
+          "kv_device_bytes": 752026112,
+          "kv_pinned_host_bytes": 2768240640,
+          "device_weight_bytes": 2434789888,
+          "resident_experts": 10240
+        },
+        "sha256": {
+          "run.json": "721fda5f89f0e3d86fbc1850fd009b2825b0e4ec55e02f4740a155457bddeb18",
+          "result.json": "3d1ccb483a1dcf68128b08fce536f7482db44b9160c78a2532a663902eb80367",
+          "engine.log": "94601f49f3ea821d5861ed910578b6792ae817c458abe94e40a04a0862fb5e4a",
+          "gpu.jsonl": "a43f95940cc1363fcfd070d4da00bd75b5929bc70e58fcc6e69236bbf56ae5bb"
+        }
+      },
+      "candidate": {
+        "status": {
+          "exit_code": 0,
+          "wall_seconds": 233.91401914297603,
+          "peak_sampled_vram_bytes": 16059502592,
+          "gpu_samples": 1548,
+          "all_sampled_caps_125w": true,
+          "raw_log": "engine.log",
+          "raw_samples": "gpu.jsonl"
+        },
+        "initial_gpu": {
+          "monotonic_ns": 480092871643875,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 20000000,
+          "temp_millic": 63000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        },
+        "last_gpu": {
+          "monotonic_ns": 480326635341016,
+          "vram_used_bytes": 1590968320,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 28000000,
+          "temp_millic": 64000,
+          "sclk_hz": 889000000,
+          "mclk_hz": 800000000
+        },
+        "sample_bounds_ns": [480092873494533, 480326635341016],
+        "sample_step_s_min_median_max": [0.150663807, 0.151025225, 0.15749918400000001],
+        "sensor_summary": {
+          "busy_ge_80": {
+            "count": 1397,
+            "min_median_max": {
+              "temp_millic": [57000, 69000, 71000],
+              "sclk_hz": [838000000, 1127000000, 1699000000],
+              "mclk_hz": [800000000, 1000000000, 1000000000],
+              "power_uw": [56000000, 124000000, 192000000],
+              "gpu_busy_pct": [89, 100, 100]
+            }
+          },
+          "process": {
+            "count": 1548,
+            "min_median_max": {
+              "temp_millic": [56000, 68000.0, 71000],
+              "sclk_hz": [838000000, 1125000000.0, 1699000000],
+              "mclk_hz": [350000000, 1000000000.0, 1000000000],
+              "power_uw": [19000000, 123000000.0, 192000000],
+              "gpu_busy_pct": [0, 100.0, 100]
+            }
+          }
+        },
+        "sampled_process_gpu_energy_j": 26610.249065257503,
+        "sampled_process_seconds": 233.76184648300003,
+        "sample_covered_fraction_of_process": 0.9993494504496415,
+        "sampled_process_mean_gpu_w": 113.83486854512287,
+        "prefill": {
+          "tokens_new": 261888,
+          "tokens_reused": 0,
+          "first_pick_s": 213.156,
+          "tokens_per_s": 1228.6212914485166,
+          "kv_h2d_bytes": 42865827840,
+          "kv_d2h_bytes": 2765537280,
+          "reported_kv_layer_input_wait_ms": 1.789
+        },
+        "startup": {
+          "long_window_graphs": 9,
+          "long_window_capture_ms": 185.501,
+          "wall_minus_first_pick_s": 20.758019142976025
+        },
+        "window": {
+          "first_generated_id": 14367,
+          "generated_tokens": 1,
+          "seconds": 0.0184169,
+          "windows": 1,
+          "kv_selected_page_misses": 7659,
+          "kv_lookups": 10270,
+          "kv_miss_fill_bytes": 32351616,
+          "kv_resolves": 20
+        },
+        "allocation": {
+          "capacity_cells": 262144,
+          "kv_resident_cells": 32768,
+          "kv_device_bytes": 752026112,
+          "kv_pinned_host_bytes": 2768240640,
+          "device_weight_bytes": 2434789888,
+          "resident_experts": 10240
+        },
+        "sha256": {
+          "run.json": "234731d2bca686cb87059084139bc173d4861fd6c7b06badeed686336e231b7f",
+          "result.json": "ff2a5621a28161d57810a417fc403abbb3b4c2b6c4cf3acd7fbbb317d41f97eb",
+          "engine.log": "e7518db6195458fbd7492428a07a6fac77182d9f26c78a601f76d0e3483a1e76",
+          "gpu.jsonl": "f8ba3fa104b048239fcced2f08e4f049dd75d2d59ddb485d3d91a41db10eff7a"
+        }
+      }
+    },
+    "deltas_candidate_minus_control": {
+      "first_pick_s": -1.063999999999993,
+      "first_pick_pct": -0.49668565026608213,
+      "prefill_tok_per_s_pct": 0.4991649308487611,
+      "process_s": -1.6611769970040768,
+      "sampled_process_gpu_energy_j": -152.47688974099947,
+      "sampled_process_gpu_energy_pct": -0.5697360201550095,
+      "sampled_peak_vram_bytes": 4096,
+      "gap_last_control_to_first_candidate_sample_s": 0.35619233
+    },
+    "verification": {
+      "same_conditions": [
+        "Same Workstation device BDF, same 125 W cap for every sample, same executable and prompt SHA256, same model-file identities, pack index and tuning hashes, and the only active argument delta is --qsa-prefill-prepack.",
+        "Both fresh engine processes report zero reused tokens, unchanged sequence allocation, and all 10240 resident experts. The initial idle VRAM and reported busy fraction match."
+      ],
+      "nonmatched_conditions": [
+        "One serial control-to-candidate pair. The next run starts 0.356 s after the last previous sample; board temperatures were 52 C and 63 C at the initial idle checks. Busy sensor medians were 66 and 69 C, with core medians 1.129 and 1.127 GHz and HBM median 1.0 GHz in both arms. OS/model page-cache state was not independently controlled."
+      ],
+      "stage_limit": "The CLI prompt timer ends at the first pick and includes the final T=1 Window/head, not just bulk scorer or Select. KV input event waits and explicit staging bytes agree closely. No dispatch trace, phase-specific clocks, scorer timer, or scorer path count was collected in these runs. A single generated token is not a Decode throughput measurement.",
+      "energy_method": "Trapezoidal sum of board power1_input samples on their monotonic_ns spacing from first through last sample; no extrapolation, no filtering, no baseline subtraction. Includes model load, Prefill, Window and part of teardown. It is a sampled board-level process estimate, not total system or Prefill-only energy. Busy >=80% summaries are not time- or phase-clipped.",
+      "numerical_limit": "The same greedy ID and Window paging counters are smoke checks only. No long score, selection ID, logit, or effective-state bytes were saved. The earlier real 8K cold and restored tests supply the byte comparisons, not the 256K timing arms."
+    },
+    "assessment": "The single order-confounded pair did not establish a repeatable performance change. Do not adjust the measurement for temperature or attribute the whole-run difference to the scorer."
+  },
+  "development_integration": {
+    "policy": "Use the measured 32x128 no-prefetch pack and score kernels automatically for sparse Prefill when the normalized query rows and all causally complete keys fit in the chunk lease. There is no runtime toggle. The inline scorer remains for identity selections or when packed operands do not fit.",
+    "workspace": "Packed storage borrows existing MoE phase slack and does not increase the loan. A workspace that fits only part of the eventual prefix can still pack earlier chunks. Persistent FP32 keys, the FP32 tail scorer, Window state and snapshots are unchanged.",
+    "rationale": "Adopt for development on the strength of the measured cold and restored exactness and no added allocation. The 256K throughput and energy measurements apply only to the historical trial; the automatic policy also covers smaller sparse chunks.",
+    "local_cpu_checks": {
+      "executable_sha256": "0efc774b4100bc51d4cfb56e3eb8672324224b22f09f2f4ce4082d764eef049a",
+      "built_targets": ["strata", "qsa_select_bench", "prefill_qsa_workspace_test"],
+      "verified_kernels": "The packed score, pack, inline score and tail device-code hashes all match measured_trial_policy.local_cpu_checks.byte_identical_device_code_to_measured_probe.",
+      "workspace_test": "Passed identity, ragged, cold, restored, long, capacity-limited and partial-fit cases, including the first complete key outside the packed loan.",
+      "cli_and_checks": "The old runtime toggle is rejected. The updated replay checker passed both archived real replays."
+    },
+    "integration_validation": "Use the next combined-candidate 256K checkpoint, with the same archive input and 125 W conditions. Record each executable, actual throughput and energy, expert residency and allocation, and compare the applicable model correctness evidence. An aggregate timing result does not isolate the prepacker. No new GPU run for this policy change."
+  }
+}

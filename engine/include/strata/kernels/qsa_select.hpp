@@ -75,6 +75,20 @@ bool qsa_block_scores_rows(const float* pooled, const float* dead, const float* 
 bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps, int64_t nq,
                          int64_t max_blocks, const QsaShapes& s, float* scores, void* stream, int64_t active_blocks);
 
+// Pack only completed pooled keys and normalized/rotated queries. Each word is two clamped FP16 operands.
+void qsa_pack_score_operands(const float* pooled, const float* q, int64_t blocks, int64_t nq,
+                             uint32_t* packed_k, uint32_t* packed_q, void* stream);
+// Same complete-block dot2 arithmetic as qsa_block_scores_tc. The tail always uses the original F32 operands.
+void qsa_block_scores_packed(const float* dead, const float* q, const uint32_t* packed_k, const uint32_t* packed_q,
+                              const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t active_blocks,
+                              float* scores, void* stream);
+#ifdef STRATA_QSA_SCORE_BENCH
+// packed_k/packed_q must both be null (FP32 operands) or both packed with the helper above.
+void qsa_score_tile_probe(const float* dead, const float* pooled, const float* q, const uint32_t* packed_k,
+                          const uint32_t* packed_q, const int32_t* steps, int64_t nq, int64_t max_blocks,
+                          int64_t active_blocks, float* scores, bool prefetch, bool narrow = false);
+#endif
+
 /// ids [nq, cap] (cells, ascending); `cap` >= the largest selection width.
 void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t cap,
                     const QsaShapes& s, int32_t* ids, void* stream,

@@ -26,7 +26,7 @@ constexpr auto usage =
     "                      [--interleave-file FILE --session-cache-mib MIB] [--extend-file FILE] [--vision-embeddings FILE]\n"
     "                      [--serve [--window-width 1..8] [--draft-model PACK --draft-vocab FILE --draft-conf P --draft-tap STYLE]]\n"
     "                      [--rocblas-tuning PATH] [--trace-gemm] [--trace-operators] [--gemm-fixture PREFIX --gemm-fixture-shape T,N,K,LDC[,L]]\n"
-    "                      [--qsa-fixture DIR --qsa-fixture-layer L] [--moe-fixture DIR --moe-fixture-layer L]\n"
+    "                      [--qsa-fixture DIR --qsa-fixture-layer L [--qsa-fixture-last]] [--moe-fixture DIR --moe-fixture-layer L]\n"
     "                      [--kv-stats] [--decode-timing] [--dump-first-logits PREFIX]\n"
     "Read whitespace-separated token IDs. Generate greedy tokens, or write committed fixed-token logits as FP32.\n";
 
@@ -90,6 +90,7 @@ Command parse(int argc, char** argv) {
             config.gemm.diagnostics.trace = true;
         }
         else if (option == "--qsa-fixture") config.diagnostics.qsa_fixture = value();
+        else if (option == "--qsa-fixture-last") config.diagnostics.qsa_fixture_last = true;
         else if (option == "--moe-fixture") config.diagnostics.moe_fixture = value();
         else if (option == "--qsa-fixture-layer" || option == "--moe-fixture-layer") {
             const auto text = value();
@@ -186,6 +187,8 @@ Command parse(int argc, char** argv) {
             throw std::invalid_argument(std::string(kind) + " fixture requires a layer and a cold fixed-token logit run");
     };
     check_layer_fixture("QSA", config.diagnostics.qsa_fixture, config.diagnostics.qsa_fixture_layer);
+    if (config.diagnostics.qsa_fixture_last && (config.diagnostics.qsa_fixture.empty() || !command.extend.empty()))
+        throw std::invalid_argument("--qsa-fixture-last requires --qsa-fixture without --extend-file");
     check_layer_fixture("MoE", config.diagnostics.moe_fixture, config.diagnostics.moe_fixture_layer);
     if (fixture_prefixes.size() != fixtures.size())
         throw std::invalid_argument("--gemm-fixture and --gemm-fixture-shape must be used in pairs");

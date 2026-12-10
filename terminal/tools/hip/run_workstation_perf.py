@@ -39,7 +39,7 @@ def sample(paths):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("case", choices=("prefill8k", "greedy8k", "fixed1", "fixed8", "draft8k", "long256k"))
+    p.add_argument("case", choices=("prefill8k", "greedy8k", "fixed1", "fixed8", "draft8k", "long256k", "qsa8k", "qsa8k-prefix"))
     p.add_argument("out", type=Path, help="new output directory, e.g. /data/llm-reference/stage-i-perf/prefill8k-normal")
     p.add_argument("--mode", choices=("normal", "timing", "trace"), default="normal",
                    help="timing: CLI diagnostics for greedy8k/draft8k/long256k; trace: rocprofv3 and those diagnostics")
@@ -49,9 +49,18 @@ def main():
     p.add_argument("--trace-gemm", action="store_true", help="record GEMM dispatch choices in trace mode")
     p.add_argument("--timeout", type=int, help="seconds, default 150 short or 480 long, plus 10 s to stop")
     p.add_argument("--plan", action="store_true", help="print resolved run record only; do not create files or use the GPU")
+    p.add_argument("--qsa-restore", type=Path, help="qsa8k: restore a session saved by qsa8k-prefix")
     a = p.parse_args()
+    replay = a.case == "qsa8k"
+    prefix = a.case == "qsa8k-prefix"
     if a.trace_gemm and a.mode != "trace":
         p.error("--trace-gemm requires --mode trace")
+    if (replay or prefix) and a.mode != "normal":
+        p.error("QSA replay collects numerical evidence; use normal mode")
+    if a.qsa_restore and not replay:
+        p.error("--qsa-restore requires qsa8k")
+    if (replay or prefix) and a.engine == p.get_default("engine"):
+        p.error("QSA replay requires a development executable")
     if a.mode == "timing" and a.case not in ("greedy8k", "draft8k", "long256k"):
         p.error("this case has no useful CLI stage timer; choose normal or trace")
     if a.engine != p.get_default("engine") and not a.source_commit:
@@ -73,7 +82,11 @@ def main():
     token_count = 261888 if long else 8192
     expected = ("0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660" if long else
                 "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da")
-    if sha256(tokens) != expected or len(tokens.read_text().split()) != token_count:
+    if replay or prefix:
+        tokens = Path('/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens')
+        expected = 'a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a'
+    prompt_ids = tokens.read_text().split()
+    if sha256(tokens) != expected or len(prompt_ids) != token_count:
         p.error("prompt identity mismatch")
     config = MODEL / "strata/Abliterated-GSQ-RCO-IQ3_XXS"
     tune = REF / "strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt"
@@ -85,11 +98,30 @@ def main():
         files["--draft-model"] = MODEL / "strata/DFlash2/dflash2.pack"
         files["--draft-vocab"] = HTTP / "terminal/data/draft_vocab.bin"
     argv = [str(engine), "--max-context", "262144", "--kv-resident", "32768", "--vram-reserve-mib", "448",
-            "--window-width", "8" if draft or a.case == "fixed8" else "1"]
+            "--window-width", "8" if draft or replay or a.case == "fixed8" else "1"]
     for switch, path in files.items():
         argv.extend((switch, str(path.resolve(strict=True))))
-    follow = None
-    if fixed:
+    follow = prefix_text = restore_sha256 = None
+    if prefix:
+        token_count = 4093
+        prefix_text = "\n".join(prompt_ids[:token_count]) + "\n"
+        argv[argv.index("--tokens-file") + 1] = str(out / "prefix.tokens")
+        argv += ["--logits-file", str(out / "logits.f32"), "--save-session", str(out / "prefix.session")]
+    elif replay:
+        seed = tokens.with_name('calibration-follow.tokens')
+        ids = seed.read_text().split()
+        if len(ids) != 256 or sha256(seed) != 'dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1':
+            p.error("calibration continuation identity mismatch")
+        follow = "\n".join(ids[:32]) + "\n"
+        argv += ["--follow-file", str(out / "follow.tokens"), "--logits-file", str(out / "logits.f32"),
+                 "--reject-first", "--state-fingerprint", "--trace-operators"]
+        if a.qsa_restore:
+            restore = a.qsa_restore.resolve(strict=True)
+            argv += ["--restore-session", str(restore)]
+            restore_sha256 = sha256(restore)
+        else:
+            argv += ["--qsa-fixture", str(out / "qsa"), "--qsa-fixture-layer", "3"]
+    elif fixed:
         seed = HTTP / "paired/history-8192.follow"
         ids = seed.read_text().split()
         if len(ids) != 127 or sha256(seed) != "b4b084a13d85103caffdaee30b47bdda9bc2b31382f35239fdf63c0997989647":
@@ -127,6 +159,8 @@ def main():
                                   for k, v in files.items() if v.is_file()},
               "pack_index_sha256": sha256(files["--pack"] / "index.txt"),
               "follow_sha256": hashlib.sha256(follow.encode()).hexdigest() if follow else None,
+              "prefix_sha256": hashlib.sha256(prefix_text.encode()).hexdigest() if prefix_text else None,
+              "restore_sha256": restore_sha256,
               "draft_vocab_sha256": sha256(files["--draft-vocab"]) if draft else None,
               "gpu_bdf": GPU.name, "power_cap_watts": 125, "timeout_seconds": timeout}
     if a.plan:
@@ -151,7 +185,9 @@ def main():
         out.mkdir()
         if follow:
             (out / "follow.tokens").write_text(follow)
-        (out / "run.json").write_text(json.dumps(record, indent=2) + "\n")
+        if prefix_text:
+            (out / "prefix.tokens").write_text(prefix_text)
+        (out / "run.json").write_text(json.dumps({**record, "initial": initial}, indent=2) + "\n")
         start = time.monotonic()
         peak = vram
         count = 0

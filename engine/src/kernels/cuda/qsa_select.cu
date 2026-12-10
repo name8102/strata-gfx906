@@ -768,6 +768,117 @@ __global__ void __launch_bounds__(256, 2) block_scores_simt2_fdot2_kernel(const 
     }
 }
 
+// Keep the same 32x128 accumulation order as the inline scorer. The extra
+// tiling/prefetch variants are instantiated only by the microbenchmark.
+template <int QT, bool Prefetch>
+__global__ void __launch_bounds__(256, 2) block_scores_packed_probe_kernel(const uint32_t* __restrict__ pooled,
+                                                                         const uint32_t* __restrict__ q_idx,
+                                                                         const int32_t* __restrict__ steps, int64_t nq,
+                                                                         int64_t max_blocks, int64_t reach, float* __restrict__ out) {
+    constexpr int NB = 128;
+    constexpr int TX = 16, TY = 256 / TX;
+    constexpr int ROWS = QT * IDX_HEADS, RI = ROWS / TY, CJ = NB / TX, QS = ROWS + 4, KS = NB + 4;
+    constexpr int K2 = S2_KC / 2;
+    constexpr int QL = ROWS * S2_KC / 4 / 256, KL = NB * S2_KC / 4 / 256;
+    static_assert(RI % 4 == 0 && CJ % 4 == 0 && QL >= 1 && KL >= 1, "tile");
+    __shared__ __align__(16) uint32_t Qs[K2][QS];
+    __shared__ __align__(16) uint32_t Ks[K2][KS];
+    const int64_t q0 = (int64_t) blockIdx.y * QT, b0 = (int64_t) blockIdx.x * NB;
+    const int64_t qlast = (q0 + QT < nq ? q0 + QT : nq) - 1;
+    if (b0 >= steps[qlast * kStepCount + kStepNBid]) return;
+    const int tid = threadIdx.x, tx = tid % TX, ty = tid / TX;
+    float acc[RI][CJ];
+#pragma unroll
+    for (int i = 0; i < RI; ++i)
+#pragma unroll
+        for (int j = 0; j < CJ; ++j) acc[i][j] = 0.0f;
+    uint2 qv[QL], kv[KL];
+    auto read = [](const uint32_t* rows, int64_t row, int k) {
+        return __ldg(reinterpret_cast<const uint2*>(rows + row * (IDX_DIM / 2) + k / 2));
+    };
+    auto load = [&](int kc) {
+#pragma unroll
+        for (int i = 0; i < QL; ++i) {
+            const int idx = tid + i * 256, r = idx >> 3, k4 = idx & 7;
+            qv[i] = q0 + (r >> 2) < nq ? read(q_idx, q0 * IDX_HEADS + r, kc + k4 * 4) : uint2{};
+        }
+#pragma unroll
+        for (int i = 0; i < KL; ++i) {
+            const int idx = tid + i * 256, c = idx >> 3, k4 = idx & 7;
+            kv[i] = b0 + c < reach ? read(pooled, b0 + c, kc + k4 * 4) : uint2{};
+        }
+    };
+    if constexpr (Prefetch) load(0);
+#pragma unroll 1
+    for (int kc = 0; kc < IDX_DIM; kc += S2_KC) {
+        if constexpr (!Prefetch) load(kc);
+#pragma unroll
+        for (int i = 0; i < QL; ++i) {
+            const int idx = tid + i * 256, r = idx >> 3, k4 = idx & 7;
+            Qs[k4 * 2][r] = qv[i].x;
+            Qs[k4 * 2 + 1][r] = qv[i].y;
+        }
+#pragma unroll
+        for (int i = 0; i < KL; ++i) {
+            const int idx = tid + i * 256, c = idx >> 3, k4 = idx & 7;
+            Ks[k4 * 2][c] = kv[i].x;
+            Ks[k4 * 2 + 1][c] = kv[i].y;
+        }
+        __syncthreads();
+        if constexpr (Prefetch) { if (kc + S2_KC < IDX_DIM) load(kc + S2_KC); }
+#pragma unroll 4
+        for (int k2 = 0; k2 < K2; ++k2) {
+            uint32_t qr[RI], kr[CJ];
+#pragma unroll
+            for (int m = 0; m < RI / 4; ++m) {
+                const uint4 a = *reinterpret_cast<const uint4*>(&Qs[k2][ty * RI + 4 * m]);
+                qr[4 * m + 0] = a.x; qr[4 * m + 1] = a.y; qr[4 * m + 2] = a.z; qr[4 * m + 3] = a.w;
+            }
+#pragma unroll
+            for (int g = 0; g < CJ / 4; ++g) {
+                const uint4 b = *reinterpret_cast<const uint4*>(&Ks[k2][g * (TX * 4) + tx * 4]);
+                kr[4 * g + 0] = b.x; kr[4 * g + 1] = b.y; kr[4 * g + 2] = b.z; kr[4 * g + 3] = b.w;
+            }
+#pragma unroll
+            for (int i = 0; i < RI; ++i)
+#pragma unroll
+                for (int j = 0; j < CJ; ++j) acc[i][j] = strata_fdot2(qr[i], kr[j], acc[i][j]);
+        }
+        __syncthreads();
+    }
+#pragma unroll
+    for (int qi = 0; qi < RI / 4; ++qi) {
+        const int64_t q = q0 + ty * (RI / 4) + qi;
+        if (q >= nq) continue;
+        const int64_t n_bid = steps[q * kStepCount + kStepNBid];
+#pragma unroll
+        for (int j = 0; j < CJ; ++j) {
+            const int64_t b = b0 + (j >> 2) * (TX * 4) + tx * 4 + (j & 3);
+            if (b >= n_bid || b >= max_blocks) continue;
+            float sc = 0.0f;
+#pragma unroll
+            for (int h = 0; h < IDX_HEADS; ++h) {
+                const float d = acc[qi * 4 + h][j];
+                sc += d > 0.0f ? d : 0.0f;
+            }
+            out[q * max_blocks + b] = sc;
+        }
+    }
+}
+
+__global__ void score_pack_kernel(const float2* __restrict__ k, const float2* __restrict__ q,
+                                        uint32_t* __restrict__ packed_k, uint32_t* __restrict__ packed_q,
+                                        int64_t k_pairs, int64_t q_pairs) {
+    const int64_t i = (int64_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= k_pairs + q_pairs) return;
+    const bool key = i < k_pairs;
+    const int64_t offset = key ? i : i - k_pairs;
+    const float2 v = (key ? k : q)[offset];
+    auto clamp = [](float x) { return fminf(fmaxf(x, -65504.0f), 65504.0f); };
+    const __half2 p = __floats2half2_rn(clamp(v.x), clamp(v.y));
+    (key ? packed_k : packed_q)[offset] = __builtin_bit_cast(uint32_t, p);
+}
+
 // ---- the same top-k with each query's keys read once: 1,024 threads hold up to TK_PER consecutive blocks' keys in
 // registers (contexts up to 4 * 1024 * TK_PER cells), per-warp histograms, block-wide scans. The selection rule is
 // block_topk_kernel's (radix threshold, ties to the lowest index, cells ascending): identical ids.
@@ -2094,6 +2205,52 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
     }
     return true;
 }
+
+void qsa_pack_score_operands(const float* pooled, const float* q, int64_t blocks, int64_t nq,
+                             uint32_t* packed_k, uint32_t* packed_q, void* stream) {
+    const int64_t nk = blocks * (IDX_DIM / 2), n = nq * (IDX_HEADS * IDX_DIM / 2);
+    score_pack_kernel<<<(unsigned)((nk + n + 255) / 256), 256, 0, (cudaStream_t) stream>>>(
+        reinterpret_cast<const float2*>(pooled), reinterpret_cast<const float2*>(q), packed_k, packed_q, nk, n);
+    const auto status = cudaGetLastError();
+    if (status != cudaSuccess) {
+        std::fprintf(stderr, "qsa pack scores: %s\n", cudaGetErrorString(status));
+        std::exit(1);
+    }
+}
+
+void qsa_block_scores_packed(const float* dead, const float* q, const uint32_t* pk, const uint32_t* pq,
+                              const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t active_blocks,
+                              float* scores, void* stream) {
+    const auto cs = static_cast<cudaStream_t>(stream);
+    const dim3 grid((unsigned)((active_blocks + 127) / 128), (unsigned)((nq + 31) / 32));
+    block_scores_packed_probe_kernel<32, false><<<grid, 256, 0, cs>>>(pk, pq, steps, nq, max_blocks, active_blocks - 1, scores);
+    block_scores_tail_kernel<<<(unsigned)nq, 32, 0, cs>>>(dead, q, steps, max_blocks, scores);
+    const auto status = cudaGetLastError();
+    if (status != cudaSuccess) {
+        std::fprintf(stderr, "qsa packed scores: %s\n", cudaGetErrorString(status));
+        std::exit(1);
+    }
+}
+
+#ifdef STRATA_QSA_SCORE_BENCH
+void qsa_score_tile_probe(const float* dead, const float* pooled, const float* q, const uint32_t* pk,
+                          const uint32_t* pq, const int32_t* steps, int64_t nq, int64_t max_blocks,
+                          int64_t active_blocks, float* scores, bool prefetch, bool narrow) {
+    const int qt = narrow ? 16 : 32;
+    const dim3 grid((unsigned)((active_blocks + 127) / 128), (unsigned)((nq + qt - 1) / qt));
+    if (narrow)
+        block_scores_packed_probe_kernel<16, true><<<grid, 256>>>(pk, pq, steps, nq, max_blocks, active_blocks - 1, scores);
+    else if (pk && prefetch)
+        block_scores_packed_probe_kernel<32, true><<<grid, 256>>>(pk, pq, steps, nq, max_blocks, active_blocks - 1, scores);
+    else if (pk)
+        return qsa_block_scores_packed(dead, q, pk, pq, steps, nq, max_blocks, active_blocks, scores, nullptr);
+    else if (prefetch)
+        block_scores_simt2_fdot2_kernel<32, 128, true><<<grid, 256>>>(pooled, q, steps, nq, max_blocks, active_blocks, scores);
+    else
+        block_scores_simt2_fdot2_kernel<32, 128, false><<<grid, 256>>>(pooled, q, steps, nq, max_blocks, active_blocks, scores);
+    block_scores_tail_kernel<<<(unsigned)nq, 32>>>(dead, q, steps, max_blocks, scores);
+}
+#endif
 
 void qsa_block_topk_ref(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t cap,
                         const QsaShapes& s, int32_t* ids, void* stream) {

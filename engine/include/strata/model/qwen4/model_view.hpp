@@ -29,6 +29,7 @@ struct ModelView {
     bool trace_operators;
     std::string_view qsa_fixture;
     int qsa_fixture_layer = -1;
+    bool qsa_fixture_last = false;
     std::string_view moe_fixture;
     int moe_fixture_layer = -1;
 };

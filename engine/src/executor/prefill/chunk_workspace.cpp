@@ -21,8 +21,9 @@ template <class T> T* at(void* base, uint64_t offset) {
 
 }  // namespace
 
-ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64_t capacity) {
+ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64_t capacity, int64_t prompt_end) {
     if (rows < 1 || rows > 8192) throw std::invalid_argument("prefill workspace requires 1 to 8192 rows");
+    if (prompt_end < rows || prompt_end > capacity) throw std::invalid_argument("prefill extent exceeds capacity");
     const auto take = [&](Buffer buffer, uint64_t bytes) {
         offsets_[buffer] = bytes_;
         bytes_ = (bytes_ + bytes + 255) & ~255ull;
@@ -80,6 +81,19 @@ ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64
     take(ExpertScratch, routes * 2 * g.n_ff * sizeof(float));
     take(DownRows, routes * g.n_embd * sizeof(float));
     bytes_ = std::max(bytes_, attention_end);
+    if (prompt_end > selection_capacity_) {
+        const auto key_row_bytes = static_cast<uint64_t>(s.idx_dim) * sizeof(uint16_t);
+        const auto query_bytes = (rows * s.idx_n_head * key_row_bytes + 255) & ~255ull;
+        // Borrow the unused suffix of the MoE phase. If the whole prefix does
+        // not fit, keep the capacity that is available for the earlier chunks.
+        const auto slack = bytes_ - attention_end;
+        if (slack > query_bytes) {
+            const auto key_room = slack - query_bytes;
+            packed_key_capacity_ = std::min<int64_t>(prompt_end / s.idx_block, key_room / key_row_bytes);
+            offsets_[PackedKey] = attention_end;
+            offsets_[PackedQuery] = attention_end + ((packed_key_capacity_ * key_row_bytes + 255) & ~255ull);
+        }
+    }
     take(DenseScratch, kDenseElements * sizeof(uint16_t));
     take(SideScratch, kDenseElements * sizeof(uint16_t));
 }
@@ -103,7 +117,8 @@ model::qwen4::ChunkQsa ChunkWorkspace::qsa(void* base) const {
     return {at<float>(base, offsets_[IndexKey]), at<float>(base, offsets_[IndexQuery]), at<float>(base, offsets_[Scores]),
             at<int32_t>(base, offsets_[Selected]), at<int32_t>(base, offsets_[Steps]),
             at<float>(base, offsets_[AttentionScratch]), attention_scratch_floats_, kSelectionBatch, kAttentionBatch,
-            selection_capacity_};
+            selection_capacity_, packed_key_capacity_ ? at<uint32_t>(base, offsets_[PackedKey]) : nullptr,
+            packed_key_capacity_ ? at<uint32_t>(base, offsets_[PackedQuery]) : nullptr, packed_key_capacity_};
 }
 
 model::qwen4::ChunkMoe ChunkWorkspace::moe(void* base) const {

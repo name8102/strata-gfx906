@@ -25,6 +25,7 @@ struct DiagnosticsConfig {
     bool trace_operators = false;
     std::string qsa_fixture;
     int qsa_fixture_layer = -1;
+    bool qsa_fixture_last = false;
     std::string moe_fixture;
     int moe_fixture_layer = -1;
 };

@@ -1,4 +1,3 @@
-#include <cstring>
 // src/kernels/qsa_select_bench.cpp - the prompt path's QSA selection (qsa_select.hpp) timed per stage, block scores
 // (the warp kernel and the fast one: tensor cores, or the FP32 tiled kernel on CUDA below sm_80) and top-k, for a batch of consecutive queries at a given context, and
 // the two scorers compared: score difference and how many selections differ (GPU, synthetic, no model).
@@ -15,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -60,9 +60,9 @@ int main(int argc, char** argv) {
         st[k::kStepNBid] = (int32_t) ((pos + 1) / s.idx_block);
         st[k::kStepWidth] = (int32_t) k::qsa_selection_width(pos + 1, s);
     }
-    const float* d_pooled = up(pooled);
+    auto* d_pooled = up(pooled);
     const float* d_dead = up(dead);
-    const float* d_q = up(q);
+    auto* d_q = up(q);
     const int32_t* d_steps = up(steps);
     float *sc_old = nullptr, *sc_new = nullptr;
     int32_t *ids_old = nullptr, *ids_new = nullptr;
@@ -143,7 +143,7 @@ int main(int argc, char** argv) {
         return pass ? 0 : 1;
     }
     auto run_old = [&] { k::qsa_block_scores(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_old, nullptr, active); };
-    // a device without the tensor-core scorer (HIP other than gfx12): time the warp scorer and the top-k only
+    // A backend without a tiled scorer times only the warp scorer and top-k.
     const bool have_tc = k::qsa_block_scores_tc(d_pooled, d_dead, d_q, d_steps, 1, max_blocks, s, sc_new, nullptr, active);
     auto run_new = [&] {
         if (!k::qsa_block_scores_tc(d_pooled, d_dead, d_q, d_steps, nq, max_blocks, s, sc_new, nullptr, active)) {
@@ -236,21 +236,21 @@ int main(int argc, char** argv) {
     double precision_floor = 1e-5;
 #if defined(STRATA_HIP_GFX906)
     // SIMT=3 deliberately rounds each input once to binary16, not TF32-split.
-    const char* simt = std::getenv("STRATA_SELECT_SIMT");
-    if (simt && std::strcmp(simt, "3") == 0) precision_floor = 3e-4;
+    precision_floor = 3e-4;
 #endif
     const bool acc_ok = !have_tc || (err_new <= std::max(4.0 * err_old, precision_floor * scale) &&
                                      (precision_floor == 1e-5 || cells_diff <= cells_all * 0.002));
     // time
     cudaEvent_t e0, e1;
-    cudaEventCreate(&e0); cudaEventCreate(&e1);
+    ck(cudaEventCreate(&e0), "create start event");
+    ck(cudaEventCreate(&e1), "create stop event");
     auto timed = [&](auto f) {
-        cudaEventRecord(e0);
+        ck(cudaEventRecord(e0), "start time");
         for (int r = 0; r < reps; ++r) f();
-        cudaEventRecord(e1);
+        ck(cudaEventRecord(e1), "stop time");
         ck(cudaEventSynchronize(e1), "time");
         float ms = 0;
-        cudaEventElapsedTime(&ms, e0, e1);
+        ck(cudaEventElapsedTime(&ms, e0, e1), "elapsed time");
         return ms / reps;
     };
     const float t_old = timed(run_old), t_new = have_tc ? timed(run_new) : t_old;
@@ -265,5 +265,70 @@ int main(int argc, char** argv) {
                 "mean %.2g max %.2g; selections identical %lld/%lld, cells differing %.4f%%\n", (long long) ctx,
                 (long long) nq, (long long) active, t_old, t_new, t_old / t_new, t_tk, sum_rel / std::max(1.0, n_rel),
                 max_rel, (long long) same_sel, (long long) nq, cells_all ? 100.0 * (double) cells_diff / (double) cells_all : 0.0);
+#ifdef STRATA_QSA_SCORE_BENCH
+    if (std::getenv("QSA_BENCH_PACK_PROBE")) {
+        const auto full_blocks = active - 1;
+        uint32_t *pk = nullptr, *pq = nullptr;
+        ck(cudaMalloc(&pk, full_blocks * 128 * 2), "packed keys");
+        ck(cudaMalloc(&pq, nq * 512 * 2), "packed queries");
+        auto pack = [&] { k::qsa_pack_score_operands(d_pooled, d_q, full_blocks, nq, pk, pq, nullptr); };
+        pack();
+        ck(cudaDeviceSynchronize(), "warm pack");
+        const float pack_ms = timed(pack);
+        std::printf("pack FP16 %lld keys + %lld queries: %.3f ms (once on the provided extent)\n",
+                    (long long)full_blocks, (long long)nq, pack_ms);
+        auto compare = [&](const char* label, bool packed, bool prefetch, int64_t rows, int64_t reach, bool time_it, bool narrow = false) {
+            auto candidate = [&] { k::qsa_score_tile_probe(d_dead, d_pooled, d_q, packed ? pk : nullptr,
+                packed ? pq : nullptr, d_steps, rows, max_blocks, reach, sc_old, prefetch, narrow); };
+            candidate();
+            ck(cudaGetLastError(), "candidate");
+            k::qsa_block_topk(sc_old, d_steps, rows, max_blocks, cap, s, ids_old, nullptr, reach);
+            ck(cudaMemcpy(a.data(), sc_old, rows * max_blocks * sizeof(float), cudaMemcpyDeviceToHost), "candidate scores");
+            ck(cudaMemcpy(ia.data(), ids_old, rows * cap * sizeof(int32_t), cudaMemcpyDeviceToHost), "candidate IDs");
+            int64_t score_diff_rows = 0, id_diff_rows = 0;
+            for (int64_t r = 0; r < rows; ++r) {
+                const auto* st = steps.data() + r * k::kStepCount;
+                const auto ns = st[k::kStepNBid] + 1;  // also compare the tail, even when it is not selected
+                const auto ni = st[k::kStepWidth];
+                score_diff_rows += std::memcmp(a.data() + r * max_blocks, b.data() + r * max_blocks, ns * sizeof(float)) != 0;
+                id_diff_rows += std::memcmp(ia.data() + r * cap, ib.data() + r * cap, ni * sizeof(int32_t)) != 0;
+            }
+            std::printf("%s %s%s%s: %.3f ms, score/ID rows differing %lld/%lld of %lld\n", label,
+                        narrow ? "16x128" : "32x128", packed ? " packed" : " inline", prefetch ? " prefetch" : " no prefetch",
+                        time_it ? timed(candidate) : 0.f, (long long)score_diff_rows, (long long)id_diff_rows, (long long)rows);
+            return score_diff_rows == 0 && id_diff_rows == 0;
+        };
+        bool ok = true;
+        for (bool packed : {false, true})
+            for (bool prefetch : {false, true})
+                if (packed || prefetch) ok &= compare("random", packed, prefetch, nq, active, true);
+        ok &= compare("random", true, true, nq, active, true, true);
+
+        // Exercise the conversion rather than just score tolerance on Gaussian inputs.
+        // Probe partial query/key tiles, FP16 range, rounding ties, subnormals and IEEE specials.
+        constexpr float edges[] = {-65520.f, 65520.f, -65504.f, 65504.f, 0x1.002p0f, 0x1.006p0f,
+            0x1p-24f, -0x1p-25f, 0.f, -0.f, std::numeric_limits<float>::infinity(),
+            -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()};
+        constexpr int ne = std::size(edges);
+        for (int i = 0; i < 128; ++i) pooled[i] = edges[i % ne];
+        for (int i = 0; i < 512; ++i) q[i] = edges[(i + 5) % ne];
+        ck(cudaMemcpy(d_pooled, pooled.data(), 128 * sizeof(float), cudaMemcpyHostToDevice), "edge key");
+        ck(cudaMemcpy(d_q, q.data(), 512 * sizeof(float), cudaMemcpyHostToDevice), "edge query");
+        pack();
+        const int64_t edge_rows = nq > 1 ? nq - 1 : nq;
+        const int64_t edge_reach = steps[(edge_rows - 1) * k::kStepCount + k::kStepNBid] + 1;
+        k::qsa_block_scores_tc(d_pooled, d_dead, d_q, d_steps, edge_rows, max_blocks, s, sc_new, nullptr, edge_reach);
+        k::qsa_block_topk(sc_new, d_steps, edge_rows, max_blocks, cap, s, ids_new, nullptr, edge_reach);
+        ck(cudaMemcpy(b.data(), sc_new, edge_rows * max_blocks * sizeof(float), cudaMemcpyDeviceToHost), "edge baseline scores");
+        ck(cudaMemcpy(ib.data(), ids_new, edge_rows * cap * sizeof(int32_t), cudaMemcpyDeviceToHost), "edge baseline selection");
+        for (bool packed : {false, true})
+            for (bool prefetch : {false, true})
+                if (packed || prefetch) ok &= compare("clamp", packed, prefetch, edge_rows, edge_reach, false);
+        ok &= compare("clamp", true, true, edge_rows, edge_reach, false, true);
+        ck(cudaFree(pk), "free packed keys");
+        ck(cudaFree(pq), "free packed queries");
+        if (!ok) return 1;
+    }
+#endif
     return acc_ok && reg_same == nq ? 0 : 1;
 }

@@ -136,7 +136,7 @@ private:
 uint64_t max_chunk_loan_bytes(const core::ModelGeometry& g, int64_t capacity, bool streamed) {
     const auto s = core::qsa_shapes(g);
     const auto pages = streamed ? (capacity + s.page_size - 1) / s.page_size : 0;
-    return ChunkWorkspace(g, std::min<int64_t>(capacity, 8192), capacity).bytes() +
+    return ChunkWorkspace(g, std::min<int64_t>(capacity, 8192), capacity, capacity).bytes() +
            KvStaging::storage_bytes(state::Int8KvLayout(s, pages), pages);
 }
 
@@ -157,7 +157,7 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     const auto stage_pages = sequence.streamed() ? (start + total + shapes.page_size - 1) / shapes.page_size : 0;
     const int64_t num_chunks = (total + 8191) / 8192;
     const int64_t chunk_rows = (total + num_chunks - 1) / num_chunks;
-    executor::ChunkWorkspace workspace(g, chunk_rows, capacity);
+    executor::ChunkWorkspace workspace(g, chunk_rows, capacity, start + total);
     const auto& expert_layout = kernels::cpu::expert_layout();
     std::vector<executor::ExpertSlotBacking> backing(cache.slots());
     for (int64_t layer = 0; layer < g.n_layers; ++layer)
@@ -233,7 +233,8 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
                         stage.load(qsa_ordinal + 1, sequence.qsa(qsa_ordinal + 1).host_cpu, pos);
                     input = &stage.consume(qsa_ordinal);
                 }
-                const auto fixture = pos == 0 && layer == m.qsa_fixture_layer ? m.qsa_fixture : std::string_view{};
+                const bool fixture_chunk = m.qsa_fixture_last ? offset + rows == total : pos == 0;
+                const auto fixture = fixture_chunk && layer == m.qsa_fixture_layer ? m.qsa_fixture : std::string_view{};
                 qsa_attention_half(weights, g, pos, rows, capacity, state, m.rope, chunk, qsa, gemm, input, fixture);
                 if (stage_pages) stage.save(qsa_ordinal, state.host_cpu, pos, rows);
                 ++qsa_ordinal;
