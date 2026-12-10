@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "archive": "/data/llm-reference/stage-iii-a-hc-wide",
+  "source_commit": "a4c1d8dcdb59248244452a42dbbbc0baec3b14eb",
+  "executables_sha256": {
+    "/data/llm-reference/stage-iii-a-wide-build.rkvIgjEn/build/strata": "a73c91b84ac1cf7d82a1786053100778e7557cb14f8f5f2bce7158299914b81b",
+    "/data/llm-reference/stage-iii-a-wide-build.rkvIgjEn/build/replay_window_hc": "c141fea8ef9c3e8dde31fc6316e5626964082890c7badbcda2a610f355a96720"
+  },
+  "fixture": {
+    "archive": "/data/llm-reference/stage-iii-a-hc",
+    "run_sha256": "a4fdffdaa7f3bade16d23b14b5b8b166693859e2b1f2fcd52d0ca610ea7bd8c7",
+    "follow_sha256": "b9e8c377fce5cfb6f41803804854db16a15d853bfedfdf139fc81f654767e7af",
+    "fixture_sha256": {
+      "up.bf16": "4d3385e6833f5af3371304b4e375b023c04cd10d4cbd0f8fbd6a6a142212bff9",
+      "norm.f32": "6b6d8d546be44a4539519acd47f5009ebcb340ffd857dca4ed92804339e82b71",
+      "low.f32": "1a163240c3a668728bfbe4fb68184718c2711b415f5bd0d969c8f8fe2c540207",
+      "mixed.f32": "8923f3817c37cfdde50032a081faeacbc09ed197327febe56807b6104f27dcae",
+      "residual.f32": "f41007597b443fe5d30e94ecb6f73e6c320bba56c2c1cc3eac650deef51e9ff2",
+      "inject.f32": "d0d616eece9f5be609e4e077390919e82b4afa07f61fa24688fea8c943f1516f",
+      "inject.bf16": "7389c26b0a07805ada36983902e22059dfcb30759ba1f93afae7810b1ab2a252",
+      "scales.f32": "0ef383095d4327f9db84e85de7c5f51a0f03970b4ca5f102ab1ed8a81647cb08",
+      "activation.q8_1": "bf528aa31a8b536b6eb4ccb327fa83cd10136dd09ab405c8204e629409452f28",
+      "shape.txt": "312cce845b583c7d4191d6ea41f687b3c86a484922533ee77825a45ba1e5cce3",
+      "down.bf16": "6dfd7233b604c32813eabf556fb7b73c345447e4a196185b013c5d479b4dde05"
+    }
+  },
+  "input": {
+    "layer": 20,
+    "half": "MoE",
+    "position": 8192,
+    "widths": [
+      4,
+      8
+    ]
+  },
+  "hardware": {
+    "gpu_bdf": "0000:19:00.0",
+    "power_cap_watts": 125,
+    "production_state": "inactive",
+    "initial": {
+      "monotonic_ns": 516112987295360,
+      "vram_used_bytes": 10944512,
+      "gpu_busy_pct": 0,
+      "power_cap_uw": 125000000,
+      "power_uw": 19000000,
+      "sclk_hz": 857000000,
+      "mclk_hz": 350000000,
+      "temp1_millic": 28000,
+      "temp2_millic": 29000,
+      "temp3_millic": 28000
+    },
+    "replay": {
+      "name": "replay",
+      "exit_code": 0,
+      "wall_seconds": 0.4129421829711646,
+      "samples": 9,
+      "peak_sampled_vram_bytes": 233275392,
+      "all_sampled_caps_125w": true
+    }
+  },
+  "raw_result_sha256": "ff44e9d7b75634d78205120685a1a5cb1d6037e836c3c9d2cdc1dc8e08091c04",
+  "raw_files_sha256_verified": {
+    "replay.gpu.jsonl": "61d21dc7534f724467592a591f6c3c07cd6ad5e86e3099e128000e19d439a7a1",
+    "replay.json": "104f2024c6513f24bb0f79e230e90b2e7699a371f5cb06e933a086a086d2c27f",
+    "replay.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "run.json": "f3f32d4b6ba601c98fa3b5c116eb741779f15680ddf5daec74b01a54c74ab7dd"
+  },
+  "widths": {
+    "4": {
+      "control_matches_saved_fixture": true,
+      "arms": {
+        "plain": {
+          "mode": 0,
+          "us_per_graph": [
+            72.3119888,
+            65.9406967,
+            65.9455109,
+            66.0319061
+          ],
+          "scale_exact": true,
+          "inject_exact": true,
+          "width1_exact": true,
+          "q8_bytes_changed_vs_control": 0,
+          "mixed_vs_control": {
+            "max_abs": 0,
+            "relative_l2": 0,
+            "changed_values": 0
+          },
+          "mixed_vs_fp64": {
+            "max_abs": 6.84152769e-07,
+            "relative_l2": 1.0017469e-07,
+            "changed_values": 8192
+          },
+          "inject_vs_control": {
+            "max_abs": 0,
+            "relative_l2": 0,
+            "changed_values": 0
+          },
+          "inject_vs_fp64": {
+            "max_abs": 1.84823907e-06,
+            "relative_l2": 5.29141502e-08,
+            "changed_values": 16
+          }
+        },
+        "finish_free": {
+          "mode": 1,
+          "us_per_graph": [
+            54.5807877,
+            54.4287796,
+            54.4607315,
+            54.5215302
+          ],
+          "scale_exact": true,
+          "inject_exact": false,
+          "width1_exact": true,
+          "q8_bytes_changed_vs_control": 0,
+          "mixed_vs_control": {
+            "max_abs": 4.76837158e-07,
+            "relative_l2": 7.29250965e-08,
+            "changed_values": 3490
+          },
+          "mixed_vs_fp64": {
+            "max_abs": 5.6494348e-07,
+            "relative_l2": 9.82930854e-08,
+            "changed_values": 8192
+          },
+          "inject_vs_control": {
+            "max_abs": 1.90734863e-06,
+            "relative_l2": 4.43932202e-08,
+            "changed_values": 7
+          },
+          "inject_vs_fp64": {
+            "max_abs": 1.78927734e-06,
+            "relative_l2": 3.85217797e-08,
+            "changed_values": 16
+          }
+        }
+      },
+      "graph_medians_us": {
+        "plain": 65.9887085,
+        "finish_free": 54.491130850000005
+      },
+      "graph_median_change_pct": -17.423553,
+      "graph_median_change_pct_excluding_trial_0": -17.415559,
+      "graph_time_change_us_by_trial": [
+        -17.731201,
+        -11.511917,
+        -11.484779,
+        -11.510376
+      ],
+      "fused_slower_trial_count": 0
+    },
+    "8": {
+      "control_matches_saved_fixture": true,
+      "arms": {
+        "plain": {
+          "mode": 0,
+          "us_per_graph": [
+            95.9487305,
+            95.996666,
+            95.6622772,
+            96.3006897
+          ],
+          "scale_exact": true,
+          "inject_exact": true,
+          "width1_exact": true,
+          "q8_bytes_changed_vs_control": 0,
+          "mixed_vs_control": {
+            "max_abs": 0,
+            "relative_l2": 0,
+            "changed_values": 0
+          },
+          "mixed_vs_fp64": {
+            "max_abs": 7.50138563e-07,
+            "relative_l2": 9.81478752e-08,
+            "changed_values": 16384
+          },
+          "inject_vs_control": {
+            "max_abs": 0,
+            "relative_l2": 0,
+            "changed_values": 0
+          },
+          "inject_vs_fp64": {
+            "max_abs": 1.99703499e-06,
+            "relative_l2": 5.34138192e-08,
+            "changed_values": 32
+          }
+        },
+        "finish_free": {
+          "mode": 1,
+          "us_per_graph": [
+            77.2959366,
+            78.6431427,
+            78.4287109,
+            80.6783142
+          ],
+          "scale_exact": true,
+          "inject_exact": false,
+          "width1_exact": true,
+          "q8_bytes_changed_vs_control": 0,
+          "mixed_vs_control": {
+            "max_abs": 4.76837158e-07,
+            "relative_l2": 7.21384782e-08,
+            "changed_values": 7038
+          },
+          "mixed_vs_fp64": {
+            "max_abs": 5.6494348e-07,
+            "relative_l2": 9.79798235e-08,
+            "changed_values": 16384
+          },
+          "inject_vs_control": {
+            "max_abs": 1.90734863e-06,
+            "relative_l2": 5.27553719e-08,
+            "changed_values": 18
+          },
+          "inject_vs_fp64": {
+            "max_abs": 1.99635537e-06,
+            "relative_l2": 4.97387306e-08,
+            "changed_values": 32
+          }
+        }
+      },
+      "graph_medians_us": {
+        "plain": 95.97269825000001,
+        "finish_free": 78.5359268
+      },
+      "graph_median_change_pct": -18.168471,
+      "graph_median_change_pct_excluding_trial_0": -18.077215,
+      "graph_time_change_us_by_trial": [
+        -18.652794,
+        -17.353523,
+        -17.233566,
+        -15.622376
+      ],
+      "fused_slower_trial_count": 0
+    }
+  },
+  "scope": {
+    "graph": "Single HIP process, sampled one real MoE HC layer, reused weights and scratch. Four rotating-order trials, 100 graphs per trial. The T4 plain first trial was slower; exclusion does not change the gate.",
+    "phases": "No phase event intervals or profiler dispatch trace were collected by the wide harness. Production structure is Norm, packed Down (z=1 at T4, z=2 at T8), Up with fused Finish, then independent Q8_1; plain has a different Down kernel and no Finish. T1\u20133 eager intervals in stage-iii-a-window-hc-fused.json are from a different screen; do not assign the T4/T8 wins to a measured phase or infer the weight reload cost.",
+    "width1_invariant": "For both arms, each width row matched a separate execution of the same row at T1 bitwise for RMS scale, Inject, Mixed and Q8_1. Fused Lo is private LDS and is not an observable output in this integration build. Plain matched the archived fixture including Lo. This proves neither all-row model parity versus plain nor T5\u20137 GPU parity."
+  },
+  "gate": {
+    "status": "pass operator gate at T4 and T8",
+    "recommendation": "Use clean a4c1d8dcd in the A+B+D integration candidate; do not repeat this operator replay. CPU build the exact merged executable. Use an existing compatible Prefill/session for one bounded fixed-token combination check plus a T1/T8 same-token width/state check including partial commit and zero rejection; assess model logits and timing before default promotion. Check DFlash2 at the combined checkpoint, not a separate full sweep.",
+    "quality_and_performance_limit": "Fused Inject and Mixed are not bitwise plain; Q8_1 bytes were unchanged only on sampled rows. No claimed model throughput, acceptance, per-phase latency or energy gain."
+  }
+}
