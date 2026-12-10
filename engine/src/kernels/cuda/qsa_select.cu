@@ -889,6 +889,7 @@ constexpr int TK_PER = 33;
 // thread at 1,024 threads allow only TK_PER.
 constexpr int TK_PER_MAX = 66;
 
+template <int Threads = TK_T>
 __device__ __forceinline__ int block_excl_scan(int v, int* s_warp, int& total) {
     const int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
     int x = v;
@@ -900,7 +901,7 @@ __device__ __forceinline__ int block_excl_scan(int v, int* s_warp, int& total) {
     if (lane == 31) s_warp[warp] = x;
     __syncthreads();
     if (warp == 0) {
-        int w = s_warp[lane];
+        int w = lane < Threads / 32 ? s_warp[lane] : 0;
         int z = w;
 #pragma unroll
         for (int o = 1; o < 32; o <<= 1) {
@@ -1033,13 +1034,11 @@ __global__ void __launch_bounds__(TK_T) block_topk_reg_kernel(const float* __res
 // lowest index): identical ids.
 // campaign3: also compiled on HIP (gfx11: plain shared/atomic code, no sm_90 features; the dispatch still needs
 // reach > fit, i.e. the deep contexts where the ref radix was the only option on AMD).
-constexpr int TS_MAXQ = 4096;
-__device__ int g_tk_fail[TS_MAXQ];   // block_topk_sample_kernel: 1 = the query is block_topk_wide_kernel<true>'s
 template <bool ONLY_FAILED = false>
 __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __restrict__ scores,
                                                                const int32_t* __restrict__ steps, int64_t max_blocks,
                                                                int64_t cap, int32_t* __restrict__ ids) {
-    if (ONLY_FAILED && !g_tk_fail[blockIdx.x]) return;
+    if (ONLY_FAILED && ids[(int64_t) blockIdx.x * cap] >= 0) return;
     constexpr int HistWave = 64;
     // The two high bytes normally leave few contenders. Cache their lower
     // bytes and weights during the third pass instead of reading the row again.
@@ -1189,6 +1188,10 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
     }
 }
 
+
+#if defined(STRATA_HIP_GFX906)
+#include "qsa_topk_sample.cuh"
+#endif
 
 // Block scores with every key block read ONCE for all of a call's queries (block_scores_kernel's grid is
 // (max_blocks / 8) x nq: ~24,600 mostly-idle blocks per layer at a decode window, each key re-read per query).  A fixed
@@ -2308,6 +2311,24 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_topk: %s\n", cudaGetErrorString(e)); std::exit(1); }
 }
+
+#if defined(STRATA_HIP_GFX906)
+void qsa_block_topk_prefill(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks,
+                           int64_t cap, const QsaShapes& s, int32_t* ids, void* stream, int64_t active_blocks) {
+    // Limit the new dispatch to the tested full-batch band. The active bound
+    // includes the possibly empty tail; larger prefixes keep the old selector.
+    if (nq != 256 || active_blocks < 16384 / R + 1 || active_blocks > SampleMaxBlocks + 1 ||
+        active_blocks > max_blocks || s.idx_block != R || cap < qsa_selection_width(kTopkMaxCells, s)) {
+        qsa_block_topk(scores, steps, nq, max_blocks, cap, s, ids, stream, active_blocks);
+        return;
+    }
+    const auto st = (cudaStream_t) stream;
+    block_topk_sample_kernel<<<(unsigned) nq, SampleThreads, 0, st>>>(scores, steps, max_blocks, cap, ids);
+    block_topk_wide_kernel<true><<<(unsigned) nq, TK_T, 0, st>>>(scores, steps, max_blocks, cap, ids);
+    const auto e = cudaGetLastError();
+    if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_topk prefill: %s\n", cudaGetErrorString(e)); std::exit(1); }
+}
+#endif
 
 // STRATA_SCORES_DX: 0 off, 1 on; unset: on for compute capability 6.x and gfx906 when STRATA_SELECT_LONG=1.
 // `sms`: the device's multiprocessors (CUs on AMD).

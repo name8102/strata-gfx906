@@ -98,6 +98,11 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
                                                    ///< --max-context otherwise sends every short prompt to the slow one).
                                                    ///< CUDA uses the bound only on sm_75; HIP keeps its existing policy.
                                                    ///< Omit it for captured graphs whose context can grow after capture.
+#if defined(STRATA_HIP_GFX906)
+/// Exact Workstation Prefill dispatch. Full batches in the tested range use sample/filter with per-row wide retry.
+void qsa_block_topk_prefill(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks,
+                           int64_t cap, const QsaShapes& s, int32_t* ids, void* stream, int64_t active_blocks);
+#endif
 /// The same ids on a thread-block cluster of 8 CTAs per query (sm_90+, CUDA; S19). qsa_block_topk takes it for calls
 /// of up to 16 queries unless STRATA_QSA_CLUSTER=0. False (nothing launched) where it cannot run: HIP, a card or a
 /// build below sm_90, or a capacity whose keys do not fit one cluster's shared memory. Capturable.

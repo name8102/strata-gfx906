@@ -298,7 +298,7 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
                                       count, state.index_rows, s, qsa.scores, stream, active))
             qsa_block_scores(state.index_pooled, state.index_dead, queries, steps,
                              count, state.index_rows, s, qsa.scores, stream, active);
-        qsa_block_topk(qsa.scores, steps, count, state.index_rows, cap, s, qsa.selected + first * cap, stream, active);
+        qsa_block_topk_prefill(qsa.scores, steps, count, state.index_rows, cap, s, qsa.selected + first * cap, stream, active);
         if (fixture) {
             for (auto row = std::max(first, sample); row < first + count; ++row) {
                 const auto name = "score-" + std::to_string(pos + row) + ".f32";

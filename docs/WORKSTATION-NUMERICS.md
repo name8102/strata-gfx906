@@ -20,7 +20,11 @@ Keep the Prefill indexer on the FP16 dot2 scorer. Signed INT8 dot4 can enclose t
 
 The last prompt token changes both the Prefill product shape and the initial states seen by the continuation. Its scheduling experiment shows why a sequence of Decode errors cannot be counted as error introduced by Decode alone. Same-input Router scoring retained its expert set, yet the independent model selected a different expert on one sampled row. The remaining continuation tail is not assigned to individual layers, KV, or recurrent state.
 
-## Workstation QSA Prefill attention
+## Workstation QSA Prefill selection and attention
+
+Full Prefill selection batches use exact sample/filter in the tested range. The sample proposes a cutoff in score and reverse logical ID order, so an equal score does not force the entire row into the cache. The scan must retain enough cells for the selection budget and fit every survivor in the cache; otherwise the wide selector retries that row. Causal tail weights and the ascending cell order remain the same. Selection consumes the same score rows from either Prefill scorer, without changing score arithmetic or the packed workspace. Short and partial batches keep their prior dispatch, as does Window.
+
+The [selection record](workstation-results/qsa-topk-sample.json#early_gate) gives the parity and resource evidence. One cold 128K pair, before the combined integration, gave the same saved logits and effective-state fingerprint and a lower Prefill time. Neither that pair nor the synthetic grid establishes 256K model throughput. The sampled memory reduction is consistent with avoiding the spilling register selector, not proof of allocator-level savings.
 
 The development candidate uses online attention for the fixed gfx906 GQA8 geometry. It consumes the original selected IDs, causal width, and paged INT8 KV, not a new selection or state format. Each wave uses its own running maximum and FP32 accumulators, then merges the wave states on a common maximum. This schedule avoids preserving scores or probabilities in global scratch. It rounds probabilities to FP16 against the running maximum rather than the final maximum, so matching inputs do not imply bit-identical outputs to the former packed path.
 
