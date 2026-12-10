@@ -82,6 +82,15 @@ void qsa_pack_score_operands(const float* pooled, const float* q, int64_t blocks
 void qsa_block_scores_packed(const float* dead, const float* q, const uint32_t* packed_k, const uint32_t* packed_q,
                               const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t active_blocks,
                               float* scores, void* stream);
+#if defined(STRATA_HIP_GFX906)
+// 128 signed bytes, then an FP32 scale. Pad rows to a multiple of 16 bytes.
+inline constexpr int qsa_score_i8_words = 128 / 4 + 4;
+void qsa_pack_score_i8(const float* pooled, const float* q, int64_t blocks, int64_t nq,
+                          uint32_t* packed_k, uint32_t* packed_q, void* stream);
+void qsa_block_scores_i8(const float* dead, const float* q, const uint32_t* packed_k, const uint32_t* packed_q,
+                                 const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t active_blocks,
+                                 float* scores, void* stream);
+#endif
 #ifdef STRATA_QSA_SCORE_BENCH
 // packed_k/packed_q must both be null (FP32 operands) or both packed with the helper above.
 void qsa_score_tile_probe(const float* dead, const float* pooled, const float* q, const uint32_t* packed_k,

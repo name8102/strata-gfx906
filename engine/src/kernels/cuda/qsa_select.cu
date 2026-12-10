@@ -8,6 +8,7 @@
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 
+#include <type_traits>
 #include <atomic>
 #include <cfloat>
 #include <cstdio>
@@ -770,7 +771,7 @@ __global__ void __launch_bounds__(256, 2) block_scores_simt2_fdot2_kernel(const 
 
 // Keep the same 32x128 accumulation order as the inline scorer. The extra
 // tiling/prefetch variants are instantiated only by the microbenchmark.
-template <int QT, bool Prefetch>
+template <int QT, bool Prefetch, bool ScoreCodes = false>
 __global__ void __launch_bounds__(256, 2) block_scores_packed_probe_kernel(const uint32_t* __restrict__ pooled,
                                                                          const uint32_t* __restrict__ q_idx,
                                                                          const int32_t* __restrict__ steps, int64_t nq,
@@ -778,23 +779,28 @@ __global__ void __launch_bounds__(256, 2) block_scores_packed_probe_kernel(const
     constexpr int NB = 128;
     constexpr int TX = 16, TY = 256 / TX;
     constexpr int ROWS = QT * IDX_HEADS, RI = ROWS / TY, CJ = NB / TX, QS = ROWS + 4, KS = NB + 4;
-    constexpr int K2 = S2_KC / 2;
+    constexpr int ValuesPerWord = ScoreCodes ? 4 : 2;
+    constexpr int KWords = S2_KC / ValuesPerWord;
+    using Acc = std::conditional_t<ScoreCodes, int, float>;
     constexpr int QL = ROWS * S2_KC / 4 / 256, KL = NB * S2_KC / 4 / 256;
     static_assert(RI % 4 == 0 && CJ % 4 == 0 && QL >= 1 && KL >= 1, "tile");
-    __shared__ __align__(16) uint32_t Qs[K2][QS];
-    __shared__ __align__(16) uint32_t Ks[K2][KS];
+    __shared__ __align__(16) uint32_t Qs[KWords][QS];
+    __shared__ __align__(16) uint32_t Ks[KWords][KS];
     const int64_t q0 = (int64_t) blockIdx.y * QT, b0 = (int64_t) blockIdx.x * NB;
     const int64_t qlast = (q0 + QT < nq ? q0 + QT : nq) - 1;
     if (b0 >= steps[qlast * kStepCount + kStepNBid]) return;
     const int tid = threadIdx.x, tx = tid % TX, ty = tid / TX;
-    float acc[RI][CJ];
+    Acc acc[RI][CJ];
 #pragma unroll
     for (int i = 0; i < RI; ++i)
 #pragma unroll
-        for (int j = 0; j < CJ; ++j) acc[i][j] = 0.0f;
+        for (int j = 0; j < CJ; ++j) acc[i][j] = Acc{};
     uint2 qv[QL], kv[KL];
-    auto read = [](const uint32_t* rows, int64_t row, int k) {
-        return __ldg(reinterpret_cast<const uint2*>(rows + row * (IDX_DIM / 2) + k / 2));
+    constexpr int scale_offset = IDX_DIM / ValuesPerWord;
+    constexpr int stride = ScoreCodes ? IDX_DIM / 4 + 4 : IDX_DIM / 2;
+    auto read = [](const uint32_t* rows, int64_t row, int k) -> uint2 {
+        if constexpr (ScoreCodes) return make_uint2(__ldg(rows + row * stride + k / 4), 0);
+        else return __ldg(reinterpret_cast<const uint2*>(rows + row * stride + k / 2));
     };
     auto load = [&](int kc) {
 #pragma unroll
@@ -815,19 +821,25 @@ __global__ void __launch_bounds__(256, 2) block_scores_packed_probe_kernel(const
 #pragma unroll
         for (int i = 0; i < QL; ++i) {
             const int idx = tid + i * 256, r = idx >> 3, k4 = idx & 7;
-            Qs[k4 * 2][r] = qv[i].x;
-            Qs[k4 * 2 + 1][r] = qv[i].y;
+            if constexpr (ScoreCodes) Qs[k4][r] = qv[i].x;
+            else {
+                Qs[k4 * 2][r] = qv[i].x;
+                Qs[k4 * 2 + 1][r] = qv[i].y;
+            }
         }
 #pragma unroll
         for (int i = 0; i < KL; ++i) {
             const int idx = tid + i * 256, c = idx >> 3, k4 = idx & 7;
-            Ks[k4 * 2][c] = kv[i].x;
-            Ks[k4 * 2 + 1][c] = kv[i].y;
+            if constexpr (ScoreCodes) Ks[k4][c] = kv[i].x;
+            else {
+                Ks[k4 * 2][c] = kv[i].x;
+                Ks[k4 * 2 + 1][c] = kv[i].y;
+            }
         }
         __syncthreads();
         if constexpr (Prefetch) { if (kc + S2_KC < IDX_DIM) load(kc + S2_KC); }
 #pragma unroll 4
-        for (int k2 = 0; k2 < K2; ++k2) {
+        for (int k2 = 0; k2 < KWords; ++k2) {
             uint32_t qr[RI], kr[CJ];
 #pragma unroll
             for (int m = 0; m < RI / 4; ++m) {
@@ -842,7 +854,14 @@ __global__ void __launch_bounds__(256, 2) block_scores_packed_probe_kernel(const
 #pragma unroll
             for (int i = 0; i < RI; ++i)
 #pragma unroll
-                for (int j = 0; j < CJ; ++j) acc[i][j] = strata_fdot2(qr[i], kr[j], acc[i][j]);
+                for (int j = 0; j < CJ; ++j) {
+#if defined(STRATA_HIP_GFX906)
+                    if constexpr (ScoreCodes)
+                        acc[i][j] = gfx906::sdot4(__builtin_bit_cast(int, qr[i]), __builtin_bit_cast(int, kr[j]), acc[i][j]);
+                    else
+#endif
+                        acc[i][j] = strata_fdot2(qr[i], kr[j], acc[i][j]);
+                }
         }
         __syncthreads();
     }
@@ -858,7 +877,13 @@ __global__ void __launch_bounds__(256, 2) block_scores_packed_probe_kernel(const
             float sc = 0.0f;
 #pragma unroll
             for (int h = 0; h < IDX_HEADS; ++h) {
-                const float d = acc[qi * 4 + h][j];
+                float d = acc[qi * 4 + h][j];
+                if constexpr (ScoreCodes) {
+                    const auto sq = __builtin_bit_cast(float, q_idx[(q * IDX_HEADS + h) * stride + scale_offset]);
+                    const auto sk = __builtin_bit_cast(float, pooled[b * stride + scale_offset]);
+                    // The full signed dot is at most 128*127^2, so conversion to FP32 is exact.
+                    d = __fmul_rn(d, __fmul_rn(sq, sk));
+                }
                 sc += d > 0.0f ? d : 0.0f;
             }
             out[q * max_blocks + b] = sc;
@@ -2234,6 +2259,22 @@ void qsa_block_scores_packed(const float* dead, const float* q, const uint32_t* 
         std::exit(1);
     }
 }
+
+#if defined(STRATA_HIP_GFX906)
+void qsa_block_scores_i8(const float* dead, const float* q, const uint32_t* pk, const uint32_t* pq,
+                                 const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t active_blocks,
+                                 float* scores, void* stream) {
+    const auto cs = static_cast<cudaStream_t>(stream);
+    const dim3 grid((unsigned)((active_blocks + 127) / 128), (unsigned)((nq + 31) / 32));
+    block_scores_packed_probe_kernel<32, false, true><<<grid, 256, 0, cs>>>(pk, pq, steps, nq, max_blocks, active_blocks - 1, scores);
+    block_scores_tail_kernel<<<(unsigned)nq, 32, 0, cs>>>(dead, q, steps, max_blocks, scores);
+    const auto status = cudaGetLastError();
+    if (status != cudaSuccess) {
+        std::fprintf(stderr, "qsa dot4 scores: %s\n", cudaGetErrorString(status));
+        std::exit(1);
+    }
+}
+#endif
 
 #ifdef STRATA_QSA_SCORE_BENCH
 void qsa_score_tile_probe(const float* dead, const float* pooled, const float* q, const uint32_t* pk,

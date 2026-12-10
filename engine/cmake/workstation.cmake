@@ -106,12 +106,15 @@ set(kernel_sources
   src/kernels/cuda/fused_gdn.cu
   src/kernels/cuda/dequant_bf16.cu
   src/kernels/cuda/qsa_select.cu
+  src/kernels/cuda/qsa_pack_score_i8.cu
   src/kernels/cuda/qsa_pattn.cu
   src/kernels/cuda/verify_kernels.cu
   src/kernels/cuda/dflash2.cu
   src/kernels/cuda/iq_kernels.cu
   src/kernels/ngram.cpp src/ngram/ple_reader.cpp src/platform/direct_file.cpp)
 strata_hip_sources(${kernel_sources})
+# Round the FP32 quotient before ties-to-even INT8 code rounding.
+set_property(SOURCE src/kernels/cuda/qsa_pack_score_i8.cu APPEND PROPERTY COMPILE_OPTIONS -fhip-fp32-correctly-rounded-divide-sqrt)
 add_library(strata_kernels STATIC ${kernel_sources})
 target_include_directories(strata_kernels PRIVATE third_party/ggml)
 target_link_libraries(strata_kernels PUBLIC strata_core strata_quant)

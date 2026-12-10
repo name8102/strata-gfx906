@@ -283,10 +283,10 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
     const auto complete_blocks = (pos + rows) / s.idx_block;
     const bool prepack = qsa.can_prepack(pos + rows, s.idx_block);
     if (prepack)
-        qsa_pack_score_operands(state.index_pooled, qsa.index_query, complete_blocks, rows,
-                               qsa.packed_key, qsa.packed_query, stream);
-    diagnostics::operator_dispatch("qsa rows=%lld q=f32 q-pitch=%lld index=f32 score=fdot2-%s/f32 tail=f32 score-pitch=%lld kv=int8/f16-scale attention=online-fdot2/f32 visible=steps rope=f32-fast-math",
-                                   (long long)rows, (long long)q_cols, prepack ? "packed-f16" : "f16", (long long)state.index_rows);
+        qsa_pack_score_i8(state.index_pooled, qsa.index_query, complete_blocks, rows,
+                          qsa.packed_key, qsa.packed_query, stream);
+    diagnostics::operator_dispatch("qsa rows=%lld q=f32 q-pitch=%lld index=f32 score=%s/f32 tail=f32 score-pitch=%lld kv=int8/f16-scale attention=online-fdot2/f32 visible=steps rope=f32-fast-math",
+                                   (long long)rows, (long long)q_cols, prepack ? "signed-dot4-int8" : "fdot2-f16", (long long)state.index_rows);
     const auto cap = qsa.selection_capacity;
     std::optional<QsaFixture> fixture;
     const auto sample = rows - std::min<int64_t>(8, rows);
@@ -316,8 +316,9 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
         // Score the live extent, not the reserved context. KV placement does
         // not change the indexer's representation or the scorer choice.
         if (prepack)
-            qsa_block_scores_packed(state.index_dead, queries, qsa.packed_key, qsa.packed_query + first * (index_cols / 2),
-                                    steps, count, state.index_rows, active, qsa.scores, stream);
+            qsa_block_scores_i8(state.index_dead, queries, qsa.packed_key,
+                                qsa.packed_query + first * s.idx_n_head * qsa_score_i8_words,
+                                steps, count, state.index_rows, active, qsa.scores, stream);
         else if (!qsa_block_scores_tc(state.index_pooled, state.index_dead, queries, steps,
                                       count, state.index_rows, s, qsa.scores, stream, active))
             qsa_block_scores(state.index_pooled, state.index_dead, queries, steps,

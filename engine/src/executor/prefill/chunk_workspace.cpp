@@ -2,6 +2,7 @@
 
 #include "strata/core/layout.hpp"
 #include "strata/kernels/qsa.hpp"
+#include "strata/kernels/qsa_select.hpp"
 #include "expert_group.hpp"
 #include "strata/prefill/kernels.hpp"
 
@@ -79,7 +80,7 @@ ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64
     take(DownRows, routes * g.n_embd * sizeof(float));
     bytes_ = std::max(bytes_, attention_end);
     if (prompt_end > selection_capacity_) {
-        const auto key_row_bytes = static_cast<uint64_t>(s.idx_dim) * sizeof(uint16_t);
+        const auto key_row_bytes = kernels::qsa_score_i8_words * sizeof(uint32_t);
         const auto query_bytes = (rows * s.idx_n_head * key_row_bytes + 255) & ~255ull;
         // Borrow the unused suffix of the MoE phase. If the whole prefix does
         // not fit, keep the capacity that is available for the earlier chunks.
