@@ -1,0 +1,749 @@
+{
+  "schema_version": 1,
+  "scope": "Standalone W8A8 dense Prefill replay on Stage I layer-0 half operands. This is not an engine candidate or a model throughput test.",
+  "workstation_baseline": {
+    "commit": "7a3d149e903ab396de32de20057a60b50fbbb9b9",
+    "engine_tree": "4420220b7c25635837c009fa6e70ac536f5fa2a3"
+  },
+  "probe": {
+    "source_commit": "954ea55e70e4858015d4646dd06e26096e26678b",
+    "executable": "/data/llm-reference/stage-iii-f-build.psFDJfbe/build/replay_w8a8",
+    "executable_sha256": "0559ffa66e02b7904a7c2e7bb7367e0951700fbd7174a4275c161fae1883cc50"
+  },
+  "conditions": {
+    "gpu": "MI50 gfx906 wave64",
+    "rocm": "7.14.0",
+    "rocblas": "5.5.0.cd957402309",
+    "power_cap_w": 125,
+    "numa_node": 0,
+    "model_fixture": "Qwen4-35B-A3B GSQ-RCO IQ3_XXS, BF16 PLE; Stage I calibration capture",
+    "workload": "One standalone process per shape in order GDN QKV, GDN attention output, HC Down; no loaded model or resident experts during replay.",
+    "archive": "/data/llm-reference/stage-iii-f-results.j1yA1tnY"
+  },
+  "method": {
+    "timing": "GPU-event batch duration divided by four calls. Four interleaved inclusive batches per activation policy; alternating FP16-first versus FP16-last within each policy. Each component is an independent single diagnostic batch per policy; do not sum components to obtain an inclusive timing.",
+    "resident_w": "Prepacked W; pack X, run INT8-to-INT32 GEMM, scale and write half at baseline pitch. HC Down returns widened FP32 with the same half rounding as its control.",
+    "pack_both": "Same, but pack W from input half rows on each call. Both arms start after original GGUF/BF16 weight preparation and after upload.",
+    "precision": "32 evenly spaced token rows and 32 evenly spaced output columns (including endpoints). Each sampled INT32 output is compared before scaling against the CPU signed dot of its downloaded codes. The probe also checks sampled code/scale production and restored output against CPU arithmetic. FP64 references use original half operands.",
+    "rate": "Nominal 2*T*N*K per GEMM divided by device-event GEMM time; counts multiply and add separately. INT8 TOP/s below describes this public rocBLAS path at these shapes, not a hardware peak or model rate."
+  },
+  "shapes": {
+    "gdn-qkv": {
+      "raw_relative_directory": "replay/gdn-qkv",
+      "raw_sha256": {
+        "command.json": "586f97cecf3a6b270dd3352bbd940a404007ab33ae82c1c0f2e57081f642f1ae",
+        "hardware.json": "597328d2c54c70a3d0b6614441405ba3bebb545adcf63f5470e8926507a8b247",
+        "process.json": "3f24dd06ea83bc03a38f1f8dd60eb27c1af7024c1e012304302ed8d8b9f822b2",
+        "result.json": "e75d9ef8354dd363cd644ee52dc97f00f51ebb7355b1e61ea1c8bd8e693106dd",
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "73e0ff0686b86b7ecf5654b90701745f7c13fbdcee3a44bac1a514dc7fdd2c48"
+      },
+      "fixture_prefix": "/data/llm-reference/strata-precision-i.P6RnIAwo/gdn-qkv",
+      "fixture": {
+        "T": 8192,
+        "N": 8192,
+        "K": 2048,
+        "lda": 2048,
+        "ldb": 2048,
+        "ldc": 8192,
+        "alignment_bytes": {
+          "x": 256,
+          "weight": 256,
+          "output": 256
+        },
+        "operation": "X * W^T",
+        "beta": 0,
+        "mode": "default-f16c",
+        "solution": 0,
+        "rocblas": "5.5.0.cd957402309",
+        "phase": "prefill",
+        "layer": 0,
+        "weight_operand": "f16",
+        "activation_operand": "f16",
+        "accumulator": "f16",
+        "output": "f16"
+      },
+      "fixture_sha256": {
+        "gdn-qkv.x.f16": "07301f1349a78368894ff580d126d396cfdcf28978a7ee24d337b0107508b09a",
+        "gdn-qkv.w.f16": "5e922d7ef729527b80f6a8d59dbf092082827623ee46725b3fe2a1849cdf9d98",
+        "gdn-qkv.y": "7096f0e22abd8795d988e8034b17703c877ef3c34f94c643923ebff5e874ef90",
+        "gdn-qkv.json": "d02d3f07632e8eebd377d6205900a32afe854ce2ba8fbcd05d8b1c41f4c3eef7"
+      },
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "45",
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/stage-iii-f-build.psFDJfbe/build/replay_w8a8",
+        "8192",
+        "8192",
+        "2048",
+        "8192",
+        "default-f16c",
+        "0",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/gdn-qkv.x.f16",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/gdn-qkv.w.f16",
+        "half"
+      ],
+      "fp32_widen_after_half_rounding": false,
+      "process": {
+        "elapsed_seconds": 4.096126338001341,
+        "returncode": 0
+      },
+      "memory": {
+        "explicit_extra_w8a8_device_bytes": 302055424,
+        "peak_sampled_replay_vram_bytes": 740814848
+      },
+      "hardware_sample_count": 17,
+      "hardware_process_min_max": {
+        "power_cap_microwatts": [
+          125000000,
+          125000000
+        ],
+        "power_microwatts": [
+          19000000,
+          129000000
+        ],
+        "edge_millicelsius": [
+          28000,
+          40000
+        ],
+        "core_hz": [
+          857000000,
+          1265000000
+        ],
+        "hbm_hz": [
+          350000000,
+          1000000000
+        ],
+        "gpu_busy_percent": [
+          0,
+          100
+        ]
+      },
+      "fp16_precision": {
+        "sampled_rows": 32,
+        "sampled_columns": 32,
+        "vs_fp64": {
+          "max_abs": 0.05228522028,
+          "relative_l2": 0.005106189337
+        },
+        "half_rounding_only": {
+          "max_abs": 0.00184992297,
+          "relative_l2": 0.0002209569479
+        }
+      },
+      "int8_activation_policies": {
+        "none": {
+          "precision": {
+            "exact_int32_matches": 1024,
+            "vs_fp64": {
+              "max_abs": 0.1011337004,
+              "relative_l2": 0.01401712607
+            },
+            "before_half_rounding_vs_fp64": {
+              "max_abs": 0.1014996251,
+              "relative_l2": 0.01401980661
+            }
+          },
+          "event_ms_per_call": {
+            "fp16_inclusive": [
+              21.8354530325,
+              22.38929367,
+              22.2666168225,
+              22.1848983775
+            ],
+            "i8_resident_w": [
+              36.085514075,
+              36.159839625,
+              36.148925775,
+              36.19104385
+            ],
+            "i8_pack_both": [
+              36.297195425,
+              36.2666397,
+              36.342201225,
+              36.3846817
+            ],
+            "pack_x": [
+              0.169359996925
+            ],
+            "pack_w": [
+              0.151239752775
+            ],
+            "int8_gemm": [
+              34.734924325
+            ],
+            "scale_output": [
+              1.035038948
+            ]
+          },
+          "comparison": {
+            "median_inclusive_ms": {
+              "fp16": 22.2257576,
+              "i8_resident_w": 36.1543827,
+              "i8_pack_both": 36.319698325
+            },
+            "median_paired_time_ratio_resident_w_over_fp16": 1.627397653611276,
+            "median_paired_time_ratio_pack_both_over_fp16": 1.6361018625029076,
+            "min_paired_time_ratio_pack_both_over_fp16": 1.6198206265253743,
+            "int8_gemm_only_nominal_tops": 7.9135887665130245,
+            "int8_gemm_only_time_over_median_fp16_inclusive": 1.5628229619943304,
+            "minimum_int8_gemm_duration_fraction_to_remove_to_match_fp16_with_free_packing_and_scaling": 0.36013225789574255,
+            "restored_relative_l2_multiple_of_fp16": 2.7451246212964313
+          }
+        },
+        "6*rms": {
+          "precision": {
+            "exact_int32_matches": 1024,
+            "vs_fp64": {
+              "max_abs": 0.865665705,
+              "relative_l2": 0.09315003136
+            },
+            "before_half_rounding_vs_fp64": {
+              "max_abs": 0.8663688305,
+              "relative_l2": 0.09316431798
+            }
+          },
+          "event_ms_per_call": {
+            "fp16_inclusive": [
+              22.076898575,
+              22.3795776375,
+              22.252578735,
+              22.3876991275
+            ],
+            "i8_resident_w": [
+              36.2746048,
+              36.251045225,
+              36.20832825,
+              36.250808725
+            ],
+            "i8_pack_both": [
+              36.42824555,
+              36.3855629,
+              36.436767575,
+              36.3926468
+            ],
+            "pack_x": [
+              0.169599995025
+            ],
+            "pack_w": [
+              0.152079746125
+            ],
+            "int8_gemm": [
+              34.943927775
+            ],
+            "scale_output": [
+              1.0281192065
+            ]
+          },
+          "comparison": {
+            "median_inclusive_ms": {
+              "fp16": 22.31607818625,
+              "i8_resident_w": 36.250926975,
+              "i8_pack_both": 36.410446175000004
+            },
+            "median_paired_time_ratio_resident_w_over_fp16": 1.6234895307608723,
+            "median_paired_time_ratio_pack_both_over_fp16": 1.6316277705524718,
+            "min_paired_time_ratio_pack_both_over_fp16": 1.6255644044857196,
+            "int8_gemm_only_nominal_tops": 7.866256727460856,
+            "int8_gemm_only_time_over_median_fp16_inclusive": 1.5658632974556712,
+            "minimum_int8_gemm_duration_fraction_to_remove_to_match_fp16_with_free_packing_and_scaling": 0.3613746476944234,
+            "restored_relative_l2_multiple_of_fp16": 18.2425729271386
+          }
+        }
+      }
+    },
+    "attention-out": {
+      "raw_relative_directory": "replay/attention-out",
+      "raw_sha256": {
+        "command.json": "f47c6ed788a9146685c20b8dda13ad9e8eeb9fc3ef19fae4f982d3381e91ca2e",
+        "hardware.json": "89334cda7be59a76e301166ab760e6e5168ac71965c7c1a94624c281c5dafc46",
+        "process.json": "a91a81b122927ad1a61f9ee06c759ed25a8715968b292ef24e3d6ba879e10ad1",
+        "result.json": "0b477bec19b69ec3bfb02c477094cdf722b6e1c46c2a8e8ed5f79bfcccf5ef40",
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "1b02fcba82f67b2679a79614d52a170a0c3b187fd47186c7b2417589c1421057"
+      },
+      "fixture_prefix": "/data/llm-reference/strata-precision-i.P6RnIAwo/attention-out",
+      "fixture": {
+        "T": 8192,
+        "N": 2048,
+        "K": 4096,
+        "lda": 4096,
+        "ldb": 4096,
+        "ldc": 4096,
+        "alignment_bytes": {
+          "x": 256,
+          "weight": 256,
+          "output": 256
+        },
+        "operation": "X * W^T",
+        "beta": 0,
+        "mode": "tuned-f16c",
+        "solution": -605559636,
+        "rocblas": "5.5.0.cd957402309",
+        "phase": "prefill",
+        "layer": 0,
+        "weight_operand": "f16",
+        "activation_operand": "f16",
+        "accumulator": "f16",
+        "output": "f16"
+      },
+      "fixture_sha256": {
+        "attention-out.x.f16": "b72cf854ffa1bfe0f3d66b4ba19ac6914d0b40f393a7a173d03281f0e939d124",
+        "attention-out.w.f16": "9b59a3158df47f1ae9bd219e213074bb70c333b8e4a78d16091a2ea2eae5e1df",
+        "attention-out.y": "f3686e3c99af1cb2fa8d6821d1dd1cab2a410e7d9e99d10f70176a793b2bcd9c",
+        "attention-out.json": "5709ab55194db4551265cbf881c33354b7209672bb0b679aeaeeb05fcf6c2d06"
+      },
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "45",
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/stage-iii-f-build.psFDJfbe/build/replay_w8a8",
+        "8192",
+        "2048",
+        "4096",
+        "4096",
+        "tuned-f16c",
+        "-605559636",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/attention-out.x.f16",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/attention-out.w.f16",
+        "half"
+      ],
+      "fp32_widen_after_half_rounding": false,
+      "process": {
+        "elapsed_seconds": 2.5529336610343307,
+        "returncode": 0
+      },
+      "memory": {
+        "explicit_extra_w8a8_device_bytes": 109092864,
+        "peak_sampled_replay_vram_bytes": 497577984
+      },
+      "hardware_sample_count": 11,
+      "hardware_process_min_max": {
+        "power_cap_microwatts": [
+          125000000,
+          125000000
+        ],
+        "power_microwatts": [
+          19000000,
+          125000000
+        ],
+        "edge_millicelsius": [
+          35000,
+          40000
+        ],
+        "core_hz": [
+          856000000,
+          1489000000
+        ],
+        "hbm_hz": [
+          350000000,
+          1000000000
+        ],
+        "gpu_busy_percent": [
+          0,
+          100
+        ]
+      },
+      "fp16_precision": {
+        "sampled_rows": 32,
+        "sampled_columns": 32,
+        "vs_fp64": {
+          "max_abs": 0.02795404237,
+          "relative_l2": 0.007170814397
+        },
+        "half_rounding_only": {
+          "max_abs": 0.0004845564944,
+          "relative_l2": 0.0001983470329
+        }
+      },
+      "int8_activation_policies": {
+        "none": {
+          "precision": {
+            "exact_int32_matches": 1024,
+            "vs_fp64": {
+              "max_abs": 0.100086523,
+              "relative_l2": 0.02814582332
+            },
+            "before_half_rounding_vs_fp64": {
+              "max_abs": 0.1002937196,
+              "relative_l2": 0.02814928169
+            }
+          },
+          "event_ms_per_call": {
+            "fp16_inclusive": [
+              10.2255897525,
+              11.0564308175,
+              11.0454311375,
+              11.032073975
+            ],
+            "i8_resident_w": [
+              19.7971858975,
+              19.76734352,
+              19.900463105,
+              19.876867295
+            ],
+            "i8_pack_both": [
+              19.9344635,
+              19.955423355,
+              19.989385605,
+              19.964588165
+            ],
+            "pack_x": [
+              0.29563999175
+            ],
+            "pack_w": [
+              0.12867975235
+            ],
+            "int8_gemm": [
+              19.2366676325
+            ],
+            "scale_output": [
+              0.24592000245
+            ]
+          },
+          "comparison": {
+            "median_inclusive_ms": {
+              "fp16": 11.03875255625,
+              "i8_resident_w": 19.83702659625,
+              "i8_pack_both": 19.96000576
+            },
+            "median_paired_time_ratio_resident_w_over_fp16": 1.8017131230019818,
+            "median_paired_time_ratio_pack_both_over_fp16": 1.809714149692145,
+            "min_paired_time_ratio_pack_both_over_fp16": 1.8048702772521101,
+            "int8_gemm_only_nominal_tops": 7.144634200561815,
+            "int8_gemm_only_time_over_median_fp16_inclusive": 1.7426486855716725,
+            "minimum_int8_gemm_duration_fraction_to_remove_to_match_fp16_with_free_packing_and_scaling": 0.4261608732273241,
+            "restored_relative_l2_multiple_of_fp16": 3.9250525479749077
+          }
+        },
+        "6*rms": {
+          "precision": {
+            "exact_int32_matches": 1024,
+            "vs_fp64": {
+              "max_abs": 0.4014140914,
+              "relative_l2": 0.1511678299
+            },
+            "before_half_rounding_vs_fp64": {
+              "max_abs": 0.4016337559,
+              "relative_l2": 0.1511742702
+            }
+          },
+          "event_ms_per_call": {
+            "fp16_inclusive": [
+              10.5206336975,
+              10.997312545,
+              11.05971241,
+              10.9909124375
+            ],
+            "i8_resident_w": [
+              19.91618538,
+              19.8871879575,
+              19.9769458775,
+              19.95294571
+            ],
+            "i8_pack_both": [
+              20.0284252175,
+              20.025146485,
+              20.04566574,
+              20.0591068275
+            ],
+            "pack_x": [
+              0.29303973925
+            ],
+            "pack_w": [
+              0.14083999395
+            ],
+            "int8_gemm": [
+              19.418468475
+            ],
+            "scale_output": [
+              0.257559985
+            ]
+          },
+          "comparison": {
+            "median_inclusive_ms": {
+              "fp16": 10.99411249125,
+              "i8_resident_w": 19.934565545,
+              "i8_pack_both": 20.037045478750002
+            },
+            "median_paired_time_ratio_resident_w_over_fp16": 1.8118859623559318,
+            "median_paired_time_ratio_pack_both_over_fp16": 1.822987832134462,
+            "min_paired_time_ratio_pack_both_over_fp16": 1.8124943033667908,
+            "int8_gemm_only_nominal_tops": 7.077744243782336,
+            "int8_gemm_only_time_over_median_fp16_inclusive": 1.7662606681944342,
+            "minimum_int8_gemm_duration_fraction_to_remove_to_match_fp16_with_free_packing_and_scaling": 0.43383215285983057,
+            "restored_relative_l2_multiple_of_fp16": 21.08098488272726
+          }
+        }
+      }
+    },
+    "hc-down": {
+      "raw_relative_directory": "replay/hc-down",
+      "raw_sha256": {
+        "command.json": "3fa0b8045bcd7f59ef9e328068536c6e37d60e46eb88fa21cafabbe5cc452689",
+        "hardware.json": "1c0bc15f20b7b53dbaca2d0921ab1149c13df6d2f3450250e98a459d6ec4d5cf",
+        "process.json": "b6d4cb7f54231cf402a45421694344041e70adae1ca0a2a2a295e1ae7f1f247d",
+        "result.json": "0d6784d1f739bbdced060735cf0b7252596b7cae18fabc740515075f1248f04d",
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "0efca54c79f31f51ecd3e9a15bc2c31e52ab105a4a25bf7529e2bf7b98f44cd2"
+      },
+      "fixture_prefix": "/data/llm-reference/strata-precision-i.P6RnIAwo/hc-down",
+      "fixture": {
+        "T": 8192,
+        "N": 256,
+        "K": 8192,
+        "lda": 8192,
+        "ldb": 8192,
+        "ldc": 512,
+        "alignment_bytes": {
+          "x": 256,
+          "weight": 256,
+          "output": 256
+        },
+        "operation": "X * W^T",
+        "beta": 0,
+        "mode": "tuned-f16c",
+        "solution": -605559655,
+        "rocblas": "5.5.0.cd957402309",
+        "phase": "prefill",
+        "layer": 0,
+        "weight_operand": "f16",
+        "activation_operand": "f16",
+        "accumulator": "f16",
+        "output": "f16"
+      },
+      "fixture_sha256": {
+        "hc-down.x.f16": "cdde1a05d39dfc51c02f8998730db8fff65992e68df24731af7ee0080cc81db1",
+        "hc-down.w.f16": "e3af0388a48bb8f0f6cb4ccfe61a464b6c7e978ccb261ad168d7887d7279809a",
+        "hc-down.y": "b51bfe4b5b6f47d441e7feab827efb47c766844eb47d46c8effad757569109f1",
+        "hc-down.json": "40ee14d9d5134f7ee3b7056a1af8de3a684d1d8077a26e6ed915130c66c0ee9b"
+      },
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "45",
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/stage-iii-f-build.psFDJfbe/build/replay_w8a8",
+        "8192",
+        "256",
+        "8192",
+        "512",
+        "tuned-f16c",
+        "-605559655",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/hc-down.x.f16",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/hc-down.w.f16",
+        "widen"
+      ],
+      "fp32_widen_after_half_rounding": true,
+      "process": {
+        "elapsed_seconds": 1.5397266820073128,
+        "returncode": 0
+      },
+      "memory": {
+        "explicit_extra_w8a8_device_bytes": 77628416,
+        "peak_sampled_replay_vram_bytes": 462028800
+      },
+      "hardware_sample_count": 7,
+      "hardware_process_min_max": {
+        "power_cap_microwatts": [
+          125000000,
+          125000000
+        ],
+        "power_microwatts": [
+          19000000,
+          126000000
+        ],
+        "edge_millicelsius": [
+          35000,
+          39000
+        ],
+        "core_hz": [
+          856000000,
+          1549000000
+        ],
+        "hbm_hz": [
+          350000000,
+          1000000000
+        ],
+        "gpu_busy_percent": [
+          0,
+          100
+        ]
+      },
+      "fp16_precision": {
+        "sampled_rows": 32,
+        "sampled_columns": 32,
+        "vs_fp64": {
+          "max_abs": 0.5974914996,
+          "relative_l2": 0.003814672474
+        },
+        "half_rounding_only": {
+          "max_abs": 0.03099490755,
+          "relative_l2": 0.0002091497871
+        }
+      },
+      "int8_activation_policies": {
+        "none": {
+          "precision": {
+            "exact_int32_matches": 1024,
+            "vs_fp64": {
+              "max_abs": 1.058399675,
+              "relative_l2": 0.007469031798
+            },
+            "before_half_rounding_vs_fp64": {
+              "max_abs": 1.050619027,
+              "relative_l2": 0.00747162667
+            }
+          },
+          "event_ms_per_call": {
+            "fp16_inclusive": [
+              2.718398095,
+              3.35687852,
+              3.2921187875,
+              3.3430778975
+            ],
+            "i8_resident_w": [
+              7.24899435,
+              7.478233815,
+              7.58707714,
+              7.707874775
+            ],
+            "i8_pack_both": [
+              7.5560340875,
+              7.4922738075,
+              7.561035155,
+              7.590994835
+            ],
+            "pack_x": [
+              0.57747972
+            ],
+            "pack_w": [
+              0.038720000525
+            ],
+            "int8_gemm": [
+              6.9719953525
+            ],
+            "scale_output": [
+              0.03523999825
+            ],
+            "fp16_gemm": [
+              3.25739789
+            ]
+          },
+          "comparison": {
+            "median_inclusive_ms": {
+              "fp16": 3.3175983425,
+              "i8_resident_w": 7.5326554775000005,
+              "i8_pack_both": 7.55853462125
+            },
+            "median_paired_time_ratio_resident_w_over_fp16": 2.3051202640239437,
+            "median_paired_time_ratio_pack_both_over_fp16": 2.2836841748165746,
+            "min_paired_time_ratio_pack_both_over_fp16": 2.231916872434216,
+            "int8_gemm_only_nominal_tops": 4.9282503258811525,
+            "int8_gemm_only_time_over_median_fp16_inclusive": 2.101518819558549,
+            "minimum_int8_gemm_duration_fraction_to_remove_to_match_fp16_with_free_packing_and_scaling": 0.5241536784286029,
+            "restored_relative_l2_multiple_of_fp16": 1.957974596484322
+          }
+        },
+        "6*rms": {
+          "precision": {
+            "exact_int32_matches": 1024,
+            "vs_fp64": {
+              "max_abs": 16.00860364,
+              "relative_l2": 0.1197758621
+            },
+            "before_half_rounding_vs_fp64": {
+              "max_abs": 16.00024456,
+              "relative_l2": 0.1197708326
+            }
+          },
+          "event_ms_per_call": {
+            "fp16_inclusive": [
+              2.93579793,
+              3.373957395,
+              3.3975174425,
+              3.3606779575
+            ],
+            "i8_resident_w": [
+              7.4509143825,
+              7.6193542475,
+              7.6503148075,
+              7.492394925
+            ],
+            "i8_pack_both": [
+              7.5060744275,
+              7.602674485,
+              7.4962749475,
+              7.5595951075
+            ],
+            "pack_x": [
+              0.58083951475
+            ],
+            "pack_w": [
+              0.039280001075
+            ],
+            "int8_gemm": [
+              6.9776353825
+            ],
+            "scale_output": [
+              0.03523999825
+            ],
+            "fp16_gemm": [
+              3.319717645
+            ]
+          },
+          "comparison": {
+            "median_inclusive_ms": {
+              "fp16": 3.36731767625,
+              "i8_resident_w": 7.55587458625,
+              "i8_pack_both": 7.5328347675
+            },
+            "median_paired_time_ratio_resident_w_over_fp16": 2.2550104001451525,
+            "median_paired_time_ratio_pack_both_over_fp16": 2.2513830082712936,
+            "min_paired_time_ratio_pack_both_over_fp16": 2.2063977814294917,
+            "int8_gemm_only_nominal_tops": 4.9242668159724525,
+            "int8_gemm_only_time_over_median_fp16_inclusive": 2.072164272386268,
+            "minimum_int8_gemm_duration_fraction_to_remove_to_match_fp16_with_free_packing_and_scaling": 0.5174127778738229,
+            "restored_relative_l2_multiple_of_fp16": 31.398727653911816
+          }
+        }
+      }
+    }
+  },
+  "aggregate": {
+    "exact_int32_dots_matched": 6144,
+    "exact_int32_dots_checked": 6144,
+    "paired_batches_per_inclusive_int8_strategy": 24,
+    "fp16_wins_against_resident_w": 24,
+    "fp16_wins_against_pack_both": 24,
+    "new_gpu_runs_for_analysis": 0
+  },
+  "related_comparison": {
+    "source": "precision-i/operators.json#/dense/fixtures/gdn-qkv/replays/default-f16o",
+    "same_saved_gdn_qkv_operands": true,
+    "default_fp32_accum_half_out_ms": 22.7583,
+    "relative_rms_vs_exact_half_operands": 0.00020610626003161365,
+    "limit": "Historical separate replay, not paired timing or the same sample set as this screen. Current Workstation GDN QKV uses FP32 accumulation and half output; this screen replayed the historical FP16 accumulator from the fixture metadata."
+  },
+  "interpretation": {
+    "throughput": "Both INT8 inclusive paths lose every matched event pair at all three shapes. Prepacked W, free activation packing, and a free scale/output kernel would not close the gap for this rocBLAS GEMM; the GEMM alone is slower than the slowest measured inclusive FP16 batch per shape. The small and sometimes inverted differences between the resident-W and pack-both brackets are not stable estimates of the cost of packing W; use the separate pack-W samples for scale only.",
+    "precision": "The sampled code, INT32 dot, and epilogue checks pass. Absmax W8A8 is less accurate than FP16 accumulation on all three samples, and activation clipping is substantially worse. Pre-rounding and restored FP64 errors are nearly the same; the dominant new error is quantization/clipping, not final half output rounding. This check does not split activation and weight quantization error.",
+    "limits": [
+      "Historical layer-0 fixtures only. GDN attention output is not a QSA-layer fixture. No held-out layers, prompts, partial chunk widths or downstream model quality.",
+      "The default INT8 algorithm was called; there is no dispatch trace, selected kernel ID, or ISA proof for the actual dispatch. A native DOT4 instruction in an installed Tensile object is not evidence of its use in this replay.",
+      "Single process per shape, warm device measurements from identical operands, first FP16 rounds sometimes faster; process-level hardware samples cannot normalize timing or estimate energy per arm.",
+      "Replay does not include upstream dequantization/conversion, overlaps, or real workspace availability at 10240 resident experts. Peak replay VRAM is not an incremental model estimate."
+    ],
+    "decision": "Reject this row-wise W8A8/rocBLAS path and the 6\u00d7RMS clipping variant for production Prefill. Keep FP16 projections and current accumulator policy. Keep the probe/evidence outside model execution; no new model flag, resident packed-weight allocation, or model A/B.",
+    "follow_up": "Do not repeat this matrix or tune pack-only. Reopen only for a different candidate: a credible faster INT8 solution or native tile that passes a one-shape inclusive gate, ideally fusing scaling and final output to avoid the standalone INT32 image. Verify the actual kernel in a separate trace, compare against fresh current-accumulator operands, and perform CPU-only activation/weight quantization and outlier attribution before any wider or model test. Integration must preserve full expert residency and pass independent model-quality checks."
+  }
+}
