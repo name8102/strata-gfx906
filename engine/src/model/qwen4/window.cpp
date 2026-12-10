@@ -197,12 +197,11 @@ void window_commit(const ModelView& model, state::ResidentSequence& sequence,
 
 void window_qsa(const LayerWeights& w, const core::ModelGeometry& g, int64_t context,
                 const state::ResidentQsa& st, const kernels::RopeScaling& rope, WindowRows& x,
-                bool long_select, void* stream) {
+                int64_t score_rows, void* stream) {
     using namespace kernels;
     const auto s = core::qsa_shapes(g);
-    diagnostics::operator_dispatch("qsa rows=%d q/k/v=f32 index=f32 index-q-pitch=%lld scores=f32 pitch=%lld score=fdot2-f16/f32 tail=f32 select=%s attention=fdot2-int8/f16-scale/f32 visible=steps rope=f32-fast-math",
-                                   x.width, (long long)(s.idx_n_head*s.idx_dim), (long long)st.index_rows,
-                                   long_select ? "long-capacity-dispatch" : "capacity-dispatch");
+    diagnostics::operator_dispatch("qsa rows=%d q/k/v=f32 index=f32 index-q-pitch=%lld scores=f32 pitch=%lld score=fdot2-f16/f32 tail=f32 attention=fdot2-int8/f16-scale/f32 visible=steps rope=f32-fast-math",
+                                   x.width, (long long)(s.idx_n_head*s.idx_dim), (long long)score_rows);
     read_hc(w, g, 0, x, stream);
     auto* full_q = x.wide_a;
     auto* q = x.value_a;
@@ -235,12 +234,11 @@ void window_qsa(const LayerWeights& w, const core::ModelGeometry& g, int64_t con
     normalize(x.index_q, x.index_q, x.width * s.idx_n_head, s.idx_dim, s.idx_dim, x.index_positions, Role::IdxQNorm);
     // Keep the scorer's arithmetic fixed: a wide window can straddle the
     // crossover, but each row must select the same cells as a T=1 run.
-    qsa_block_scores_long(st.index_pooled, st.index_dead, x.index_q, x.steps, x.width, st.index_rows, s, x.scores, stream, 0);
-    if (long_select)
-        qsa_block_topk_long(x.scores, x.steps, x.width, st.index_rows, x.selection_capacity, s, x.selected, stream, 0,
-                           x.width == 1 && !st.host.present() ? nullptr : x.topk_scratch);
-    else
-        qsa_block_topk(x.scores, x.steps, x.width, st.index_rows, x.selection_capacity, s, x.selected, stream);
+    // The score matrix is per Window scratch, so its pitch can follow the
+    // dispatch bound without changing the persistent indexer's row layout.
+    qsa_block_scores_long(st.index_pooled, st.index_dead, x.index_q, x.steps, x.width, score_rows, s, x.scores, stream, 0);
+    qsa_block_topk_long(x.scores, x.steps, x.width, score_rows, x.selection_capacity, s, x.selected, stream, 0,
+                       x.width == 1 && !st.host.present() ? nullptr : x.topk_scratch);
     normalize(full_q, q, x.width * s.n_head, s.head_dim, 2 * s.head_dim, x.q_positions, Role::QsaQNorm);
     const auto pools = st.pools();
     if (st.host.present())

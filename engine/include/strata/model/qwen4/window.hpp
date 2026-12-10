@@ -52,7 +52,7 @@ void window_gdn_commit(const LayerWeights& weights, const core::ModelGeometry& g
                        float* convolution, WindowRows& rows, void* stream);
 void window_qsa(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t context,
                 const state::ResidentQsa& state, const kernels::RopeScaling& rope, WindowRows& rows,
-                bool long_select, void* stream);
+                int64_t score_rows, void* stream);
 void window_router_scores(const LayerWeights& weights, const core::ModelGeometry& geometry,
                           WindowRows& rows, void* stream);
 void window_moe(const LayerWeights& weights, const core::ModelGeometry& geometry, const ops::ExpertWeights& layout,

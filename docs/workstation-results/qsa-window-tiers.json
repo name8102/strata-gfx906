@@ -1,0 +1,390 @@
+{
+  "schema_version": 1,
+  "archive": "/data/llm-reference/strata-branches.EKZtAytD",
+  "upstream_reference": "916715005",
+  "identity": {
+    "strata-cache-tested": "94c039bec56c1ed3fc8ada335c9a4065c39185d01926e5379d3cf7927937bfe5",
+    "strata-qsa-tested": "17fd115fc173a987d0272676bc5db1f3f34ca44d4def5dfb3ca41098eef96654",
+    "qsa-pair.py": "32ddccd718a555fcfc0574bbac4f75cdec6cd27d2367ca42e51fbb392ee738c8",
+    "capacity.py": "552ef1b3910965bf30c7712e0fac3eddf1cafd0594be5dde5b5e85725945597e",
+    "build/qsa_select_long_parity": "26c9e3a0a547e2991c2a97fa5489fc4e99ea5f373ee1b8fd01ae969a8264d9f9"
+  },
+  "conditions": {
+    "hardware": "MI50 gfx906 16 GiB",
+    "power_cap_w": 125,
+    "rocm": "7.14",
+    "resident_kv_cells": 32768,
+    "pair_context_cells": 262144,
+    "capacity_check_cells": 524288,
+    "selected_index_row_bounds": [
+      8192,
+      32768,
+      "capacity"
+    ],
+    "fixed_pair": "one process per input and arm, reverse order at 32K; excludes first use per width from steady means",
+    "capacity_check": "both lower graph tiers, restore a 132K history and use the full tier; does not run a 512K-active prompt",
+    "numeric_scope": "byte-identical logits compared to the pre-bucket Workstation route, not fresh independent FP32 reference"
+  },
+  "parity_test": "qsa_select_long_parity on AMD Radeon Pro VII: production capacity dispatch\nqsa_select_long_parity: 277 cases, 0 differ -> PASS\n",
+  "fixed_pair": {
+    "8k-before": {
+      "wall_seconds": 28.739018545951694,
+      "command": [
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/strata-branches.EKZtAytD/strata-cache-tested",
+        "--pack",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+        "--native",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "--ple-gguf",
+        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--expert-profile",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "--rocblas-tuning",
+        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "--max-context",
+        "262144",
+        "--kv-resident",
+        "32768",
+        "--vram-reserve-mib",
+        "448",
+        "--window-cycle",
+        "--follow-file",
+        "/data/llm-reference/strata-decode.uxmiXm/8192-follow-192.tokens",
+        "--tokens-file",
+        "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+        "--logits-file",
+        "/data/llm-reference/strata-branches.EKZtAytD/8k-before.f32"
+      ],
+      "prefill_line": null,
+      "window": {
+        "1": {
+          "rounds": 5,
+          "mean_ms": 15.5537
+        },
+        "2": {
+          "rounds": 6,
+          "mean_ms": 17.7164
+        },
+        "3": {
+          "rounds": 5,
+          "mean_ms": 21.4471
+        },
+        "4": {
+          "rounds": 5,
+          "mean_ms": 25.6546
+        },
+        "5": {
+          "rounds": 4,
+          "mean_ms": 29.2334
+        },
+        "6": {
+          "rounds": 4,
+          "mean_ms": 33.5678
+        },
+        "7": {
+          "rounds": 4,
+          "mean_ms": 37.477
+        },
+        "8": {
+          "rounds": 4,
+          "mean_ms": 41.7101
+        }
+      },
+      "logits_sha256": "52d187b61da8b6349e2f6c5cf25f4bde4cef4247623565d7137719af1e2de4e9"
+    },
+    "8k-after": {
+      "wall_seconds": 27.9818969250191,
+      "command": [
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/strata-branches.EKZtAytD/build/strata",
+        "--pack",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+        "--native",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "--ple-gguf",
+        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--expert-profile",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "--rocblas-tuning",
+        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "--max-context",
+        "262144",
+        "--kv-resident",
+        "32768",
+        "--vram-reserve-mib",
+        "448",
+        "--window-cycle",
+        "--follow-file",
+        "/data/llm-reference/strata-decode.uxmiXm/8192-follow-192.tokens",
+        "--tokens-file",
+        "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+        "--logits-file",
+        "/data/llm-reference/strata-branches.EKZtAytD/8k-after.f32"
+      ],
+      "prefill_line": null,
+      "window": {
+        "1": {
+          "rounds": 5,
+          "mean_ms": 15.3643
+        },
+        "2": {
+          "rounds": 6,
+          "mean_ms": 17.5882
+        },
+        "3": {
+          "rounds": 5,
+          "mean_ms": 21.4347
+        },
+        "4": {
+          "rounds": 5,
+          "mean_ms": 25.5797
+        },
+        "5": {
+          "rounds": 4,
+          "mean_ms": 28.9526
+        },
+        "6": {
+          "rounds": 4,
+          "mean_ms": 33.5564
+        },
+        "7": {
+          "rounds": 4,
+          "mean_ms": 37.4038
+        },
+        "8": {
+          "rounds": 4,
+          "mean_ms": 41.5704
+        }
+      },
+      "logits_sha256": "52d187b61da8b6349e2f6c5cf25f4bde4cef4247623565d7137719af1e2de4e9"
+    },
+    "32k-after": {
+      "wall_seconds": 44.450711404089816,
+      "command": [
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/strata-branches.EKZtAytD/build/strata",
+        "--pack",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+        "--native",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "--ple-gguf",
+        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--expert-profile",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "--rocblas-tuning",
+        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "--max-context",
+        "262144",
+        "--kv-resident",
+        "32768",
+        "--vram-reserve-mib",
+        "448",
+        "--window-cycle",
+        "--follow-file",
+        "/data/llm-reference/strata-decode.uxmiXm/8192-follow-192.tokens",
+        "--tokens-file",
+        "/data/llm-reference/strata-vertical-runtime.FbaDo1VZ/prefill-32768.tokens",
+        "--logits-file",
+        "/data/llm-reference/strata-branches.EKZtAytD/32k-after.f32"
+      ],
+      "prefill_line": null,
+      "window": {
+        "1": {
+          "rounds": 5,
+          "mean_ms": 15.8261
+        },
+        "2": {
+          "rounds": 6,
+          "mean_ms": 18.1152
+        },
+        "3": {
+          "rounds": 5,
+          "mean_ms": 22.1477
+        },
+        "4": {
+          "rounds": 5,
+          "mean_ms": 26.2686
+        },
+        "5": {
+          "rounds": 4,
+          "mean_ms": 29.7987
+        },
+        "6": {
+          "rounds": 4,
+          "mean_ms": 34.3703
+        },
+        "7": {
+          "rounds": 4,
+          "mean_ms": 38.0806
+        },
+        "8": {
+          "rounds": 4,
+          "mean_ms": 42.4007
+        }
+      },
+      "logits_sha256": "7e9bd850c0de18fc14d73ed6d974b1ec7bfe8f8ef8b4f783827811eb4cf9053b"
+    },
+    "32k-before": {
+      "wall_seconds": 44.72488922800403,
+      "command": [
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/strata-branches.EKZtAytD/strata-cache-tested",
+        "--pack",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+        "--native",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "--ple-gguf",
+        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--expert-profile",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "--rocblas-tuning",
+        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "--max-context",
+        "262144",
+        "--kv-resident",
+        "32768",
+        "--vram-reserve-mib",
+        "448",
+        "--window-cycle",
+        "--follow-file",
+        "/data/llm-reference/strata-decode.uxmiXm/8192-follow-192.tokens",
+        "--tokens-file",
+        "/data/llm-reference/strata-vertical-runtime.FbaDo1VZ/prefill-32768.tokens",
+        "--logits-file",
+        "/data/llm-reference/strata-branches.EKZtAytD/32k-before.f32"
+      ],
+      "prefill_line": null,
+      "window": {
+        "1": {
+          "rounds": 5,
+          "mean_ms": 15.9265
+        },
+        "2": {
+          "rounds": 6,
+          "mean_ms": 18.1467
+        },
+        "3": {
+          "rounds": 5,
+          "mean_ms": 22.1345
+        },
+        "4": {
+          "rounds": 5,
+          "mean_ms": 26.2705
+        },
+        "5": {
+          "rounds": 4,
+          "mean_ms": 29.629
+        },
+        "6": {
+          "rounds": 4,
+          "mean_ms": 34.4065
+        },
+        "7": {
+          "rounds": 4,
+          "mean_ms": 38.3231
+        },
+        "8": {
+          "rounds": 4,
+          "mean_ms": 42.3273
+        }
+      },
+      "logits_sha256": "7e9bd850c0de18fc14d73ed6d974b1ec7bfe8f8ef8b4f783827811eb4cf9053b"
+    }
+  },
+  "fixed_pair_raw_prefill": {
+    "8k-before": "Prefill with workspace loan and final head: 8192 tokens in 7.82183 s (1047.32 tok/s); 0 reused; 248320 logits",
+    "8k-after": "Prefill with workspace loan and final head: 8192 tokens in 7.56224 s (1083.28 tok/s); 0 reused; 248320 logits",
+    "32k-after": "Prefill with workspace loan and final head: 32768 tokens in 23.7795 s (1378 tok/s); 0 reused; 248320 logits",
+    "32k-before": "Prefill with workspace loan and final head: 32768 tokens in 24.0721 s (1361.25 tok/s); 0 reused; 248320 logits"
+  },
+  "capacity_HTTP": {
+    "capacity-512k-short": {
+      "wall_seconds": 1.0549171230522916,
+      "request_sha256": "4a316c464aa9316c953e3f3b057a3599103c1845f8d2a4a9f68342b54fb08630",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 400,
+        "prompt_ms": 1014.6,
+        "prompt_per_token_ms": 2.537,
+        "prompt_per_second": 394.2,
+        "predicted_n": 3,
+        "predicted_ms": 31.7,
+        "predicted_per_token_ms": 10.582,
+        "predicted_per_second": 94.5,
+        "draft_n": 2,
+        "draft_n_accepted": 2
+      }
+    },
+    "capacity-512k-mid": {
+      "wall_seconds": 23.30327584897168,
+      "request_sha256": "a8f62474d948f311300759be3b86958aa62a4671633b53772fceb0fb26af73b2",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 33028,
+        "prompt_ms": 23127.5,
+        "prompt_per_token_ms": 0.7,
+        "prompt_per_second": 1428.1,
+        "predicted_n": 8,
+        "predicted_ms": 121.8,
+        "predicted_per_token_ms": 15.226,
+        "predicted_per_second": 65.7,
+        "draft_n": 5,
+        "draft_n_accepted": 3
+      }
+    },
+    "capacity-512k-restore-long-b": {
+      "wall_seconds": 9.244132608990185,
+      "request_sha256": "1afcf1e1e198821a69fc1a10e8300eeebd2292fd1f06fcf277795f3c714f94e2",
+      "timings": {
+        "restore_ms": 9240.7
+      }
+    },
+    "capacity-512k-rewind-root": {
+      "wall_seconds": 0.5720832189545035,
+      "request_sha256": "89a72043959a0df1898950bd6c58adef2f7ba05c90c0e454b9d502bd39fe95ca",
+      "timings": {
+        "cache_n": 132044,
+        "prompt_n": 5,
+        "prompt_ms": 381.1,
+        "prompt_per_token_ms": 76.225,
+        "prompt_per_second": 13.1,
+        "predicted_n": 3,
+        "predicted_ms": 47.5,
+        "predicted_per_token_ms": 15.817,
+        "predicted_per_second": 63.2,
+        "draft_n": 3,
+        "draft_n_accepted": 1
+      }
+    },
+    "capacity-512k-root-comparison": {
+      "vocabulary": 248320,
+      "max_abs": 0.0,
+      "kld": 4.163336342344337e-16,
+      "top_id_cold": 20923,
+      "top_id_restored": 20923
+    }
+  },
+  "capacity_hardware": {
+    "raw_csv": "/data/llm-reference/strata-branches.EKZtAytD/capacity-512k.gpu.csv",
+    "samples": 117,
+    "power_caps_w": [
+      125.0
+    ],
+    "max_sampled_vram_bytes": 16973041664,
+    "max_sampled_power_input_w": 157.0
+  },
+  "capacity_ram_events": [
+    "RAM park: 0.079184 s; 0 retained KV bytes; 208449320 cache bytes",
+    "RAM park: 0.316588 s; 1563685120 retained KV bytes; 2239517844 cache bytes",
+    "RAM resume: active checkpoint, 132044 tokens in 0.015757 s; 2239517844 cache bytes"
+  ]
+}

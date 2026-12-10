@@ -34,7 +34,10 @@ namespace {
 using namespace model::qwen4;
 using namespace kernels;
 constexpr int T = kWindowWidth;
-constexpr int64_t kLongSelectAt = 8192;  // gfx906 crossover used by the legacy Window.
+// Bound launch grids without specializing graphs for every new index row.
+constexpr std::array<int64_t, 2> select_bounds{8192, 32768};
+constexpr size_t full_select = select_bounds.size();
+constexpr size_t select_tiers = full_select + 1;
 constexpr int64_t ple_size = NG_HIST * NG_HC_DIM;
 
 void check(hipError_t status, const char* operation) {
@@ -101,8 +104,8 @@ struct WindowExecutor::Impl {
     const bool graph, greedy;
     const TargetTaps taps;
     std::array<int32_t, T> picks;
-    std::array<WindowGraph, 4> self_graphs;
-    std::array<std::array<WindowGraph, T>, 4> verify_graphs;
+    std::array<WindowGraph, 2 * select_tiers> self_graphs;
+    std::array<std::array<WindowGraph, T>, 2 * select_tiers> verify_graphs;
     std::array<std::array<WindowGraph, T>, 2> commit_graphs;
     bool pending = false;
     int width = 0;
@@ -128,16 +131,17 @@ struct WindowExecutor::Impl {
               "bind resident Window plan");
         check(hipMemcpy(b.offsets, offsets.data(), offsets.size() * sizeof(unsigned long long), hipMemcpyHostToDevice),
               "bind expert slot offsets");
-        if (graph && seq.streamed() && seq.capacity() >= kLongSelectAt) {
+        if (graph && seq.streamed()) {
             timespec start{}, end{};
             if (timing) clock_gettime(CLOCK_MONOTONIC, &start);
             // Capture commands only. No synthetic position or uninitialized
             // KV is ever consumed during startup.
             const RotaryBinding text_positions(nullptr);
             width = 1;
-            self_graphs[1].capture(stream, [&] { record(true, true); });
+            const auto score_rows = seq.qsa(0).index_rows;
+            self_graphs[full_select].capture(stream, [&] { record(true, score_rows); });
             for (width = 1; width <= T; ++width)
-                verify_graphs[1][width - 1].capture(stream, [&] { record(false, true); });
+                verify_graphs[full_select][width - 1].capture(stream, [&] { record(false, score_rows); });
             width = 0;
             if (timing) {
                 clock_gettime(CLOCK_MONOTONIC, &end);
@@ -161,7 +165,7 @@ struct WindowExecutor::Impl {
         return {b.qkv, b.conv, b.gate, b.beta, b.index_keys, b.ple_snapshots, b.commit_positions, b.ple_keep};
     }
 
-    void record(bool self_commit, bool long_select) const {
+    void record(bool self_commit, int64_t score_rows) const {
         diagnostics::TraceOperators trace(model.trace_operators, graph ? "window-capture" : "window-eager");
         const auto s = core::qsa_shapes(g);
         auto row = b.row;
@@ -194,7 +198,7 @@ struct WindowExecutor::Impl {
                     st.index_position = b.index_position;
                     x.index_k = b.index_keys + qsa*T*s.idx_dim;
                 }
-                window_qsa(w, g, sequence.capacity(), st, model.rope, x, long_select, stream);
+                window_qsa(w, g, sequence.capacity(), st, model.rope, x, score_rows, stream);
                 ++qsa;
             } else {
                 auto x = self_commit ? row : replay().gdn_rows(row, gdn, g);
@@ -268,13 +272,22 @@ struct WindowExecutor::Impl {
             upload(b.row.index_positions, index_positions.data(), width*s.idx_n_head*sizeof(int32_t));
             upload(b.ple, embedding.data(), width*g.n_embd*sizeof(float));
             if (self_commit) upload(b.row.keep, &keep, sizeof(keep));
-            const bool long_select = !sequence.streamed() || pos + width >= kLongSelectAt;
+            const auto needed = steps[(width - 1) * kStepCount + kStepNBid] + 1;
+            auto score_rows = sequence.qsa(0).index_rows;
+            size_t tier = full_select;
+            for (size_t i = 0; i < full_select; ++i) {
+                if (needed <= select_bounds[i] && select_bounds[i] < score_rows) {
+                    score_rows = select_bounds[i];
+                    tier = i;
+                    break;
+                }
+            }
             if (graph) {
-                const auto variant = 2*(mrope_table() != nullptr) + long_select;
+                const auto variant = select_tiers * (mrope_table() != nullptr) + tier;
                 auto& executable = self_commit ? self_graphs[variant] : verify_graphs[variant][width-1];
-                executable.replay(stream, [&] { record(self_commit, long_select); });
+                executable.replay(stream, [&] { record(self_commit, score_rows); });
             } else {
-                record(self_commit, long_select);
+                record(self_commit, score_rows);
             }
             if (greedy)
                 check(hipMemcpyAsync(picks.data(), b.picks, width*sizeof(int32_t), hipMemcpyDeviceToHost, stream),

@@ -140,11 +140,13 @@ QSA 的 KV codec、实际 scale、page map、visible prefix、selection tie/mask
 
 ## 6. 所有权和执行
 
-**SequenceState**：committed position、token/history、GDN recurrence/conv、QSA KV/indexer、PLE normalized history/previous tokens。只包含会话持久数据和必要元数据。快照/恢复只处理有效提交状态。沿用当前 KV resident/host 分层、索引及 snapshot 数据路径，不改变缓存算法。
+**SequenceState**：committed position、token/history、GDN recurrence/conv、QSA KV/indexer、PLE normalized history/previous tokens。只包含会话持久数据和必要元数据。快照只处理已提交状态。
 
 The Workstation keeps fast-math RoPE angles. A precomputed angle table changes the last bits and is not a resource option. Do not allocate a table that this policy does not read.
 
-RAM and SSD images use the same INT8 layout as the resident sequence and Prefill staging. The CPU host backing is authoritative when KV is streamed; GPU slots are replaceable. A restore validates the whole image before any write, completes copies and invalidates residency before publishing tokens. Only complete unchanged pages and complete index rows can be retained. A prefix restore must also mount its running-state checkpoint; copying a KV prefix alone does not restore GDN or the moving index row.
+RAM and SSD images use the same INT8 layout as the resident sequence and Prefill staging. The CPU host backing is authoritative when KV is streamed; GPU slots are replaceable. A prefix restore must mount its running-state checkpoint: KV alone cannot restore the GDN recurrence or the moving index row. Only complete unchanged pages and completed index rows can be shared when a branch is parked. A branch that writes a new suffix must not modify the donor's host segments. Charge each shared allocation once, including while another image is being parked or restored.
+
+Checkpoints retain the first reusable prompt boundary and limit gaps between later boundaries. They carry the recurrent state, which is large even when a turn adds only a few tokens. Use existing chunk boundaries for periodic checkpoints instead of making the Prefill loan and staging plan depend on a separate checkpoint schedule. An exact saved live state may also restore the prediction and DFlash2 ring. A historical checkpoint restores the target but starts the draft ring from new target taps; proposals from the abandoned branch are not reusable.
 
 Snapshot operations finish before returning. Parallel segmented host copies remain useful, but a second GPU parking image and background checkpoint staging add ownership and memory costs without serving this runtime. Keep the disk wire format and model identity checks; reject non-Workstation state rather than adapting it.
 
@@ -156,7 +158,7 @@ Full expert residency is a Workstation requirement, not an adaptive cache policy
 
 **Async**：反量化双 scratch 槽以 producer-ready / last-reader-release 表达所有权，side-stream 与 compute fallback 必须正确 join。强制复现小 scratch/转换失败/row-slice 路径，修正已识别的跨流依赖缺口。HC scratch 保持 compute-only；PLE host upload 与设备输入发布分别管理；不把 PLE ready 混入 expert-only 信号。正常路径不增加无用同步。
 
-**Graph**：Window graph 管理独立于模型计算；捕获键包含真实 width、short/long、驻留/计划变体及地址绑定版本。资源 rebinding 或 capture-bound 策略变化时 drain 并失效。保留全驻留长图 startup capture，禁止执行未初始化 long KV 作为预热。
+**Graph**：Window graph 管理独立于模型计算。QSA 按 Verify 窗口最后一行所需的索引范围选用少量固定档位；分数 scratch 的行距可以缩小，不能缩小持久 indexer 的寻址范围。档位必须容纳最后一行的移动索引块，不改变各行自己的选择规则。保留全容量图的启动捕获，较小档位首次使用时捕获。精确性与性能样本见 [Window 档位验证](workstation-results/qsa-window-tiers.json)；它不测量长上下文近似共享带来的收益。
 
 **Commit**：WindowResult 引用已有暂存状态，commit(accepted_prefix) 统一有效 KV、indexer tail、GDN recurrence/conv、PLE history/token 的提交语义；不复制整个会话或每 proposal 全量状态。T=1 self-commit 保留为等价快速实现。拒绝行的 KV bytes 可以留在不可见区间，恢复/回滚验证只比较有效提交状态。
 

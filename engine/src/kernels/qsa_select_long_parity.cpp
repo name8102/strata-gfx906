@@ -1,12 +1,6 @@
-// src/kernels/qsa_select_long_parity.cpp - STRATA_SELECT_LONG's decode select (PR #3820): qsa_block_scores_long
-// (block_scores_dx_kernel) and qsa_block_topk_long (the multi-CTA top-k) against qsa_block_scores and qsa_block_topk,
-// (GPU, synthetic data, no model). gfx906 defaults to FP16 inputs with FP32 accumulation; set
-// The tail and standalone top-k are always bitwise.
-//
-// Needs the CUDA build with STRATA_EXPERIMENTAL_SM60 (elsewhere the _long calls forward to the plain ones and there is
-// nothing to compare; the test skips with 77) and STRATA_SCORES_DX=1 STRATA_TOPK_MULTI=1 in the environment, which make
-// the new kernels run on any card (on compute capability 6.x they are the default).  STRATA_TOPK_MULTI_N=<n> fixes the
-// CTAs per query (the ctest "n3" case), otherwise one per 2,048 blocks of capacity.
+// Synthetic gfx906 Decode/Verify scorer and selector parity. Compare the
+// FDOT2 scorer to FP32 within tolerance, and require identical active scores
+// and selected IDs across compact and full-capacity dispatches.
 //
 //   scores: random pooled keys, queries and a dead key; nq 1..8 queries with their own n_bid (a decode window's
 //           consecutive positions, so tail blocks of 0..3 cells), n_bid 0 / 1 / 31 / 32 / 33 / 1000 / 70001 ...; the
@@ -73,7 +67,9 @@ long long g_cases = 0, g_failed = 0;
 
 void check_scores(const k::QsaShapes& s, int nq, int64_t n_bid0, std::mt19937& rng, bool fdot2) {
     const int64_t D = s.idx_dim, H = s.idx_n_head;
-    const int64_t max_blocks = n_bid0 + nq + 8;
+    const int64_t needed = n_bid0 + nq + 8;
+    const int64_t bucket = needed <= 8192 ? 8192 : needed <= 32768 ? 32768 : 0;
+    const int64_t max_blocks = std::max(needed, bucket + 128);
     std::normal_distribution<float> nd(0.0f, 1.0f);
     std::vector<float> pooled((size_t) (max_blocks * D)), dead((size_t) D), q((size_t) (nq * H * D));
     for (auto& x : pooled) x = nd(rng);
@@ -112,6 +108,17 @@ void check_scores(const k::QsaShapes& s, int nq, int64_t n_bid0, std::mt19937& r
             }
         }
     }
+    if (bucket) {
+        k::qsa_block_scores_long(dp, dd, dq, dst, nq, bucket, s, a, nullptr, 0);
+        ck(cudaMemcpy(ha.data(), a, nq * bucket * sizeof(float), cudaMemcpyDeviceToHost), "read bucket scores");
+        for (int i = 0; i < nq; ++i) {
+            const auto rows = steps[i * k::kStepCount + k::kStepNBid] + 1;
+            if (std::memcmp(ha.data() + i * bucket, hb.data() + i * max_blocks, rows * sizeof(float))) {
+                std::printf("FAIL bucket scores nq %d n_bid0 %lld: query %d\n", nq, (long long) n_bid0, i);
+                ok = false;
+            }
+        }
+    }
     if (fdot2 && worst > 8e-4 * peak) {
         std::printf("FAIL scores nq %d n_bid0 %lld: normalized max error %.3g\n", nq, (long long) n_bid0, worst / peak);
         ok = false;
@@ -145,7 +152,15 @@ void check_topk(const k::QsaShapes& s, int nq, int64_t ctx, int mode, int64_t ma
     ck(cudaMemset(ia, 0xFF, (size_t) (nq * cap) * 4), "fill ia");
     ck(cudaMemset(ib, 0xFF, (size_t) (nq * cap) * 4), "fill ib");
     k::qsa_block_topk(ds, dst, nq, max_blocks, cap, s, ia, nullptr);
-    k::qsa_block_topk_long(ds, dst, nq, max_blocks, cap, s, ib, nullptr, -1, scratch);
+    const int64_t needed = ctx / s.idx_block + 1;
+    const auto bucket = std::min<int64_t>(max_blocks, needed <= 8192 ? 8192 : needed <= 32768 ? 32768 : max_blocks);
+    float* compact = ds;
+    if (bucket != max_blocks) {
+        std::vector<float> packed(nq * bucket);
+        for (int i = 0; i < nq; ++i) std::copy_n(sc.data() + i * max_blocks, bucket, packed.data() + i * bucket);
+        compact = upload(packed);
+    }
+    k::qsa_block_topk_long(compact, dst, nq, bucket, cap, s, ib, nullptr, 0, scratch);
     ck(cudaDeviceSynchronize(), "topk");
     std::vector<int32_t> ha((size_t) (nq * cap)), hb(ha.size()), hs((size_t) scratch_ints);
     ck(cudaMemcpy(ha.data(), ia, ha.size() * 4, cudaMemcpyDeviceToHost), "read ia");
@@ -168,6 +183,7 @@ void check_topk(const k::QsaShapes& s, int nq, int64_t ctx, int mode, int64_t ma
     }
     ++g_cases;
     if (!ok) ++g_failed;
+    if (compact != ds) cudaFree(compact);
     for (void* p : {(void*) ds, (void*) dst, (void*) ia, (void*) ib, (void*) scratch}) cudaFree(p);
 }
 }  // namespace
@@ -199,13 +215,15 @@ int main(int argc, char** argv) {
     std::mt19937 rng(20261026u);
     const bool fdot2 = true;
     for (int nq : {1, 2, 3, 4, 5, 6, 7, 8})
-        for (int64_t nb : {(int64_t) 8, (int64_t) 31, (int64_t) 32, (int64_t) 33, (int64_t) 1000, (int64_t) 70001, (int64_t) 131072})
+        for (int64_t nb : {(int64_t) 8, (int64_t) 31, (int64_t) 32, (int64_t) 33, (int64_t) 1000,
+                            (int64_t) 8183, (int64_t) 8192, (int64_t) 32752, (int64_t) 70001, (int64_t) 131072})
             check_scores(s, nq, nb, rng, fdot2);
 
     bool multi_ran = false;
     const int64_t max_ctx = 524288, max_blocks = max_ctx / s.idx_block + 2;
     for (int nq : {1, 2, 5, 8, 16})
-        for (int64_t ctx : {(int64_t) 1000, (int64_t) 2051, (int64_t) 2055, (int64_t) 8192, (int64_t) 70000, (int64_t) 135164,
+        for (int64_t ctx : {(int64_t) 1000, (int64_t) 2051, (int64_t) 2055, (int64_t) 8192, (int64_t) 32767,
+                            (int64_t) 32768, (int64_t) 70000, (int64_t) 131071, (int64_t) 131072, (int64_t) 135164,
                             (int64_t) 135168, (int64_t) 300003, max_ctx})
             for (int mode = 0; mode < 3; ++mode)
                 check_topk(s, nq, ctx, mode, max_blocks, rng, multi_ran);
