@@ -60,7 +60,7 @@ def module(name):
 
 def work(rows):
     groups = defaultdict(Counter)
-    kernels = Counter()
+    kernels = defaultdict(Counter)
     spans = []
     for row in rows:
         a, b = int(row["Start_Timestamp"]), int(row["End_Timestamp"])
@@ -69,11 +69,14 @@ def work(rows):
         name = row["Kernel_Name"]
         key = module(name)
         groups[key].update({"dispatches": 1, "sum_ns": b-a})
-        kernels[name] += b-a
+        kernels[name].update({"dispatches": 1, "sum_ns": b-a})
         spans.append((a, b))
     u = merged(spans)
+    ranked = sorted(kernels, key=lambda name: (-kernels[name]["sum_ns"], name))
     return {"dispatches": len(rows), "span_ns": u[-1][1]-u[0][0] if u else 0, "kernel_union_ns": duration(u),
-                "kernel_sum_ns": duration(spans), "modules": dict(groups), "top_kernels_by_sum_ns": dict(kernels.most_common(12))}
+            "kernel_sum_ns": duration(spans), "modules": dict(groups),
+            "top_kernels_by_sum_ns": {name: kernels[name]["sum_ns"] for name in ranked[:12]},
+            "kernel_symbols": {name: {"module": module(name), **kernels[name]} for name in ranked}}
 
 
 def bounds(rows):
@@ -182,6 +185,9 @@ def summarize_run(root):
         raise ValueError(f"{root}: full expert residency and 125 W are required")
     if "262144 logical cells, 32768 resident cells" not in log:
         raise ValueError(f"{root}: expected Workstation KV capacities")
+    prompt = out["cli"]["prompt"]
+    if prompt["new_tokens"] != run["prompt_tokens"] or prompt["reused_tokens"] != 0:
+        raise ValueError(f"{root}: expected the full cold prompt")
     if case.startswith("fixed"):
         counts = re.findall(r"Fixed Window cost: T=(\d+) rounds=(\d+) mean_ms=([\d.]+)", log)
         cycles = run["rows_or_generation_budget"] // 36
@@ -211,7 +217,8 @@ def summarize_run(root):
         out["windows"] = rows
         out["generated_tokens"] = tokens
         out["draft_host_by_width"] = {str(w): {k: stats([r[k] for r in rows if r["width"] == w])
-                                               for k in ("draft_ms", "verify_ms", "commit_ms", "committed")}
+                                               for k in ("draft_ms", "verify_ms", "commit_ms", "committed",
+                                                         "proposed", "accepted")}
                                       for w in sorted({r["width"] for r in rows})}
         if case.endswith("trace"):
             out["graph_dispatch"] = build_graphs(root / "trace", [r["width"] for r in rows], draft=True)
@@ -245,8 +252,12 @@ def compare_runs(root, timing=None, profiled=None):
         raise ValueError("fixed logits dimensions do not match recorded prompt and continuation")
     with baseline.open("rb") as ref, probe.open("rb") as measured:
         differences = [i for i in range(109) if ref.read(row_bytes) != measured.read(row_bytes)]
-    return {"schema_version": 1, "task_id": "stage-ii-a-window",
+    run = json.loads((root / "fixed-trace/run.json").read_text())
+    reference_executable_sha256 = "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c"
+    return {"schema_version": 1, "task_id": run["task_id"],
             "fixed_logits_comparison": {"reference": str(baseline), "reference_sha256": reference_hash,
+                                        "same_executable": run["executable_sha256"] == reference_executable_sha256,
+                                        "scope": "Historical T=1 byte comparison, not an independent FP32 reference.",
                                         "trace_sha256": sha256(probe), "compared_rows": 109,
                                         "different_row_indices": differences},
             "dflash2_accuracy": {"same_ids_as_stage_i_timing": current == archived,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect the Stage II Window probes on an idle Workstation, without a build or service."""
+"""Collect Window and DFlash2 probes on an idle Workstation, without a build or service."""
 
 import argparse
 import fcntl
@@ -25,6 +25,14 @@ BASE = "89d9cfb27797adc44412024b75cbd0226a4cc3e4"
 ENGINE_TREE = "6e7e4c09434b1ae5cf071e339eaabab05def8504"
 CAL = Path("/home/charl/.cache/workstation-inference/gfx906-20261209")
 CASES = ("fixed-timing", "draft-timing", "fixed-trace", "draft-trace")
+STAGE_III_CASES = CASES[:-1]
+STAGE_III = REF / "stage-ii-qsa-dot4-model"
+STAGE_III_BUILD = {
+    "engine_base_commit": "7a3d149e903ab396de32de20057a60b50fbbb9b9",
+    "engine_tree": "4420220b7c25635837c009fa6e70ac536f5fa2a3",
+    "build_source_commit": "c37697c04eeb47826a6a11da1e8258f3d9db6a96",
+    "executable_sha256": "b58a2b0ed370d0afbc270066aa033b74cb556152b20ff9c8910bc8a4a6f247b8",
+}
 RECEIPTS = ("Prefill with workspace loan and final head:", "Fixed Window cost:", "Generated tokens:")
 
 
@@ -34,15 +42,32 @@ def checked(path, expected):
     return path
 
 
-def plan(case, out, timeout):
+def engine_identity(stage_iii):
+    if stage_iii:
+        path = STAGE_III / "identity.json"
+        identity = json.loads(path.read_text())
+        for key in ("engine_tree", "executable_sha256", "source_commit"):
+            expected = STAGE_III_BUILD["build_source_commit" if key == "source_commit" else key]
+            if identity[key] != expected:
+                raise ValueError(f"unexpected {key} in {path}")
+        record = {**STAGE_III_BUILD, "identity_file": str(path), "identity_sha256": sha256(path)}
+        engine = STAGE_III / "build/strata"
+    else:
+        if (ENGINE.parent / "source-commit").read_text().strip() != BUILD_COMMIT:
+            raise ValueError("unexpected Stage I build commit")
+        record = {"engine_base_commit": BASE, "engine_tree": ENGINE_TREE, "build_source_commit": BUILD_COMMIT,
+                  "executable_sha256": ENGINE_SHA}
+        engine = ENGINE
+    return checked(engine, record["executable_sha256"]), record
+
+
+def plan(case, out, timeout, stage_iii=False):
     fixed = case.startswith("fixed")
     profile = case.endswith("trace")
     config = MODEL / "strata/Abliterated-GSQ-RCO-IQ3_XXS"
     precision = REF / "strata-precision-i.P6RnIAwo"
-    if (ENGINE.parent / "source-commit").read_text().strip() != BUILD_COMMIT:
-        raise ValueError("unexpected Stage I build commit")
-    checked(ENGINE, ENGINE_SHA)
-    argv = [str(ENGINE), "--max-context", "262144", "--kv-resident", "32768", "--vram-reserve-mib", "448"]
+    engine, identity = engine_identity(stage_iii)
+    argv = [str(engine), "--max-context", "262144", "--kv-resident", "32768", "--vram-reserve-mib", "448"]
     files = {
         "--pack": config / "pack",
         "--native": config / "trunk.gguf",
@@ -55,6 +80,7 @@ def plan(case, out, timeout):
                                  "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"),
     }
     follow = ""
+    follow_sha = None
     # The failed 128-token trace finished its first full T=8 round. An
     # eight-token budget retains that same graph but stops before round two.
     rows = 8 if case == "draft-first-trace" else 128
@@ -65,10 +91,16 @@ def plan(case, out, timeout):
         # Each cycle consumes exactly 36 rows. Only the shorter trace writes logits.
         rows = 36 * (3 if profile else 20)
         follow = "".join(f"{seed[i % len(seed)]}\n" for i in range(rows))
+        follow_sha = hashlib.sha256(follow.encode()).hexdigest()
+        expected_follow_sha = ("6cc61f10cafc7dee76b318e3866411cee45bdb33973d4d4e27553a1dfd70ec46" if profile else
+                               "37bc1a187d8f915381ffb62f8cb5a443c59a2675c8e4600633a6aadc4d1d9f15")
+        if follow_sha != expected_follow_sha:
+            raise ValueError("generated follow tokens do not match the archived workload")
         argv += ["--window-cycle", "--follow-file", str(out / "follow.tokens"),
                  "--logits-file", str(out / "logits.f32") if profile else "/dev/null"]
     else:
-        files.update({"--draft-model": MODEL / "strata/DFlash2/dflash2.pack",
+        files.update({"--draft-model": checked(MODEL / "strata/DFlash2/dflash2.pack",
+                                                "d6676db4a3979dc9ab930a7caec7c83928e9063f259180e05d90ca2d3b48e629"),
                       "--draft-vocab": checked(HTTP / "terminal/data/draft_vocab.bin",
                                                "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91")})
         argv += ["--window-width", "8", "--max-new", str(rows), "--draft-conf", "0.55", "--decode-timing"]
@@ -83,9 +115,8 @@ def plan(case, out, timeout):
                 "--output-format", "csv", "-d", str(out / "trace"), "-o", "dispatch", "--", *argv]
     else:
         argv = ["stdbuf", "-oL", *argv]
-    record = {"schema_version": 1, "task_id": "stage-ii-a-window", "case": case,
-              "engine_base_commit": BASE, "engine_tree": ENGINE_TREE, "build_source_commit": BUILD_COMMIT,
-              "executable_sha256": ENGINE_SHA, "runner_sha256": sha256(Path(__file__)),
+    record = {"schema_version": 1, "task_id": "stage-iii-window" if stage_iii else "stage-ii-a-window", "case": case,
+              **identity, "runner_sha256": sha256(Path(__file__)),
               "summary_tool_sha256": sha256(Path(__file__).with_name("summarize_workstation_windows.py")),
               "rocprof_sha256": sha256(rocprof) if rocprof else None,
               "argv": ["numactl", "--cpunodebind=0", "--membind=0", *argv],
@@ -96,8 +127,8 @@ def plan(case, out, timeout):
                          for key, path in files.items() if path.is_file()},
               "model_identity_record": str(precision / "weight-identity.json"),
               "pack_index_sha256": sha256(files["--pack"] / "index.txt"),
-              "follow_sha256": hashlib.sha256(follow.encode()).hexdigest() if fixed else None}
-    for key in ("--tokens-file", "--rocblas-tuning", "--draft-vocab"):
+              "follow_sha256": follow_sha}
+    for key in ("--tokens-file", "--rocblas-tuning", "--draft-vocab", "--draft-model"):
         if key in files:
             record["inputs"][key]["sha256"] = sha256(files[key])
     return record, follow
@@ -188,8 +219,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path, help="new archive, or existing archive when retrying the draft trace")
     parser.add_argument("--timeout", type=int, default=75, help="per-case deadline in seconds")
-    parser.add_argument("--retry-draft-first", action="store_true",
-                        help="add only an eight-token draft-first-trace arm to an incomplete archive")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--retry-draft-first", action="store_true",
+                      help="add only an eight-token draft-first-trace arm to an incomplete Stage II archive")
+    mode.add_argument("--stage-iii", action="store_true",
+                      help="use the archived QSA DOT4 build; skip the known-stalling natural draft trace")
     parser.add_argument("--plan", action="store_true", help="resolve and verify inputs without GPU access or writes")
     args = parser.parse_args()
     out = args.out.resolve()
@@ -208,8 +242,8 @@ def main():
     else:
         if out.exists() or not out.parent.is_dir():
             parser.error("use a new output directory with an existing parent")
-        cases = CASES
-    plans = {case: plan(case, out / case, args.timeout) for case in cases}
+        cases = STAGE_III_CASES if args.stage_iii else CASES
+    plans = {case: plan(case, out / case, args.timeout, args.stage_iii) for case in cases}
     if args.plan:
         print(json.dumps([record for record, _ in plans.values()], indent=2))
         return
@@ -228,6 +262,7 @@ def main():
                  "sclk_hz": hw / "freq1_input", "mclk_hz": hw / "freq2_input"}
         if not args.retry_draft_first:
             out.mkdir()
+            dump(out / "plan.json", [record for record, _ in plans.values()])
         for case, (record, follow) in plans.items():
             print(f"{case}: {out / case}", flush=True)
             run(out / case, record, follow, paths)
@@ -235,7 +270,7 @@ def main():
     for case, summary in summaries.items():
         dump(out / case / "summary.json", summary)
     if not args.retry_draft_first:
-        dump(out / "comparison.json", compare_runs(out, summaries["draft-timing"], summaries["draft-trace"]))
+        dump(out / "comparison.json", compare_runs(out, summaries["draft-timing"], summaries.get("draft-trace")))
 
 
 if __name__ == "__main__":
