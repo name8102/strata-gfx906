@@ -1,0 +1,605 @@
+{
+  "schema_version": 1,
+  "scope": "An offline analysis of the separately instrumented Workstation MI50/gfx906 run at the configured 125 W cap. No new GPU work. This is not an uninstrumented baseline.",
+  "input": {
+    "archive": "/data/llm-reference/closing-long-256k-diagnostic",
+    "record_files_sha256": {
+      "plan.json": "b80efe24298a143e13545683075450d69e2d8e088550b80f0bc3efbce758cf3b",
+      "summary.json": "7515ffd869b364d4aa504834d2f121a5330fe3ac7e7642beb1559a8598bed2d4",
+      "run/run.json": "d0748e92f361251baa8423b683c61fa830894d458d7588aa32e1053da24e7edd",
+      "run/engine.log": "3fc13e75128581b0a2a94457b05b0b4a5883731363c81f24e7370654cb7bdc9c",
+      "run/process.json": "74dafd42c25d4f37a07c3bda31bf3ed0805f59230846edcc55f5aecd6610111d",
+      "selection/capture.json": "0288ccda10ffd52d4f28426300fb176773382365691c840ceab77d1252573f82"
+    },
+    "source_commit": "e5de2f1451e9fad864ed2b9735bd26cca92254e2",
+    "engine_tree": "afaa635c08e22e41d3faa43137fb549a49ad5b3f",
+    "executable": {
+      "path": "/home/charl/.cache/workstation-inference/qsa-selection-e5de2f145.85FYK7/build/strata",
+      "bytes": 12268008,
+      "mtime_ns": 1796901081133056690,
+      "sha256": "b9a7aced14e58d0f33b6f3d88306047bf653f8c3cc54266a95a3667982818c9a"
+    },
+    "runner": {
+      "path": "/home/charl/.cache/workstation-inference/qsa-selection-e5de2f145.85FYK7/runner-808e9617c/terminal/tools/hip/run_workstation_long.py",
+      "bytes": 16026,
+      "mtime_ns": 1796900834000000000,
+      "sha256": "63f873687118c56f1d4ed200dc800bb2b1af58b39865a3e33b5f5e7776333434"
+    },
+    "prompt": {
+      "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-261888.tokens",
+      "bytes": 1496404,
+      "mtime_ns": 1796821684668430457,
+      "sha256": "6e81500c3b091cbc5b89c320f08da42c787d817c13572567b7a6693886b4d504",
+      "token_count": 261888,
+      "unique_aligned_tiles": 32,
+      "full_8192_token_tiles": 31,
+      "final_tile_tokens": 7936,
+      "headroom_after_budget": 128,
+      "unique_aligned_32_token_blocks": 8184,
+      "packed_le_i32_sha256": "48596e98272192b693e5036bf1962882531141b6f7a5fc92beb04eed85857130"
+    },
+    "context_capacity": 262144,
+    "resident_window_kv_cells": 32768,
+    "prefill_rows": 261887,
+    "prefill_chunk_rows": 8184,
+    "configured_board_power_cap_watts": 125,
+    "prompt_tokens_reused": 0
+  },
+  "analysis": {
+    "analyzer": "terminal/tools/hip/analyze_workstation_qsa_selection.py",
+    "analyzer_source_commit": "e5de2f1451e9fad864ed2b9735bd26cca92254e2",
+    "reference": "e-qsa-adjacent-reuse.json",
+    "full_report": "/data/llm-reference/closing-long-256k-selection-analysis.3k7srr/overlap.json",
+    "full_report_sha256": "a2a6375757e50957feb9e39c75226970ee144db34e65969ca1b2a194a331cb9d",
+    "range_order": [
+      "minimum",
+      "median",
+      "maximum"
+    ],
+    "window_Bq_order": [2, 4, 8, 16],
+    "window_union_columns": [
+      "cells",
+      "blocks",
+      "physical_pages",
+      "tile_cells",
+      "tile_blocks",
+      "tile_physical_pages"
+    ],
+    "window_union_definition": "Sum of set cardinalities over groups, not one union across a sample. Uses, intersection and per-window rates are in the full report. Sliding groups overlap. Query-block-aligned groups are disjoint and begin at Bq-aligned offsets relative to the actual chunk start.",
+    "tile_definition": "Equal original selection-slot ranges [16k,16(k+1)); no sorting or permutation. Tile block/page uses are distinct per query and tile. This is not a GPU execution-order observation."
+  },
+  "capture_checks": {
+    "expected_windows": 15,
+    "complete_windows": 15,
+    "rows_per_window": 256,
+    "unique_layer_query_rows": 3840,
+    "selected_cells_per_row": 2051,
+    "logical_cells_per_block_or_page": 4,
+    "score": "int8-dot4",
+    "attention": "online-v2",
+    "pool": "staged",
+    "negative_page_entries": 0,
+    "aliased_page_entries": 0,
+    "selected_cell_uses_on_negative_pages": 0,
+    "d2h_bytes_ids_and_page_tables": 33860352,
+    "capture_sync_points": 15,
+    "validation_scope": "The executable and prompt hashes match the archived run plan. For each window, the raw file hashes, manifest, planned argv, engine log and log receipt count agree. A second CPU implementation reproduced all 180 block-aligned cell, same-tile cell and physical-page repeat estimates. No score operands were captured, so this does not independently check the numerical TopK rank.",
+    "identity_mapping": "The actual Prefill staging table was read from device and was identity in every captured prefix. Block and physical-page overlap are numerically identical here; this is not the persistent Window page map, nor evidence of Window hit/miss behavior. Physical page indices are scoped to their pool image; do not compare them across layers or chunks.",
+    "causal_tail_and_cutoff": "The uploaded step fields match all sampled rows. Every ID row is strictly ascending, unique and in causal range. Each window has 64 queries for each incomplete-block size 0/1/2/3 and keeps every available tail cell. Among selected completed blocks, exactly one is partial when the cutoff keeps 3/2/1 cells and none is partial when it keeps 0. Every partial block is selected from offset zero. All rows have width 2051, so one 16-slot final tile has 13 masked K load slots and one 4-slot V group has one masked V slot. Row-0 fallback requests are not useful payload."
+  },
+  "ideal_kv_payload": {
+    "bytes_per_selected_cell_all_kv_heads": 1056,
+    "bytes_per_query": 2165856,
+    "bytes_per_256_row_window": 554459136,
+    "exclusions": "INT8 codes and FP16 scales only; excludes ID/page-table reads, Q/output, indexer and selector, PCIe staging, invalid/row-0 loads, duplicated scale loads, coalescing, masks/union computation and cache effects."
+  },
+  "per_grouping_range_across_windows": {
+    "sliding": [
+      {
+        "Bq": 2,
+        "groups_per_window": 255,
+        "cell_repeat": [0.14820508408141408, 0.18608904312578278, 0.23171002189271617],
+        "block_repeat": [0.1484697481719075, 0.18637188078736855, 0.23193386410065486],
+        "physical_page_repeat": [0.1484697481719075, 0.18637188078736855, 0.23193386410065486],
+        "tile_cell_repeat": [0.012339270179061335, 0.026974885517346836, 0.042119100199806914],
+        "tile_block_repeat": [0.014324048000390777, 0.03023264642643908, 0.04626076530843415],
+        "tile_physical_page_repeat": [0.014324048000390777, 0.03023264642643908, 0.04626076530843415],
+        "whole_page_payload_fraction_of_independent_queries": [0.7691895870976377, 0.8148182139750098, 0.852775786082351],
+        "future_union_cells_per_query": [0.4980392156862745, 0.5, 0.5],
+        "visible_but_unselected_union_cells_per_query": [1100.0254901960784, 1287.1627450980393, 1442.5627450980392],
+        "remove_incomplete_tail_repeat_delta": [-0.0002586256980524615, -0.0002308264240206137, -0.0001973497198338725],
+        "remove_incomplete_tail_tile_repeat_delta": [-0.0002970943405242732, -0.00028635471637517007, -0.0002752418816933666]
+      },
+      {
+        "Bq": 4,
+        "groups_per_window": 253,
+        "cell_repeat": [0.26144144474015374, 0.3227953972129666, 0.3928354625045529],
+        "block_repeat": [0.26180286416940246, 0.323161978362859, 0.39313438350312313],
+        "physical_page_repeat": [0.26180286416940246, 0.323161978362859, 0.39313438350312313],
+        "tile_cell_repeat": [0.024777270511058935, 0.052301682588075216, 0.07487574749037873],
+        "tile_block_repeat": [0.028295685430859363, 0.058745981210040044, 0.08188815582783537],
+        "tile_physical_page_repeat": [0.028295685430859363, 0.058745981210040044, 0.08188815582783537],
+        "whole_page_payload_fraction_of_independent_queries": [0.6077532795146684, 0.6778280333703987, 0.7392768976089944],
+        "future_union_cells_per_query": [1.4970355731225296, 1.5, 1.5],
+        "visible_but_unselected_union_cells_per_query": [2928.677865612648, 3503.286561264822, 4006.6343873517785],
+        "remove_incomplete_tail_repeat_delta": [-0.00035829228901118615, -0.0003133882008388156, -0.0002621268698130841],
+        "remove_incomplete_tail_tile_repeat_delta": [-0.00043989718082415585, -0.00041975245376113524, -0.0004032308156282083]
+      },
+      {
+        "Bq": 8,
+        "groups_per_window": 249,
+        "cell_repeat": [0.34901257883802395, 0.43135046279706835, 0.5084293781660039],
+        "block_repeat": [0.3494063889442873, 0.4317474376571525, 0.5087497018258037],
+        "physical_page_repeat": [0.3494063889442873, 0.4317474376571525, 0.5087497018258037],
+        "tile_cell_repeat": [0.036982155829559105, 0.07819380887763638, 0.10790088682374555],
+        "tile_block_repeat": [0.041848998954444716, 0.08801907463666103, 0.11700712848947581],
+        "tile_physical_page_repeat": [0.041848998954444716, 0.08801907463666103, 0.11700712848947581],
+        "whole_page_payload_fraction_of_independent_queries": [0.49196885053622585, 0.5690837460030272, 0.6515452350601822],
+        "future_union_cells_per_query": [3.4964859437751006, 3.5, 3.5],
+        "visible_but_unselected_union_cells_per_query": [6011.190763052209, 7275.901606425703, 8626.901606425703],
+        "remove_incomplete_tail_repeat_delta": [-0.00038533015066655185, -0.0003250682204697375, -0.00026865525484232045],
+        "remove_incomplete_tail_tile_repeat_delta": [-0.0005069062094636978, -0.00047674398473962487, -0.000455001795464538]
+      },
+      {
+        "Bq": 16,
+        "groups_per_window": 241,
+        "cell_repeat": [0.42863376533256725, 0.5346878154771177, 0.6069070395779005],
+        "block_repeat": [0.4290292799799602, 0.5350702202361953, 0.607220199832732],
+        "physical_page_repeat": [0.4290292799799602, 0.5350702202361953, 0.607220199832732],
+        "tile_cell_repeat": [0.05021712918098853, 0.10604646352047675, 0.15177180547491254],
+        "tile_block_repeat": [0.0563196011262167, 0.11762696310243159, 0.16272173712276528],
+        "tile_physical_page_repeat": [0.0563196011262167, 0.11762696310243159, 0.16272173712276528],
+        "whole_page_payload_fraction_of_independent_queries": [0.3933543196214376, 0.46560983307403936, 0.5718058795325021],
+        "future_union_cells_per_query": [7.496109958506224, 7.5, 7.5],
+        "visible_but_unselected_union_cells_per_query": [10841.238589211618, 13211.184647302905, 16691.454356846472],
+        "remove_incomplete_tail_repeat_delta": [-0.0003726217888023742, -0.0002950023327317197, -0.0002421461062612762],
+        "remove_incomplete_tail_tile_repeat_delta": [-0.0005351907667006106, -0.0004943300682330731, -0.0004608643385762834]
+      }
+    ],
+    "query_block_aligned": [
+      {
+        "Bq": 2,
+        "groups_per_window": 128,
+        "cell_repeat": [0.14467409190638714, 0.1892750487567041, 0.23412169368600677],
+        "block_repeat": [0.14505994401168454, 0.18965281158714709, 0.23445107108081786],
+        "physical_page_repeat": [0.14505994401168454, 0.18965281158714709, 0.23445107108081786],
+        "tile_cell_repeat": [0.012653888347147757, 0.027991299975621664, 0.04301826852754753],
+        "tile_block_repeat": [0.01474075052670365, 0.03168721167662403, 0.04738467946270519],
+        "tile_physical_page_repeat": [0.01474075052670365, 0.03168721167662403, 0.04738467946270519],
+        "whole_page_payload_fraction_of_independent_queries": [0.7666686981960019, 0.8115324841540712, 0.856190577766943],
+        "future_union_cells_per_query": [0.49609375, 0.5, 0.5],
+        "visible_but_unselected_union_cells_per_query": [1090.1328125, 1274.09375, 1457.046875],
+        "remove_incomplete_tail_repeat_delta": [-0.0003820389666456814, -0.0003493961585093741, -0.0003165735347503418],
+        "remove_incomplete_tail_tile_repeat_delta": [-0.00035668171138292237, -0.00034545647720740646, -0.00033445845191937273]
+      },
+      {
+        "Bq": 4,
+        "groups_per_window": 64,
+        "cell_repeat": [0.26285958069234516, 0.3238168881033642, 0.3898346081179912],
+        "block_repeat": [0.2634113315481986, 0.3243670886075949, 0.39029789435248297],
+        "physical_page_repeat": [0.2634113315481986, 0.3243670886075949, 0.39029789435248297],
+        "tile_cell_repeat": [0.024825923330082933, 0.05340573196001952, 0.07526435275475374],
+        "tile_block_repeat": [0.02792398779020855, 0.05951391702663911, 0.08117193329939254],
+        "tile_physical_page_repeat": [0.02792398779020855, 0.05951391702663911, 0.08117193329939254],
+        "whole_page_payload_fraction_of_independent_queries": [0.6105939176011702, 0.6766211604095563, 0.7376660775231594],
+        "future_union_cells_per_query": [1.48828125, 1.5, 1.5],
+        "visible_but_unselected_union_cells_per_query": [2953.296875, 3494.90625, 3995.0],
+        "remove_incomplete_tail_repeat_delta": [-0.0005395026245237355, -0.0004948888352499514, -0.0004465714017188871],
+        "remove_incomplete_tail_tile_repeat_delta": [-0.0005917351134446802, -0.000570817956604075, -0.0005548199418725641]
+      },
+      {
+        "Bq": 8,
+        "groups_per_window": 32,
+        "cell_repeat": [0.3515320270599708, 0.42991414249146753, 0.5060945880058508],
+        "block_repeat": [0.3520189264849075, 0.43041017526777026, 0.50649647030185],
+        "physical_page_repeat": [0.3520189264849075, 0.43041017526777026, 0.50649647030185],
+        "tile_cell_repeat": [0.03678274317406138, 0.0778831210385178, 0.10790087152608485],
+        "tile_block_repeat": [0.04128105465898113, 0.08740977797312055, 0.11663539930398148],
+        "tile_physical_page_repeat": [0.04128105465898113, 0.08740977797312055, 0.11663539930398148],
+        "whole_page_payload_fraction_of_independent_queries": [0.49422537786445636, 0.5704229644076061, 0.6489288761579717],
+        "future_union_cells_per_query": [3.47265625, 3.5, 3.5],
+        "visible_but_unselected_union_cells_per_query": [6049.5, 7299.46875, 8585.5625],
+        "remove_incomplete_tail_repeat_delta": [-0.0004746045178873892, -0.00041723775860580403, -0.00036148237032995745],
+        "remove_incomplete_tail_tile_repeat_delta": [-0.0005829840864790548, -0.0005529033024845864, -0.0005309337363800237]
+      },
+      {
+        "Bq": 16,
+        "groups_per_window": 16,
+        "cell_repeat": [0.4282819356411507, 0.5325127224524622, 0.6048554820819112],
+        "block_repeat": [0.4286985759493671, 0.5329463851022396, 0.60521391187926],
+        "physical_page_repeat": [0.4286985759493671, 0.5329463851022396, 0.60521391187926],
+        "tile_cell_repeat": [0.049219511823500706, 0.10740187713310578, 0.15188475134080937],
+        "tile_block_repeat": [0.05509007850144976, 0.11796427832563272, 0.16268559911289027],
+        "tile_physical_page_repeat": [0.05509007850144976, 0.11796427832563272, 0.16268559911289027],
+        "whole_page_payload_fraction_of_independent_queries": [0.395363542174549, 0.4677367747440273, 0.5721370672842516],
+        "future_union_cells_per_query": [7.44140625, 7.5, 7.5],
+        "visible_but_unselected_union_cells_per_query": [10908.5625, 13282.5625, 16703.0],
+        "remove_incomplete_tail_repeat_delta": [-0.0004184323476644769, -0.00034214731218407124, -0.0002892006718111517],
+        "remove_incomplete_tail_tile_repeat_delta": [-0.0005738817917856354, -0.0005312989433033932, -0.0004987425581794991]
+      }
+    ]
+  },
+  "windows": [
+    {
+      "layer": 3,
+      "first_query": 65792,
+      "chunk_first": 65472,
+      "cells": 73656,
+      "last_query": 66047,
+      "sha256": {
+        "fixture.json": "0f45d9fa3530feb7e9a2491aba81635698934125b5e1ec10c033579dc6f4b6f1",
+        "selected.i32": "72b83de9774c1a90236f54c0b6a2d0ef3aa96b15d76625a86562577e3532452a",
+        "steps.i32": "c87f536170837a81575e6b781f696eb37568a5b294ef5732553d45c91cc99ce1",
+        "pages.i32": "86220aa8ad4ec560dadcb73d430a375d3dd238e40a7c25838c53972dee860520"
+      },
+      "sliding": [
+        [838217, 209797, 209797, 1004203, 272952, 272952],
+        [1385570, 346726, 346726, 1922017, 520750, 520750],
+        [2253015, 563708, 563708, 3644753, 984628, 984628],
+        [3375009, 844331, 844331, 6708345, 1805964, 1805964]
+      ],
+      "query_block_aligned": [
+        [419756, 105046, 105046, 503419, 136810, 136810],
+        [349750, 87503, 87503, 485826, 131748, 131748],
+        [289195, 72347, 72347, 468402, 126663, 126663],
+        [225366, 56375, 56375, 445308, 120060, 120060]
+      ]
+    },
+    {
+      "layer": 3,
+      "first_query": 98304,
+      "chunk_first": 98208,
+      "cells": 106392,
+      "last_query": 98559,
+      "sha256": {
+        "fixture.json": "c72a00fec3b3471ef870098b445030d5d3aad877228f25058a6fa1ce53dd1e17",
+        "selected.i32": "d9023fbda97f712561a563c649dde2de4428831104db817f08ee5fa502436bcf",
+        "steps.i32": "f85d673a8765bb84e6c052b7a496342b394858cc81894fbe7734ed0bbeecd2df",
+        "pages.i32": "52e9c7adc6888835888a73a8d052099d397ef3a20d65973b639ee74218e08145"
+      },
+      "sliding": [
+        [834838, 208956, 208956, 1001953, 273644, 273644],
+        [1380378, 345438, 345438, 1920199, 522880, 522880],
+        [2272307, 568573, 568573, 3655303, 993126, 993126],
+        [3523131, 881484, 881484, 6794619, 1841511, 1841511]
+      ],
+      "query_block_aligned": [
+        [419311, 104937, 104937, 502469, 137229, 137229],
+        [351103, 87841, 87841, 485538, 132397, 132397],
+        [293548, 73438, 73438, 469168, 127566, 127566],
+        [232191, 58089, 58089, 451206, 122356, 122356]
+      ]
+    },
+    {
+      "layer": 3,
+      "first_query": 131072,
+      "chunk_first": 130944,
+      "cells": 139128,
+      "last_query": 131327,
+      "sha256": {
+        "fixture.json": "b3eb43263e38af5bbdff76a21a3ef2593f348b814b83056cce4fe0c7153b9162",
+        "selected.i32": "373adc285800aa41c1d249589898b7bd49e735b966450a2f5cae377bbb261735",
+        "steps.i32": "6d4f8d0e8e4918c4cde6e8c9002a8ec677865c8ab077c082d7379b2caa93d6e7",
+        "pages.i32": "f0bc98ddd8f555e530d760af259ba08d2615ddca66c0f93b0b6e11b212381f2f"
+      },
+      "sliding": [
+        [860599, 215395, 215395, 1003417, 275608, 275608],
+        [1458672, 365003, 365003, 1921268, 526023, 526023],
+        [2458150, 615013, 615013, 3659224, 999172, 999172],
+        [3943561, 986559, 986559, 6820471, 1857860, 1857860]
+      ],
+      "query_block_aligned": [
+        [436474, 109228, 109228, 504080, 138451, 138451],
+        [367405, 91913, 91913, 485934, 133197, 133197],
+        [314935, 78784, 78784, 469497, 128265, 128265],
+        [260952, 65277, 65277, 451925, 123034, 123034]
+      ]
+    },
+    {
+      "layer": 3,
+      "first_query": 196608,
+      "chunk_first": 196416,
+      "cells": 204600,
+      "last_query": 196863,
+      "sha256": {
+        "fixture.json": "50801b9ec6fd6556014ba17a646d5dd07ed513c71d00b54b8447328d5104729c",
+        "selected.i32": "ea3a64e03514f40d22542f251918191bb741c44b067f35823282b995f5b58a22",
+        "steps.i32": "9f5b33511a6a3d1e9f35925eb4817f35db3dd64d8ad6feb05782ea4594981048",
+        "pages.i32": "dc4f223bfee9fa9fe97bf22f4cd21efbf4a5459aa138e2e25d5ca7435fded24f"
+      },
+      "sliding": [
+        [856661, 214416, 214416, 1011905, 275507, 275507],
+        [1447777, 362286, 362286, 1950713, 530052, 530052],
+        [2416306, 604566, 604566, 3722920, 1009638, 1009638],
+        [3857449, 965059, 965059, 6961248, 1884507, 1884507]
+      ],
+      "query_block_aligned": [
+        [431400, 107960, 107960, 508600, 138438, 138438],
+        [368221, 92118, 92118, 494300, 134370, 134370],
+        [307370, 76895, 76895, 477990, 129658, 129658],
+        [254618, 63694, 63694, 461776, 125015, 125015]
+      ]
+    },
+    {
+      "layer": 3,
+      "first_query": 261624,
+      "chunk_first": 253704,
+      "cells": 261887,
+      "last_query": 261879,
+      "sha256": {
+        "fixture.json": "ced866642393920949e090d9f54cdfc81a6420929d4a40e1e189d7d5192fc794",
+        "selected.i32": "c4058c2961a1494395add6525b1e3787f291ba0051cfaea58d5dade4a9663fba",
+        "steps.i32": "abe78f71626b4bd8bf7d09b05b73250c658c57c8f6f20559cc73f78ef058aef1",
+        "pages.i32": "49eb2b0b47af5e03fc06d5fec28c00df1d0381b14b42aad518deb6b008f4566c"
+      },
+      "sliding": [
+        [858550, 214884, 214884, 1006824, 273539, 273539],
+        [1452819, 363550, 363550, 1936003, 524810, 524810],
+        [2455679, 614432, 614432, 3695559, 999822, 999822],
+        [3939593, 985644, 985644, 6894271, 1862563, 1862563]
+      ],
+      "query_block_aligned": [
+        [429746, 107539, 107539, 504973, 137154, 137154],
+        [369276, 92381, 92381, 488874, 132642, 132642],
+        [314094, 78576, 78576, 474686, 128536, 128536],
+        [261629, 65451, 65451, 457605, 123724, 123724]
+      ]
+    },
+    {
+      "layer": 19,
+      "first_query": 65792,
+      "chunk_first": 65472,
+      "cells": 73656,
+      "last_query": 66047,
+      "sha256": {
+        "fixture.json": "ac1ed6c5dd9d3f2b57ce4a5a520927f8da17dc24f45652bf87b8b6c62935e755",
+        "selected.i32": "4a04d014f8f0ff41fd72edfb0019d506fbe5ceaa7721db83f49b00a6e063ea8a",
+        "steps.i32": "c87f536170837a81575e6b781f696eb37568a5b294ef5732553d45c91cc99ce1",
+        "pages.i32": "86220aa8ad4ec560dadcb73d430a375d3dd238e40a7c25838c53972dee860520"
+      },
+      "sliding": [
+        [851359, 213077, 213077, 1029831, 280447, 280447],
+        [1405614, 351727, 351727, 2009469, 545837, 545837],
+        [2323270, 581261, 581261, 3884695, 1052041, 1052041],
+        [3679994, 920587, 920587, 7342140, 1983235, 1983235]
+      ],
+      "query_block_aligned": [
+        [425676, 106525, 106525, 516797, 140752, 140752],
+        [355034, 88816, 88816, 508160, 138175, 138175],
+        [299327, 74876, 74876, 498873, 135349, 135349],
+        [245457, 61397, 61397, 487305, 131824, 131824]
+      ]
+    },
+    {
+      "layer": 19,
+      "first_query": 98304,
+      "chunk_first": 98208,
+      "cells": 106392,
+      "last_query": 98559,
+      "sha256": {
+        "fixture.json": "136d8386a2c86b35f6ce44e0cc955a1887471e9a8b732bbc34f1e6a317078d72",
+        "selected.i32": "3bc85836d9eeea0699ed75c3b13e06823a810f8e77d58d9f83a242ed6f7e8754",
+        "steps.i32": "f85d673a8765bb84e6c052b7a496342b394858cc81894fbe7734ed0bbeecd2df",
+        "pages.i32": "52e9c7adc6888835888a73a8d052099d397ef3a20d65973b639ee74218e08145"
+      },
+      "sliding": [
+        [863655, 216157, 216157, 1030269, 282340, 282340],
+        [1445778, 361767, 361767, 2011483, 550184, 550184],
+        [2454421, 614062, 614062, 3895127, 1063730, 1063730],
+        [4038488, 1010279, 1010279, 7395317, 2016914, 2016914]
+      ],
+      "query_block_aligned": [
+        [434660, 108772, 108772, 517874, 141933, 141933],
+        [366295, 91634, 91634, 509370, 139406, 139406],
+        [317755, 79488, 79488, 501884, 137101, 137101],
+        [266677, 66707, 66707, 491470, 133984, 133984]
+      ]
+    },
+    {
+      "layer": 19,
+      "first_query": 131072,
+      "chunk_first": 130944,
+      "cells": 139128,
+      "last_query": 131327,
+      "sha256": {
+        "fixture.json": "c3e8e6df6359dd772eae7cdfd403561526d1e31639c2a889879a07466fc73ca1",
+        "selected.i32": "7fff2cb74830a5ace8d1caa34921728c5a676fdf9f437e09c5702520fb70dfcb",
+        "steps.i32": "6d4f8d0e8e4918c4cde6e8c9002a8ec677865c8ab077c082d7379b2caa93d6e7",
+        "pages.i32": "f0bc98ddd8f555e530d760af259ba08d2615ddca66c0f93b0b6e11b212381f2f"
+      },
+      "sliding": [
+        [867514, 217126, 217126, 1031591, 281741, 281741],
+        [1459234, 365145, 365145, 2018080, 550222, 550222],
+        [2473893, 618960, 618960, 3916259, 1065956, 1065956],
+        [4090338, 1023277, 1023277, 7453678, 2025871, 2025871]
+      ],
+      "query_block_aligned": [
+        [436004, 109106, 109106, 517765, 141379, 141379],
+        [369707, 92490, 92490, 509863, 139061, 139061],
+        [316430, 79158, 79158, 502538, 136827, 136827],
+        [271278, 67860, 67860, 494033, 134268, 134268]
+      ]
+    },
+    {
+      "layer": 19,
+      "first_query": 196608,
+      "chunk_first": 196416,
+      "cells": 204600,
+      "last_query": 196863,
+      "sha256": {
+        "fixture.json": "e62bbdf7cec1f0fe1189d5e15c5896e98b756619fd759d47e7ff0bdd6e31ce94",
+        "selected.i32": "ef359eba19765422d04c4a8feffc318dbc1963a2e2e9a90f7912b2cb3a5af66e",
+        "steps.i32": "9f5b33511a6a3d1e9f35925eb4817f35db3dd64d8ad6feb05782ea4594981048",
+        "pages.i32": "dc4f223bfee9fa9fe97bf22f4cd21efbf4a5459aa138e2e25d5ca7435fded24f"
+      },
+      "sliding": [
+        [890986, 223003, 223003, 1033103, 282476, 282476],
+        [1532961, 383613, 383613, 2024184, 552857, 552857],
+        [2659669, 665487, 665487, 3934498, 1073109, 1073109],
+        [4518739, 1130554, 1130554, 7511506, 2044862, 2044862]
+      ],
+      "query_block_aligned": [
+        [449094, 112387, 112387, 518412, 141699, 141699],
+        [387040, 96829, 96829, 512021, 139803, 139803],
+        [340482, 85181, 85181, 505743, 137882, 137882],
+        [300184, 75101, 75101, 499213, 135896, 135896]
+      ]
+    },
+    {
+      "layer": 19,
+      "first_query": 261624,
+      "chunk_first": 253704,
+      "cells": 261887,
+      "last_query": 261879,
+      "sha256": {
+        "fixture.json": "1acdddf23c7dcdd9a871760e7248c6d36b079f0ed061a0a2ac95f38ff999b0f4",
+        "selected.i32": "44b9b6d1c58d04f047e2a56e20acd00f322eaba19f49330ca4e560e827e59849",
+        "steps.i32": "abe78f71626b4bd8bf7d09b05b73250c658c57c8f6f20559cc73f78ef058aef1",
+        "pages.i32": "49eb2b0b47af5e03fc06d5fec28c00df1d0381b14b42aad518deb6b008f4566c"
+      },
+      "sliding": [
+        [870318, 217831, 217831, 1027853, 280756, 280756],
+        [1482740, 371032, 371032, 2007148, 547491, 547491],
+        [2574140, 644060, 644060, 3892250, 1060285, 1060285],
+        [4388671, 1097969, 1097969, 7421566, 2019405, 2019405]
+      ],
+      "query_block_aligned": [
+        [435876, 109082, 109082, 515467, 140788, 140788],
+        [377022, 94319, 94319, 507544, 138457, 138457],
+        [328328, 82136, 82136, 500282, 136272, 136272],
+        [286050, 71559, 71559, 490865, 133489, 133489]
+      ]
+    },
+    {
+      "layer": 39,
+      "first_query": 65792,
+      "chunk_first": 65472,
+      "cells": 73656,
+      "last_query": 66047,
+      "sha256": {
+        "fixture.json": "f4754f2bd0fbabf21bd2a4e069d3a1073adee07a06b5d45c8335fe92f0739cd9",
+        "selected.i32": "b6957372c6477fc50dd2c9f3371cd6d0253363a6dd59287e043fab28c63c83d9",
+        "steps.i32": "c87f536170837a81575e6b781f696eb37568a5b294ef5732553d45c91cc99ce1",
+        "pages.i32": "86220aa8ad4ec560dadcb73d430a375d3dd238e40a7c25838c53972dee860520"
+      },
+      "sliding": [
+        [803639, 201145, 201145, 1010945, 279237, 279237],
+        [1260238, 315365, 315365, 1940285, 533841, 533841],
+        [2008357, 502496, 502496, 3685355, 1009698, 1009698],
+        [3108837, 777726, 777726, 6836543, 1862836, 1862836]
+      ],
+      "query_block_aligned": [
+        [402129, 100636, 100636, 506903, 140055, 140055],
+        [320371, 80149, 80149, 491783, 135466, 135466],
+        [259328, 64874, 64874, 474146, 129943, 129943],
+        [207473, 51897, 51897, 454814, 124070, 124070]
+      ]
+    },
+    {
+      "layer": 39,
+      "first_query": 98304,
+      "chunk_first": 98208,
+      "cells": 106392,
+      "last_query": 98559,
+      "sha256": {
+        "fixture.json": "5aeb9847475595b7a05c1fd36c4a3126dc6d25143ccc829d630b4c1bdf66f240",
+        "selected.i32": "37a7538746eaba42bd5467ee2d5b26fea5882e14dd7e912e02b6d710fbf3d0ff",
+        "steps.i32": "f85d673a8765bb84e6c052b7a496342b394858cc81894fbe7734ed0bbeecd2df",
+        "pages.i32": "52e9c7adc6888835888a73a8d052099d397ef3a20d65973b639ee74218e08145"
+      },
+      "sliding": [
+        [818636, 204901, 204901, 1017870, 280993, 280993],
+        [1304418, 326426, 326426, 1967054, 541412, 541412],
+        [2109932, 527925, 527925, 3769259, 1034156, 1034156],
+        [3352672, 838793, 838793, 7075651, 1934557, 1934557]
+      ],
+      "query_block_aligned": [
+        [408959, 102346, 102346, 510359, 140844, 140844],
+        [331606, 82960, 82960, 497732, 137073, 137073],
+        [273860, 68510, 68510, 486040, 133407, 133407],
+        [224223, 56093, 56093, 471468, 128890, 128890]
+      ]
+    },
+    {
+      "layer": 39,
+      "first_query": 131072,
+      "chunk_first": 130944,
+      "cells": 139128,
+      "last_query": 131327,
+      "sha256": {
+        "fixture.json": "98507e93257baa3b7f4087b4214b19559adda65de58c21e45cd88f809947de0d",
+        "selected.i32": "fbff2bbc2f2078cb99bd468babf27b4b60ebc542e5cc987b5146a30dd61cf2ad",
+        "steps.i32": "6d4f8d0e8e4918c4cde6e8c9002a8ec677865c8ab077c082d7379b2caa93d6e7",
+        "pages.i32": "f0bc98ddd8f555e530d760af259ba08d2615ddca66c0f93b0b6e11b212381f2f"
+      },
+      "sliding": [
+        [815528, 204126, 204126, 1017794, 281308, 281308],
+        [1300142, 325352, 325352, 1967317, 541911, 541911],
+        [2104257, 526493, 526493, 3766124, 1033869, 1033869],
+        [3360010, 840599, 840599, 7064177, 1932848, 1932848]
+      ],
+      "query_block_aligned": [
+        [410714, 102784, 102784, 510388, 141111, 141111],
+        [328837, 82268, 82268, 497015, 136947, 136947],
+        [270373, 67637, 67637, 484163, 132885, 132885],
+        [222486, 55657, 55657, 468664, 128115, 128115]
+      ]
+    },
+    {
+      "layer": 39,
+      "first_query": 196608,
+      "chunk_first": 196416,
+      "cells": 204600,
+      "last_query": 196863,
+      "sha256": {
+        "fixture.json": "4c8d2510de00e19f00021cad5046e4cd5b7d38a4eb989711b50c9b49d6c5e0e0",
+        "selected.i32": "1fd5b274a82a2dad787a45f7e07db62ede4701bc674ae84c8dd8b2242eec7de4",
+        "steps.i32": "9f5b33511a6a3d1e9f35925eb4817f35db3dd64d8ad6feb05782ea4594981048",
+        "pages.i32": "dc4f223bfee9fa9fe97bf22f4cd21efbf4a5459aa138e2e25d5ca7435fded24f"
+      },
+      "sliding": [
+        [825620, 206650, 206650, 1019791, 280548, 280548],
+        [1325829, 331784, 331784, 1973901, 541460, 541460],
+        [2165855, 541912, 541912, 3791575, 1037661, 1037661],
+        [3518109, 880150, 880150, 7165390, 1956442, 1956442]
+      ],
+      "query_block_aligned": [
+        [415881, 104080, 104080, 511112, 140626, 140626],
+        [338524, 84694, 84694, 499398, 137078, 137078],
+        [279667, 69967, 69967, 487509, 133443, 133443],
+        [233996, 58538, 58538, 475241, 129670, 129670]
+      ]
+    },
+    {
+      "layer": 39,
+      "first_query": 261624,
+      "chunk_first": 253704,
+      "cells": 261887,
+      "last_query": 261879,
+      "sha256": {
+        "fixture.json": "2a50d6c5dc4d17bd0ed5118aec5e316510d98f67ba6bedf36bf82d003d16f927",
+        "selected.i32": "0296aa0af6b18ed84bc476a8ced7db1de159767f784dc79bb80b93e9e5900449",
+        "steps.i32": "abe78f71626b4bd8bf7d09b05b73250c658c57c8f6f20559cc73f78ef058aef1",
+        "pages.i32": "49eb2b0b47af5e03fc06d5fec28c00df1d0381b14b42aad518deb6b008f4566c"
+      },
+      "sliding": [
+        [826989, 206992, 206992, 1014832, 279519, 279519],
+        [1333649, 333741, 333741, 1959519, 538167, 538167],
+        [2185505, 546835, 546835, 3757510, 1029280, 1029280],
+        [3520563, 880807, 880807, 7069971, 1931267, 1931267]
+      ],
+      "query_block_aligned": [
+        [413777, 103551, 103551, 508830, 140106, 140106],
+        [336152, 84099, 84099, 495693, 136168, 136168],
+        [279933, 70033, 70033, 482586, 132167, 132167],
+        [231777, 57984, 57984, 468586, 127904, 127904]
+      ]
+    }
+  ],
+  "interpretation": {
+    "prior_8k_comparison": "Compare sliding with sliding. The four real archival L3 samples have only eight rows, at positions 8184\u20138191; neither the different input/trajectory nor the row count, layer and context differences are controlled. Do not treat the synthetic 67-row trace as a model sample or infer a context-only effect.",
+    "schedule_limit": "The unrestricted cell union can reuse entries at different positions in the per-query walk. The fixed-slot tile union cannot. Reordering a query to exploit the unrestricted union would have to preserve independent masks, online fold and FP16 probability rounding semantics, or be validated as a numerical change. Causality alone does not reconstruct a query selection: most union extras are visible cells that were not selected by that query. Tail membership is not a material source of the repeat fractions.",
+    "cache_and_bandwidth": "No L2 hit/miss, external read, or late kernel interval measurements in this run. The separately reported host KV staging traffic counts are not HBM bytes. An ideal set repeat is only a payload opportunity; some or all may already be served by cache, and the cost of extra per-query state, reduced residency, and union/masking work is unknown.",
+    "decision": "Keep the current online kernel and defer Bq fusion and Q DOT4. Do not reopen compact page IDs. If the workload later justifies profiling, use the same input with diagnostic capture disabled and request real TCC hit/miss and both-EA external read counters on the online attention dispatches. Confirm profiler perturbation with unprofiled execution; whole-dispatch counters cannot identify cross-query K/V reuse in the 256-row subwindow. Advance only if a candidate preserves the required mask/fold or has numerical acceptance, and improves measured kernel/whole-model performance over the existing cache-served path."
+  }
+}

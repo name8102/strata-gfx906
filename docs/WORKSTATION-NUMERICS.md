@@ -32,6 +32,8 @@ The development candidate uses online attention for the fixed gfx906 GQA8 geomet
 
 The [QSA attention record](workstation-results/qsa-online.json) gives the experimental commits and the same-selection, trace, generation, and held-out comparisons. Use those commits to reproduce the packed and experimental controls; this build has only the online Prefill path. The real attention and prompt phases became faster, but the greedy continuation followed a different trajectory with more DFlash2 verification rounds and no request-time gain on the short workload. Check the complete request and held-out quality in the combined candidate. Neither the short trace nor that generation pair establishes a longer-context gain. Window attention, snapshots, and the INT8 KV representation are unchanged.
 
+The [long-context selection record](workstation-results/stage-iii/e-qsa-adjacent-reuse-long.json) shows that much of the overlap between adjacent queries falls in different selection tiles. The current tile order therefore offers less direct reuse than the full union suggests. The capture does not show how much traffic the existing L2 cache already serves. Keep the current attention kernel; do not use these overlap counts to choose a query-group width or predict a speed gain.
+
 ## Dense accumulation and tuning checks
 
 Use `terminal/tools/hip/build_workstation_dense.sh BUILD CACHE` on a clean checkout of the development commit. `BUILD` must be a new directory; `CACHE` can be `/data/llm-reference/strata-resources.gVyLbINw/build/CMakeCache.txt` on Workstation. The CPU-only build saves separate scoped and uniform Prefill executables, the source patch for the uniform candidate, and executable hashes. It does not run GPU tests.
