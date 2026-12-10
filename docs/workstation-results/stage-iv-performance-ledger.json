@@ -1,0 +1,1260 @@
+{
+  "schema_version": 1,
+  "record": "Workstation four-batch performance closeout",
+  "scope": {
+    "device": "MI50 gfx906",
+    "gpu_bdf": "0000:19:00.0",
+    "power_cap_watts": 125,
+    "numa_node": 0,
+    "workload": "Qwen4-35B-A3B GSQ-RCO IQ3_XXS, BF16 PLE and INT8 KV",
+    "standard_generation_engine": {
+      "source_commit": "2ddbaa82c350930f867062c0243fda4a944ee90f",
+      "engine_tree": "524f10b3fbf08743d132ed55ca89b89c31dc9eef",
+      "executable_sha256": "2f3cb82b17bcfc73fa6ae536415cb66dcd77caf68f1b50dec51400421fce4e06"
+    },
+    "logical_kv_cells": 262144,
+    "resident_kv_cells": 32768,
+    "resident_experts": 10240,
+    "kv_device_bytes": 752026112,
+    "pinned_host_kv_bytes": 2768240640
+  },
+  "measurement_rules": [
+    "Only compare within identical prompts, follow tokens, policy, executable identities and timer boundaries, except for the explicitly changed variable. Archive and integration pairs are labeled; do not compound relative changes across different cases.",
+    "Real Prefill throughput uses new tokens only. Natural prompt phase includes final Window, first pick and draft context; fixed and restored cases use their own boundaries. Model Decode rates use actual generated tokens. Fixed C(T) and profiler kernel intervals are not generation rates.",
+    "DFlash2 wall time depends on realized widths and accepted prefixes; same prompt or same generated IDs alone do not prove identical Window state or rejected proposals.",
+    "Sampled process board energy includes model load and teardown. Phase estimates are labeled separately. VRAM is sampled board allocation; process RSS includes mapped files and is not private/cgroup RAM. Configured 125 W is not a bound on single instantaneous telemetry readings.",
+    "KLD and Top-1 compare distributions/tokens at aligned reference positions. Negative target NLL change does not imply closer distributions. No independent long-context FP32 reference."
+  ],
+  "batch_i": {
+    "historical_8k_history": {
+      "evidence": "perf-baseline.json#/historical_normal",
+      "build": {
+        "source_commit": "16f66adc6ec416cd34b8af3a720bc78e6d0119dd",
+        "executable_sha256": "a3fe1e3d5157f68eaf278de8a014a69eb131a4ed38f751f1e0cfb62262e7dd49"
+      },
+      "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+      "new_prompt_tokens": 8192,
+      "greedy": {
+        "prefill_seconds": 6.34953,
+        "real_prefill_tokens_per_second": 1290.174233368454,
+        "generated_tokens": 128,
+        "seconds": 2.20536,
+        "tokens_per_second": 58.0404,
+        "peak_sampled_vram_bytes": 16100741120
+      },
+      "dflash2": {
+        "prompt_seconds_including_first_pick_and_draft_context": 6.34899,
+        "generated_tokens": 128,
+        "seconds": 1.42236,
+        "tokens_per_second": 89.9914,
+        "windows": 57,
+        "accepted": 71,
+        "proposed": 93,
+        "peak_sampled_vram_bytes": 16623869952,
+        "draft_head": "106299-row Q4_0 subset, confidence 0.55, width cap 8"
+      },
+      "comparability": "Archived, not a same-run Stage IV control. The 043f05566 8K timing used different boundaries and a full head, not this Q4_0 subset. The Stage I 256K archive uses a repeated prompt; it is not the nonrepeated 256K input."
+    },
+    "scoped_dense_calibration": {
+      "evidence": "precision-i/dense.json#/model_pairs/scoped",
+      "versions": {
+        "base": "024499326e7aedd3706162619851ab8bdba080ae",
+        "scoped_commit": "8458f69a33a44d09716c0ff74b863b88914f783c"
+      },
+      "prompt_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+      "score_follow_sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+      "paired_T1": {
+        "control": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.59049,
+            "tokens_per_second": 1079.24,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.25363,
+            "tokens_per_second": 60.184
+          },
+          "quality": {
+            "rows": 256,
+            "kld_mean": 0.07399756981212703,
+            "kld_p99": 0.8218485324541739,
+            "top1_agreement": 0.73046875,
+            "reference_nll": 4.137017395503955,
+            "model_nll": 4.0636298476392545
+          },
+          "peak_sampled_vram_bytes": 15952023552
+        },
+        "candidate": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.48165,
+            "tokens_per_second": 1094.95,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.26313,
+            "tokens_per_second": 60.0497
+          },
+          "quality": {
+            "rows": 256,
+            "kld_mean": 0.061607452208023036,
+            "kld_p99": 0.6849604883151101,
+            "top1_agreement": 0.734375,
+            "reference_nll": 4.137017395503955,
+            "model_nll": 4.054879025875909
+          },
+          "peak_sampled_vram_bytes": 15955415040
+        }
+      },
+      "heldout_scoped_T1_quality": {
+        "heldout-prose": {
+          "rows": 128,
+          "kld_mean": 0.016037356941950954,
+          "kld_p99": 0.05923091452725271,
+          "top1_agreement": 0.9296875,
+          "reference_nll": 2.741180428898406,
+          "model_nll": 2.7366165059897565
+        },
+        "heldout-code-math": {
+          "rows": 128,
+          "kld_mean": 0.01271050741666459,
+          "kld_p99": 0.09337559441479723,
+          "top1_agreement": 0.953125,
+          "reference_nll": 1.164997932468692,
+          "model_nll": 1.1553520298002216
+        }
+      },
+      "fp32_router_historical_context": {
+        "source_commit": "043f05566",
+        "calibration": {
+          "mean_kld": 0.06919278579206654,
+          "top1_agreement": 0.7421875
+        },
+        "separate_window_schedule": true
+      },
+      "comparability": "Control and scoped candidate use the same calibration prompt and forced follow, paired on 256 positions. They are separate from the older historical 043f05566 schedule, not a chained comparison."
+    }
+  },
+  "batch_ii": {
+    "evidence": "stage-ii-final-pair.json",
+    "versions": {
+      "checkpoint": "212320f064a9cb2a54e8389a732ead4592b6d5aa",
+      "final": "53ec7387326b894a238885c038cf37dc1f33f20e"
+    },
+    "executable_sha256": {
+      "checkpoint": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+      "final": "dfb0c44513e06c10fa0652ff24a5ba760b52fbc9c3638218c520394238492fee"
+    },
+    "calibration": {
+      "tokens": {
+        "prompt": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+          "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+          "sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+          "count": 256
+        }
+      },
+      "score_both_arms": {
+        "rows": 256,
+        "mean_kld": 0.06867870887090506,
+        "p99_kld": 0.5510718800316728,
+        "top1_agreement": 0.69140625,
+        "reference_nll": 4.137017395503955,
+        "model_nll": 4.047882879755862
+      },
+      "runs": {
+        "checkpoint": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.28136,
+            "tokens_per_second": 1125.06,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.2222,
+            "tokens_per_second": 60.6318
+          },
+          "wall_seconds": 30.694808643951546,
+          "hardware": {
+            "all_samples_125w": true,
+            "samples": 123,
+            "peak_vram_bytes": 15955472384,
+            "edge_start_c": 33.0,
+            "edge_peak_c": 44.0,
+            "sampled_span_seconds": 30.626266998000002,
+            "sampled_process_gpu_joules": 1647.3737496010003
+          }
+        },
+        "final": {
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.26898,
+            "tokens_per_second": 1126.98,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.19837,
+            "tokens_per_second": 60.9761
+          },
+          "wall_seconds": 30.92439983697841,
+          "hardware": {
+            "all_samples_125w": true,
+            "samples": 124,
+            "peak_vram_bytes": 15955574784,
+            "edge_start_c": 28.0,
+            "edge_peak_c": 42.0,
+            "sampled_span_seconds": 30.877179589,
+            "sampled_process_gpu_joules": 1629.686450025
+          }
+        }
+      },
+      "bit_identical_between_builds": true
+    },
+    "draft8k": {
+      "input": {
+        "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+        "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+        "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "draft_vocab_sha256": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91"
+      },
+      "generation_budget": 128,
+      "rules": {
+        "confidence": 0.55,
+        "max_width": 8
+      },
+      "identical_generated_ids": true,
+      "runs": {
+        "checkpoint": {
+          "prompt_seconds_with_first_window": 5.83809,
+          "generation_seconds": 1.43835,
+          "generation_tokens_per_second": 88.9907,
+          "windows": 60,
+          "draft_accepted": 68,
+          "draft_proposed": 91,
+          "wall_seconds": 29.02323351200903,
+          "hardware": {
+            "all_samples_125w": true,
+            "samples": 192,
+            "peak_vram_bytes": 16515239936,
+            "edge_start_c": 33.0,
+            "edge_peak_c": 43.0,
+            "sampled_span_seconds": 28.871080180000003,
+            "sampled_process_gpu_joules": 1326.2834114864997
+          }
+        },
+        "final": {
+          "prompt_seconds_with_first_window": 5.78222,
+          "generation_seconds": 1.42513,
+          "generation_tokens_per_second": 89.8162,
+          "windows": 60,
+          "draft_accepted": 68,
+          "draft_proposed": 91,
+          "wall_seconds": 29.321004139026627,
+          "hardware": {
+            "all_samples_125w": true,
+            "samples": 194,
+            "peak_vram_bytes": 16515338240,
+            "edge_start_c": 37.0,
+            "edge_peak_c": 44.0,
+            "sampled_span_seconds": 29.169029695000003,
+            "sampled_process_gpu_joules": 1333.7312646525004
+          }
+        }
+      }
+    },
+    "comparability": "Matched within each case; calibration is teacher-forced T1, and the 8K history is separately generated. Neither case establishes 256K behavior or equivalence to independent FP32."
+  },
+  "batch_iii": {
+    "evidence": "stage-iii-combined.json",
+    "builds": {
+      "A": {
+        "source_commit": "c37697c04eeb47826a6a11da1e8258f3d9db6a96",
+        "engine_tree": "4420220b7c25635837c009fa6e70ac536f5fa2a3",
+        "executable_sha256": "b58a2b0ed370d0afbc270066aa033b74cb556152b20ff9c8910bc8a4a6f247b8"
+      },
+      "B": {
+        "source_commit": "2ddbaa82c350930f867062c0243fda4a944ee90f",
+        "engine_tree": "524f10b3fbf08743d132ed55ca89b89c31dc9eef",
+        "executable_sha256": "2f3cb82b17bcfc73fa6ae536415cb66dcd77caf68f1b50dec51400421fce4e06"
+      }
+    },
+    "calibration_and_heldout_quality": {
+      "inputs": {
+        "calibration": {
+          "prompt": {
+            "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+            "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+            "count": 8192
+          },
+          "follow": {
+            "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+            "sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+            "count": 256
+          }
+        },
+        "heldout-code-math": {
+          "prompt": {
+            "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+            "sha256": "e039f8d21b93b8370a3d542ea49c57ebcd7bf1721a8776a5a56105003a3761ed",
+            "count": 8192
+          },
+          "follow": {
+            "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.follow",
+            "sha256": "d151ddcffcb5f11b425ae7e7efc4e5b20b2b527ee12e63e3498066c32182a036",
+            "count": 128
+          }
+        }
+      },
+      "calibration_paired_108": {
+        "A": {
+          "rows": 108,
+          "kld_mean": 0.06624170599482627,
+          "kld_p99": 0.14971329377625514,
+          "top1_agreement": 0.6388888888888888,
+          "reference_nll": 4.166188887414888,
+          "model_nll": 4.028779477583523
+        },
+        "B": {
+          "rows": 108,
+          "kld_mean": 0.06578087565508904,
+          "kld_p99": 0.16739895542048472,
+          "top1_agreement": 0.6296296296296297,
+          "reference_nll": 4.166188887414888,
+          "model_nll": 4.016181419807001
+        }
+      },
+      "heldout_code_math_paired_128": {
+        "A": {
+          "rows": 128,
+          "kld_mean": 0.00821867232457579,
+          "kld_p99": 0.0611412596757823,
+          "top1_agreement": 0.9609375,
+          "reference_nll": 1.164997932468692,
+          "model_nll": 1.172609123026251
+        },
+        "B": {
+          "rows": 128,
+          "kld_mean": 0.011065051026242423,
+          "kld_p99": 0.07598253261002781,
+          "top1_agreement": 0.984375,
+          "reference_nll": 1.164997932468692,
+          "model_nll": 1.1485400811013176
+        }
+      },
+      "calibration_B_full_256_unpaired": {
+        "rows": 256,
+        "kld_mean": 0.0659054054821086,
+        "kld_p99": 0.36328901754694504,
+        "top1_agreement": 0.69140625,
+        "reference_nll": 4.137017395503955,
+        "model_nll": 4.013292072177315
+      },
+      "comparability": "Independent FP32 reference per position. Paired 108-row calibration and 128-row held-out comparisons are separate. The B-only full 256 rows are not comparable to A on only 108 rows. Mixed KLD and Top-1 changes; target NLL is not a distance to FP32."
+    },
+    "natural_8k_history": {
+      "input": {
+        "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+        "bytes": 46597,
+        "mtime_ns": 1796821684516429584,
+        "sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"
+      },
+      "new_prompt_tokens": 8192,
+      "confidence": 0.55,
+      "max_width": 8,
+      "generation_budget": 128,
+      "order": [
+        "01-A",
+        "02-B",
+        "03-B",
+        "04-A"
+      ],
+      "mean_by_build": {
+        "A": {
+          "cold_prompt_seconds": 5.77408,
+          "decode_seconds": 1.541755,
+          "prompt_plus_decode_seconds": 7.315835,
+          "process_seconds": 28.6731865,
+          "sampled_process_board_joules": 1357.7165965,
+          "decode_tokens_per_second": 83.0223,
+          "decode_board_joules": 199.648428,
+          "decode_board_joules_per_token": 1.559753,
+          "real_prefill_tokens_per_second": 1418.754156506318
+        },
+        "B": {
+          "cold_prompt_seconds": 5.780115,
+          "decode_seconds": 1.50343,
+          "prompt_plus_decode_seconds": 7.283545,
+          "process_seconds": 28.719165,
+          "sampled_process_board_joules": 1351.1012095,
+          "decode_tokens_per_second": 85.1386,
+          "decode_board_joules": 180.059735,
+          "decode_board_joules_per_token": 1.406717,
+          "real_prefill_tokens_per_second": 1417.2728397272372
+        }
+      },
+      "per_build": {
+        "A": {
+          "proposals": 71,
+          "accepted": 57,
+          "widths_T1_to_T8": [
+            26,
+            29,
+            11,
+            3,
+            1,
+            0,
+            0,
+            1
+          ],
+          "generated_ids_sha256": "1f6a79bc6819ae140abdecdd0243b58eb798b9ed0d1e2f2b3abfcad35521c9f0"
+        },
+        "B": {
+          "proposals": 81,
+          "accepted": 57,
+          "widths_T1_to_T8": [
+            24,
+            26,
+            15,
+            3,
+            1,
+            1,
+            0,
+            1
+          ],
+          "generated_ids_sha256": "921fee0f8046a395e5d9824fdaf217164c628226dbc30356bec3f8bb1c54fa20"
+        }
+      },
+      "per_run": {
+        "01-A": {
+          "initial_edge_c": 30.0,
+          "peak_sampled_vram_bytes": 16515366912,
+          "all_sampled_caps_125w": true,
+          "sampled_process_board_joules": 1356.484588
+        },
+        "02-B": {
+          "initial_edge_c": 36.0,
+          "peak_sampled_vram_bytes": 16515313664,
+          "all_sampled_caps_125w": true,
+          "sampled_process_board_joules": 1359.146774
+        },
+        "03-B": {
+          "initial_edge_c": 37.0,
+          "peak_sampled_vram_bytes": 16515317760,
+          "all_sampled_caps_125w": true,
+          "sampled_process_board_joules": 1343.055645
+        },
+        "04-A": {
+          "initial_edge_c": 39.0,
+          "peak_sampled_vram_bytes": 16515375104,
+          "all_sampled_caps_125w": true,
+          "sampled_process_board_joules": 1358.948605
+        }
+      },
+      "first_divergent_generated_id_index_zero_based": 17,
+      "comparability": "Two arms each in one A-B-B-A sequence of CLI runs with Decode timing. IDs repeat within build but diverge across builds. Rates follow different trajectories; the per-Decode energy is a phase estimate, not whole process energy."
+    },
+    "natural_40k_prefix": {
+      "evidence": "stage-iii-combined-40k-natural.json",
+      "prompt": {
+        "path": "/data/llm-reference/stage-iii-combined-40k.3mcpzsxP/history-40960-prefix.tokens",
+        "sha256": "69bac027c25092eb539149e742ff73fb6797ac8b961cb9f35cfd57f16c6cd88e",
+        "token_count": 40960
+      },
+      "common_generated_prefix_tokens": 5,
+      "build_by_arm": {
+        "control": "A",
+        "candidate": "B"
+      },
+      "runs": {
+        "candidate": {
+          "prompt": {
+            "boundary": "generation_through_first_pick_and_optional_draft_context",
+            "new_tokens": 40960,
+            "reused_tokens": 0,
+            "seconds": 27.8297,
+            "tokens_per_second": 1471.808894813814
+          },
+          "decode": {
+            "boundary": "generation_after_first_pick_through_final_context_and_readback",
+            "tokens": 128,
+            "seconds": 1.42421,
+            "windows": 67,
+            "tokens_per_second": 89.87438650199059
+          },
+          "draft_acceptance": {
+            "accepted": 61,
+            "proposed": 69
+          },
+          "resource": {
+            "resident_vram_bytes_peak": 16582197248,
+            "elapsed_board_joules": 4076.893306371,
+            "sampled_cap_watts": 125
+          }
+        },
+        "control": {
+          "prompt": {
+            "boundary": "generation_through_first_pick_and_optional_draft_context",
+            "new_tokens": 40960,
+            "reused_tokens": 0,
+            "seconds": 27.8447,
+            "tokens_per_second": 1471.0160281848969
+          },
+          "decode": {
+            "boundary": "generation_after_first_pick_through_final_context_and_readback",
+            "tokens": 128,
+            "seconds": 1.38219,
+            "windows": 60,
+            "tokens_per_second": 92.60666044465667
+          },
+          "draft_acceptance": {
+            "accepted": 68,
+            "proposed": 71
+          },
+          "resource": {
+            "resident_vram_bytes_peak": 16582262784,
+            "elapsed_board_joules": 4075.4412314765004,
+            "sampled_cap_watts": 125
+          }
+        }
+      },
+      "comparability": "One reverse-order pair with Decode timing; prefix of the long input, not a replicate of 8K history or 256K. Different continuations and Window counts prevent same-trajectory Decode attribution. No practical aggregate difference established."
+    },
+    "policies": "The integrated candidate includes FP32 K-split HC and native Window projection changes. Do not sum per-operator or earlier phase speedups into a model uplift."
+  },
+  "batch_iv": {
+    "clean_256k": {
+      "evidence": "stage-iii-combined-256k-clean.json",
+      "build": {
+        "source_commit": "2ddbaa82c350930f867062c0243fda4a944ee90f",
+        "engine_tree": "524f10b3fbf08743d132ed55ca89b89c31dc9eef",
+        "executable_sha256": "2f3cb82b17bcfc73fa6ae536415cb66dcd77caf68f1b50dec51400421fce4e06"
+      },
+      "input": {
+        "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-261888.tokens",
+        "bytes": 1496404,
+        "mtime_ns": 1796821684668430457,
+        "sha256": "6e81500c3b091cbc5b89c320f08da42c787d817c13572567b7a6693886b4d504",
+        "token_count": 261888,
+        "unique_aligned_tiles": 32,
+        "full_8192_token_tiles": 31,
+        "final_tile_tokens": 7936,
+        "headroom_after_budget": 128,
+        "unique_aligned_32_token_blocks": 8184,
+        "packed_le_i32_sha256": "48596e98272192b693e5036bf1962882531141b6f7a5fc92beb04eed85857130"
+      },
+      "prompt": {
+        "boundary": "generation_through_first_pick_and_optional_draft_context",
+        "new_tokens": 261888,
+        "reused_tokens": 0,
+        "seconds": 188.268,
+        "tokens_per_second": 1391.0383070941423
+      },
+      "decode": {
+        "boundary": "generation_after_first_pick_through_final_context_and_readback",
+        "tokens": 128,
+        "seconds": 1.29392,
+        "windows": 52,
+        "tokens_per_second": 98.92419933226165
+      },
+      "draft": {
+        "accepted": 76,
+        "proposed": 80,
+        "fraction_accepted": 0.95,
+        "mean_verify_width": 2.5384615384615383,
+        "mean_committed_per_window": 2.4615384615384617
+      },
+      "prompt_plus_decode_seconds": 189.56192,
+      "wall_seconds": 211.2492142660194,
+      "gpu": {
+        "n": 4116,
+        "sampled_span_seconds": 211.245618074,
+        "sample_gap_seconds": {
+          "min": 0.051120057,
+          "median": 0.051329405,
+          "max": 0.074326225
+        },
+        "all_sampled_caps_125w": true,
+        "board_joules_sample_span": 23996.518079178,
+        "mean_board_w_over_sample_span": 113.59534128074527,
+        "peak_sampled_vram_bytes": 16582201344,
+        "edge_c": {
+          "start": 28.0,
+          "end": 62.0,
+          "peak": 68.0
+        },
+        "busy_at_least_99pct": {
+          "n": 3703,
+          "edge_c": {
+            "min": 28.0,
+            "median": 60.0,
+            "max": 68.0
+          },
+          "core_mhz": {
+            "min": 838.0,
+            "median": 1123.0,
+            "max": 1704.0
+          },
+          "hbm_mhz": {
+            "min": 800.0,
+            "median": 1000.0,
+            "max": 1000.0
+          },
+          "board_w": {
+            "min": 54.0,
+            "median": 124.0,
+            "max": 190.0
+          }
+        },
+        "peak_junction_c": 85.0,
+        "peak_hbm_c": 70.0
+      },
+      "historical_same_input": {
+        "control": {
+          "source_commit": "565d13833059c2b9c6d1a559279983d328eda245",
+          "prompt": {
+            "boundary": "generation_through_first_pick_and_optional_draft_context",
+            "new_tokens": 261888,
+            "reused_tokens": 0,
+            "seconds": 190.813,
+            "tokens_per_second": 1372.485103216238
+          },
+          "decode": {
+            "boundary": "generation_after_first_pick_through_final_context_and_readback",
+            "tokens": 128,
+            "seconds": 1.67514,
+            "windows": 71,
+            "tokens_per_second": 76.41152381293503
+          },
+          "draft": {
+            "accepted": 57,
+            "proposed": 74,
+            "fraction_accepted": 0.7702702702702703,
+            "mean_verify_width": 2.0422535211267605,
+            "mean_committed_per_window": 1.8028169014084507
+          },
+          "wall_seconds": 214.38286141003482,
+          "board_joules": 24441.5886514345,
+          "common_generated_prefix_tokens": 10
+        },
+        "candidate": {
+          "source_commit": "c37697c04eeb47826a6a11da1e8258f3d9db6a96",
+          "prompt": {
+            "boundary": "generation_through_first_pick_and_optional_draft_context",
+            "new_tokens": 261888,
+            "reused_tokens": 0,
+            "seconds": 188.701,
+            "tokens_per_second": 1387.8463813122348
+          },
+          "decode": {
+            "boundary": "generation_after_first_pick_through_final_context_and_readback",
+            "tokens": 128,
+            "seconds": 1.53248,
+            "windows": 60,
+            "tokens_per_second": 83.52474420547087
+          },
+          "draft": {
+            "accepted": 68,
+            "proposed": 87,
+            "fraction_accepted": 0.7816091954022989,
+            "mean_verify_width": 2.45,
+            "mean_committed_per_window": 2.1333333333333333
+          },
+          "wall_seconds": 211.71228095301194,
+          "board_joules": 24151.5220343095,
+          "common_generated_prefix_tokens": 25
+        }
+      },
+      "comparability": "Formal unprofiled cold single arm. Historical engine arguments and nonrepeated input match, but both generated trajectories differ, and the runs are not a contemporaneous pair. Clean 256K is not a full service acceptance or an independent quality run."
+    },
+    "diagnostic_256k": {
+      "evidence": "stage-iii-combined-256k-diagnostic.json",
+      "build": {
+        "source_commit": "e5de2f1451e9fad864ed2b9735bd26cca92254e2",
+        "engine_tree": "afaa635c08e22e41d3faa43137fb549a49ad5b3f",
+        "executable": {
+          "path": "/home/charl/.cache/workstation-inference/qsa-selection-e5de2f145.85FYK7/build/strata",
+          "bytes": 12268008,
+          "mtime_ns": 1796901081133056690,
+          "sha256": "b9a7aced14e58d0f33b6f3d88306047bf653f8c3cc54266a95a3667982818c9a"
+        }
+      },
+      "diagnostic_minus_clean_prompt_seconds": {
+        "diagnostic": 189.257,
+        "clean": 188.268,
+        "difference": 0.9890000000000043,
+        "percent_change": 0.5253149765228314
+      },
+      "diagnostic_minus_clean_decode_seconds": {
+        "diagnostic": 1.2707,
+        "clean": 1.29392,
+        "difference": -0.02322000000000002,
+        "percent_change": -1.7945468035118106
+      },
+      "same_generated_ids": true,
+      "staging": {
+        "staged_h2d_payload_bytes": 42865827840,
+        "staged_d2h_payload_bytes": 2765537280,
+        "input_wait_event_sum_ms": 1.734,
+        "final_staging_join_ms": null,
+        "critical_path_copy_delay_ms": null
+      },
+      "window_KV": {
+        "selected_page_misses": 87882,
+        "lookups": 682930,
+        "miss_fill_payload_bytes": 371213568,
+        "includes_final_prompt_pick": true,
+        "counter_semantics": "Lookups count each distinct selected page per query and layer. Fills count each missing page once per verify resolve and layer even if multiple queries selected it. The quotient is fills per lookup, not a per-query probability or a hardware L2 miss rate. Payload is a mapped host read, not explicit HIP DMA, and includes the final prompt pick."
+      },
+      "verify_share_of_decode_wall": 0.8826939482175181,
+      "widths_T1_to_T8": [
+        14,
+        19,
+        6,
+        9,
+        2,
+        0,
+        0,
+        2
+      ],
+      "gpu": {
+        "samples": 4126,
+        "busy_samples": 3707,
+        "sampled_seconds": 212.305727711,
+        "first_edge_c": 52.0,
+        "peak_edge_c": 71.0,
+        "median_busy_edge_c": 66.0,
+        "median_busy_core_mhz": 1118.0,
+        "median_busy_hbm_mhz": 1000.0,
+        "median_busy_board_w": 124.0,
+        "all_sampled_caps_125w": true,
+        "board_joules_sample_span": 24101.0902051525,
+        "mean_board_w_sample_span": 113.52067824547804,
+        "peak_sampled_vram_bytes": 16635297792
+      },
+      "peak_process_rss_hwm_bytes": 57616535552,
+      "selection_capture": {
+        "total_windows": 15,
+        "rows_per_window": 256,
+        "layers": [
+          3,
+          19,
+          39
+        ],
+        "first_query": [
+          65792,
+          98304,
+          131072,
+          196608,
+          261624
+        ],
+        "readback_d2h_payload_bytes": 33860352,
+        "method": "Each capture copies selected IDs and the staged physical page table and synchronizes the compute stream. Captures cover the observed positions only; not a replacement for resident Window miss or cache counters."
+      },
+      "selection_overlap": {
+        "evidence": "stage-iii/e-qsa-adjacent-reuse-long.json",
+        "verified_windows": 15,
+        "physical_page_scope": "The actual Prefill staging table was read from device and was identity in every captured prefix. Block and physical-page overlap are numerically identical here; this is not the persistent Window page map, nor evidence of Window hit/miss behavior. Physical page indices are scoped to their pool image; do not compare them across layers or chunks."
+      },
+      "comparability": "Matches clean IDs, totals and Window count on this prompt. Relink, captures, host sampling and a hotter start mean the observed difference is not isolated collection overhead. PCIe event counts are not total bus bytes; neither overlap nor staging payload establishes hardware L2 or HBM locality."
+    },
+    "fixed_decode_window_trace": {
+      "evidence": "stage-iv-decode-window-ledger.json",
+      "builds": {
+        "A": {
+          "source_commit": "c37697c04eeb47826a6a11da1e8258f3d9db6a96",
+          "engine_tree": "4420220b7c25635837c009fa6e70ac536f5fa2a3",
+          "executable_sha256": "b58a2b0ed370d0afbc270066aa033b74cb556152b20ff9c8910bc8a4a6f247b8"
+        },
+        "B": {
+          "source_commit": "2ddbaa82c350930f867062c0243fda4a944ee90f",
+          "engine_tree": "524f10b3fbf08743d132ed55ca89b89c31dc9eef",
+          "executable_sha256": "2f3cb82b17bcfc73fa6ae536415cb66dcd77caf68f1b50dec51400421fce4e06"
+        }
+      },
+      "input": {
+        "prompt_tokens_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+        "follow_tokens_sha256": "6cc61f10cafc7dee76b318e3866411cee45bdb33973d4d4e27553a1dfd70ec46",
+        "prompt_new_reused": [
+          8192,
+          0
+        ],
+        "replays_per_width": 3
+      },
+      "width_axis_T": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "unprofiled_host_C_ms": {
+        "source": "stage-iii-combined.json",
+        "A": [
+          15.8229,
+          18.6254,
+          22.4979,
+          26.3554,
+          30.0987,
+          34.6743,
+          38.7752,
+          43.171
+        ],
+        "B": [
+          15.4076,
+          17.3786,
+          21.0395,
+          25.0177,
+          28.3966,
+          33.2808,
+          36.6633,
+          40.5991
+        ],
+        "A_successive_width_marginals": [
+          2.8025,
+          3.8725,
+          3.8575,
+          3.7433,
+          4.5756,
+          4.1009,
+          4.3958
+        ],
+        "B_successive_width_marginals": [
+          1.971,
+          3.6609,
+          3.9782,
+          3.3789,
+          4.8842,
+          3.3825,
+          3.9358
+        ]
+      },
+      "graph_measurements": {
+        "A": {
+          "verify_or_T1_self_commit_kernel_sum_median_ms": [
+            15.792317,
+            17.498397,
+            21.229596,
+            24.872796,
+            28.339353,
+            32.353434,
+            36.322074,
+            40.294873
+          ],
+          "separate_full_commit_kernel_sum_median_ms": [
+            null,
+            0.40656,
+            0.50368,
+            0.56944,
+            0.64352,
+            0.664,
+            0.72848,
+            0.80768
+          ]
+        },
+        "B": {
+          "verify_or_T1_self_commit_kernel_sum_median_ms": [
+            14.899525,
+            16.506566,
+            19.883528,
+            23.678569,
+            26.27473,
+            30.446412,
+            34.289933,
+            37.841294
+          ],
+          "separate_full_commit_kernel_sum_median_ms": [
+            null,
+            0.417921,
+            0.62752,
+            0.569281,
+            0.656641,
+            0.70288,
+            0.73248,
+            0.788
+          ]
+        }
+      },
+      "delta_B_minus_A_ms": {
+        "1": {
+          "verify_kernel_sum_mean": -0.919138333333334,
+          "fixed_host_mean": -0.4153
+        },
+        "2": {
+          "verify_kernel_sum_mean": -1.072311333333332,
+          "fixed_host_mean": -1.2468
+        },
+        "3": {
+          "verify_kernel_sum_mean": -1.289428333333332,
+          "fixed_host_mean": -1.4584
+        },
+        "4": {
+          "verify_kernel_sum_mean": -1.099187,
+          "fixed_host_mean": -1.3377
+        },
+        "5": {
+          "verify_kernel_sum_mean": -2.172891333333332,
+          "fixed_host_mean": -1.7021
+        },
+        "6": {
+          "verify_kernel_sum_mean": -1.9933163333333321,
+          "fixed_host_mean": -1.3935
+        },
+        "7": {
+          "verify_kernel_sum_mean": -2.096193666666664,
+          "fixed_host_mean": -2.1119
+        },
+        "8": {
+          "verify_kernel_sum_mean": -2.4540586666666644,
+          "fixed_host_mean": -2.5719
+        }
+      },
+      "T2_largest_family_kernel_sum_mean_deltas_ns": {
+        "HC_down": -857225.6666666667,
+        "shared_gate": -142720,
+        "Q6K_head": -112906.0,
+        "IQ4XS_Ncover8192": -40640,
+        "moe_gate_up": 39948.0,
+        "Q5K_Ncover8192": -38666.66666666663,
+        "moe_down": 27733.333333333256,
+        "HC_norm": 21920.0
+      },
+      "comparability": "A is the actual pre-integration archive; B repeats the exact trace recipe, but other thermal conditions and process order can differ; not same-time randomized A/B. T1\u20138 in one token cycle sample different positions. Independent host data are from stage-iii-combined.json, 19 unprofiled steady rounds per width and differing logits I/O outside the timer. No natural Draft or partial-prefix Commit claims.",
+      "timer_contract": "C(T) is the steady unprofiled host cost of fixed rows with full Commit; trace separate kernel sum medians are sampled replays, not host or natural speculative timings. T=1 includes self-commit. No assumption of equal token positions across T."
+    },
+    "first_draft_gate_probe": {
+      "evidence": "stage-iii-first-gate.json",
+      "build": {
+        "engine_source_commit": "74f1020fa52b6918707f434d0ca6144b6d51923f",
+        "engine_tree": "43a4ddb4c5658654580993ebfa87b6344c1acaae",
+        "executable_sha256": "c2db4c3ac7562aea0e28337723b21a05090d56178a0775d0a6d389de045a5186"
+      },
+      "later_cumulative_threshold": 0.55,
+      "first_threshold_axis": [
+        0.55,
+        0.45,
+        0.4,
+        0.35
+      ],
+      "width_cap": 8,
+      "generation_budget": 128,
+      "per_input": {
+        "8k-history": {
+          "sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+          "prompt_tokens": 8192,
+          "prefill_seconds": [
+            5.75728,
+            5.80685,
+            5.85302,
+            5.85528
+          ],
+          "decode_seconds": [
+            1.48404,
+            1.48175,
+            1.46788,
+            1.48518
+          ],
+          "decode_estimated_board_joules_per_token": [
+            1.42140978,
+            1.44717072,
+            1.3936051,
+            1.47816742
+          ],
+          "windows": [
+            71,
+            70,
+            69,
+            69
+          ],
+          "added_T2": [
+            0,
+            3,
+            6,
+            8
+          ],
+          "accepted_added_T2": [
+            0,
+            1,
+            2,
+            2
+          ],
+          "same_generated_ids": true
+        },
+        "40k-prefix": {
+          "sha256": "69bac027c25092eb539149e742ff73fb6797ac8b961cb9f35cfd57f16c6cd88e",
+          "prompt_tokens": 40960,
+          "prefill_seconds": [
+            28.2944,
+            28.3285,
+            27.9861,
+            28.1734
+          ],
+          "decode_seconds": [
+            1.42367,
+            1.437,
+            1.4292,
+            1.44196
+          ],
+          "decode_estimated_board_joules_per_token": [
+            1.33578406,
+            1.37702196,
+            1.34472698,
+            1.38378001
+          ],
+          "windows": [
+            67,
+            67,
+            67,
+            67
+          ],
+          "added_T2": [
+            0,
+            6,
+            7,
+            11
+          ],
+          "accepted_added_T2": [
+            0,
+            1,
+            1,
+            1
+          ],
+          "same_generated_ids": true
+        },
+        "8k-code-math": {
+          "sha256": "e039f8d21b93b8370a3d542ea49c57ebcd7bf1721a8776a5a56105003a3761ed",
+          "prompt_tokens": 8192,
+          "prefill_seconds": [
+            5.88176,
+            5.89576,
+            5.90641,
+            5.84294
+          ],
+          "decode_seconds": [
+            1.19038,
+            1.18076,
+            1.16524,
+            1.17848
+          ],
+          "decode_estimated_board_joules_per_token": [
+            1.18698286,
+            1.18483178,
+            1.13737184,
+            1.11347254
+          ],
+          "windows": [
+            48,
+            47,
+            46,
+            46
+          ],
+          "added_T2": [
+            0,
+            4,
+            5,
+            6
+          ],
+          "accepted_added_T2": [
+            0,
+            2,
+            3,
+            3
+          ],
+          "same_generated_ids": true
+        },
+        "36k-slice": {
+          "sha256": "85d7ce92d51be94f068fef861da5dd5b534eb562e3ec1cbeac7b9da2399eeeab",
+          "prompt_tokens": 36864,
+          "prefill_seconds": [
+            26.0899,
+            25.8487,
+            26.0059,
+            26.0044
+          ],
+          "decode_seconds": [
+            2.37672,
+            2.4333,
+            2.4761,
+            2.52489
+          ],
+          "decode_estimated_board_joules_per_token": [
+            2.29523642,
+            2.34611466,
+            2.36129703,
+            2.39288007
+          ],
+          "windows": [
+            127,
+            127,
+            127,
+            127
+          ],
+          "added_T2": [
+            0,
+            29,
+            40,
+            57
+          ],
+          "accepted_added_T2": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "same_generated_ids": true
+        }
+      },
+      "whole_batch": {
+        "wall_seconds": 318.64781655,
+        "sampled_process_board_joules": 37097.99939049,
+        "peak_sampled_vram_bytes": 16596033536,
+        "all_sampled_cap_settings_125w": true
+      },
+      "comparability": "One initialized instrumented batch, one observation per input and first threshold, cold sequence for each; one excluded warm-up. All 128 IDs match within each input; schedules and temperatures can differ. The two over-resident samples are different slices of one history, not independent corpora. Phase J/token is estimated from sampled board power.",
+      "decision": "Keep 0.55 for both gates. 0.40 short-only does not carry to longer fixtures. Added T2 on the 36K slice commits no extra tokens; matched Verify plus Commit costs explain the local penalty, not prompt length alone. No production change."
+    },
+    "restored_64k_plus_8k_region": {
+      "evidence": "stage-iv-prefill-64k-region.json",
+      "build": {
+        "engine_base": "2ddbaa82c350930f867062c0243fda4a944ee90f",
+        "engine_tree_before_patch": "524f10b3fbf08743d132ed55ca89b89c31dc9eef",
+        "executable": "/data/llm-reference/stage-iv-prefill-region.R1XPu8/build/strata",
+        "executable_sha256": "7aeb769e307d5374cfc61887ebf9453087a56ac8435331b5e10d49a0bd5cdb54"
+      },
+      "input": {
+        "canonical_history_sha256": "6e81500c3b091cbc5b89c320f08da42c787d817c13572567b7a6693886b4d504",
+        "seed_prefix_sha256": "067a8bbc3bbfffee789e3828affe4f343af0ed55d6b6cce626c41c29a146f80d",
+        "restore_input_sha256": "9de6563b4f6e42612af6b5ad7061f6cd38a602500933da1c9bd3a868e2d443a8",
+        "saved_session_sha256": "3277d0e604a430548061503efc765c8b04080758a8f83c4520c742e1e21d782c",
+        "verify_session_hash_recomputed_on_workstation": true,
+        "identical_final_logits": true,
+        "initial_pos": 65536,
+        "new_rows": 8192,
+        "final_pos": 73728,
+        "quality_scope": "Trace versus PMC final-row bytes and finite logits only; not an independent model or FP32 quality comparison."
+      },
+      "profiled_prompt": {
+        "boundary": "fixed_prefill_through_final_head",
+        "new_tokens": 8192,
+        "seconds": 6.08299,
+        "reused_tokens": 65536,
+        "tokens_per_second": 1346.7061428672414
+      },
+      "trace_region_ns": 5738345939,
+      "kernel_copy_overlap_ns": 148110507,
+      "peak_sampled_vram_bytes": 15969406976,
+      "kernel_sum_ns_by_module": {
+        "rocBLAS_Tensile_GEMM_unsplit": 2530029911,
+        "routed_MoE_gate_up": 861917115,
+        "routed_MoE_down": 721107996,
+        "QSA_attention": 614078399,
+        "GDN_recurrence": 266077440,
+        "HC": 192447360,
+        "projection_convert_non_GEMM": 148238880,
+        "QSA_score": 98985440,
+        "routed_MoE_other": 80824156,
+        "QSA_select": 74103680,
+        "shared_expert_non_GEMM": 48301920,
+        "GDN_other": 38995520,
+        "QSA_KV_and_RoPE": 22778400,
+        "PLE": 8497920,
+        "other": 2191200
+      },
+      "qsa_online_attention": {
+        "dispatches": 10,
+        "resources": {
+          "LDS_Block_Size": 21504,
+          "Scratch_Size": 0,
+          "VGPR_Count": 128,
+          "Accum_VGPR_Count": 0,
+          "SGPR_Count": 112
+        },
+        "static_wave_ceiling_fraction": 0.2
+      },
+      "pmc_separate_arm": {
+        "counter": "TCC_MISS",
+        "units": "events (includes uncached reads)",
+        "scope": "ps_online_kernel only; one separate selected restore process",
+        "sum": 1578089091,
+        "median": 157115457.0
+      },
+      "comparability": "One traced suffix restore and a separate one-counter replay of that region; not cold 72K and not an end-to-end late 256K trace. TCC_MISS lacks a hit denominator; neither HBM-only bandwidth nor dynamic occupancy was observed. Do not use partial-trace duration as production Prefill speed."
+    }
+  },
+  "conclusions": [
+    "Current combined executable completes the cold nonrepeated 256K CLI case with all experts resident. Its real prompt rate is about 1391 tok/s and its natural Decode is about 99 tok/s on that one trajectory. The historical DOT4 arm differs by only 0.433 s in prompt time; divergent generation precludes a matched Decode speed claim.",
+    "Fixed steady host C(T) improves on the measured 8K cycle. Trace identifies lower HC Down and shared-gate work, among other mixed family changes. At 40K and 256K, full request latency is dominated by the prompt; per-Window gains must not be extrapolated to natural request speed.",
+    "Repeated prefix staging has large requested bytes, but measured layer-input wait is small; final join and total exposed PCIe cost remain unresolved. Verification dominates host Decode intervals, without isolated resident KV miss latency. Separate restored-region QSA telemetry does not establish late 256K HBM traffic or natural Window cache behavior.",
+    "Retain the default 0.55 policy and existing online attention. No hardware hit ratio, observed HBM bytes, or controlled whole-model gain justifies promoting adjacent-query reuse or changing the draft gate."
+  ],
+  "not_completed": {
+    "full_functional_acceptance": "No full integration/HTTP acceptance on the combined development binary in this closeout. Historical functional coverage has different identities. CLI completions and one restored-region checksum do not replace it.",
+    "context_512k": "No measured 512K run or capacity acceptance; evidence is limited to the 262144-cell configuration.",
+    "deployment": "No deployment or production service change. Timings are from a separate Workstation development executable."
+  },
+  "sources": {
+    "perf-baseline.json": {
+      "path": "docs/workstation-results/perf-baseline.json",
+      "sha256": "9a775c2f9e4e942aba7ba122266dbcd39a1784fd2c0528189fd2dfc2d106db01"
+    },
+    "precision-i/dense.json": {
+      "path": "docs/workstation-results/precision-i/dense.json",
+      "sha256": "540dcab62e4ff39f13af9a15bbc2795baa7f1540a43b5ab3f4b6bbd060c3b2e6"
+    },
+    "stage-ii-final-pair.json": {
+      "path": "docs/workstation-results/stage-ii-final-pair.json",
+      "sha256": "b8ae56c3738ee5f4b5e327d86a497df1115f81c3f9c0e6aeda1ad73534ce2787"
+    },
+    "stage-iii-combined.json": {
+      "path": "docs/workstation-results/stage-iii-combined.json",
+      "sha256": "dca5d33dddefe08ba586c88e70ebe69feacc45774ee584f9ecef9822dbeed481"
+    },
+    "stage-iii-combined-40k-natural.json": {
+      "path": "docs/workstation-results/stage-iii-combined-40k-natural.json",
+      "sha256": "c64b7f7d92b604e3ca2b4b5deece25976cd4fea518a87dd252585f8048bdf5a7"
+    },
+    "stage-iii-combined-256k-clean.json": {
+      "path": "docs/workstation-results/stage-iii-combined-256k-clean.json",
+      "sha256": "c917976405d290713660b2d07f11cc01c96dd441f8ef0b3bb2103572483e54a5"
+    },
+    "stage-iii-combined-256k-diagnostic.json": {
+      "path": "docs/workstation-results/stage-iii-combined-256k-diagnostic.json",
+      "sha256": "3f7f7d164ee5e497b362ffc29b153c93a0a47433d3d748dcba846663411b59e1"
+    },
+    "stage-iv-decode-window-ledger.json": {
+      "path": "docs/workstation-results/stage-iv-decode-window-ledger.json",
+      "sha256": "7d1391a8610f86a03b1f73134ab5a14f2bd2a8388bc1613917739a0c2671b26a"
+    },
+    "stage-iii-first-gate.json": {
+      "path": "docs/workstation-results/stage-iii-first-gate.json",
+      "sha256": "bbc386571b26478eafabefadf77c45406a7ff006e96bc404091fa20e50588cca"
+    },
+    "stage-iv-prefill-64k-region.json": {
+      "path": "docs/workstation-results/stage-iv-prefill-64k-region.json",
+      "sha256": "9d7dcbbfa08e4b958b6620a89480008a2670047edfdec46714afb04336bc4883"
+    },
+    "stage-iii/e-qsa-adjacent-reuse-long.json": {
+      "path": "docs/workstation-results/stage-iii/e-qsa-adjacent-reuse-long.json",
+      "sha256": "5517de06779ca5d3639704dc76c1b2a9552b223d77622bba31aa8bfae19a2305"
+    }
+  }
+}
