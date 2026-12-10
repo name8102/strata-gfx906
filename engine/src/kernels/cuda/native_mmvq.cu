@@ -893,19 +893,25 @@ struct Q5KTraits {
         r.dm = bq5->dm;
         return r;
     }
-    __device__ static float apply(const W& r, const Q81Block* __restrict__ bq8, int iqs) {
-        int u[4];
-        float d8[2];
+    struct X { int u[4]; float d8[2]; };
+    __device__ static X load_x(const Q81Block* __restrict__ bq8, int iqs, int bq8_offset) {
+        X x;
 #pragma unroll
         for (int i = 0; i < 2; ++i) {
-            const Q81Block* bq8i = bq8 + r.bq8_offset + i;
-            d8[i] = __low2float(bq8i->ds);
+            const Q81Block* bq8i = bq8 + bq8_offset + i;
+            x.d8[i] = __low2float(bq8i->ds);
             const int* q8 = reinterpret_cast<const int*>(bq8i->qs) + ((iqs / 2) % 4);
-            u[2 * i] = q8[0];
-            u[2 * i + 1] = q8[4];
+            x.u[2 * i] = q8[0];
+            x.u[2 * i + 1] = q8[4];
         }
+        return x;
+    }
+    __device__ static float apply_loaded(const W& r, const X& x) {
         const uint8_t* sc = reinterpret_cast<const uint8_t*>(r.aux);
-        return q5_q8_dot_impl(r.vl, r.vh, u, sc, sc + 2, r.dm, d8);
+        return q5_q8_dot_impl(r.vl, r.vh, x.u, sc, sc + 2, r.dm, x.d8);
+    }
+    __device__ static float apply(const W& r, const Q81Block* __restrict__ bq8, int iqs) {
+        return apply_loaded(r, load_x(bq8, iqs, r.bq8_offset));
     }
 };
 struct Q4KTraits {
@@ -932,19 +938,16 @@ struct Q4KTraits {
         r.dm = bq4->dm;
         return r;
     }
-    __device__ static float apply(const W& r, const Q81Block* __restrict__ bq8, int iqs) {
-        int u[4];
-        float d8[2];
-#pragma unroll
-        for (int i = 0; i < 2; ++i) {
-            const Q81Block* bq8i = bq8 + r.bq8_offset + i;
-            d8[i] = __low2float(bq8i->ds);
-            const int* q8 = reinterpret_cast<const int*>(bq8i->qs) + ((iqs / 2) % 4);
-            u[2 * i] = q8[0];
-            u[2 * i + 1] = q8[4];
-        }
+    using X = Q5KTraits::X;
+    __device__ static X load_x(const Q81Block* __restrict__ bq8, int iqs, int bq8_offset) {
+        return Q5KTraits::load_x(bq8, iqs, bq8_offset);
+    }
+    __device__ static float apply_loaded(const W& r, const X& x) {
         const uint8_t* sc = reinterpret_cast<const uint8_t*>(r.aux);
-        return q4_q8_dot_impl(r.v, u, sc, sc + 2, r.dm, d8);
+        return q4_q8_dot_impl(r.v, x.u, sc, sc + 2, r.dm, x.d8);
+    }
+    __device__ static float apply(const W& r, const Q81Block* __restrict__ bq8, int iqs) {
+        return apply_loaded(r, load_x(bq8, iqs, r.bq8_offset));
     }
 };
 struct Q20Traits {
@@ -1047,27 +1050,38 @@ struct IQ4XSTraits {
     [[maybe_unused]] static constexpr int TYPE = 23;   // ggml type
     static constexpr int DIV = 256, T = 8, KBY = 8, BPI = 4 * WARPS * WARP / 32;
     __device__ static int kqs(int tid) { return 4 * (tid % 8); }
-    struct W { int2 v[4]; int ls; float dw; };
+    struct W { int2 v[4]; int ls; float dw; int bq8_offset; };
     __device__ static W load(const Block* __restrict__ w, int iqs) {
         W r;
 #pragma unroll
         for (int j = 0; j < 4; ++j) r.v[j] = iq4_table_lookup(reinterpret_cast<const int*>(w->qs)[iqs + j]);
         r.ls = ((w->scales_l[iqs / 8] >> (iqs & 0x04)) & 0x0f) | (((w->scales_h >> (iqs / 2)) & 0x03) << 4);
         r.dw = __half2float(w->d);
+        r.bq8_offset = iqs / 4;
         return r;
     }
-    __device__ static float apply(const W& r, const Q81Block* __restrict__ x, int iqs) {
+    struct X { int u[8]; float d8; };
+    __device__ static X load_x(const Q81Block* __restrict__ x, int, int bq8_offset) {
+        X v;
+        const auto& q = x[bq8_offset];
+#pragma unroll
+        for (int j = 0; j < 8; ++j) v.u[j] = reinterpret_cast<const int*>(q.qs)[j];
+        v.d8 = __low2float(q.ds);
+        return v;
+    }
+    __device__ static float apply_loaded(const W& r, const X& x) {
         int sumi = 0;
 #pragma unroll
         for (int j = 0; j < 4; ++j) {
-            const int u0 = reinterpret_cast<const int*>(x[iqs / 4].qs)[j];
-            const int u1 = reinterpret_cast<const int*>(x[iqs / 4].qs)[j + 4];
-            sumi = STRATA_DP4A(r.v[j].x, u0, sumi);
-            sumi = STRATA_DP4A(r.v[j].y, u1, sumi);
+            sumi = STRATA_DP4A(r.v[j].x, x.u[j], sumi);
+            sumi = STRATA_DP4A(r.v[j].y, x.u[j + 4], sumi);
         }
         sumi *= r.ls - 32;
-        const float d = r.dw * __low2float(x[iqs / 4].ds);
+        const float d = r.dw * x.d8;
         return d * sumi;
+    }
+    __device__ static float apply(const W& r, const Q81Block* __restrict__ x, int iqs) {
+        return apply_loaded(r, load_x(x, iqs, r.bq8_offset));
     }
 };
 // The four 32-element formats: `load` decodes the two 32-bit weight chunks and block scale once per (row, block),
@@ -1248,9 +1262,8 @@ __global__ void native_mmvq_wave_kernel(const typename F::Block* __restrict__ w,
     for (int kbx = lane / F::T; kbx < blocks_per_row; kbx += BPIW) {
         const int kby = kbx * F::KBY;
         if constexpr (R == 2) {
-            // The paired head launch has full row tiles. Both rows use the same
-            // activation fragment; each weight fragment is loaded once for all tokens.
-            static_assert(std::is_same_v<F, Q6KTraits>);
+            // Paired launches have full row tiles. Both rows use the same packed
+            // activation fragment; the K traversal and wave reduction stay per row.
             const auto* wr = w + std::size_t(row0) * blocks_per_row + kbx;
             const auto w0 = F::load(wr, kqs);
             const auto w1 = F::load(wr + blocks_per_row, kqs);
@@ -1278,12 +1291,32 @@ __global__ void native_mmvq_wave_kernel(const typename F::Block* __restrict__ w,
         }
 }
 template<typename F, int NCOLS>
+bool nonhead_pair_shape(int n_in, int n_out) {
+    if constexpr (NCOLS < 2 || NCOLS > 7) return false;
+    else if constexpr (std::is_same_v<F, Q5KTraits>)
+        return (n_in == 2048 && (n_out == 4096 || n_out == 8192)) || (n_in == 4096 && n_out == 2048);
+    else if constexpr (std::is_same_v<F, Q4KTraits> || std::is_same_v<F, IQ4XSTraits>)
+        return n_in == 2048 && (n_out == 4096 || n_out == 8192);
+    else if constexpr (std::is_same_v<F, Q6KTraits>)
+        return NCOLS >= 3 && n_in == 4096 && n_out == 2048;   // keep the measured T=2 StageX path
+    else return false;
+}
+
+template<typename F, int NCOLS>
 void wave_launch_n(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, cudaStream_t s) {
     const auto* w = static_cast<const typename F::Block*>(weights);
     const auto* x = static_cast<const Q81Block*>(x_q8_1);
     if constexpr (std::is_same_v<F, Q6KTraits> && NCOLS >= 2 && NCOLS <= 8) {
         if (n_in == 2048 && n_out == 248320) {
             diagnostics::operator_dispatch("mmvq implementation=wave64-q6-head-pair");
+            native_mmvq_wave_kernel<F, NCOLS, 2><<<n_out / 8, 256, 0, s>>>(w, x, y, n_in, n_out);
+            return;
+        }
+    }
+    if constexpr (NCOLS >= 2 && NCOLS <= 7 && (std::is_same_v<F, Q5KTraits> || std::is_same_v<F, Q4KTraits> ||
+                                               std::is_same_v<F, IQ4XSTraits> || std::is_same_v<F, Q6KTraits>)) {
+        if (nonhead_pair_shape<F, NCOLS>(n_in, n_out)) {
+            diagnostics::operator_dispatch("mmvq implementation=wave64-nonhead-pair");
             native_mmvq_wave_kernel<F, NCOLS, 2><<<n_out / 8, 256, 0, s>>>(w, x, y, n_in, n_out);
             return;
         }
