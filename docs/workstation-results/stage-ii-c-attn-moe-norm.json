@@ -1,0 +1,85 @@
+{
+  "task_id": "stage-ii-c-attn-moe-norm",
+  "base_commit": "b51d2d610e67f244c62d5b7e56c38d453b28d4a0",
+  "integration_base_commit": "9ada8cb3d7b97201cbbe8970a0788b5858fda86a",
+  "status": "default_for_gfx906_integration_checkpoint",
+  "integration_decision": "Use the fusion for eligible gfx906 chunks at the next integrated checkpoint. The ordered operator was bitwise exact and the prototype preserved the complete calibration logits. The measured Prefill gain is one paired observation before the integration base, not a performance claim for the combined build. The eliminated residual reload is a software-level traffic change, not a hardware bandwidth measurement.",
+  "prior_evidence": {
+    "trace_archive": "/data/llm-reference/stage-ii-prefill-a/scoped-8k",
+    "trace_sha256": "6dbc52891ba713b18ad0aec77044f63d6ebc661a1581c88f775dfac641d6ee5f",
+    "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+    "prefill_rows": 8191,
+    "power_limit_w": 125,
+    "norm_all_halves": {"calls": 80, "sum_ns": 93006710},
+    "attention_write_f16bo": {"calls": 40, "sum_ns": 44315834},
+    "hc_down_gemm": {"calls": 80, "sum_ns": 275159648, "N": 256, "K": 8192, "LDC_half": 512, "accumulator": "f16"},
+    "gdn_qkv": {"calls": 30, "sum_ns": 662963767, "N": 8192, "K": 2048, "LDC_half": 8192, "accumulator": "f32"},
+    "shared_gate_up": {"calls": 80, "sum_ns": 140470064, "N_each": 512, "K": 2048, "LDC_half": 512, "accumulator": "f16"}
+  },
+  "decision": "Fuse the attention residual write and the same-layer MoE input norm, using the existing bit-order-preserving pitched-half epilogue. This removes a read of the updated residual and one launch in each layer without changing a GEMM or allocating another activation image. The trace includes both norm halves; only the MoE half is eligible. Fused elapsed time must be measured, not subtracted from the trace. Stage I's accepted HC Down solutions and pitch experiments did not establish a model gain, and the QKV FP32 tuning was already evaluated. A larger shared Gate/Up GEMM needs a new weight packing and solution; it would not isolate arithmetic order from layout gains as this candidate does.",
+  "contract": {
+    "default": "Fused for the normal gfx906 chunk executor when pitched FP16 attention output feeds the same layer's MoE read. No environment switch. Short chunks, other output layouts and standalone attention use the separate path.",
+    "attention_output_gemm": {"N": 2048, "K": 4096, "LDC_half": 4096, "accumulator": "f16"},
+    "residual_pitch_f32": 8192,
+    "moe_normalized_pitch_f16": 8192,
+    "unchanged": "Scoped FP32 compact QKV, FP32 Router, HC Down and attention GEMM pitches/compute types, Inject, shared Down, short and FP32-output Prefill, Window and DFlash2 kernels. The next norm image is only produced within a layer, on the compute stream, before that layer's MoE read. No cross-layer reuse across PLE or a chunk boundary."
+  },
+  "first_operator_run": {
+    "archive": "/data/llm-reference/stage-ii-c-norm/parity",
+    "source_commit": "4ce0f850bae428a75a5e347aabcf78e1b848fd16",
+    "executable_sha256": "03b88542b1b5b1fbf6bec5968b42a85c85d10fd8d8d7de78e30869400aef8166",
+    "stdout_sha256": "1311971ebcd6f138e5706c320f5681216b2d2c6fb1f10e311f83c2e2e957f39f",
+    "exit_code": 1,
+    "power_limit_w": 125,
+    "pitched_f16_cases": [
+      {"T": 8191, "residual_mismatches": 0, "scale_mismatches": 922, "normalized_mismatches": 21, "fused_best_ms": 1.066, "separate_best_ms": 2.064},
+      {"T": 8192, "residual_mismatches": 0, "scale_mismatches": 954, "normalized_mismatches": 42, "fused_best_ms": 1.067, "separate_best_ms": 2.067}
+    ],
+    "cause": "In both fused branches, implicit contraction of the first two square terms evaluated the square at tid+256 with a separate F32 rounding before fusing the square at tid. The separate reference kernel used an FMA chain in ascending index order. The timing of the failed candidate is not acceptance evidence.",
+    "fix_check": "With explicit ordered FMA, the local gfx906 device object accumulates tid first, then tid+256, in vector and scalar paths for both pitched-half and float attention outputs. The local unpatched pitched-half disassembly matched the Workstation failure, and the separate norm instructions did not change across the local builds."
+  },
+  "ordered_operator_run": {
+    "archive": "/data/llm-reference/stage-ii-c-norm-ordered/parity",
+    "source_commit": "326ef2a8100925535ad93b98bfcf4b60d2d286a6",
+    "source_check": "All 1145 tracked engine blob identities matched the staged source.",
+    "executable_sha256": "42c12b8607349561be4e4239af84aeb4392ed35827c01cca18fd066ced60d891",
+    "model_executable_sha256": "299df05447cbab45fe519a2366c498b49682ca97a7d25651cf5dfde2e01591af",
+    "stdout_sha256": "0d7944b39712f033d1728b5537397ffd931b8f405c75be1982be6fa712a8fdf4",
+    "hardware_sha256": "0e77c015260d7552224ebd5147cc065ff658581d81918a3aa67e8c3418176818",
+    "exit_code": 0,
+    "power_limit_w": 125,
+    "hardware_samples": 49,
+    "peak_sampled_vram_bytes": 1366360064,
+    "bitwise_identical_cases": 10,
+    "f16_output_bench_best_of_20": [
+      {"T": 8191, "fused_ms": 1.102, "separate_ms": 2.086},
+      {"T": 8192, "fused_ms": 1.060, "separate_ms": 2.080}
+    ],
+    "scope": "Residual, row scale, normalized image and optional low image matched the separate kernels on seeded synthetic operands. Kernel event minima cover the pair or fusion, excluding the reset copy. These timings do not establish a model gain."
+  },
+  "calibration": {
+    "archive": "/data/llm-reference/stage-ii-c-norm-ordered/calibration",
+    "executable_sha256": "299df05447cbab45fe519a2366c498b49682ca97a7d25651cf5dfde2e01591af",
+    "paired_command_check": "The pre-integration prototype arms used the same binary, model arguments and environment apart from the prototype switch and logits output path. Both exited zero.",
+    "logits_sha256_both_arms": "64a609c4615ac18ff1c15c921ce0b5c910401a653d47a16c49f57b458b807443",
+    "row_score_sha256_both_arms": "7c979fe02ca59ca4f2b854c63b89c1a32c58a554d95ef0e90690e721f811a224",
+    "stored_logits_count_f32": 63818240,
+    "identical_to_prior_arms": ["/data/llm-reference/stage-ii-c-quality/calibration-w1-candidate", "/data/llm-reference/stage-ii-integration1/quality/calibration-w1-candidate"],
+    "independent_reference": {
+      "manifest_sha256": "59d8236ced401be2e57cda8c6a58c54bcb9164d4952b1d26d154bad102c29ca4",
+      "scored_rows": 256,
+      "mean_kld_both_arms": 0.07592242254153961,
+      "p99_kld_both_arms": 0.30447483389161584,
+      "top1_agreement_both_arms": 0.71875
+    },
+    "control": {"prefill_seconds": 7.23707, "fixed_t1_window_seconds": 4.24031, "process_seconds": 30.52395493304357, "sampled_process_gpu_joules": 1675.863279726, "edge_start_c": 39, "edge_peak_c": 48, "hardware_sha256": "eaaa1b63a40eb2c474e3391dbc583ca4ea484ac8c94e5be08a1dd2c588dd5804"},
+    "candidate": {"prefill_seconds": 7.20349, "fixed_t1_window_seconds": 4.25827, "process_seconds": 30.49854521098314, "sampled_process_gpu_joules": 1700.61704124, "edge_start_c": 41, "edge_peak_c": 49, "hardware_sha256": "63507d4cbc50a86fe4fd13d66ba887ee63e1a96f67220f482843fff870bfcd28"},
+    "prompt_and_continuation": {"cold_prefill_tokens": 8192, "fixed_t1_tokens": 256},
+    "resources_both_arms": {"peak_sampled_vram_bytes": 15955451904, "resident_experts": 10240, "kv_logical_cells": 262144, "kv_resident_cells": 32768, "kv_device_bytes": 752026112, "kv_pinned_host_bytes": 2768240640, "gpu_samples_each": 122, "power_limit_w": 125},
+    "disposition": "No additional numerical change on this case. The independent FP32 score remains the previously measured HC Inject result, not an independent-reference bitwise match. The single scoring pair saved 33.58 ms in Prefill, in the range suggested by the synthetic operator, but 17.96 ms of the savings was offset in the unchanged fixed Window. Sampled whole-process GPU energy includes load; starting temperatures differed. Do not infer a generation rate or efficiency gain. A small paired cold generation test in both orders is warranted if it can share the next integration session; prefer an existing multi-chunk prompt. This observation does not establish a throughput default for production."
+  },
+  "validation": {
+    "operator": "Run prefill_gr_write_norm_parity --bench with the Workstation lock at 125 W. It checks residual, scale and normalized bits with poisoned attention pitch padding at T=8191 and T=8192 before comparing the two kernels with the fused one. The timing is synthetic, not model throughput.",
+    "model": "At the integrated checkpoint, pair the integration base and fused executable on the same saved input. Check complete fixed-token logits, 10240 resident experts and sampled VRAM. A separate operator trace should report norm-source=attention-write on eligible MoE reads and norm-source=separate on attention reads, with unchanged GEMM math and physical pitches. Compare cold prompt time in both orders if already scheduling performance checks; fixed scoring is not decode throughput."
+  }
+}

@@ -230,8 +230,9 @@ __global__ void __launch_bounds__(256) gr_write_norm_rs_kernel(float* __restrict
             uint2* xlo4 = xn16_lo ? reinterpret_cast<uint2*>(xn16_lo + xo) : nullptr;
             // #6776: the vector loads and stores stay, but the sum of squares must keep the scalar path's order
             // (thread t adds x*x over d = t + 256 k, k ascending), or rs differs in the last bit and the BF16 rows
-            // flip near-ties.  The written row goes through shared memory so each thread can read its own
-            // d = t + 256 k elements; x*x + ss is the same expression as gr_norm_rs_kernel's loop.
+            // flip near-ties. The written row goes through shared memory so each thread can read its own elements.
+            // Explicit FMA fixes the order of rounded partial sums; HIP can otherwise contract the first add
+            // with either of its squared inputs after unrolling, even without fast math.
             float4 v[GRW_PER4];
             int k = 0;
 #pragma unroll
@@ -247,7 +248,7 @@ __global__ void __launch_bounds__(256) gr_write_norm_rs_kernel(float* __restrict
             __syncthreads();
             float ss = 0.0f;
 #pragma unroll
-            for (int d = threadIdx.x; d < N; d += 256) ss += xs[d] * xs[d];
+            for (int d = threadIdx.x; d < N; d += 256) ss = __fmaf_rn(xs[d], xs[d], ss);
             const float rs = rsqrtf(block_sum(ss, sh) / (float) N + eps);
             if (threadIdx.x == 0) rs_out[row] = rs;
             k = 0;
@@ -278,7 +279,7 @@ __global__ void __launch_bounds__(256) gr_write_norm_rs_kernel(float* __restrict
         const float x = fmaf(as_float(bo[bo_row + d]), sc, r[d]);
         r[d] = x;
         v[k] = x;
-        ss += x * x;
+        ss = __fmaf_rn(x, x, ss);
     }
     const float rs = rsqrtf(block_sum(ss, sh) / (float) N + eps);
     if (threadIdx.x == 0) rs_out[row] = rs;

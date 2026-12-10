@@ -35,12 +35,15 @@ struct ChunkAttention {
     float* normalized_gdn;
     uint16_t* normalized_gdn_half;
     float* output;
+    // Published by attention write-back and consumed once by the same layer's MoE read.
+    bool moe_norm_ready = false;
 };
 
 // Attention half for a recurrent layer. The convolution ring and recurrence
 // are sequence-owned; every other write goes to the active chunk.
 void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t rows,
-                        float* recurrence, float* convolution, ChunkAttention& chunk, ops::Projection& gemm);
+                        float* recurrence, float* convolution, ChunkAttention& chunk, ops::Projection& gemm,
+                        bool prepare_moe_norm = false);
 
 struct ChunkQsa {
     float* index_key;
@@ -62,7 +65,8 @@ struct ChunkQsa {
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& geometry,
                         int64_t position, int64_t rows, int64_t capacity, const state::ResidentQsa& state,
                         const kernels::RopeScaling& rope, ChunkAttention& chunk, ChunkQsa& qsa, ops::Projection& gemm,
-                        const kernels::QsaAttnPools* stage = nullptr, std::string_view fixture_path = {});
+                        const kernels::QsaAttnPools* stage = nullptr, std::string_view fixture_path = {},
+                        bool prepare_moe_norm = false);
 
 struct ChunkMoe {
     int32_t* experts;

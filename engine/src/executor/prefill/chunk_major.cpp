@@ -235,11 +235,13 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
                 }
                 const bool fixture_chunk = m.qsa_fixture_last ? offset + rows == total : pos == 0;
                 const auto fixture = fixture_chunk && layer == m.qsa_fixture_layer ? m.qsa_fixture : std::string_view{};
-                qsa_attention_half(weights, g, pos, rows, capacity, state, m.rope, chunk, qsa, gemm, input, fixture);
+                qsa_attention_half(weights, g, pos, rows, capacity, state, m.rope, chunk, qsa, gemm,
+                                   input, fixture, /*prepare_moe_norm=*/true);
                 if (stage_pages) stage.save(qsa_ordinal, state.host_cpu, pos, rows);
                 ++qsa_ordinal;
             } else {
-                gdn_attention_half(weights, g, rows, sequence.gdn(gdn_ordinal), sequence.convolution(gdn_ordinal), chunk, gemm);
+                gdn_attention_half(weights, g, rows, sequence.gdn(gdn_ordinal), sequence.convolution(gdn_ordinal),
+                                   chunk, gemm, /*prepare_moe_norm=*/true);
                 ++gdn_ordinal;
             }
             if (chunk_taps.rows) chunk_taps.capture(layer, true, chunk.mixed + tap_start*g.n_embd,

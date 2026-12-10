@@ -21,6 +21,7 @@
 #include <vector>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace strata::model::qwen4 {
 namespace {
@@ -72,7 +73,8 @@ const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& 
     const bool hc_half = gemm.hc_fp16_enabled() && rows >= 64;
     const bool xn_half = hc_half || gemm.bf16_converts_x();
     const bool mixed_half = gemm.f16_raw_capable();
-    gr_norm_rs(x.residual, norm, eps, x.row_scale, x.normalized, rows, stream, nullptr, d, xn_half);
+    const bool norm_ready = half == 1 && std::exchange(x.moe_norm_ready, false);
+    if (!norm_ready) gr_norm_rs(x.residual, norm, eps, x.row_scale, x.normalized, rows, stream, nullptr, d, xn_half);
     gemm.bf16(x.normalized, down, x.down, rows, g.hc_lr, d, 0, 0, 0, xn_half);
     gr_silu(x.down, x.activated, rows, stream);
     const bool half_up = hc_half && gemm.hc_up_fp16_out(x.activated, up, reinterpret_cast<uint16_t*>(x.up),
@@ -87,10 +89,10 @@ const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& 
     else
         gr_mix_r(x.residual, x.row_scale, norm, x.up, x.mixed, mixed_bf16, rows, stream, x.mixed_half);
 
-    diagnostics::operator_dispatch("hc half=%d rows=%lld residual=f32 pitch=%lld norm=%s up=%s up-pitch=%lld mixed=%s pitch=%lld accum=projection-policy inject=dot2-f32-f16-round",
+    diagnostics::operator_dispatch("hc half=%d rows=%lld residual=f32 pitch=%lld norm=%s up=%s up-pitch=%lld mixed=%s pitch=%lld accum=projection-policy inject=dot2-f32-f16-round norm-source=%s",
                                    half, (long long)rows, (long long)d, xn_half ? "f16" : "f32",
                                    half_up ? "f16" : "f32", (long long)(half_up ? 2*d : d),
-                                   mixed_half ? "f16" : "bf16", (long long)n);
+                                   mixed_half ? "f16" : "bf16", (long long)n, norm_ready ? "attention-write" : "separate");
     if (fixture) {
         const auto count = std::min<int64_t>(16, rows), first = rows - count, r = g.hc_lr;
         fixture->dump("hc-residual-in.f32", x.residual + first*d, count, d, d);
@@ -103,6 +105,30 @@ const uint16_t* hc_read(const LayerWeights& weights, const core::ModelGeometry& 
         else fixture->dump("hc-up.f32", x.up + first*d, count, d, d);
     }
     return gemm.f16_raw_capable() ? x.mixed_half : mixed_bf16;
+}
+
+void finish_attention([[maybe_unused]] const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
+                      ChunkAttention& x, ops::Projection& gemm, bool out_half, [[maybe_unused]] bool prepare_moe_norm) {
+    using namespace prefill;
+    auto* stream = gemm.stream();
+    x.moe_norm_ready = false;
+    const auto* output = reinterpret_cast<const uint16_t*>(x.output);
+#if defined(STRATA_HIP_GFX906)
+    if (prepare_moe_norm && rows > 64 && out_half && gemm.hc_fp16_enabled()) {
+        // The producer writes 2*N half elements per row. The following MoE
+        // read uses the resulting image on the same stream, in the same buffers.
+        const auto* next_norm = f32(weights, hc_role(1, Role::AttnNorm));
+        gr_write_norm_rs_f16bo(x.residual, output, x.inject, g.hc, next_norm, static_cast<float>(g.rms_eps),
+                               x.row_scale, x.normalized, rows, stream, nullptr, g.hc_dim(), true);
+        x.moe_norm_ready = true;
+        return;
+    }
+#endif
+    if (out_half) {
+        gr_write_f16bo(x.residual, output, x.inject, g.hc, rows, stream);
+    } else {
+        gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+    }
 }
 
 struct QsaFixture : diagnostics::TensorFixture {
@@ -134,7 +160,8 @@ struct QsaFixture : diagnostics::TensorFixture {
 }  // namespace
 
 void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
-                        float* recurrence, float* convolution, ChunkAttention& x, ops::Projection& gemm) {
+                        float* recurrence, float* convolution, ChunkAttention& x, ops::Projection& gemm,
+                        bool prepare_moe_norm) {
     using namespace prefill;
     auto* stream = gemm.stream();
     const float eps = static_cast<float>(g.rms_eps);
@@ -182,16 +209,13 @@ void gdn_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
                        eps, x.normalized_gdn, x.normalized_gdn_half, rows, stream);
     const bool out_half = raw && out.ne0 * out.ne1 <= gemm.scratch_elems();
     native_projection(out, x.normalized_gdn_half, x.output, rows, out_half, 2 * out.ne1, gemm);
-    if (out_half)
-        gr_write_f16bo(x.residual, reinterpret_cast<const uint16_t*>(x.output), x.inject, g.hc, rows, stream);
-    else
-        gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+    finish_attention(weights, g, rows, x, gemm, out_half, prepare_moe_norm);
 }
 
 void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& g, int64_t pos,
                         int64_t rows, int64_t capacity, const state::ResidentQsa& state,
                         const kernels::RopeScaling& rope, ChunkAttention& x, ChunkQsa& qsa, ops::Projection& gemm,
-                        const kernels::QsaAttnPools* stage, std::string_view fixture_path) {
+                        const kernels::QsaAttnPools* stage, std::string_view fixture_path, bool prepare_moe_norm) {
     using namespace prefill;
     using namespace kernels;
     const auto s = core::qsa_shapes(g);
@@ -329,10 +353,7 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
         gate_attn(attn, q_full, x.normalized_gdn_half, rows, stream);
     const bool out_half = half_output(wo);
     native_projection(wo, x.normalized_gdn_half, x.output, rows, out_half, 2 * wo.ne1, gemm);
-    if (out_half)
-        gr_write_f16bo(x.residual, reinterpret_cast<const uint16_t*>(x.output), x.inject, g.hc, rows, stream);
-    else
-        gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+    finish_attention(weights, g, rows, x, gemm, out_half, prepare_moe_norm);
 }
 
 void route_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int64_t rows,
