@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "archive": "/data/llm-reference/stage-iii-e-build.5VRTqgY8/qsa2k-ab",
+  "method": "Offline analysis of archived A/B outputs; no live device access or additional GPU tests.",
+  "identity": {
+    "case": "qsa2k",
+    "mode": "normal",
+    "source_commit": "81e25cc706a2a562144d2c6f5021f3862a69bb91",
+    "executable_sha256": "f3bb88f9b267180b692d51eb66e36f401211053194fa04cb27f509e32f618fef",
+    "prompt_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+    "prefix_sha256": "dc0d9e3625a09d72a904121c0a9c19974b51b382a506c1656733de262e525894",
+    "follow_sha256": "0b19f8080107dfd540dd07ad91280a064397a7ad198494669cc1acbd5f623ed4",
+    "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+    "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+    "model_artifacts": {
+      "--native": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "bytes": 15051128128,
+        "mtime_ns": 1796747865831668458
+      },
+      "--ple-gguf": {
+        "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "bytes": 40960917696,
+        "mtime_ns": 1796747550247724413
+      },
+      "--expert-profile": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "bytes": 81944,
+        "mtime_ns": 1796747897143837827
+      },
+      "--rocblas-tuning": {
+        "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "bytes": 2585,
+        "mtime_ns": 1796792951913779353
+      },
+      "--tokens-file": {
+        "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+        "bytes": 46689,
+        "mtime_ns": 1796756582768767640
+      }
+    },
+    "gpu_bdf": "0000:19:00.0",
+    "argv_with_output_normalized": [
+      "timeout",
+      "--kill-after=10s",
+      "150",
+      "numactl",
+      "--cpunodebind=0",
+      "--membind=0",
+      "/data/llm-reference/stage-iii-e-build.5VRTqgY8/build/strata",
+      "--max-context",
+      "262144",
+      "--kv-resident",
+      "32768",
+      "--vram-reserve-mib",
+      "448",
+      "--window-width",
+      "8",
+      "--pack",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+      "--native",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "--ple-gguf",
+      "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+      "--expert-profile",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+      "--rocblas-tuning",
+      "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "--tokens-file",
+      "<arm-output>/prefix.tokens",
+      "--follow-file",
+      "<arm-output>/follow.tokens",
+      "--logits-file",
+      "<arm-output>/logits.f32",
+      "--state-fingerprint",
+      "--reject-first"
+    ]
+  },
+  "runner_commit": "57d9ee47acc7c599727e6bf6b87673e890a3a644",
+  "arms": {
+    "off": {
+      "phases": {
+        "prompt": {
+          "boundary": "fixed_prefill_through_final_head",
+          "new_tokens": 2051,
+          "seconds": 3.15989,
+          "reused_tokens": 0,
+          "tokens_per_second": 649.0732272325936
+        },
+        "decode": {
+          "boundary": "fixed_verify_and_commit_including_first_call",
+          "execution": "Graph",
+          "width": 8,
+          "tokens": 32,
+          "seconds": 0.173486,
+          "tokens_per_second": 184.45292415526325
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        }
+      },
+      "result": {
+        "exit_code": 0,
+        "wall_seconds": 23.15829323901562,
+        "peak_sampled_vram_bytes": 15931023360,
+        "gpu_samples": 153,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "initial": {
+        "monotonic_ns": 515489032733227,
+        "vram_used_bytes": 10944512,
+        "gpu_busy_pct": 0,
+        "power_cap_uw": 125000000,
+        "power_uw": 19000000,
+        "temp_millic": 28000,
+        "sclk_hz": 857000000,
+        "mclk_hz": 350000000
+      },
+      "planned_kv": {
+        "context_cells": 262144,
+        "resident_cells": 32768,
+        "device_bytes": 752026112,
+        "pinned_host_bytes": 2768240640
+      },
+      "logits": {
+        "rows": 33,
+        "values_per_row": 248320,
+        "bytes": 32778240,
+        "sha256": "133ad472975dbb5a9656d72f834c5b3490d98c93b89c3f40520d955bd8870e45",
+        "finite_check": "engine rejects nonfinite logits before writing"
+      },
+      "effective_state": "c1a28ac185f1989e",
+      "rejected_window_rollback_verified": true,
+      "samples": {
+        "duration_s": 23.00606402,
+        "coverage_fraction_of_process_wall": 0.9934265786582599,
+        "gap_seconds": {
+          "min": 0.150766189,
+          "median": 0.15129641249999998,
+          "max": 0.154127483
+        },
+        "missing_reads": {
+          "temp_millic": 0,
+          "power_uw": 0,
+          "gpu_busy_pct": 0,
+          "sclk_hz": 0,
+          "mclk_hz": 0
+        },
+        "caps_uw": [
+          125000000
+        ],
+        "temperature_millicelsius": {
+          "min": 27000,
+          "median": 28000,
+          "max": 37000
+        },
+        "board_power_microwatts": {
+          "min": 19000000,
+          "median": 19000000,
+          "max": 142000000
+        },
+        "board_energy_joules_first_to_last_sample": 665.274526922
+      },
+      "inputs": {
+        "run.json": {
+          "file": "off/run.json",
+          "sha256": "e506a712ab5ec7140d47dc7a28ae7d49b13fd88ecb194637f55ead17468e264d"
+        },
+        "result.json": {
+          "file": "off/result.json",
+          "sha256": "c43b69063623c700f6bf9ee5d7031f6cf0ee87c8e5578f96032a9be000599c21"
+        },
+        "engine.log": {
+          "file": "off/engine.log",
+          "sha256": "3fa6a1fdb5f77cfaebe70a6a5428d4efb67f92972a5ee75383f03f9373635ac0"
+        },
+        "gpu.jsonl": {
+          "file": "off/gpu.jsonl",
+          "sha256": "27fc285bf5636e374bc1385e10ca423f8c6dabf73eddde3260c8e9b87561429c"
+        }
+      }
+    },
+    "on": {
+      "phases": {
+        "prompt": {
+          "boundary": "fixed_prefill_through_final_head",
+          "new_tokens": 2051,
+          "seconds": 3.22295,
+          "reused_tokens": 0,
+          "tokens_per_second": 636.373508741991
+        },
+        "decode": {
+          "boundary": "fixed_verify_and_commit_including_first_call",
+          "execution": "Graph",
+          "width": 8,
+          "tokens": 32,
+          "seconds": 0.172502,
+          "tokens_per_second": 185.50509559309458
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        }
+      },
+      "result": {
+        "exit_code": 0,
+        "wall_seconds": 23.02394057402853,
+        "peak_sampled_vram_bytes": 15930617856,
+        "gpu_samples": 152,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "initial": {
+        "monotonic_ns": 515512444510491,
+        "vram_used_bytes": 10944512,
+        "gpu_busy_pct": 0,
+        "power_cap_uw": 125000000,
+        "power_uw": 19000000,
+        "temp_millic": 31000,
+        "sclk_hz": 857000000,
+        "mclk_hz": 350000000
+      },
+      "planned_kv": {
+        "context_cells": 262144,
+        "resident_cells": 32768,
+        "device_bytes": 752026112,
+        "pinned_host_bytes": 2768240640
+      },
+      "logits": {
+        "rows": 33,
+        "values_per_row": 248320,
+        "bytes": 32778240,
+        "sha256": "133ad472975dbb5a9656d72f834c5b3490d98c93b89c3f40520d955bd8870e45",
+        "finite_check": "engine rejects nonfinite logits before writing"
+      },
+      "effective_state": "c1a28ac185f1989e",
+      "rejected_window_rollback_verified": true,
+      "samples": {
+        "duration_s": 22.871467733,
+        "coverage_fraction_of_process_wall": 0.9933776392213016,
+        "gap_seconds": {
+          "min": 0.150902681,
+          "median": 0.151476039,
+          "max": 0.152440715
+        },
+        "missing_reads": {
+          "temp_millic": 0,
+          "power_uw": 0,
+          "gpu_busy_pct": 0,
+          "sclk_hz": 0,
+          "mclk_hz": 0
+        },
+        "caps_uw": [
+          125000000
+        ],
+        "temperature_millicelsius": {
+          "min": 28000,
+          "median": 30000.0,
+          "max": 38000
+        },
+        "board_power_microwatts": {
+          "min": 19000000,
+          "median": 19000000.0,
+          "max": 165000000
+        },
+        "board_energy_joules_first_to_last_sample": 677.454977759
+      },
+      "inputs": {
+        "run.json": {
+          "file": "on/run.json",
+          "sha256": "7cfa73425e3aac0c70c74f8afd961d17aa76420943c6f033512c44b4dbb1a6b7"
+        },
+        "result.json": {
+          "file": "on/result.json",
+          "sha256": "fd014c3da892ee43202aae98fa70c6b67e356242b858f21ef1093b8fc535a6b2"
+        },
+        "engine.log": {
+          "file": "on/engine.log",
+          "sha256": "056b02c67835ac5d5b1d3eedc1c7d23a758317fc23dd90cf665c919a364a0deb"
+        },
+        "gpu.jsonl": {
+          "file": "on/gpu.jsonl",
+          "sha256": "e570583f709e08e34f3e26ca4785198dc930a36f2d9d1c768c5010bc341f1939"
+        }
+      }
+    }
+  },
+  "gates": {
+    "matched_plan_and_input_identity": true,
+    "bitwise_logit_file_equality": true,
+    "matching_effective_state": true,
+    "rollback_check_both": true,
+    "cold_prefill_both": true,
+    "fixed_graph_window_both": true,
+    "full_expert_residency_both": true,
+    "kv_residency_and_planned_memory_unchanged": true,
+    "all_recorded_cap_samples_125w": true,
+    "prefill_benefit_demonstrated": false
+  },
+  "deltas": {
+    "prefill_seconds": {
+      "on_minus_off": 0.06306000000000012,
+      "percent": 1.995639088702461
+    },
+    "prefill_tokens_per_second": {
+      "on_minus_off": -12.69971849060255,
+      "percent": -1.9565925627142877
+    },
+    "fixed_window_seconds": {
+      "on_minus_off": -0.0009840000000000126,
+      "percent": -0.5671927417774447
+    },
+    "process_wall_seconds": {
+      "on_minus_off": -0.13435266498709098,
+      "percent": -0.5801492519351248
+    },
+    "sampled_peak_vram_bytes": {
+      "on_minus_off": -405504,
+      "percent": -0.002545373205709023
+    },
+    "sampled_process_board_energy_joules": {
+      "on_minus_off": 12.18045083700008,
+      "percent": 1.8308909095550163
+    },
+    "initial_temperature_millicelsius_on_minus_off": 3000
+  },
+  "limits": [
+    "An ordered A/B is not a repeatability test; the on arm started warmer.",
+    "Process wall and sampled board energy include loading and teardown; neither diagnoses Prefill or the kernel. Sampled VRAM is not allocator high water.",
+    "No dispatch trace, mixed Prefill parity, long-context timing, general model-quality claim, or independent FP32 quality gate. The source/fixture/env select the identity path; the archive does not directly observe its dispatches."
+  ],
+  "decision": {
+    "identity_candidate": "Do not promote. Exact at the tested boundary; no observed Prefill or meaningful resource benefit. Keep the archive and skip follow-up GPU runs for this candidate unless short-context latency becomes a priority.",
+    "sparse_direction": "Keep open. Review existing integrated trace for score/TopK and attention critical-path shares. If worthwhile, prototype exact page/ID representation preserving partial-block cell order and attention tile folds; consider overlap only if both phases are material and have complementary resource use. Reuse one archived sparse fixture first, not a new model matrix."
+  },
+  "decision_review": {
+    "sol_original": "One matched qsa2k pair first. Add only the reversed order if it can change the decision; use an existing qsa8k pair for mixed Prefill only if short-context benefit is confirmed. Do not use a broad matrix or a new 256K run.",
+    "agy_disposition": "Close the identity-specific candidate. Keep Task E open for long contexts.",
+    "attribution": "Decision relayed by the integration parent; no independent AGY measurements claimed."
+  }
+}
