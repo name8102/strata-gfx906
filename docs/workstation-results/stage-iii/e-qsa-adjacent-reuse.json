@@ -1,0 +1,1037 @@
+{
+  "schema_version": 1,
+  "scope": "CPU-only search and analysis of saved Workstation selections. No new GPU timing or data capture.",
+  "compact_disposition": {
+    "agy": "Do not promote compact IDs and do not capture a 32K fixture for that representation.",
+    "evidence_commit": "62984dadd244ab918163c83488bf3e835f8b6c16",
+    "qualification": "Less than 0.6% is a traffic estimate, not a measured model bound. The inclusive eight-row second ABBA measured a 0.235% difference in its operator interval only."
+  },
+  "selection_inventory": {
+    "search": "/data/llm-reference through depth 8 for saved selected IDs, with an additional scan of the Stage II 128K TopK, long QSA/DOT4 and repeated checkpoint archives for selection tensors, saved sessions or fixture records.",
+    "found": "Seven real paths reduce to four distinct captures by SHA-256; all L3 positions 8184\u20138191. The eighth path is the 67-query synthetic DOT4 edge fixture.",
+    "long_context": "No true 32K\u2013256K selected-ID capture found in inspected archives; I/O metadata and model timing do not recover IDs. No real Bq=16 group. Do not concatenate captures or substitute the synthetic edge.",
+    "raw_groups": "/data/llm-reference/stage-iii-e-compact-timing.KmNHqK5n/selected-overlap.json",
+    "raw_groups_sha256": "700a3e68be21f6cf3f6eb06fa40f70d8ed3eda8a21f1a9001e7578595d1b962c"
+  },
+  "overlap": {
+    "method": "Adjacent sliding groups within each capture; no cross-capture concatenation. Uses=sum per-query set sizes; repeat fraction=1-union/uses. Tile-aligned counts perform a union of positions [16k,16(k+1)) across queries separately before summing. Shared entries imply an ideal reuse bound, not a measurement of L2/HBM traffic. Block/page width four. All-group aggregates count overlapping groups descriptively, not independent samples.",
+    "fixtures": {
+      "f53c9cbab108255e36225cf478580e973047a475b39829b20f20cff3ee1c53f9": {
+        "paths": [
+          "/data/llm-reference/stage-ii-d-online-short/fixture-online/qsa/selected.i32",
+          "/data/llm-reference/stage-ii-d-online-short/fixture-packed/qsa/selected.i32"
+        ],
+        "source": "real archived model L3",
+        "meta": {
+          "cells": 8192,
+          "first_query": 8184,
+          "query_heads": 16,
+          "kv_heads": 2,
+          "head_dim": 256,
+          "index_heads": 4,
+          "index_dim": 128,
+          "block": 4,
+          "page": 4,
+          "cap": 2051,
+          "top_k_cells": 2048,
+          "v_dtype": "f16",
+          "attention": "online"
+        },
+        "physical_page_mapping": {
+          "sha256": "cc76b029564c7257d6c27e130546ac40603f1e3ae5efc1106b2656294f599ec5",
+          "unique_nonnegative_resident_pages": true
+        },
+        "group_results": {
+          "2": {
+            "groups": 7,
+            "cells": {
+              "uses": 28714,
+              "union": 19555,
+              "intersection": 9159,
+              "ideal_repeat_fraction": 0.3189733231176429,
+              "group_ideal_repeat_fraction_range": [
+                0.2859580692345197,
+                0.34397854705021935
+              ],
+              "common_to_all_fraction_of_union": 0.46837126054717465
+            },
+            "blocks": {
+              "uses": 7189,
+              "union": 4894,
+              "intersection": 2295,
+              "ideal_repeat_fraction": 0.3192377243010155,
+              "group_ideal_repeat_fraction_range": [
+                0.28599221789883267,
+                0.34469328140214217
+              ],
+              "common_to_all_fraction_of_union": 0.4689415610952186
+            },
+            "pages": {
+              "uses": 7189,
+              "union": 4894,
+              "intersection": 2295,
+              "ideal_repeat_fraction": 0.3192377243010155,
+              "group_ideal_repeat_fraction_range": [
+                0.28599221789883267,
+                0.34469328140214217
+              ],
+              "common_to_all_fraction_of_union": 0.4689415610952186
+            },
+            "tile_aligned_cells": {
+              "uses": 28714,
+              "union": 26563,
+              "intersection": 2151,
+              "ideal_repeat_fraction": 0.07491119314620043,
+              "group_ideal_repeat_fraction_range": [
+                0.05485129205265726,
+                0.1094588005850804
+              ],
+              "common_to_all_fraction_of_union": 0.08097729925083763
+            },
+            "dense_union_page_cell_slots": 19576
+          },
+          "4": {
+            "groups": 5,
+            "cells": {
+              "uses": 41020,
+              "union": 18106,
+              "intersection": 4163,
+              "ideal_repeat_fraction": 0.5586055582642613,
+              "group_ideal_repeat_fraction_range": [
+                0.5372988785958069,
+                0.5693564115065821
+              ],
+              "common_to_all_fraction_of_union": 0.2299237821716558
+            },
+            "blocks": {
+              "uses": 10270,
+              "union": 4529,
+              "intersection": 1044,
+              "ideal_repeat_fraction": 0.5590068159688413,
+              "group_ideal_repeat_fraction_range": [
+                0.5379746835443038,
+                0.5696202531645569
+              ],
+              "common_to_all_fraction_of_union": 0.23051446235372047
+            },
+            "pages": {
+              "uses": 10270,
+              "union": 4529,
+              "intersection": 1044,
+              "ideal_repeat_fraction": 0.5590068159688413,
+              "group_ideal_repeat_fraction_range": [
+                0.5379746835443038,
+                0.5696202531645569
+              ],
+              "common_to_all_fraction_of_union": 0.23051446235372047
+            },
+            "tile_aligned_cells": {
+              "uses": 41020,
+              "union": 35408,
+              "intersection": 951,
+              "ideal_repeat_fraction": 0.13681131155533888,
+              "group_ideal_repeat_fraction_range": [
+                0.12408581179912237,
+                0.16211604095563137
+              ],
+              "common_to_all_fraction_of_union": 0.026858337098960686
+            },
+            "dense_union_page_cell_slots": 18116
+          },
+          "8": {
+            "groups": 1,
+            "cells": {
+              "uses": 16408,
+              "union": 4612,
+              "intersection": 556,
+              "ideal_repeat_fraction": 0.7189176011701609,
+              "group_ideal_repeat_fraction_range": [
+                0.7189176011701609,
+                0.7189176011701609
+              ],
+              "common_to_all_fraction_of_union": 0.12055507372072853
+            },
+            "blocks": {
+              "uses": 4108,
+              "union": 1153,
+              "intersection": 140,
+              "ideal_repeat_fraction": 0.7193281402142162,
+              "group_ideal_repeat_fraction_range": [
+                0.7193281402142162,
+                0.7193281402142162
+              ],
+              "common_to_all_fraction_of_union": 0.12142237640936687
+            },
+            "pages": {
+              "uses": 4108,
+              "union": 1153,
+              "intersection": 140,
+              "ideal_repeat_fraction": 0.7193281402142162,
+              "group_ideal_repeat_fraction_range": [
+                0.7193281402142162,
+                0.7193281402142162
+              ],
+              "common_to_all_fraction_of_union": 0.12142237640936687
+            },
+            "tile_aligned_cells": {
+              "uses": 16408,
+              "union": 12959,
+              "intersection": 154,
+              "ideal_repeat_fraction": 0.2102023403217943,
+              "group_ideal_repeat_fraction_range": [
+                0.2102023403217943,
+                0.2102023403217943
+              ],
+              "common_to_all_fraction_of_union": 0.011883632996373177
+            },
+            "dense_union_page_cell_slots": 4612
+          },
+          "16": {
+            "groups": 0,
+            "reason": "fewer contiguous archived rows than Bq"
+          }
+        }
+      },
+      "655a0404baf4b225fd23e573b6aee38d7c7c27783f6eb3b1832902b9c466a6d0": {
+        "paths": [
+          "/data/llm-reference/stage-ii-qsa-code-gate/quality/calibration-w1-candidate/qsa-L3/selected.i32",
+          "/data/llm-reference/stage-ii-qsa-dot4-gate-r2/results/l3/selected.i32"
+        ],
+        "source": "real archived model L3",
+        "meta": {
+          "cells": 8192,
+          "first_query": 8184,
+          "query_heads": 16,
+          "kv_heads": 2,
+          "head_dim": 256,
+          "index_heads": 4,
+          "index_dim": 128,
+          "block": 4,
+          "page": 4,
+          "cap": 2051,
+          "top_k_cells": 2048,
+          "v_dtype": "f16",
+          "attention": "online-v2"
+        },
+        "physical_page_mapping": {
+          "sha256": "cc76b029564c7257d6c27e130546ac40603f1e3ae5efc1106b2656294f599ec5",
+          "unique_nonnegative_resident_pages": true
+        },
+        "group_results": {
+          "2": {
+            "groups": 7,
+            "cells": {
+              "uses": 28714,
+              "union": 19838,
+              "intersection": 8876,
+              "ideal_repeat_fraction": 0.30911750365675283,
+              "group_ideal_repeat_fraction_range": [
+                0.24817162359824474,
+                0.43027791321306674
+              ],
+              "common_to_all_fraction_of_union": 0.44742413549753
+            },
+            "blocks": {
+              "uses": 7189,
+              "union": 4966,
+              "intersection": 2223,
+              "ideal_repeat_fraction": 0.30922242314647375,
+              "group_ideal_repeat_fraction_range": [
+                0.24829600778967864,
+                0.42996108949416345
+              ],
+              "common_to_all_fraction_of_union": 0.4476439790575916
+            },
+            "pages": {
+              "uses": 7189,
+              "union": 4966,
+              "intersection": 2223,
+              "ideal_repeat_fraction": 0.30922242314647375,
+              "group_ideal_repeat_fraction_range": [
+                0.24829600778967864,
+                0.42996108949416345
+              ],
+              "common_to_all_fraction_of_union": 0.4476439790575916
+            },
+            "tile_aligned_cells": {
+              "uses": 28714,
+              "union": 27108,
+              "intersection": 1606,
+              "ideal_repeat_fraction": 0.05593090478512219,
+              "group_ideal_repeat_fraction_range": [
+                0.020477815699658675,
+                0.09556313993174059
+              ],
+              "common_to_all_fraction_of_union": 0.05924450346761104
+            },
+            "dense_union_page_cell_slots": 19864
+          },
+          "4": {
+            "groups": 5,
+            "cells": {
+              "uses": 41020,
+              "union": 20203,
+              "intersection": 2399,
+              "ideal_repeat_fraction": 0.5074841540711847,
+              "group_ideal_repeat_fraction_range": [
+                0.4607508532423208,
+                0.5475377864456363
+              ],
+              "common_to_all_fraction_of_union": 0.11874474088006731
+            },
+            "blocks": {
+              "uses": 10270,
+              "union": 5055,
+              "intersection": 602,
+              "ideal_repeat_fraction": 0.5077896786757546,
+              "group_ideal_repeat_fraction_range": [
+                0.46056475170399225,
+                0.547711781888997
+              ],
+              "common_to_all_fraction_of_union": 0.11909000989119684
+            },
+            "pages": {
+              "uses": 10270,
+              "union": 5055,
+              "intersection": 602,
+              "ideal_repeat_fraction": 0.5077896786757546,
+              "group_ideal_repeat_fraction_range": [
+                0.46056475170399225,
+                0.547711781888997
+              ],
+              "common_to_all_fraction_of_union": 0.11909000989119684
+            },
+            "tile_aligned_cells": {
+              "uses": 41020,
+              "union": 36301,
+              "intersection": 423,
+              "ideal_repeat_fraction": 0.11504144319843979,
+              "group_ideal_repeat_fraction_range": [
+                0.09202827888834719,
+                0.15078010726474889
+              ],
+              "common_to_all_fraction_of_union": 0.01165257155450263
+            },
+            "dense_union_page_cell_slots": 20220
+          },
+          "8": {
+            "groups": 1,
+            "cells": {
+              "uses": 16408,
+              "union": 5560,
+              "intersection": 149,
+              "ideal_repeat_fraction": 0.6611409068746953,
+              "group_ideal_repeat_fraction_range": [
+                0.6611409068746953,
+                0.6611409068746953
+              ],
+              "common_to_all_fraction_of_union": 0.026798561151079137
+            },
+            "blocks": {
+              "uses": 4108,
+              "union": 1390,
+              "intersection": 38,
+              "ideal_repeat_fraction": 0.6616358325219085,
+              "group_ideal_repeat_fraction_range": [
+                0.6616358325219085,
+                0.6616358325219085
+              ],
+              "common_to_all_fraction_of_union": 0.027338129496402876
+            },
+            "pages": {
+              "uses": 4108,
+              "union": 1390,
+              "intersection": 38,
+              "ideal_repeat_fraction": 0.6616358325219085,
+              "group_ideal_repeat_fraction_range": [
+                0.6616358325219085,
+                0.6616358325219085
+              ],
+              "common_to_all_fraction_of_union": 0.027338129496402876
+            },
+            "tile_aligned_cells": {
+              "uses": 16408,
+              "union": 13565,
+              "intersection": 41,
+              "ideal_repeat_fraction": 0.1732691370063384,
+              "group_ideal_repeat_fraction_range": [
+                0.1732691370063384,
+                0.1732691370063384
+              ],
+              "common_to_all_fraction_of_union": 0.0030224843346848508
+            },
+            "dense_union_page_cell_slots": 5560
+          },
+          "16": {
+            "groups": 0,
+            "reason": "fewer contiguous archived rows than Bq"
+          }
+        }
+      },
+      "ca16ec416926cbef3d841e84f276f78d9fd2bbeba4de62fc7b18f503f38d46bb": {
+        "paths": [
+          "/data/llm-reference/stage-ii-qsa-dot4-gate-r2/results/edge/selected.i32"
+        ],
+        "source": "synthetic Stage II edge",
+        "meta": {
+          "cells": 8205,
+          "first_query": 8138,
+          "index_heads": 4,
+          "index_dim": 128,
+          "block": 4,
+          "cap": 2051
+        },
+        "physical_page_mapping": null,
+        "group_results": {
+          "2": {
+            "groups": 66,
+            "cells": {
+              "uses": 270732,
+              "union": 135647,
+              "intersection": 135085,
+              "ideal_repeat_fraction": 0.4989620731941551,
+              "group_ideal_repeat_fraction_range": [
+                0.4978059483178937,
+                0.499756216479766
+              ],
+              "common_to_all_fraction_of_union": 0.9958568932597108
+            },
+            "blocks": {
+              "uses": 67781,
+              "union": 33963,
+              "intersection": 33818,
+              "ideal_repeat_fraction": 0.49893037871970025,
+              "group_ideal_repeat_fraction_range": [
+                0.4975657254138267,
+                0.5
+              ],
+              "common_to_all_fraction_of_union": 0.995730648058181
+            },
+            "pages": {
+              "uses": 67781,
+              "union": 33963,
+              "intersection": 33818,
+              "ideal_repeat_fraction": 0.49893037871970025,
+              "group_ideal_repeat_fraction_range": [
+                0.4975657254138267,
+                0.5
+              ],
+              "common_to_all_fraction_of_union": 0.995730648058181
+            },
+            "tile_aligned_cells": {
+              "uses": 270732,
+              "union": 147545,
+              "intersection": 123187,
+              "ideal_repeat_fraction": 0.45501455313742,
+              "group_ideal_repeat_fraction_range": [
+                0.4032179424670892,
+                0.4685519258898099
+              ],
+              "common_to_all_fraction_of_union": 0.8349113829679081
+            },
+            "dense_union_page_cell_slots": 135852
+          },
+          "4": {
+            "groups": 64,
+            "cells": {
+              "uses": 525056,
+              "union": 131691,
+              "intersection": 130888,
+              "ideal_repeat_fraction": 0.7491867534129693,
+              "group_ideal_repeat_fraction_range": [
+                0.7485372988785959,
+                0.749634324719649
+              ],
+              "common_to_all_fraction_of_union": 0.9939023927223576
+            },
+            "blocks": {
+              "uses": 131456,
+              "union": 32984,
+              "intersection": 32757,
+              "ideal_repeat_fraction": 0.749087147030185,
+              "group_ideal_repeat_fraction_range": [
+                0.7482960077896788,
+                0.7497565725413826
+              ],
+              "common_to_all_fraction_of_union": 0.993117875333495
+            },
+            "pages": {
+              "uses": 131456,
+              "union": 32984,
+              "intersection": 32757,
+              "ideal_repeat_fraction": 0.749087147030185,
+              "group_ideal_repeat_fraction_range": [
+                0.7482960077896788,
+                0.7497565725413826
+              ],
+              "common_to_all_fraction_of_union": 0.993117875333495
+            },
+            "tile_aligned_cells": {
+              "uses": 525056,
+              "union": 156324,
+              "intersection": 106333,
+              "ideal_repeat_fraction": 0.7022717576791808,
+              "group_ideal_repeat_fraction_range": [
+                0.7011214041930766,
+                0.7028278888347148
+              ],
+              "common_to_all_fraction_of_union": 0.6802090529925028
+            },
+            "dense_union_page_cell_slots": 131936
+          },
+          "8": {
+            "groups": 60,
+            "cells": {
+              "uses": 984480,
+              "union": 123668,
+              "intersection": 122660,
+              "ideal_repeat_fraction": 0.8743824150820738,
+              "group_ideal_repeat_fraction_range": [
+                0.8740248659190639,
+                0.874634324719649
+              ],
+              "common_to_all_fraction_of_union": 0.9918491444836174
+            },
+            "blocks": {
+              "uses": 246480,
+              "union": 30986,
+              "intersection": 30697,
+              "ideal_repeat_fraction": 0.8742859461213892,
+              "group_ideal_repeat_fraction_range": [
+                0.873904576436222,
+                0.874634858812074
+              ],
+              "common_to_all_fraction_of_union": 0.9906732072548893
+            },
+            "pages": {
+              "uses": 246480,
+              "union": 30986,
+              "intersection": 30697,
+              "ideal_repeat_fraction": 0.8742859461213892,
+              "group_ideal_repeat_fraction_range": [
+                0.873904576436222,
+                0.874634858812074
+              ],
+              "common_to_all_fraction_of_union": 0.9906732072548893
+            },
+            "tile_aligned_cells": {
+              "uses": 984480,
+              "union": 154909,
+              "intersection": 91581,
+              "ideal_repeat_fraction": 0.8426489111002763,
+              "group_ideal_repeat_fraction_range": [
+                0.8197220867869333,
+                0.8512311067771818
+              ],
+              "common_to_all_fraction_of_union": 0.5911922483522585
+            },
+            "dense_union_page_cell_slots": 123944
+          },
+          "16": {
+            "groups": 52,
+            "cells": {
+              "uses": 1706432,
+              "union": 107548,
+              "intersection": 106206,
+              "ideal_repeat_fraction": 0.9369749278025729,
+              "group_ideal_repeat_fraction_range": [
+                0.9367991223793272,
+                0.937134324719649
+              ],
+              "common_to_all_fraction_of_union": 0.9875218507085208
+            },
+            "blocks": {
+              "uses": 427232,
+              "union": 26966,
+              "intersection": 26579,
+              "ideal_repeat_fraction": 0.9368820687588945,
+              "group_ideal_repeat_fraction_range": [
+                0.9367088607594937,
+                0.9370740019474196
+              ],
+              "common_to_all_fraction_of_union": 0.9856485945264407
+            },
+            "pages": {
+              "uses": 427232,
+              "union": 26966,
+              "intersection": 26579,
+              "ideal_repeat_fraction": 0.9368820687588945,
+              "group_ideal_repeat_fraction_range": [
+                0.9367088607594937,
+                0.9370740019474196
+              ],
+              "common_to_all_fraction_of_union": 0.9856485945264407
+            },
+            "tile_aligned_cells": {
+              "uses": 1706432,
+              "union": 151627,
+              "intersection": 62452,
+              "ideal_repeat_fraction": 0.9111438369650827,
+              "group_ideal_repeat_fraction_range": [
+                0.8940151145782546,
+                0.9254327157484155
+              ],
+              "common_to_all_fraction_of_union": 0.4118791508108714
+            },
+            "dense_union_page_cell_slots": 107864
+          }
+        }
+      },
+      "eb4dc1254b974e4f2ffc05280561dbc3bd860ea41bd2d822fde4efebe9b1fc04": {
+        "paths": [
+          "/data/llm-reference/stage-ii-qsa-e2e/candidate/qsa/selected.i32",
+          "/data/llm-reference/stage-ii-qsa-e2e/control/qsa/selected.i32"
+        ],
+        "source": "real archived model L3",
+        "meta": {
+          "cells": 8192,
+          "first_query": 8184,
+          "query_heads": 16,
+          "kv_heads": 2,
+          "head_dim": 256,
+          "index_heads": 4,
+          "index_dim": 128,
+          "block": 4,
+          "page": 4,
+          "cap": 2051,
+          "top_k_cells": 2048,
+          "v_dtype": "f16",
+          "attention": "packed"
+        },
+        "physical_page_mapping": {
+          "sha256": "cc76b029564c7257d6c27e130546ac40603f1e3ae5efc1106b2656294f599ec5",
+          "unique_nonnegative_resident_pages": true
+        },
+        "group_results": {
+          "2": {
+            "groups": 7,
+            "cells": {
+              "uses": 28714,
+              "union": 19884,
+              "intersection": 8830,
+              "ideal_repeat_fraction": 0.30751549766664343,
+              "group_ideal_repeat_fraction_range": [
+                0.2452462213554364,
+                0.43027791321306674
+              ],
+              "common_to_all_fraction_of_union": 0.444075638704486
+            },
+            "blocks": {
+              "uses": 7189,
+              "union": 4976,
+              "intersection": 2213,
+              "ideal_repeat_fraction": 0.30783140909723183,
+              "group_ideal_repeat_fraction_range": [
+                0.2453748782862707,
+                0.42996108949416345
+              ],
+              "common_to_all_fraction_of_union": 0.4447347266881029
+            },
+            "pages": {
+              "uses": 7189,
+              "union": 4976,
+              "intersection": 2213,
+              "ideal_repeat_fraction": 0.30783140909723183,
+              "group_ideal_repeat_fraction_range": [
+                0.2453748782862707,
+                0.42996108949416345
+              ],
+              "common_to_all_fraction_of_union": 0.4447347266881029
+            },
+            "tile_aligned_cells": {
+              "uses": 28714,
+              "union": 27236,
+              "intersection": 1478,
+              "ideal_repeat_fraction": 0.05147314898655708,
+              "group_ideal_repeat_fraction_range": [
+                0.020477815699658675,
+                0.0933690882496343
+              ],
+              "common_to_all_fraction_of_union": 0.0542664121016302
+            },
+            "dense_union_page_cell_slots": 19904
+          },
+          "4": {
+            "groups": 5,
+            "cells": {
+              "uses": 41020,
+              "union": 20303,
+              "intersection": 2375,
+              "ideal_repeat_fraction": 0.5050463188688445,
+              "group_ideal_repeat_fraction_range": [
+                0.45782545099951244,
+                0.5464407606045831
+              ],
+              "common_to_all_fraction_of_union": 0.11697778653400975
+            },
+            "blocks": {
+              "uses": 10270,
+              "union": 5081,
+              "intersection": 596,
+              "ideal_repeat_fraction": 0.5052580331061344,
+              "group_ideal_repeat_fraction_range": [
+                0.4576436222005842,
+                0.5462512171372931
+              ],
+              "common_to_all_fraction_of_union": 0.11729974414485338
+            },
+            "pages": {
+              "uses": 10270,
+              "union": 5081,
+              "intersection": 596,
+              "ideal_repeat_fraction": 0.5052580331061344,
+              "group_ideal_repeat_fraction_range": [
+                0.4576436222005842,
+                0.5462512171372931
+              ],
+              "common_to_all_fraction_of_union": 0.11729974414485338
+            },
+            "tile_aligned_cells": {
+              "uses": 41020,
+              "union": 36769,
+              "intersection": 396,
+              "ideal_repeat_fraction": 0.1036323744514871,
+              "group_ideal_repeat_fraction_range": [
+                0.08154558751828378,
+                0.13042418332520722
+              ],
+              "common_to_all_fraction_of_union": 0.010769942070766135
+            },
+            "dense_union_page_cell_slots": 20324
+          },
+          "8": {
+            "groups": 1,
+            "cells": {
+              "uses": 16408,
+              "union": 5594,
+              "intersection": 145,
+              "ideal_repeat_fraction": 0.659068746952706,
+              "group_ideal_repeat_fraction_range": [
+                0.659068746952706,
+                0.659068746952706
+              ],
+              "common_to_all_fraction_of_union": 0.025920629245620306
+            },
+            "blocks": {
+              "uses": 4108,
+              "union": 1399,
+              "intersection": 37,
+              "ideal_repeat_fraction": 0.6594449853943525,
+              "group_ideal_repeat_fraction_range": [
+                0.6594449853943525,
+                0.6594449853943525
+              ],
+              "common_to_all_fraction_of_union": 0.02644746247319514
+            },
+            "pages": {
+              "uses": 4108,
+              "union": 1399,
+              "intersection": 37,
+              "ideal_repeat_fraction": 0.6594449853943525,
+              "group_ideal_repeat_fraction_range": [
+                0.6594449853943525,
+                0.6594449853943525
+              ],
+              "common_to_all_fraction_of_union": 0.02644746247319514
+            },
+            "tile_aligned_cells": {
+              "uses": 16408,
+              "union": 13720,
+              "intersection": 41,
+              "ideal_repeat_fraction": 0.16382252559726962,
+              "group_ideal_repeat_fraction_range": [
+                0.16382252559726962,
+                0.16382252559726962
+              ],
+              "common_to_all_fraction_of_union": 0.002988338192419825
+            },
+            "dense_union_page_cell_slots": 5596
+          },
+          "16": {
+            "groups": 0,
+            "reason": "fewer contiguous archived rows than Bq"
+          }
+        }
+      },
+      "90b6496f4263afcb77eac29a0032df665b00e0afa95056edc809d95922b1824a": {
+        "paths": [
+          "/data/llm-reference/strata-precision-i.P6RnIAwo/qsa-L3/selected.i32"
+        ],
+        "source": "real archived model L3",
+        "meta": {
+          "cells": 8192,
+          "first_query": 8184,
+          "query_heads": 16,
+          "kv_heads": 2,
+          "head_dim": 256,
+          "index_heads": 4,
+          "index_dim": 128,
+          "block": 4,
+          "page": 4,
+          "cap": 2051,
+          "top_k_cells": 2048,
+          "v_dtype": "f16",
+          "attention": "packed"
+        },
+        "physical_page_mapping": {
+          "sha256": "cc76b029564c7257d6c27e130546ac40603f1e3ae5efc1106b2656294f599ec5",
+          "unique_nonnegative_resident_pages": true
+        },
+        "group_results": {
+          "2": {
+            "groups": 7,
+            "cells": {
+              "uses": 28714,
+              "union": 19870,
+              "intersection": 8844,
+              "ideal_repeat_fraction": 0.3080030647071115,
+              "group_ideal_repeat_fraction_range": [
+                0.2464651389566065,
+                0.4300341296928327
+              ],
+              "common_to_all_fraction_of_union": 0.445093105183694
+            },
+            "blocks": {
+              "uses": 7189,
+              "union": 4971,
+              "intersection": 2218,
+              "ideal_repeat_fraction": 0.3085269161218528,
+              "group_ideal_repeat_fraction_range": [
+                0.24732229795520932,
+                0.43093385214007784
+              ],
+              "common_to_all_fraction_of_union": 0.4461878897606115
+            },
+            "pages": {
+              "uses": 7189,
+              "union": 4971,
+              "intersection": 2218,
+              "ideal_repeat_fraction": 0.3085269161218528,
+              "group_ideal_repeat_fraction_range": [
+                0.24732229795520932,
+                0.43093385214007784
+              ],
+              "common_to_all_fraction_of_union": 0.4461878897606115
+            },
+            "tile_aligned_cells": {
+              "uses": 28714,
+              "union": 27231,
+              "intersection": 1483,
+              "ideal_repeat_fraction": 0.05164728007243857,
+              "group_ideal_repeat_fraction_range": [
+                0.020477815699658675,
+                0.0875182837640176
+              ],
+              "common_to_all_fraction_of_union": 0.054459990452058314
+            },
+            "dense_union_page_cell_slots": 19884
+          },
+          "4": {
+            "groups": 5,
+            "cells": {
+              "uses": 41020,
+              "union": 20266,
+              "intersection": 2380,
+              "ideal_repeat_fraction": 0.5059483178937103,
+              "group_ideal_repeat_fraction_range": [
+                0.45916626036079966,
+                0.5472940029254023
+              ],
+              "common_to_all_fraction_of_union": 0.1174380736208428
+            },
+            "blocks": {
+              "uses": 10270,
+              "union": 5068,
+              "intersection": 600,
+              "ideal_repeat_fraction": 0.5065238558909445,
+              "group_ideal_repeat_fraction_range": [
+                0.45959104186952293,
+                0.547711781888997
+              ],
+              "common_to_all_fraction_of_union": 0.11838989739542226
+            },
+            "pages": {
+              "uses": 10270,
+              "union": 5068,
+              "intersection": 600,
+              "ideal_repeat_fraction": 0.5065238558909445,
+              "group_ideal_repeat_fraction_range": [
+                0.45959104186952293,
+                0.547711781888997
+              ],
+              "common_to_all_fraction_of_union": 0.11838989739542226
+            },
+            "tile_aligned_cells": {
+              "uses": 41020,
+              "union": 36493,
+              "intersection": 396,
+              "ideal_repeat_fraction": 0.11036079960994638,
+              "group_ideal_repeat_fraction_range": [
+                0.09068746952705997,
+                0.13859093125304733
+              ],
+              "common_to_all_fraction_of_union": 0.01085139615816732
+            },
+            "dense_union_page_cell_slots": 20272
+          },
+          "8": {
+            "groups": 1,
+            "cells": {
+              "uses": 16408,
+              "union": 5588,
+              "intersection": 150,
+              "ideal_repeat_fraction": 0.659434422233057,
+              "group_ideal_repeat_fraction_range": [
+                0.659434422233057,
+                0.659434422233057
+              ],
+              "common_to_all_fraction_of_union": 0.026843235504652826
+            },
+            "blocks": {
+              "uses": 4108,
+              "union": 1397,
+              "intersection": 39,
+              "ideal_repeat_fraction": 0.6599318403115871,
+              "group_ideal_repeat_fraction_range": [
+                0.6599318403115871,
+                0.6599318403115871
+              ],
+              "common_to_all_fraction_of_union": 0.02791696492483894
+            },
+            "pages": {
+              "uses": 4108,
+              "union": 1397,
+              "intersection": 39,
+              "ideal_repeat_fraction": 0.6599318403115871,
+              "group_ideal_repeat_fraction_range": [
+                0.6599318403115871,
+                0.6599318403115871
+              ],
+              "common_to_all_fraction_of_union": 0.02791696492483894
+            },
+            "tile_aligned_cells": {
+              "uses": 16408,
+              "union": 13651,
+              "intersection": 41,
+              "ideal_repeat_fraction": 0.16802779132130663,
+              "group_ideal_repeat_fraction_range": [
+                0.16802779132130663,
+                0.16802779132130663
+              ],
+              "common_to_all_fraction_of_union": 0.0030034429712109
+            },
+            "dense_union_page_cell_slots": 5588
+          },
+          "16": {
+            "groups": 0,
+            "reason": "fewer contiguous archived rows than Bq"
+          }
+        }
+      }
+    },
+    "real_summary": {
+      "2": {
+        "groups": 28,
+        "ranges_of_fixture_repeat_fractions": {
+          "cells": [
+            0.30751549766664343,
+            0.3189733231176429
+          ],
+          "blocks": [
+            0.30783140909723183,
+            0.3192377243010155
+          ],
+          "pages": [
+            0.30783140909723183,
+            0.3192377243010155
+          ],
+          "tile_aligned_cells": [
+            0.05147314898655708,
+            0.07491119314620043
+          ]
+        }
+      },
+      "4": {
+        "groups": 20,
+        "ranges_of_fixture_repeat_fractions": {
+          "cells": [
+            0.5050463188688445,
+            0.5586055582642613
+          ],
+          "blocks": [
+            0.5052580331061344,
+            0.5590068159688413
+          ],
+          "pages": [
+            0.5052580331061344,
+            0.5590068159688413
+          ],
+          "tile_aligned_cells": [
+            0.1036323744514871,
+            0.13681131155533888
+          ]
+        }
+      },
+      "8": {
+        "groups": 4,
+        "ranges_of_fixture_repeat_fractions": {
+          "cells": [
+            0.659068746952706,
+            0.7189176011701609
+          ],
+          "blocks": [
+            0.6594449853943525,
+            0.7193281402142162
+          ],
+          "pages": [
+            0.6594449853943525,
+            0.7193281402142162
+          ],
+          "tile_aligned_cells": [
+            0.16382252559726962,
+            0.2102023403217943
+          ]
+        }
+      },
+      "16": {
+        "groups": 0,
+        "ranges_of_fixture_repeat_fractions": null
+      }
+    }
+  },
+  "online_consumer": {
+    "kernel": "ps_online_kernel",
+    "mapping": "One CTA per query and KV head, four physical waves. Each wave streams every fourth tile of 16 selected cells. Different query CTAs have no explicit K/V sharing.",
+    "k": "A lane subset resolves logical IDs to paged rows. K INT8 codes and scales are staged in LDS; each decoded K fragment is reused for eight GQA query heads with half2 dot2 and FP32 accumulation.",
+    "v": "V is not staged with K. Each wave loads a 32-bit V code slice per lane and its scale for each cell, decoding FP16 pairs reused by all eight heads. Two pairs are prefetched; mask/padding can load row 0. Weights are round-to-FP16 against the running maximum; accumulators and merge stay FP32.",
+    "raw_payload_bytes_per_selected_cell_per_kv_head": 528,
+    "profiled_resources_8k": {
+      "trace": "30b64ab8aa12c19a59ac68a22b6de5b83e7e4471a4d2e2ac2704a5851d8b8188",
+      "dispatches": 10,
+      "threads_per_cta": 256,
+      "allocated_lds_bytes": 21504,
+      "scratch_bytes": 0,
+      "vgpr": 128,
+      "sgpr_reported_by_profiler": 112
+    },
+    "static_code_object": {
+      "lds_bytes": 21376,
+      "scratch_bytes": 0,
+      "vgpr": 128,
+      "sgpr_metadata": 58,
+      "baseline_isa_sha256": "091b05f39f97cc4a91570a5d2ad1f14b577774fa3e431edb76191fa67f4f475e"
+    },
+    "ordering": "Retain independent query state, exact tile positions, per-wave fold order, absent-row masks and final merge. Re-sorting/grouping a query by union page can change online FP16 rounding even if IDs are identical.",
+    "constraints": "Bq sharing adds independent Q/softmax/accumulator state or repartitions waves; staging V also adds resident data. Static usage is not measured occupancy. Equal page membership is not equal cell demand; aligned tile overlap represents only an ideal opportunity under that schedule, not HBM bandwidth. GPU cache reuse, register pressure, critical path, and actual cross-context locality are unknown."
+  },
+  "dot4_feasibility": {
+    "direction": "Score-only approximate experiment, separate from exact K/V sharing. K is already signed INT8; Q would need INT8 codes and a scale per 64-element group to match the K scale breaks. The absolute 64-term signed INT8 integer dot is bounded by 1048576; apply Q/K scales per group before combining groups. Reuse quantized Q across selected cells if attempted.",
+    "numerical_limit": "Existing attention scores use FP16-rounded Q and half2 dot2. Quantizing Q or changing grouping/rounding cannot be presumed exact; check score/attention error and downstream quality separately. V has half probabilities after online max, so DOT4 for V would need another quantizer and would change the numerical contract. Keep V dot2. The measured DOT4 block-index scorer uses different operands and does not qualify either attention operation.",
+    "decision": "Do not fold DOT4 into the Bq experiment; there is no archived advantage or quality evidence for DOT4 attention."
+  },
+  "minimum_decisive_test": {
+    "recommendation": "No standalone capture now. If Task E remains a priority, piggyback one late 256-row contiguous batch on an already scheduled long-context run, one representative attention layer and preferably well past the 32K resident prefix. For roughly 64K cells, expect about 72 MiB (66 MiB paged INT8 KV, 4 MiB Q, about 2 MiB IDs plus the page table, no score or dense projection dumps). Preserve actual physical mapping and causal steps. Do not extrapolate 8K timing.",
+    "gate": "Measure Bq=2/4/8/16 overlaps offline on that batch first. Only if Bq=2 has enough schedule-usable reuse and the exact prototype has no new spill/occupancy problem, compare explicit Bq=1 versus Bq=2 with same-process ABBA on the one fixture; require bitwise output and preserve per-query folds. Event-time attention inclusively (including any sharing prepass), and collect code resources and available memory-traffic/occupancy counters once. No DOT4 or selector changes, and no broad kernel or model matrix.",
+    "stop": "If sharing is small for the relevant schedule, is already served by cache, or register/LDS costs erase the effect, stop that prototype; keep absent long-context quantities unknown rather than using the 8K slope."
+  }
+}
