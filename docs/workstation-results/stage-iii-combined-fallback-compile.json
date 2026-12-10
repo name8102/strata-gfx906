@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "source_commit": "2ddbaa82c350930f867062c0243fda4a944ee90f",
+  "toolchain": {
+    "host": "GNU 16.2.0",
+    "hip": "ROCm 7.14, AMD Clang 23.0.0",
+    "offload_target": "gfx906"
+  },
+  "scope": "CPU-only compile of six modified translation units with CMake-generated commands plus command-line undefines. Symbols inspected in Window, fused_gr and shared_expert objects. No fallback link, runtime launch, or GPU test. Even with both defines removed, device compilation targets gfx906; this does not validate generic HIP hardware.",
+  "cases": {
+    "no-window": {
+      "object_compile_exit_by_unit": {
+        "src/kernels/cuda/fused_gr.cu": 0,
+        "src/model/qwen4/window.cpp": 0,
+        "src/kernels/cuda/native_mmvq.cu": 0,
+        "src/kernels/cuda/native_moe.cu": 0,
+        "src/ops/moe.cpp": 0,
+        "src/ops/shared_expert.cu": 0
+      },
+      "compiler_argv_sha256_by_unit": {
+        "src/kernels/cuda/fused_gr.cu": "ae333153067daea00d3952320bce64f61c7faec2cbccfe39bed02b21ff544078",
+        "src/model/qwen4/window.cpp": "63579bf3f980cf9996a12711d4884285fc88516d4899fe933088bd40aa8a6b30",
+        "src/kernels/cuda/native_mmvq.cu": "e2955b8557d9cdebc36135807ce2c3fb3d67b1d9f66bd22118ab652257e8eed5",
+        "src/kernels/cuda/native_moe.cu": "5f7d8703bff91bbdc7cf630e3fef720406f92e80f91b2f33ad05ef32b82f0051",
+        "src/ops/moe.cpp": "ab79a1134b5f337ec2871495eda31c8fbdda66d7f79e32ca15545a725673fe79",
+        "src/ops/shared_expert.cu": "4bf6fe1e96318f0d97dcf935ea4ba8673721841b3a8acbf59136e8397a9b614f"
+      },
+      "undefines": [
+        "STRATA_WORKSTATION_WINDOW_HC"
+      ],
+      "window_dispatch": "fused_gr_read_multi; the gfx906 MoE fused write and its separate gate fallback are referenced."
+    },
+    "no-window-no-gfx-macro": {
+      "object_compile_exit_by_unit": {
+        "src/kernels/cuda/fused_gr.cu": 0,
+        "src/model/qwen4/window.cpp": 0,
+        "src/kernels/cuda/native_mmvq.cu": 1,
+        "src/kernels/cuda/native_moe.cu": 0,
+        "src/ops/moe.cpp": 0,
+        "src/ops/shared_expert.cu": 0
+      },
+      "compiler_argv_sha256_by_unit": {
+        "src/kernels/cuda/fused_gr.cu": "3ce4cd57c146e4b289915a9b499450828984c0e3154d142da9830c5e9efe1a3a",
+        "src/model/qwen4/window.cpp": "47c3883ba9666b15b61d3a785a8daad1b009056f4737e96d713255f656b213d2",
+        "src/kernels/cuda/native_mmvq.cu": "f252dc75bf0f99a61392f7449107ad06743d968ad84e23a12706ed0fac1f8514",
+        "src/kernels/cuda/native_moe.cu": "f77a317e9d61ef20e2619dd3ea8cc9f0ebcd7039488b89acc905c067e974c178",
+        "src/ops/moe.cpp": "2fe4bc2e57f94fc3d1ad3c476d9d0c42e1b6c3e3e254914d9fe7285c262d2bb6",
+        "src/ops/shared_expert.cu": "201323cd674fc0273b7ee7e43cfe3a2b2f114f21e9607c7082d1b395c04fcaed"
+      },
+      "undefines": [
+        "STRATA_WORKSTATION_WINDOW_HC",
+        "STRATA_HIP_GFX906"
+      ],
+      "window_dispatch": "fused_gr_read_multi; separate shared gate, no gfx906 fused write call.",
+      "failure": {
+        "file": "engine/include/strata/kernels/dp4a.hpp",
+        "diagnostics": [
+          "39:12: unknown type name '__forceinline__'",
+          "41:5: use of undeclared identifier '__nanosleep'"
+        ],
+        "baseline": "7a3d149e903ab396de32de20057a60b50fbbb9b9",
+        "reproduced_with_same_hip_command": true
+      }
+    }
+  },
+  "backend_boundary": {
+    "CUDA": {
+      "workstation_cmake": "STRATA_BACKEND=cuda rejected (HIP only)",
+      "legacy_enable_flag": "rejected",
+      "native_toolchain_available": false,
+      "compiled": false
+    },
+    "SYCL": {
+      "workstation_cmake": "STRATA_BACKEND=sycl rejected (HIP only)",
+      "legacy_enable_flag": "rejected",
+      "native_toolchain_available": false,
+      "compiled": false
+    },
+    "HIP": {
+      "workstation_cmake": "gfx906 configure passed",
+      "legacy_enable_flag": "rejected",
+      "native_toolchain_available": true,
+      "tested_extent": "object compilation as shown above"
+    }
+  },
+  "local_raw_directory": "/tmp/strata-combo-2dd-cpu.XjZvcVPJ",
+  "local_raw_files": [
+    "results.json",
+    "fallback-symbols.txt",
+    "baseline-native-mmvq.log",
+    "reject-cuda.log",
+    "reject-sycl.log"
+  ]
+}
