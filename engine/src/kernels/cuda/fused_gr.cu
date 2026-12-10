@@ -1418,8 +1418,8 @@ int down_chunk(bool staged, int* tile_out) {
 // kHcPlain is the default read exactly as before (never main's opt-in STRATA_GR_V3 path, which fused_gr_read_multi
 // takes first).
 __global__ void __launch_bounds__(THREADS) gr_norm_fast_kernel(GrMulti m);   // below, with the AMD fast path
-template<int Cols = UPM_COLS>
-__global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m);
+template<int Cols = UPM_COLS, bool FinishSplit = false>
+__global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m, const float4* part = nullptr);
 }  // namespace
 static bool gr_fast();
 namespace {
@@ -1669,8 +1669,24 @@ __device__ __forceinline__ float xor8_gfx(float v, int lane) {
 #endif
     return xor8(v);
 }
-template<int Cols>
-__global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m) {
+constexpr int GS_ROWS = LR + HC;
+
+__device__ __forceinline__ float split_sum(float4 p) {
+    float sum = 0.0f;
+    sum += p.x;
+    sum += p.y;
+    sum += p.z;
+    sum += p.w;
+    return sum;
+}
+
+__device__ __forceinline__ float split_silu(float sum) {
+    const float x = sum / (float) HC;
+    return x / (1.0f + __expf(-x));
+}
+
+template<int Cols, bool FinishSplit>
+__global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m, const float4* part) {
     __shared__ __align__(16) float lo[kFusedGrMaxT][LR];
     __shared__ float g[kFusedGrMaxT][HC][Cols];
     const int t = threadIdx.x, j = t & 7, grp = t >> 3;
@@ -1699,7 +1715,19 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m) {
             if (apply) { bo[p] = a.bo_prev[d0 + dd]; ip[p] = a.inj_prev[c]; }
         }
     }
-    for (int i = t; i < T * LR; i += THREADS) lo[i / LR][i % LR] = m.a[i / LR].lo[i % LR];
+    if constexpr (FinishSplit) {
+        static_assert(Cols == 8);
+        // Lo is private to each Up block. Block zero publishes Inject for
+        // the next dispatch on this stream; no Up block reads it.
+        for (int i = t; i < T * LR; i += THREADS) {
+            const int k = i / LR, r = i % LR;
+            lo[k][r] = split_silu(split_sum(part[k * GS_ROWS + r]));
+        }
+        if (blockIdx.x == 0 && t < T * HC && m.a[0].w_inject)
+            m.a[t / HC].inject_out[t % HC] = split_sum(part[t / HC * GS_ROWS + LR + t % HC]);
+    } else {
+        for (int i = t; i < T * LR; i += THREADS) lo[i / LR][i % LR] = m.a[i / LR].lo[i % LR];
+    }
     __syncthreads();
 #pragma unroll
     for (int p = 0; p < Passes; ++p) {
@@ -1751,78 +1779,64 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m) {
     }
 }
 
-// ---- AMD: `gr_down_multi` split along K.  The CUDA kernel is one warp per row of w_down (320 + 4 rows), 41
-// blocks: on a 60-CU gfx906 that left most of the card idle and read the 6.5 MB matrix at ~100 GB/s.  Here a block
-// is 8 wavefronts = 8 rows of one K-slice of 2048 (the slice of every token's xn staged in LDS once), 41 x 5
-// blocks, and a second kernel adds the 5 slice sums in a fixed order and runs the epilogue.  A token's result does
-// not depend on how many tokens share the window (each column is reduced on its own).
+#if defined(STRATA_WORKSTATION_WINDOW_HC)
+// Split K across four blocks per row group. The last group computes Inject in
+// parallel with Down. The caller owns the partials, including during replay.
+// Keep the per-token reduction order fixed across single and multi-row reads.
 constexpr int GS_SL = 2048;                   // K per slice
-constexpr int GS_S = D / GS_SL;               // 5 slices
-constexpr int GS_ROWS = LR + HC;              // 324: the down rows, then the inject rows
+constexpr int GS_S = D / GS_SL;               // four slices
 constexpr int GS_WAVES = 8;
-static_assert(D % GS_SL == 0 && GS_SL == 64 * 8 * 4, "a lane takes 4 chunks of 8 per slice");
-// the slice sums: a module-scope device array is per device by construction, and needs no allocation during a
-// graph capture
-__device__ float g_gr_part[GS_S * kFusedGrMaxT * GS_ROWS];
-__global__ void __launch_bounds__(GS_WAVES * 64) gr_down_split_kernel(GrMulti m) {
-    float* part = g_gr_part;
+constexpr int GS_TOKEN_TILE = 4;
+static_assert(N == 2048 && HC == 4 && LR == 256 && GS_S == 4 && GS_SL == 64 * 8 * 4);
+template<int T, bool Grouped = false>
+__global__ void __launch_bounds__(GS_WAVES * 64) gr_down_split_kernel(GrMulti m, float* part) {
     extern __shared__ __align__(16) float tile[];   // [T][GS_SL]
     const int t = threadIdx.x, lane = t & 63, wave = t >> 6;
-    const int T = m.T, sl = blockIdx.y;
-    const bool inject_block = blockIdx.x == DOWN_BLOCKS;
+    const int sl = blockIdx.y;
+    const int first = Grouped ? blockIdx.z * T : 0;
+    const int remaining = m.T - first;
+    const int live = Grouped && remaining < T ? remaining : T;
+    const bool inject_block = blockIdx.x == LR / GS_WAVES;
     const int row = inject_block ? wave : blockIdx.x * GS_WAVES + wave;
     const bool active = !(inject_block && (m.a[0].w_inject == nullptr || wave >= HC));
-    const uint16_t* wrow = (inject_block ? m.a[0].w_inject : m.a[0].w_down) + (size_t) (active ? row : 0) * D;
-    const uint4* w4 = reinterpret_cast<const uint4*>(wrow) + sl * (GS_SL / 8);
     uint4 wv[4];
     if (active) {
+        const auto* w = inject_block ? m.a[0].w_inject : m.a[0].w_down;
+        const auto* w4 = reinterpret_cast<const uint4*>(w + row * D + sl * GS_SL);
 #pragma unroll
         for (int q = 0; q < 4; ++q) wv[q] = __ldg(w4 + lane + 64 * q);
     }
-    const float4* src4 = reinterpret_cast<const float4*>(m.xn);
+    const float4* src4 = reinterpret_cast<const float4*>(m.xn + first * D);
     float4* tile4 = reinterpret_cast<float4*>(tile);
-    for (int i = t; i < T * (GS_SL / 4); i += GS_WAVES * 64) {
+    for (int i = t; i < live * (GS_SL / 4); i += GS_WAVES * 64) {
         const int k = i / (GS_SL / 4), off = i - k * (GS_SL / 4);
         tile4[i] = src4[((size_t) k * D + (size_t) sl * GS_SL) / 4 + off];
     }
     __syncthreads();
     if (!active) return;
-    float acc[kFusedGrMaxT];
-#pragma unroll
-    for (int k = 0; k < kFusedGrMaxT; ++k) acc[k] = 0.0f;
+    float acc[T]{};
 #pragma unroll
     for (int q = 0; q < 4; ++q) {
         const int j = lane + 64 * q;
 #pragma unroll
-        for (int k = 0; k < kFusedGrMaxT; ++k)
-            if (k < T) acc[k] += dot8(wv[q], tile + k * GS_SL + j * 8);
+        for (int k = 0; k < T; ++k)
+            if (!Grouped || k < live) acc[k] += dot8(wv[q], tile + k * GS_SL + j * 8);
     }
 #pragma unroll
-    for (int k = 0; k < kFusedGrMaxT; ++k) {
-        if (k >= T) break;
+    for (int k = 0; k < T; ++k) {
+        if (Grouped && k >= live) break;
         float v = acc[k];
 #pragma unroll
         for (int off = 32; off > 0; off >>= 1) v += __shfl_xor(v, off, 64);
-        if (lane == 0) part[((size_t) sl * kFusedGrMaxT + k) * GS_ROWS + (inject_block ? LR + row : row)] = v;
+        if (lane == 0) {
+            const int r = inject_block ? LR + row : row;
+            // Slices own disjoint scalar stores. Only the next kernel reads
+            // the packed row, after all four producer blocks have finished.
+            part[((first + k) * GS_ROWS + r) * GS_S + sl] = v;
+        }
     }
 }
-__global__ void gr_down_finish_kernel(GrMulti m) {
-    const float* part = g_gr_part;
-    const int i = blockIdx.x * blockDim.x + threadIdx.x;
-    const int k = i / GS_ROWS, r = i - k * GS_ROWS;
-    if (k >= m.T) return;
-    const bool inject = r >= LR;
-    if (inject && m.a[0].w_inject == nullptr) return;
-    float s = 0.0f;
-#pragma unroll
-    for (int sl = 0; sl < GS_S; ++sl) s += part[((size_t) sl * kFusedGrMaxT + k) * GS_ROWS + r];
-    if (inject) {
-        m.a[k].inject_out[r - LR] = s;
-    } else {
-        const float x = s / (float) HC;
-        m.a[k].lo[r] = x / (1.0f + __expf(-x));
-    }
-}
+#endif
 
 
 // ================================ S23 experiment (STRATA_HC_Q8=1): the read with the GGUF's Q8_0 projections ======
@@ -3183,6 +3197,32 @@ static bool fused_gr_read_multi_slice(const FusedGrArgs* a, int n_tok, float* xn
     }
     return q8;
 }
+
+#if defined(STRATA_WORKSTATION_WINDOW_HC)
+void window_gr_read_split(const FusedGrArgs* a, int n_tok, float* xn, float* partial, void* stream) {
+    GrMulti m{};
+    for (int t = 0; t < n_tok; ++t) m.a[t] = a[t];
+    m.xn = xn;
+    m.T = n_tok;
+    const auto st = static_cast<cudaStream_t>(stream);
+    gr_norm_fast_kernel<<<n_tok, THREADS, 0, st>>>(m);
+    const dim3 grid(LR / GS_WAVES + 1, GS_S, (n_tok + GS_TOKEN_TILE - 1) / GS_TOKEN_TILE);
+    constexpr int threads = GS_WAVES * 64;
+    const int tile = n_tok < GS_TOKEN_TILE ? n_tok : GS_TOKEN_TILE;
+    const auto lds = tile * GS_SL * sizeof(float);
+    if (n_tok == 1) gr_down_split_kernel<1><<<grid, threads, lds, st>>>(m, partial);
+    else if (n_tok == 2) gr_down_split_kernel<2><<<grid, threads, lds, st>>>(m, partial);
+    else if (n_tok == 3) gr_down_split_kernel<3><<<grid, threads, lds, st>>>(m, partial);
+    // A token tile changes which block reads the weights, not a token's
+    // reduction order. No block needs more than 32 KiB of dynamic LDS.
+    else gr_down_split_kernel<GS_TOKEN_TILE, true><<<grid, threads, lds, st>>>(m, partial);
+    gr_up_fast_kernel<8, true><<<N / 8, THREADS, 0, st>>>(m, reinterpret_cast<const float4*>(partial));
+    if (const auto e = cudaGetLastError(); e != cudaSuccess) {
+        std::fprintf(stderr, "window_gr_read_split: %s\n", cudaGetErrorString(e));
+        std::exit(1);
+    }
+}
+#endif
 
 // The multi read for a window of up to kFusedGrWideT tokens.  Up to kFusedGrMaxT tokens it is the read above untouched
 // (the same kernels, the same bits).  A wider window (9..16 rows: the batch groups of a four-card split) is read in

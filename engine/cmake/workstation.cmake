@@ -116,6 +116,7 @@ strata_hip_sources(${kernel_sources})
 # Round the FP32 quotient before ties-to-even INT8 code rounding.
 set_property(SOURCE src/kernels/cuda/qsa_pack_score_i8.cu APPEND PROPERTY COMPILE_OPTIONS -fhip-fp32-correctly-rounded-divide-sqrt)
 add_library(strata_kernels STATIC ${kernel_sources})
+target_compile_definitions(strata_kernels PRIVATE STRATA_WORKSTATION_WINDOW_HC=1)
 target_include_directories(strata_kernels PRIVATE third_party/ggml)
 target_link_libraries(strata_kernels PUBLIC strata_core strata_quant)
 
@@ -143,6 +144,7 @@ add_library(strata_qwen4_execution STATIC src/model/qwen4/chunk_attention.cpp sr
   src/executor/prefill/chunk_major.cpp src/executor/prefill/chunk_workspace.cpp src/executor/prefill/chunk_experts.cpp
   src/executor/prefill/expert_loan.cpp src/state/resident_sequence.cpp
   src/core/conversation_state.cpp src/core/conversation_snapshot.cpp)
+target_compile_definitions(strata_qwen4_execution PRIVATE STRATA_WORKSTATION_WINDOW_HC=1)
 target_link_libraries(strata_qwen4_execution PUBLIC strata_prompt_math strata_runtime_resources)
 add_executable(workstation_chunk_attention EXCLUDE_FROM_ALL tests/hip/workstation_chunk_attention.cpp)
 target_link_options(workstation_chunk_attention PRIVATE -Wl,--gc-sections)

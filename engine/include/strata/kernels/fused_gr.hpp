@@ -75,6 +75,13 @@ constexpr int kFusedGrWideT = kWindowMaxT;
 bool fused_gr_read_multi(const FusedGrArgs* a, int n_tok, float* xn_scratch, void* stream,
                          unsigned long long* stamp_buf = nullptr, int stamp_i0 = 0);
 
+#if defined(STRATA_WORKSTATION_WINDOW_HC)
+// Window trunk BF16 read (1..8 tokens, no pending write). Lo stays in LDS;
+// partials is 16-byte aligned with space for n_tok * hc * (hc_lr + hc) floats.
+// The FP32 split reduction is independent of width, but differs from the plain read.
+void window_gr_read_split(const FusedGrArgs* a, int n_tok, float* xn, float* partials, void* stream);
+#endif
+
 /// The bench only: the AMD latency-hidden kernels on (1) or off (0); -1 = the verified default.
 void fused_gr_set_fast(int on);
 /// The multi read's variants (#315; not main's opt-in STRATA_GR_V3 read, which sums in another order), all computing

@@ -62,9 +62,19 @@ void read_hc(const LayerWeights& weights, const core::ModelGeometry& g, int half
         a.inject_out = x.inject + t * g.hc;
         a.mixed = x.mixed + t * g.n_embd;
     }
+#if defined(STRATA_WORKSTATION_WINDOW_HC)
+    // Attention and MoE do not use wide_c until after the read on this stream.
+    constexpr auto geometry = core::kCompiledGeometry;
+    static_assert(kWindowWidth <= kFusedGrMaxT);
+    static_assert(geometry.hc * (geometry.hc_lr + geometry.hc) <= geometry.hc_dim());
+    diagnostics::operator_dispatch("hc half=%d rows=%d weights=bf16 accum=f32 read=k-split-fused-finish output=f32+q8_1",
+                                   half, x.width);
+    window_gr_read_split(args.data(), x.width, x.norm_scratch, x.wide_c, stream);
+#else
     diagnostics::operator_dispatch("hc half=%d rows=%d residual=f32 pitch=%lld norm=f32 weights=bf16 lo=f32 mixed=f32 pitch=%lld accum=f32 read=checked-fused output=q8_1",
                                    half, x.width, (long long)g.hc_dim(), (long long)g.n_embd);
     fused_gr_read_multi(args.data(), x.width, x.norm_scratch, stream);
+#endif
     quantize(x.mixed, x.activation, g.n_embd, x.width, stream);
 }
 
