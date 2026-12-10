@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "scope": "Workstation MI50/gfx906 at a configured 125 W cap. One parity fixture, then one same-process inclusive warm operator screen on the same operands; no model change or additional GPU work for this report.",
+  "base": "7a3d149e903ab396de32de20057a60b50fbbb9b9",
+  "fixture": {
+    "path": "/data/llm-reference/stage-ii-qsa-code-gate/quality/calibration-w1-candidate/qsa-L3",
+    "manifest": "/data/llm-reference/stage-iii-e-compact-timing.KmNHqK5n/fixture.sha256",
+    "queries": 8,
+    "positions_inclusive": [
+      8184,
+      8191
+    ],
+    "score_pitch": 65538,
+    "scores": "Real saved completed-block scores; nonempty causal tail uses a finite 1e9 surrogate because the archive omitted that score. Offline rank replay reproduced all eight captured selections; the executable requires the GPU reference and expanded compact IDs both to reproduce the captured IDs before collecting timings."
+  },
+  "consumer_parity": {
+    "candidate": "b6d9579a2bb8f81f47524936439888a0fbf7c165",
+    "executable_sha256": "c89f70e5432e836ddd2d4776f045a74afe152ed55261f0c5e356199f9558119d",
+    "command": [
+      "ssh",
+      "workstation",
+      "bash",
+      "/data/llm-reference/stage-iii-e-compact.QWYIeNav/validate.sh"
+    ],
+    "exit_code": 0,
+    "variants": {
+      "archived pages": {
+        "real_query_rows": 8,
+        "fp32_values": 32768,
+        "bitwise_equal": true
+      },
+      "permuted pages with holes": {
+        "real_query_rows": 8,
+        "fp32_values": 32768,
+        "bitwise_equal": true
+      }
+    },
+    "archive": "/data/llm-reference/stage-iii-e-compact.QWYIeNav",
+    "raw_stdout": "parity.stdout",
+    "raw_stdout_sha256": "2324f16efd924c3273d508e4d5740543ddd22bfabb0c6fbd4a42ed1f4fedfa32",
+    "terminal_metadata": "parity-terminal.json",
+    "local_device_code": {
+      "compiler": "ROCm 7.14 / clang 23, separate local device-only compile",
+      "explicit_identical_to_base_isa": true,
+      "explicit_isa_sha256": "091b05f39f97cc4a91570a5d2ad1f14b577774fa3e431edb76191fa67f4f475e",
+      "explicit": {
+        "vgpr": 128,
+        "sgpr": 58,
+        "lds_bytes": 21376,
+        "private_bytes": 0,
+        "spills": 0
+      },
+      "compact": {
+        "vgpr": 127,
+        "sgpr": 60,
+        "lds_bytes": 21376,
+        "private_bytes": 0,
+        "spills": 0
+      }
+    },
+    "scope": "Already selected cells are compressed before the test. No selector timing or test of production integration."
+  },
+  "inclusive_fixture": {
+    "candidate": "35a94a771ffc9b9e1a1758010b3bded5518d4b1c",
+    "executable_sha256": "f7f437e0eac0f7ba0a6774627565bcd83dc78653c834316837af3659af765baa",
+    "archive": "/data/llm-reference/stage-iii-e-compact-timing.KmNHqK5n",
+    "raw_evidence": {
+      "terminal": "t6c",
+      "exit_code": 0,
+      "recorded_argv": [
+        "ssh",
+        "workstation",
+        "bash",
+        "/data/llm-reference/stage-iii-e-compact-timing.KmNHqK5n/time-fixture.sh"
+      ],
+      "stdout": "timing.stdout",
+      "stdout_sha256": "5d4c15ee74c189532cff9d579c2b9214c4da67b19449e4b2ea97e142778079ef",
+      "terminal_metadata": "timing-terminal.json"
+    },
+    "method": "One process with 4 warm-up launches per arm and ABBAABBA event blocks; 32 selector+consumer repetitions per block on the same stream. Includes both kernels and dispatch gaps between event markers, excludes model load, transfers of the fixture, scoring, and validation copies.",
+    "comparison": {
+      "reference": "Reference radix selector used by this 8K Prefill shape, writing explicit cell IDs, then explicit online attention.",
+      "candidate": "Same radix threshold and exact tie accounting; write logical page IDs plus partial descriptors directly, then compact online attention. No intermediate conversion or new dispatch.",
+      "checks": "Captured IDs and bitwise output equality before and after timing. Scope is consumer geometry only; no runtime or Window integration."
+    },
+    "correctness": {
+      "fixture_hashes_verified_by_runner": true,
+      "eight_archived_ids_rows_recovered_by_both_selectors": true,
+      "attention_values_bitwise_equal": 32768,
+      "before_and_after_timing": true,
+      "scope": "Eight query rows, one real archived page mapping, original completed-block scores; nonempty causal tail uses a top-ranked finite surrogate. Reproducing the archived IDs certifies this representation at the tested boundary, not native tail arithmetic or long sample/wide retry."
+    },
+    "cpu_emitter_check": {
+      "cases": 1200,
+      "tail_itself_rank_trimmed": 0,
+      "separate_rank_and_causal_partial": 210,
+      "oracle": "Logical selected IDs from descending finite score, ascending block ties, weighted by causal cell count. CPU model only."
+    },
+    "timing": {
+      "raw": [
+        {
+          "arm": "explicit",
+          "repeats": 32,
+          "elapsed_ms": 11.7006149
+        },
+        {
+          "arm": "compact",
+          "repeats": 32,
+          "elapsed_ms": 11.3231764
+        },
+        {
+          "arm": "compact",
+          "repeats": 32,
+          "elapsed_ms": 11.3225327
+        },
+        {
+          "arm": "explicit",
+          "repeats": 32,
+          "elapsed_ms": 11.3514929
+        },
+        {
+          "arm": "explicit",
+          "repeats": 32,
+          "elapsed_ms": 11.3489323
+        },
+        {
+          "arm": "compact",
+          "repeats": 32,
+          "elapsed_ms": 11.3220634
+        },
+        {
+          "arm": "compact",
+          "repeats": 32,
+          "elapsed_ms": 11.325263
+        },
+        {
+          "arm": "explicit",
+          "repeats": 32,
+          "elapsed_ms": 11.3518219
+        }
+      ],
+      "first_abba": {
+        "label": "first ABBA, includes one-time first explicit excess",
+        "explicit_ms_per_32": 11.5260539,
+        "compact_ms_per_32": 11.322854549999999,
+        "saved_us_per_repeat": 6.3499796875000625,
+        "fraction_saved": 0.0176295679130914
+      },
+      "second_abba": {
+        "label": "second ABBA (steady, balanced)",
+        "explicit_ms_per_32": 11.3503771,
+        "compact_ms_per_32": 11.323663199999999,
+        "saved_us_per_repeat": 0.834809375000023,
+        "fraction_saved": 0.002353569380527519
+      },
+      "steady_adjacent_pairs": [
+        {
+          "label": "samples 4/3",
+          "explicit_ms_per_32": 11.3514929,
+          "compact_ms_per_32": 11.3225327,
+          "saved_us_per_repeat": 0.9050062500000067,
+          "fraction_saved": 0.0025512239011311203
+        },
+        {
+          "label": "samples 5/6",
+          "explicit_ms_per_32": 11.3489323,
+          "compact_ms_per_32": 11.3220634,
+          "saved_us_per_repeat": 0.8396531250000061,
+          "fraction_saved": 0.002367526679139693
+        },
+        {
+          "label": "samples 8/7",
+          "explicit_ms_per_32": 11.3518219,
+          "compact_ms_per_32": 11.325263,
+          "saved_us_per_repeat": 0.8299656249999843,
+          "fraction_saved": 0.0023396156347378475
+        }
+      ],
+      "explicit_after_first_sample": {
+        "median_ms_per_32": 11.3514929,
+        "range_ms_per_32": [
+          11.3489323,
+          11.3518219
+        ],
+        "range_us_per_repeat": 0.09029999999998761
+      },
+      "compact_all_samples": {
+        "median_ms_per_32": 11.322854549999999,
+        "range_ms_per_32": [
+          11.3220634,
+          11.325263
+        ],
+        "range_us_per_repeat": 0.09998750000000944
+      },
+      "all_samples_ratio_of_medians": {
+        "explicit": 11.3516574,
+        "compact": 11.322854549999999,
+        "fraction_saved": 0.0025373255186508237
+      },
+      "first_explicit_excess_us_per_repeat_relative_to_later_explicit_median": 10.910062499999984,
+      "scope": "One same-process run; 16 attention CTAs, eight repeatedly reused KV/selection/query rows. HIP event interval includes selector, consumer and inter-dispatch gaps. No separated emitter/consumer costs or dynamic clocks in the archive.",
+      "interpretation": "Compact net cost, inclusive of added page output accounting, is about 0.83 us lower per repetition in the balanced second ABBA. Its sign exceeds the later within-arm ranges in this run, but first-block excess is much larger; neither an overhead decomposition nor a repeatable model effect follows."
+    }
+  },
+  "limits": [
+    "Complete-block scores are real, but the missing nonempty causal tail score is replaced by finite 1e9. The check requires identical archived selection, not equality of tail scores or the complete scoring pipeline.",
+    "Only eight real queries and sixteen attention CTAs, same operands repeatedly reused; no sample selector, wide retry, cold model path, or long-context throughput evidence. The reference radix selector is appropriate to this archived 8K shape only.",
+    "HIP event blocks include the selector and attention plus inter-dispatch gaps, not a cost split. The first explicit block was much slower than later blocks; its cause was not measured. The second ABBA is a balanced descriptive contrast, not an independent replication; there are no per-block power or clock samples."
+  ],
+  "sol_original_plan": [
+    "Reuse the archived L3 fixture; check expanded IDs and bitwise attention under both real and alternate physical page mappings. Inspect code resources before timing; do not change Window, runtime routing, or scorer arithmetic.",
+    "If exact, use one same-process ABBA screen that includes compact emission and consumption, instead of extrapolating from ID footprint or timing attention alone.",
+    "Do not promote from the underfilled 8-row sample. If long-context value justifies another gate, use one real 256-query batch around 32K including actual causal tail and current sample plus conditional wide retry. Do not run a sweep."
+  ],
+  "optional_next_fixture_estimate": {
+    "recommendation": "Do not promote or schedule more repeated 8-row runs. If Task E merits one more gate, first choose a single true 256-query batch at the end of a 32K prompt. Capture only if parent authorizes GPU time or a reusable real capture is found; no existing 256-query long score/Q/KV fixture found in the checked records. No 128K/256K model sweep.",
+    "fixture": "Reuse archived history-32768.tokens (SHA256 3c593f9ca29def6c9d259910679d17691cab668757eb2e78a9559255f49277c3), tuning and model. Capture layer 3 last 256 queries, exact original score rows including weighted FP32 tail, selection IDs, steps, Q, the logical page table, paged INT8 pools/scales. Copy one score slab and exclude capacity padding on disk; do not dump dense K/V projection intermediates. Reuse a matching prefix snapshot only if already available.",
+    "memory_bytes": {
+      "int8_kv_bytes": 34603008,
+      "query_fp32_bytes": 4194304,
+      "live_scores_fp32_max_bytes": 8389632,
+      "cell_ids_i32_bytes": 2100224,
+      "page_table_i32_bytes": 32768,
+      "optional_attention_fp32_bytes": 4194304
+    },
+    "required_bytes_without_attention": 49319936,
+    "max_with_attention_bytes": 53514240,
+    "cost_context": "A prior whole 32K online prompt was 22.6148 seconds through first pick/draft context; this is orientation, not the projected run/capture time. The operator replay would have 512 attention CTAs, not 16.",
+    "selector_gate": "32K full 256-row batches use the exact sample selector and conditional wide retry. To be decision-grade, compare that same explicit path to a compact emitter that preserves retry behavior; running this small-context radix prototype at 32K is not a current-path comparison. Include both selector and consumer; optionally separate intervals to attribute overhead. No larger fixture unless a meaningful gap survives."
+  },
+  "disposition": "No default or runtime change. Hold any further GPU work pending AGY judgment."
+}
