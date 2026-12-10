@@ -1,0 +1,529 @@
+{
+  "schema_version": 1,
+  "record": "stage-iii-window",
+  "width_axis_T": [1, 2, 3, 4, 5, 6, 7, 8],
+  "archive": {
+    "host": "workstation",
+    "root": "/data/llm-reference/stage-iii-window",
+    "manifest": "manifest.sha256",
+    "manifest_sha256": "e5aa5f92169b15fad498604fb2db4e3e781fd7677188cc4a27e993c9009ec539",
+    "file_count": 24,
+    "plan_sha256": "95f5899870f54909161942ece97a2060aaa77c7a8658680cd44cc748defcbdda",
+    "fixed_kernel_trace_path": "fixed-trace/trace/dispatch_kernel_trace.csv",
+    "fixed_kernel_trace_sha256": "37ff675deeb563214152083c6fabfe1d545d73620bb7dffb4a144fde654ea8e5"
+  },
+  "identity": {
+    "engine_base_commit": "7a3d149e903ab396de32de20057a60b50fbbb9b9",
+    "build_source_commit": "c37697c04eeb47826a6a11da1e8258f3d9db6a96",
+    "engine_tree": "4420220b7c25635837c009fa6e70ac536f5fa2a3",
+    "executable_sha256": "b58a2b0ed370d0afbc270066aa033b74cb556152b20ff9c8910bc8a4a6f247b8",
+    "identity_sha256": "bfe356cd4f042745d81bd0ddb3ced30bd519629d31a323b87edd276d82e7d16c",
+    "runner_sha256": "fd4aa6eb9386149e25160a93df0113002952b5e275525e00943f9821acbdaa6d",
+    "summary_tool_sha256": "f80ff2f0eb22acf5234012c11fc9bbda2697fed26655f98738aacea45e43c395",
+    "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+    "model_identity_record": "/data/llm-reference/strata-precision-i.P6RnIAwo/weight-identity.json",
+    "gpu_bdf": "0000:19:00.0",
+    "power_cap_watts": 125,
+    "runner_commit": "3fe1b6906ff1c5a7783042d0b4058d0d5ced422e",
+    "engine_tree_also_at": "a8fae733683b3c2a1b7e01e5c85f60563b0db96e",
+    "executable": "/data/llm-reference/stage-ii-qsa-dot4-model/build/strata",
+    "rocprof_sha256": "ff5006382319633c7101ad4e849a7dae7d076c30761d154b0f02b1c807cc3752"
+  },
+  "conditions": {
+    "gpu": "MI50 gfx906",
+    "production_state_before_each_arm": "inactive",
+    "numa_node": 0,
+    "vram_reserve_mib": 448,
+    "resident_experts": 10240,
+    "total_experts": 10240,
+    "kv_logical_cells": 262144,
+    "kv_resident_cells": 32768,
+    "kv_device_bytes": 752026112,
+    "kv_pinned_host_bytes": 2768240640,
+    "prompt_new_tokens": 8192,
+    "prompt_reused_tokens": 0,
+    "model_files": {
+      "--native": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "bytes": 15051128128,
+        "mtime_ns": 1796747865831668458
+      },
+      "--ple-gguf": {
+        "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "bytes": 40960917696,
+        "mtime_ns": 1796747550247724413
+      },
+      "--expert-profile": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "bytes": 81944,
+        "mtime_ns": 1796747897143837827
+      },
+      "--rocblas-tuning": {
+        "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "bytes": 2585,
+        "mtime_ns": 1796792951913779353,
+        "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+      },
+      "--draft-model": {
+        "path": "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+        "bytes": 222655488,
+        "mtime_ns": 1796742573089351379,
+        "sha256": "d6676db4a3979dc9ab930a7caec7c83928e9063f259180e05d90ca2d3b48e629"
+      },
+      "--draft-vocab": {
+        "path": "/data/llm-reference/strata-http.AM67IYet/terminal/data/draft_vocab.bin",
+        "bytes": 425196,
+        "mtime_ns": 1796781492000000000,
+        "sha256": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91"
+      }
+    },
+    "arms": {
+      "fixed-timing": {
+        "process_seconds": 31.506552,
+        "prompt": {
+          "boundary": "fixed_prefill_through_final_head",
+          "new_tokens": 8192,
+          "seconds": 7.35862,
+          "reused_tokens": 0,
+          "tokens_per_second": 1113.2522130508166
+        },
+        "prompt_input": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+          "bytes": 46689,
+          "mtime_ns": 1796756582768767640,
+          "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a"
+        },
+        "rows_or_budget": 720,
+        "follow_sha256": "37bc1a187d8f915381ffb62f8cb5a443c59a2675c8e4600633a6aadc4d1d9f15",
+        "gpu": {
+          "samples": 614,
+          "max_gap_ms": 53.532292,
+          "peak_sampled_vram_bytes": 15955599360,
+          "initial_edge_c": 28.0,
+          "peak_temperature_c_edge_junction_hbm": [43.0, 59.0, 43.0]
+        }
+      },
+      "draft-timing": {
+        "process_seconds": 29.140152,
+        "prompt": {
+          "boundary": "generation_through_first_pick_and_optional_draft_context",
+          "new_tokens": 8192,
+          "reused_tokens": 0,
+          "seconds": 5.76004,
+          "tokens_per_second": 1422.2123457475989
+        },
+        "prompt_input": {
+          "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+          "bytes": 46597,
+          "mtime_ns": 1796821684516429584,
+          "sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"
+        },
+        "rows_or_budget": 128,
+        "follow_sha256": null,
+        "gpu": {
+          "samples": 568,
+          "max_gap_ms": 54.363883,
+          "peak_sampled_vram_bytes": 16515362816,
+          "initial_edge_c": 36.0,
+          "peak_temperature_c_edge_junction_hbm": [44.0, 60.0, 45.0]
+        }
+      },
+      "fixed-trace": {
+        "process_seconds": 28.795219,
+        "prompt": {
+          "boundary": "fixed_prefill_through_final_head",
+          "new_tokens": 8192,
+          "seconds": 7.37765,
+          "reused_tokens": 0,
+          "tokens_per_second": 1110.3806767737694
+        },
+        "prompt_input": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+          "bytes": 46689,
+          "mtime_ns": 1796756582768767640,
+          "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a"
+        },
+        "rows_or_budget": 108,
+        "follow_sha256": "6cc61f10cafc7dee76b318e3866411cee45bdb33973d4d4e27553a1dfd70ec46",
+        "gpu": {
+          "samples": 561,
+          "max_gap_ms": 54.975048,
+          "peak_sampled_vram_bytes": 15955599360,
+          "initial_edge_c": 38.0,
+          "peak_temperature_c_edge_junction_hbm": [44.0, 60.0, 45.0]
+        }
+      }
+    },
+    "sum_process_seconds": 89.441923
+  },
+  "fixed_host": {
+    "boundary": "Verify, logits readback and Commit; T1 self-commits. Per-width mean excludes first use and final file write.",
+    "rounds_per_width": 19,
+    "mean_ms": [15.8229, 18.6254, 22.4979, 26.3554, 30.0987, 34.6743, 38.7752, 43.171],
+    "rows_per_second": [63.1995, 107.3802, 133.3458, 151.7716, 166.1201, 173.0388, 180.5278, 185.3096],
+    "mixed_phase_energy": {
+      "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+      "estimate_available": true,
+      "seconds": 4.795687718,
+      "samples_in_phase": 93,
+      "max_sample_gap_ms": 53.198621,
+      "average_w": 120.11662465982405,
+      "average_sclk_mhz": 1488.8678310976668,
+      "average_mclk_mhz": 981.3343469302602,
+      "average_busy_pct": 90.48553255795937,
+      "rows": 720,
+      "joules": 576.0418216087342,
+      "joules_per_row": 0.8000580855676863,
+      "peak_celsius": {
+        "edge_millic": 43.0,
+        "junction_millic": 59.0,
+        "hbm_millic": 43.0
+      }
+    }
+  },
+  "fixed_trace": {
+    "boundary": "Correlation-ID graph dispatches; 40 fused routes identify target Verify. T1 self-commits; T2\u20138 have distinct Commit graphs. Each trace verifies different positions in one fixed-token cycle, including first replay at each width.",
+    "replays_per_width": 3,
+    "verify_correlation_ids_by_width": [
+      ["53584", "53843", "54011"],
+      ["53597", "53856", "54024"],
+      ["53632", "53878", "54046"],
+      ["53667", "53900", "54068"],
+      ["53702", "53922", "54090"],
+      ["53737", "53944", "54112"],
+      ["53772", "53966", "54134"],
+      ["53807", "53988", "54156"]
+    ],
+    "commit_correlation_ids_by_width": [
+      null,
+      ["53620", "53866", "54034"],
+      ["53655", "53888", "54056"],
+      ["53690", "53910", "54078"],
+      ["53725", "53932", "54100"],
+      ["53760", "53954", "54122"],
+      ["53795", "53976", "54144"],
+      ["53830", "53998", "54166"]
+    ],
+    "verify_span_ns_each_replay_by_width": [
+      [18194878, 15792317, 15674070],
+      [18655997, 17295197, 17498397],
+      [21517698, 20578809, 21229596],
+      [24872796, 24886396, 24472623],
+      [28339385, 28357755, 28099515],
+      [32796474, 32299035, 32353367],
+      [36407529, 36251085, 36322074],
+      [40150491, 40294873, 40427904]
+    ],
+    "commit_span_ns_each_replay_by_width": [
+      null,
+      [444320, 376160, 406560],
+      [507520, 502720, 503680],
+      [543680, 569440, 569920],
+      [585120, 643520, 726080],
+      [624000, 667360, 664000],
+      [728480, 783039, 719519],
+      [737920, 807680, 813920]
+    ],
+    "verify_dispatches_per_replay": [1350, 1341, 1341, 1341, 1341, 1341, 1341, 1341],
+    "commit_dispatches_per_replay": [null, 4, 4, 4, 4, 4, 4, 4],
+    "verify_kernel_sum_ns_over_3": [49307991, 53449591, 63326868, 74231827, 84796623, 97448943, 108980619, 120873099],
+    "verify_kernel_union_ns_over_3": [49307985, 53449591, 63326103, 74231815, 84796623, 97448876, 108980619, 120873099],
+    "commit_kernel_sum_ns_over_3": [null, 1227040, 1513920, 1683040, 1954720, 1955360, 2231038, 2359520],
+    "family_boundary": "Disjoint symbol/shape labels, selected scopes plus other; excludes host gaps, copies outside graphs, and prefixes. For native wave MMVQ, projected N follows grid_x / workgroup_x * 4 * rows_per_wave; observed dimensions are aligned. The Q6_K head has K=2048 and N=248320; the Q5_K N=8192 group has K=2048 (source and prior GGUF index). Other shapes are launch shapes, not tensor dimensions.",
+    "verify_families": {
+      "IQ4XS": {
+        "dispatches_over_3": [90, 90, 90, 90, 90, 90, 90, 90],
+        "sum_ns_over_3": [1798560, 1975520, 2788799, 2993279, 3487358, 4006079, 4885439, 6213118]
+      },
+      "Q4K": {
+        "dispatches_over_3": [60, 60, 60, 60, 60, 60, 60, 60],
+        "sum_ns_over_3": [2355517, 1299200, 1618399, 2195999, 2483839, 3174240, 3679840, 4073760]
+      },
+      "Q5K_2048": {
+        "dispatches_over_3": [60, 60, 60, 60, 60, 60, 60, 60],
+        "sum_ns_over_3": [1003040, 1120480, 1352159, 1646880, 1937440, 2472480, 2873280, 3521438]
+      },
+      "Q5K_4096": {
+        "dispatches_over_3": [42, 42, 42, 42, 42, 42, 42, 42],
+        "sum_ns_over_3": [602560, 703200, 891840, 1139360, 1326719, 1676799, 1914880, 2292799]
+      },
+      "Q5K_8192": {
+        "dispatches_over_3": [51, 51, 51, 51, 51, 51, 51, 51],
+        "sum_ns_over_3": [1286080, 1554400, 1946720, 2569598, 3047998, 3858400, 4505440, 5312800]
+      },
+      "Q6K_2048": {
+        "dispatches_over_3": [27, 27, 27, 27, 27, 27, 27, 27],
+        "sum_ns_over_3": [1299200, 687520, 811520, 1037920, 1152320, 1692160, 1948000, 1964480]
+      },
+      "Q6K_248320": {
+        "dispatches_over_3": [3, 3, 3, 3, 3, 3, 3, 3],
+        "sum_ns_over_3": [2396960, 2646718, 3772640, 5116800, 5706239, 8375520, 9296159, 10406719]
+      },
+      "bf16_mmvf": {
+        "dispatches_over_3": [306, 306, 306, 306, 306, 306, 306, 306],
+        "sum_ns_over_3": [2756960, 3421600, 3782718, 5095999, 6010079, 6648638, 8846715, 9695519]
+      },
+      "gdn_other": {
+        "dispatches_over_3": [180, 90, 90, 90, 90, 90, 90, 90],
+        "sum_ns_over_3": [1572480, 1330240, 1871680, 2446720, 2960160, 3426720, 3732159, 4219840]
+      },
+      "gdn_step": {
+        "dispatches_over_3": [90, 90, 90, 90, 90, 90, 90, 90],
+        "sum_ns_over_3": [1543360, 1036800, 1298880, 1608800, 1911200, 2164320, 2477280, 2788960]
+      },
+      "hc_down": {
+        "dispatches_over_3": [243, 243, 243, 243, 243, 243, 243, 243],
+        "sum_ns_over_3": [4984958, 6815359, 8182720, 9955519, 11724157, 13321758, 14988959, 16885437]
+      },
+      "hc_up": {
+        "dispatches_over_3": [243, 243, 243, 243, 243, 243, 243, 243],
+        "sum_ns_over_3": [2980160, 3546400, 4087357, 4690079, 5391680, 5949118, 6629279, 7291359]
+      },
+      "moe_combine_hc": {
+        "dispatches_over_3": [120, 120, 120, 120, 120, 120, 120, 120],
+        "sum_ns_over_3": [635360, 631680, 655839, 653600, 671680, 681920, 694240, 717600]
+      },
+      "other": {
+        "dispatches_over_3": [1824, 1887, 1887, 1887, 1887, 1887, 1887, 1887],
+        "sum_ns_over_3": [11440797, 11467198, 12496639, 12718078, 12811357, 13391835, 13688476, 14095998]
+      },
+      "qsa_attention": {
+        "dispatches_over_3": [60, 60, 60, 60, 60, 60, 60, 60],
+        "sum_ns_over_3": [1844640, 2024800, 2230880, 2498560, 3699679, 3909600, 4031198, 4313437]
+      },
+      "qsa_score": {
+        "dispatches_over_3": [60, 60, 60, 60, 60, 60, 60, 60],
+        "sum_ns_over_3": [361280, 425760, 475360, 510240, 594880, 601280, 605600, 623520]
+      },
+      "qsa_select": {
+        "dispatches_over_3": [180, 180, 180, 180, 180, 180, 180, 180],
+        "sum_ns_over_3": [1358240, 1384800, 1428640, 1463198, 1507840, 1557280, 1580000, 1682560]
+      },
+      "route_plan": {
+        "dispatches_over_3": [120, 120, 120, 120, 120, 120, 120, 120],
+        "sum_ns_over_3": [2432640, 2469599, 2501280, 2550880, 2541120, 2569119, 2613920, 2621440]
+      },
+      "routed_down": {
+        "dispatches_over_3": [120, 120, 120, 120, 120, 120, 120, 120],
+        "sum_ns_over_3": [2591359, 3464160, 4300960, 5167839, 6080319, 6883358, 7589438, 8354559]
+      },
+      "routed_gate_up": {
+        "dispatches_over_3": [171, 171, 171, 171, 171, 171, 171, 171],
+        "sum_ns_over_3": [4063840, 5444157, 6831838, 8172479, 9750559, 11088319, 12400317, 13797756]
+      }
+    },
+    "availability": {
+      "rows_in_whole_csv": 38532,
+      "target_dispatch_rows": 32295,
+      "unique_target_symbols": 148,
+      "unique_target_symbol_shape_resource_signatures": 523,
+      "nonempty_target_fields": ["Grid_Size_X", "Grid_Size_Y", "Grid_Size_Z", "Workgroup_Size_X", "Workgroup_Size_Y", "Workgroup_Size_Z", "VGPR_Count", "Accum_VGPR_Count", "SGPR_Count", "LDS_Block_Size", "Scratch_Size"],
+      "scratch_value_dispatch_histogram": {
+        "0": 32064,
+        "28": 30,
+        "48": 51,
+        "52": 30,
+        "56": 30,
+        "144": 90
+      },
+      "scope": "CSV Grid_Size is work-items, not block count. Resource values are as exported, not measured residency. LDS_Block_Size is not total requested LDS: fused_gr.cu passes per-token dynamic bytes for HC Down, while its CSV field is zero."
+    },
+    "exact_symbol_shapes_selected": {
+      "columns": ["symbol_id", "Grid_Size_X", "Grid_Size_Y", "Grid_Size_Z", "Workgroup_Size_X", "Workgroup_Size_Y", "Workgroup_Size_Z", "VGPR_Count", "Accum_VGPR_Count", "SGPR_Count", "LDS_Block_Size", "Scratch_Size", "dispatches_over_3", "sum_ns_over_3"],
+      "symbol_names_by_id": ["void strata::kernels::(anonymous namespace)::gr_down_multi_kernel<2048, 8, false>(strata::kernels::(anonymous namespace)::GrMulti)", "void strata::kernels::(anonymous namespace)::gr_up_fast_kernel<8>(strata::kernels::(anonymous namespace)::GrMulti)", "void strata::kernels::(anonymous namespace)::gdn_step_norm_multi_kernel<false, false>(float*, float const*, int, float const*, float const*, float const*, float const*, float, float*, int, int, int, int const*, int, strata::kernels::(anonymous namespace)::GdnQ81*, strata::kernels::GdnGroups)", "void strata::kernels::native_down_lds_kernel<21, 256, true>(unsigned long long const*, int const*, int const*, int const*, block_q8_1 const*, strata::ops::ExpertWeights, float*)", "void strata::kernels::(anonymous namespace)::combine_vec4<true>(HIP_vector_type<float, 4u> const*, float const*, HIP_vector_type<float, 4u> const*, HIP_vector_type<float, 4u>*, long, float const*)", "void strata::kernels::(anonymous namespace)::attn_chunk_kernel<1, false, false, false, true>(float const*, strata::kernels::QsaAttnPools, int const*, int const*, int, int, float, float*, float*, float*, int, int, long long)", "void strata::kernels::native_gu_fused_kernel<21, 256, true>(unsigned long long const*, int const*, int const*, int const*, block_q8_1 const*, strata::ops::ExpertWeights, block_q8_1*)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::gdn_step_norm_multi_kernel<true, false>(float*, float const*, int, float const*, float const*, float const*, float const*, float, float*, int, int, int, int const*, int, strata::kernels::(anonymous namespace)::GdnQ81*, strata::kernels::GdnGroups)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "strata::kernels::(anonymous namespace)::gdn_step_commit_layers_kernel(float*, long long, float const*, long long, int, float const*, float const*, long long, int, int, int const*)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 5, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 5, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 6, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 6, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 7, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 7, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 8, 1, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)", "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 8, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)"],
+      "rows_by_width": {
+        "Q5K_8192": [
+          [[7, 524288, 1, 1, 256, 1, 1, 36, 0, 16, 0, 0, 51, 1286080]],
+          [[10, 262144, 1, 1, 256, 1, 1, 64, 0, 32, 0, 0, 51, 1554400]],
+          [[13, 262144, 1, 1, 256, 1, 1, 64, 0, 32, 0, 0, 51, 1946720]],
+          [[15, 262144, 1, 1, 256, 1, 1, 84, 0, 32, 0, 0, 51, 2569598]],
+          [[17, 262144, 1, 1, 256, 1, 1, 84, 0, 32, 0, 0, 51, 3047998]],
+          [[19, 262144, 1, 1, 256, 1, 1, 84, 0, 32, 0, 0, 51, 3858400]],
+          [[21, 262144, 1, 1, 256, 1, 1, 84, 0, 32, 0, 0, 51, 4505440]],
+          [[23, 524288, 1, 1, 256, 1, 1, 84, 0, 32, 0, 0, 51, 5312800]]
+        ],
+        "Q6K_248320": [
+          [[8, 15892480, 1, 1, 256, 1, 1, 28, 0, 32, 0, 0, 3, 2396960]],
+          [[11, 7946240, 1, 1, 256, 1, 1, 44, 0, 32, 0, 0, 3, 2646718]],
+          [[14, 7946240, 1, 1, 256, 1, 1, 44, 0, 32, 0, 0, 3, 3772640]],
+          [[16, 7946240, 1, 1, 256, 1, 1, 48, 0, 32, 0, 0, 3, 5116800]],
+          [[18, 7946240, 1, 1, 256, 1, 1, 60, 0, 32, 0, 0, 3, 5706239]],
+          [[20, 7946240, 1, 1, 256, 1, 1, 52, 0, 32, 0, 0, 3, 8375520]],
+          [[22, 7946240, 1, 1, 256, 1, 1, 56, 0, 32, 0, 0, 3, 9296159]],
+          [[24, 7946240, 1, 1, 256, 1, 1, 56, 0, 32, 0, 0, 3, 10406719]]
+        ],
+        "gdn_step": [
+          [[2, 4096, 4, 1, 128, 4, 1, 128, 0, 64, 6656, 144, 90, 1543360]],
+          [[9, 4096, 4, 1, 128, 4, 1, 92, 0, 48, 6656, 0, 90, 1036800]],
+          [[9, 4096, 4, 1, 128, 4, 1, 92, 0, 48, 6656, 0, 90, 1298880]],
+          [[9, 4096, 4, 1, 128, 4, 1, 92, 0, 48, 6656, 0, 90, 1608800]],
+          [[9, 4096, 4, 1, 128, 4, 1, 92, 0, 48, 6656, 0, 90, 1911200]],
+          [[9, 4096, 4, 1, 128, 4, 1, 92, 0, 48, 6656, 0, 90, 2164320]],
+          [[9, 4096, 4, 1, 128, 4, 1, 92, 0, 48, 6656, 0, 90, 2477280]],
+          [[9, 4096, 4, 1, 128, 4, 1, 92, 0, 48, 6656, 0, 90, 2788960]]
+        ],
+        "gdn_step_commit": [
+          [],
+          [[12, 1024, 16, 30, 32, 4, 1, 140, 0, 32, 1024, 0, 3, 1136480]],
+          [[12, 1024, 16, 30, 32, 4, 1, 140, 0, 32, 1024, 0, 3, 1416320]],
+          [[12, 1024, 16, 30, 32, 4, 1, 140, 0, 32, 1024, 0, 3, 1578560]],
+          [[12, 1024, 16, 30, 32, 4, 1, 140, 0, 32, 1024, 0, 3, 1842400]],
+          [[12, 1024, 16, 30, 32, 4, 1, 140, 0, 32, 1024, 0, 3, 1838080]],
+          [[12, 1024, 16, 30, 32, 4, 1, 140, 0, 32, 1024, 0, 3, 2115038]],
+          [[12, 1024, 16, 30, 32, 4, 1, 140, 0, 32, 1024, 0, 3, 2242720]]
+        ],
+        "hc_down": [
+          [[0, 8448, 1, 1, 256, 1, 1, 68, 0, 64, 0, 0, 243, 4984958]],
+          [[0, 8448, 1, 1, 256, 1, 1, 68, 0, 64, 0, 0, 243, 6815359]],
+          [[0, 8448, 1, 1, 256, 1, 1, 68, 0, 64, 0, 0, 243, 8182720]],
+          [[0, 8448, 1, 1, 256, 1, 1, 68, 0, 64, 0, 0, 243, 9955519]],
+          [[0, 8448, 1, 1, 256, 1, 1, 68, 0, 64, 0, 0, 243, 11724157]],
+          [[0, 8448, 1, 1, 256, 1, 1, 68, 0, 64, 0, 0, 243, 13321758]],
+          [[0, 8448, 1, 1, 256, 1, 1, 68, 0, 64, 0, 0, 243, 14988959]],
+          [[0, 8448, 1, 1, 256, 1, 1, 68, 0, 64, 0, 0, 243, 16885437]]
+        ],
+        "hc_up": [
+          [[1, 65536, 1, 1, 256, 1, 1, 80, 0, 96, 9216, 0, 243, 2980160]],
+          [[1, 65536, 1, 1, 256, 1, 1, 80, 0, 96, 9216, 0, 243, 3546400]],
+          [[1, 65536, 1, 1, 256, 1, 1, 80, 0, 96, 9216, 0, 243, 4087357]],
+          [[1, 65536, 1, 1, 256, 1, 1, 80, 0, 96, 9216, 0, 243, 4690079]],
+          [[1, 65536, 1, 1, 256, 1, 1, 80, 0, 96, 9216, 0, 243, 5391680]],
+          [[1, 65536, 1, 1, 256, 1, 1, 80, 0, 96, 9216, 0, 243, 5949118]],
+          [[1, 65536, 1, 1, 256, 1, 1, 80, 0, 96, 9216, 0, 243, 6629279]],
+          [[1, 65536, 1, 1, 256, 1, 1, 80, 0, 96, 9216, 0, 243, 7291359]]
+        ],
+        "moe_combine_hc": [
+          [[4, 512, 1, 1, 64, 1, 1, 24, 0, 32, 0, 0, 120, 635360]],
+          [[4, 512, 2, 1, 64, 1, 1, 24, 0, 32, 0, 0, 120, 631680]],
+          [[4, 512, 3, 1, 64, 1, 1, 24, 0, 32, 0, 0, 120, 655839]],
+          [[4, 512, 4, 1, 64, 1, 1, 24, 0, 32, 0, 0, 120, 653600]],
+          [[4, 512, 5, 1, 64, 1, 1, 24, 0, 32, 0, 0, 120, 671680]],
+          [[4, 512, 6, 1, 64, 1, 1, 24, 0, 32, 0, 0, 120, 681920]],
+          [[4, 512, 7, 1, 64, 1, 1, 24, 0, 32, 0, 0, 120, 694240]],
+          [[4, 512, 8, 1, 64, 1, 1, 24, 0, 32, 0, 0, 120, 717600]]
+        ],
+        "qsa_attention_chunk": [
+          [[5, 8448, 2, 1, 256, 1, 1, 44, 0, 80, 7680, 0, 30, 1388960]],
+          [[5, 8448, 2, 2, 256, 1, 1, 44, 0, 80, 7680, 0, 30, 1556480]],
+          [[5, 8448, 2, 3, 256, 1, 1, 44, 0, 80, 7680, 0, 30, 1715680]],
+          [[5, 8448, 2, 4, 256, 1, 1, 44, 0, 80, 7680, 0, 30, 1922880]],
+          [[5, 8448, 2, 5, 256, 1, 1, 44, 0, 80, 7680, 0, 30, 2992159]],
+          [[5, 8448, 2, 6, 256, 1, 1, 44, 0, 80, 7680, 0, 30, 3164160]],
+          [[5, 8448, 2, 7, 256, 1, 1, 44, 0, 80, 7680, 0, 30, 3275038]],
+          [[5, 8448, 2, 8, 256, 1, 1, 44, 0, 80, 7680, 0, 30, 3531037]]
+        ],
+        "routed_iq3_s_down": [
+          [[3, 8192, 8, 1, 256, 1, 1, 80, 0, 80, 4096, 0, 90, 1752639]],
+          [[3, 8192, 16, 1, 256, 1, 1, 80, 0, 80, 4096, 0, 90, 2397280]],
+          [[3, 8192, 24, 1, 256, 1, 1, 80, 0, 80, 4096, 0, 90, 3028160]],
+          [[3, 8192, 32, 1, 256, 1, 1, 80, 0, 80, 4096, 0, 90, 3594559]],
+          [[3, 8192, 40, 1, 256, 1, 1, 80, 0, 80, 4096, 0, 90, 4207199]],
+          [[3, 8192, 48, 1, 256, 1, 1, 80, 0, 80, 4096, 0, 90, 4757438]],
+          [[3, 8192, 56, 1, 256, 1, 1, 80, 0, 80, 4096, 0, 90, 5290239]],
+          [[3, 8192, 64, 1, 256, 1, 1, 80, 0, 80, 4096, 0, 90, 5767839]]
+        ],
+        "routed_iq3_s_gate_up": [
+          [[6, 4096, 8, 1, 256, 1, 1, 80, 0, 64, 5120, 0, 54, 1504640]],
+          [[6, 4096, 16, 1, 256, 1, 1, 80, 0, 64, 5120, 0, 54, 2046559]],
+          [[6, 4096, 24, 1, 256, 1, 1, 80, 0, 64, 5120, 0, 54, 2549600]],
+          [[6, 4096, 32, 1, 256, 1, 1, 80, 0, 64, 5120, 0, 54, 2985760]],
+          [[6, 4096, 40, 1, 256, 1, 1, 80, 0, 64, 5120, 0, 54, 3537759]],
+          [[6, 4096, 48, 1, 256, 1, 1, 80, 0, 64, 5120, 0, 54, 3907040]],
+          [[6, 4096, 56, 1, 256, 1, 1, 80, 0, 64, 5120, 0, 54, 4279039]],
+          [[6, 4096, 64, 1, 256, 1, 1, 80, 0, 64, 5120, 0, 54, 4735998]]
+        ]
+      }
+    }
+  },
+  "natural_dflash2": {
+    "width_cap": 8,
+    "confidence": 0.55,
+    "prompt_plus_decode_seconds": 7.33136,
+    "decode_seconds": 1.57132,
+    "decode_tokens_per_second": 81.4602,
+    "generated_tokens": 128,
+    "windows": 71,
+    "proposed": 71,
+    "accepted": 57,
+    "first_window_width": 8,
+    "windows_by_width": [26, 29, 11, 3, 1, 0, 0, 1],
+    "committed_by_width": [26, 52, 29, 9, 4, 0, 0, 8],
+    "proposed_by_width": [0, 29, 22, 9, 4, 0, 0, 7],
+    "accepted_by_width": [0, 23, 18, 6, 3, 0, 0, 7],
+    "partial_commit_windows_by_width": [0, 6, 3, 1, 1, 0, 0, 0],
+    "phase_boundary": "Host draft, target Verify/readback/prefix checks and Commit intervals from --decode-timing. Engine timed Decode also includes final state/context/readback and other brief work. These are not exclusive device-kernel times.",
+    "sum_ms_by_phase": {
+      "draft_ms": 173.3915,
+      "verify_ms": 1373.8614,
+      "commit_ms": 23.0541
+    },
+    "decode_minus_logged_intervals_ms": 1.013,
+    "sum_ms_by_phase_and_width": {
+      "draft_ms": [63.7506, 70.4948, 27.0838, 7.285, 2.4017, 0, 0, 2.3756],
+      "verify_ms": [419.3672, 544.97, 249.4713, 82.3848, 29.2561, 0, 0, 48.412],
+      "commit_ms": [0.0, 13.0413, 5.9476, 1.8918, 0.994, 0, 0, 1.1794]
+    },
+    "median_ms_by_phase_and_width": {
+      "draft_ms": [2.4716, 2.4495, 2.4653, 2.4597, 2.4017, null, null, 2.3756],
+      "verify_ms": [16.1376, 18.613, 22.7165, 26.8496, 29.2561, null, null, 48.412],
+      "commit_ms": [0.0, 0.4518, 0.5351, 0.6067, 0.994, null, null, 1.1794]
+    },
+    "weighted_fixed_trace_proxy": {
+      "by_family_ms_excluding_other": {
+        "hc_down": 158.5801,
+        "routed_gate_up": 128.9188,
+        "hc_up": 84.0147,
+        "routed_down": 81.695,
+        "bf16_mmvf": 81.1703,
+        "Q6K_248320": 70.6794,
+        "route_plan": 58.3988,
+        "IQ4XS": 51.1366,
+        "qsa_attention": 48.9094,
+        "Q4K": 43.2894,
+        "Q5K_8192": 38.6664,
+        "gdn_other": 38.19,
+        "qsa_select": 32.9228,
+        "gdn_step": 31.3363,
+        "Q5K_2048": 27.9487,
+        "Q6K_2048": 22.9582,
+        "Q5K_4096": 17.6357,
+        "moe_combine_hc": 15.1341,
+        "qsa_score": 9.9061
+      },
+      "scope": "Mean fixed Verify kernel sum per graph at each width times natural width counts. Prioritization proxy only, not measured natural attribution. Fixed vs natural input, context, expert routes and graph schedules can differ."
+    },
+    "decode_phase_energy": {
+      "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+      "estimate_available": true,
+      "seconds": 1.57132,
+      "samples_in_phase": 31,
+      "max_sample_gap_ms": 53.424658,
+      "average_w": 122.46646375252321,
+      "average_sclk_mhz": 1554.8440790072445,
+      "average_mclk_mhz": 982.4345377128377,
+      "average_busy_pct": 92.32217508331793,
+      "rows": 128,
+      "joules": 192.43400382361477,
+      "peak_celsius": {
+        "edge_millic": 44.0,
+        "junction_millic": 60.0,
+        "hbm_millic": 45.0
+      },
+      "joules_per_committed_token": 1.5033906548719904
+    }
+  },
+  "historical_context": {
+    "stage_ii_a_record": "docs/workstation-results/stage-ii-a-window.json",
+    "stage_ii_a_executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+    "same_fixed_inputs_host_mean_percent_delta_by_width": [-0.431, -3.447, -3.346, -4.839, -4.61, -3.644, -3.539, -2.058],
+    "stage_ii_a_natural_widths": [14, 13, 16, 10, 2, 0, 0, 1],
+    "stage_ii_a_natural_decode_seconds": 1.385,
+    "stage_ii_a_first_different_natural_generated_id_zero_based": 8,
+    "logits_sha256": "2246d1ec09734866a9b655eb7996ad4d782bab3707d0792e6f4f9b2e6a7ce924",
+    "historical_t1_reference_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+    "historical_t1_logit_rows_checked": 109,
+    "historical_t1_logit_rows_not_byte_equal": 109,
+    "scope": "Different executable. Single runs, no matched generated trajectory, no isolated engine change and no independent FP32 comparison. Do not read historical deltas as an A/B speed or quality result."
+  },
+  "missing": ["No natural DFlash2 GPU kernel or transfer trace. Fixed Commit uses full prefixes; it is not a trace of DFlash2 partial commits. No natural observations for T6/T7; T5 and T8 each have one sample.", "No GPU counters, achieved occupancy, dynamic LDS per dispatch, code object addresses, deduced per-kernel memory bytes, or tensor arguments in the exported trace.", "No same-build T1 logits or effective-state match, FP32 quality reference comparison, long-context run, repeat runs or raw per-round fixed-host times in this archive.", "No process RSS or locked host memory measurement. Summaries report sampled VRAM and planned pinned KV only. Phase energy uses sampled board power and line-receipt boundaries."]
+}
