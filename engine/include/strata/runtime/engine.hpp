@@ -106,7 +106,7 @@ public:
     Generation generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
                         bool reuse_prefix = false, const GenerationEvents& events = {},
                         const kernels::SamplerParams* sampling = nullptr, int64_t turn_prefix = 0,
-                        std::span<const model::qwen4::ImageInput> images = {});
+                        std::span<const model::qwen4::ImageInput> images = {}, int64_t shared_prefix = 0);
     // Diagnostic only: hash the effective sequence, not spare or rejected rows.
     uint64_t state_fingerprint() const;
     uint64_t draft_context_fingerprint() const;

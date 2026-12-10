@@ -18,6 +18,7 @@ namespace {
 using namespace core;
 
 constexpr uint64_t ram_floor = 512ull << 20;
+constexpr size_t max_checkpoints = 8;
 
 using model::qwen4::ImageGrid;
 
@@ -41,7 +42,7 @@ std::vector<int32_t> grid_values(std::span<const ImageGrid> grids, int64_t upto)
 }
 
 std::vector<ImageGrid> validate_image(const SavedConversation& image, const ModelGeometry& g, int64_t capacity) {
-    if (!image.stage_images.empty() || image.checkpoints.size() > 1 || image.cvec ||
+    if (!image.stage_images.empty() || image.checkpoints.size() > max_checkpoints || image.cvec ||
         image.image_grid.size() != 2*image.live.imgs.size() ||
         std::any_of(image.live.ids.begin(), image.live.ids.end(), [&](int32_t id) { return id < 0 || id >= g.n_vocab; }))
         throw std::runtime_error("snapshot does not contain a valid Workstation sequence");
@@ -92,45 +93,47 @@ const core::SessionFileIdentity& ConversationStore::identity() {
 }
 
 void ConversationStore::checkpoint(state::ResidentSequence& seq, const core::ModelGeometry& g) {
-    if (!checkpoints_.empty() && checkpoints_.back().ids.size() == seq.tokens().size()) return;
+    if (seq.committed() <= last_checkpoint()) return;
     core::ConversationCheckpoint cp;
     const auto ids = seq.tokens();
     cp.ids.assign(ids.begin(), ids.end());
     cp.imgs = keys(images, seq.committed());
     std::string err;
     if (!conversation_checkpoint_save(cp, seq, g, err)) throw std::runtime_error(err);
-    checkpoints_.clear();
+    // Keep the first reusable boundary. When full, remove the older interior
+    // boundary with the smallest resulting gap, not every older turn.
+    if (checkpoints_.size() == max_checkpoints) {
+        size_t remove = 1;
+        auto gap = [&](size_t i) {
+            const auto next = i + 1 == checkpoints_.size() ? cp.ids.size() : checkpoints_[i+1].ids.size();
+            return next - checkpoints_[i-1].ids.size();
+        };
+        for (size_t i = 2; i < checkpoints_.size(); ++i)
+            if (gap(i) < gap(remove)) remove = i;
+        checkpoints_.erase(checkpoints_.begin() + remove);
+    }
     checkpoints_.push_back(std::move(cp));
 }
 
 bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGeometry& g,
-                               const std::vector<int32_t>& prompt, std::span<const ImageGrid> grids) {
+                               const std::vector<int32_t>& prompt, std::span<const ImageGrid> grids, bool require_prediction) {
     const auto live = seq.tokens();
     const auto live_keys = keys(images, seq.committed());
     const auto request_keys = keys(grids, prompt.size());
-    const bool extends_live = !live.empty() && live.size() <= prompt.size() &&
-                              std::equal(live.begin(), live.end(), prompt.begin()) && live_keys == keys(grids, seq.committed());
-    auto best = cache_.best(prompt, request_keys, false,
-#ifdef STRATA_WITH_LOOP
-                                  0,
-#endif
-                                  true);
-    if (!best.live && best.tokens == static_cast<int64_t>(prompt.size())) best = {};
-    if (extends_live && best.tokens <= seq.committed()) return true;
+    const auto common = conversation_common_prefix(live, live_keys, prompt, request_keys);
+    const bool extends_live = common > 0 && common == seq.committed() &&
+                              (!require_prediction || common < static_cast<int64_t>(prompt.size()) || !next_logits.empty());
+    const auto local = extends_live ? common : conversation_checkpoint_prefix(checkpoints_, common, prompt.size(), require_prediction);
+    if (extends_live && common == static_cast<int64_t>(prompt.size())) return true;
+    const auto best = cache_.best_sequence(prompt, request_keys, require_prediction);
+    const bool rewind = !extends_live && local > 0 && local >= best.tokens;
+    if (extends_live && local >= best.tokens) return true;
+
     std::string err;
-    if (!checkpoints_.empty()) {
-        const auto& cp = checkpoints_.back();
-        const auto prefix = conversation_prefix(cp, prompt, request_keys, false);
-        if (prefix > 0 && prefix >= best.tokens) {
-            if (!conversation_checkpoint_restore(cp, seq, g, err)) throw std::runtime_error(err);
-            cache_.limit_reuse(prefix);
-            next_logits.clear();
-            if (draft_) draft_->clear_context();
-            return true;
-        }
-    }
-    auto incoming = best.tokens ? cache_.take(best.index) : SavedConversation{};
-    if (cache_.enabled() && !live.empty()) {
+    const bool borrow = !rewind && best.tokens && !best.live;
+    auto incoming = !rewind && best.live ? cache_.take(best.index) : SavedConversation{};
+    auto park = [&] {
+        if (!cache_.enabled() || live.empty()) return;
         std::vector<int32_t> ids(live.begin(), live.end());
         const ConversationView view{ids, live_keys, checkpoints_};
         SavedConversation outgoing;
@@ -145,41 +148,74 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
         auto grids = grid_values(images, seq.committed());
         estimate += next_logits.capacity() * sizeof(float) + grids.capacity() * sizeof(int32_t);
         const auto additional = estimate - std::min(estimate, reuse.bytes());
-        if (conversation_memory_admit(available_host_bytes(), additional, ram_floor) && cache_.make_room(estimate, incoming.bytes())) {
-            const auto start = std::chrono::steady_clock::now();
-            size_t kept = 0;
-            if (!conversation_snapshot_save(outgoing, view, seq, g, err, std::move(reuse), &kept))
-                throw std::runtime_error(err);
-            if (draft_) outgoing.draft_context = draft_->save_context(seq.committed());
-            outgoing.next_logits = std::move(next_logits);
-            outgoing.image_grid = std::move(grids);
-            const auto bytes = outgoing.bytes();
-            if (cache_.put(std::move(outgoing)) && kv_stats_) {
+        if (!conversation_memory_admit(available_host_bytes(), additional, ram_floor) ||
+            !cache_.make_sequence_room(additional, reuse, incoming)) return;
+        const auto start = std::chrono::steady_clock::now();
+        size_t kept = 0;
+        const std::vector<ConversationCheckpoint> empty;
+        if (!conversation_snapshot_save(outgoing, {ids, live_keys, rewind ? checkpoints_ : empty},
+                                        seq, g, err, std::move(reuse), &kept))
+            throw std::runtime_error(err);
+        if (!rewind) outgoing.checkpoints = std::move(checkpoints_);
+        if (draft_) outgoing.draft_context = draft_->save_context(seq.committed());
+        outgoing.next_logits = std::move(next_logits);
+        outgoing.image_grid = std::move(grids);
+        auto shared = rewind ? conversation_snapshot_borrow_kv(outgoing, seq, g, local) : ConversationKvReuse{};
+        if (cache_.put_sequence(std::move(outgoing), incoming)) {
+            if (rewind) cache_.retain_sequence(std::move(shared));
+            if (kv_stats_) {
                 const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-                std::fprintf(stderr, "RAM park: %zu bytes in %.6f s; %zu retained KV bytes\n", bytes, seconds, kept);
+                std::fprintf(stderr, "RAM park: %.6f s; %zu retained KV bytes; %zu cache bytes\n",
+                             seconds, kept, cache_.sequence_bytes());
             }
         }
-    }
+    };
+    if (borrow) cache_.guard(best.serial);
+    try { park(); }
+    catch (...) { cache_.unguard(); throw; }
+    cache_.unguard();
     next_logits.clear();
-    checkpoints_.clear();
-    if (!best.tokens) return false;
-    const auto captured = static_cast<int64_t>(incoming.live.ids.size());
-    if (best.live) {
-        if (conversation_snapshot_restore(incoming, seq, g, err) != ConversationRestore::restored)
-            throw std::runtime_error(err);
-        if (draft_) draft_->load_context(incoming.draft_context, seq.committed());
-        next_logits = std::move(incoming.next_logits);
-    } else {
-        if (incoming.checkpoints.size() != 1 ||
-            conversation_snapshot_restore_prefix(incoming, best.tokens, seq, g, err) != ConversationRestore::restored ||
-            !conversation_checkpoint_restore(incoming.checkpoints.back(), seq, g, err))
-            throw std::runtime_error("cannot restore turn checkpoint: " + err);
+    const auto resume_start = std::chrono::steady_clock::now();
+    const auto resumed = [&](const char* source) {
+        if (kv_stats_) {
+            const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - resume_start).count();
+            std::fprintf(stderr, "RAM resume: %s, %lld tokens in %.6f s; %zu cache bytes\n",
+                         source, static_cast<long long>(seq.committed()), elapsed, cache_.sequence_bytes());
+        }
+        return true;
+    };
+
+    if (rewind) {
+        while (last_checkpoint() > local) checkpoints_.pop_back();
+        if (!conversation_checkpoint_restore(checkpoints_.back(), seq, g, err)) throw std::runtime_error(err);
+        cache_.limit_reuse(local);
         if (draft_) draft_->clear_context();
+        return resumed("active checkpoint");
     }
+    checkpoints_.clear();
+    if (borrow) {
+        const auto* donor = cache_.find(best.serial);
+        if (!donor) return false;
+        const auto end = std::upper_bound(donor->checkpoints.begin(), donor->checkpoints.end(), best.tokens,
+            [](int64_t n, const ConversationCheckpoint& c) { return n < static_cast<int64_t>(c.ids.size()); });
+        if (end == donor->checkpoints.begin() || static_cast<int64_t>(std::prev(end)->ids.size()) != best.tokens)
+            return false;
+        if (conversation_snapshot_restore_at(*donor, *std::prev(end), seq, g, err) != ConversationRestore::restored)
+            throw std::runtime_error(err);
+        if (draft_) draft_->clear_context();
+        checkpoints_.assign(donor->checkpoints.begin(), end);
+        cache_.retain_sequence(conversation_snapshot_borrow_kv(*donor, seq, g, best.tokens));
+        cache_.count_borrow();
+        return resumed("parked checkpoint");
+    }
+    if (!best.live) return false;
+    if (conversation_snapshot_restore(incoming, seq, g, err) != ConversationRestore::restored)
+        throw std::runtime_error(err);
+    if (draft_) draft_->load_context(incoming.draft_context, seq.committed());
+    next_logits = std::move(incoming.next_logits);
     checkpoints_ = std::move(incoming.checkpoints);
-    cache_.retain(std::move(incoming.kv), captured, {}, std::move(incoming.live.ids));
-    cache_.limit_reuse(best.tokens);
-    return true;
+    cache_.retain_sequence({std::move(incoming.kv), seq.committed(), seq.committed(), {}, std::move(incoming.live.ids)});
+    return resumed("parked live");
 }
 
 size_t ConversationStore::save(const std::string& path, state::ResidentSequence& seq, const core::ModelGeometry& g) {
@@ -246,7 +282,7 @@ size_t ConversationStore::restore(const std::string& path, state::ResidentSequen
         }
         limits.compatible_model_fingerprint = full_draft_head_model_key_;
     }
-    if (!conversation_session_read_limits(limits, seq, g, seq.capacity(), 1, err) ||
+    if (!conversation_session_read_limits(limits, seq, g, seq.capacity(), max_checkpoints, err) ||
         !session_file_read(path, identity(), image, bytes, err, limits)) throw std::runtime_error(err);
     auto grids = validate_image(image, g, seq.capacity());
     if (conversation_snapshot_restore(image, seq, g, err) != ConversationRestore::restored)
@@ -255,7 +291,7 @@ size_t ConversationStore::restore(const std::string& path, state::ResidentSequen
     next_logits = std::move(image.next_logits);
     checkpoints_ = std::move(image.checkpoints);
     images = std::move(grids);
-    cache_.retain(std::move(image.kv), seq.committed(), {}, std::move(image.live.ids));
+    cache_.retain_sequence({std::move(image.kv), seq.committed(), seq.committed(), {}, std::move(image.live.ids)});
     return bytes;
 }
 

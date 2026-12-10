@@ -3,6 +3,7 @@
 #include "strata/core/geometry.hpp"
 #include "strata/model/qwen4/weights.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -77,6 +78,7 @@ struct ChunkMoe {
     uint8_t* activation;
     uint8_t* group_record;
     float* expert_scratch;
+    size_t expert_scratch_bytes;
     float* down_rows;
 };
 

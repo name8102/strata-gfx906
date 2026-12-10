@@ -240,7 +240,7 @@ std::vector<float> InferenceEngine::prefill_reusing(const std::vector<int32_t>& 
     require_committed_window();
     bind_sequence();
     try {
-        if (!conversations_->select(*sequence_, model_->geometry, tokens, grids)) {
+        if (!conversations_->select(*sequence_, model_->geometry, tokens, grids, /*require_prediction=*/false)) {
             if (sequence_->committed()) sequence_->clear(execution_->stream);
             if (drafter_) drafter_->clear_context();
         }
@@ -286,7 +286,7 @@ void InferenceEngine::prepare_generation(int max_width) {
 Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
                                      bool reuse_prefix, const GenerationEvents& events,
                                      const kernels::SamplerParams* sampling, int64_t turn_prefix,
-                                     std::span<const model::qwen4::ImageInput> images) {
+                                     std::span<const model::qwen4::ImageInput> images, int64_t shared_prefix) {
     if (max_new < 1 || max_width < 1 || max_width > max_window || !std::isfinite(draft_confidence) ||
         draft_confidence < 0 || draft_confidence > 1 || prompt.size() + max_new > static_cast<size_t>(info_.context_cells))
         throw std::invalid_argument("invalid generation limits or sequence exceeds resident capacity");
@@ -345,6 +345,13 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         const bool checkpoint = !exact && turn_prefix > 0 && turn_prefix >= result.reused && turn_prefix <= last &&
                                 (images.empty() || images.back().grid.end() <= turn_prefix);
         const auto bulk_end = checkpoint ? turn_prefix : last;
+        const auto inside_image = [&](int64_t position) {
+            return std::any_of(images.begin(), images.end(), [&](const auto& image) {
+                return image.grid.start < position && position < image.grid.end();
+            });
+        };
+        if (!reuse_prefix || shared_prefix <= result.reused || shared_prefix >= bulk_end || inside_image(shared_prefix))
+            shared_prefix = 0;
         const bool has_image_rows = !images.empty() && images.back().grid.end() > result.reused;
         if (bulk_end - result.reused > 64 || has_image_rows) {
             const auto count = draft ? std::min<int64_t>(bulk_end - result.reused, Dflash2Decoder::prefill_rows) : 0;
@@ -356,9 +363,19 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
                 taps = std::make_unique<core::DeviceArena>(count*taps_per_row*sizeof(float));
                 prefill_taps = draft->taps(static_cast<float*>(taps->base()));
             }
+            const auto chunk_progress = [&](int64_t position) {
+                if (progress(position)) return true;
+                // Use existing chunk boundaries so checkpointing does not split
+                // a Prefill GEMM or return and reborrow the expert workspace.
+                constexpr int64_t checkpoint_interval = 32 * 1024;
+                if (position == shared_prefix || (reuse_prefix &&
+                    position - conversations_->last_checkpoint() >= checkpoint_interval && !inside_image(position)))
+                    conversations_->checkpoint(*sequence_, model_->geometry);
+                return false;
+            };
             executor::run_chunk_major(prompt.subspan(result.reused, bulk_end - result.reused), view,
                                       *sequence_, experts_->source, experts_->cache, stream, execution_->gemm, diagnostics_.kv_stats,
-                                      prefill_taps, first, false, progress, images);
+                                      prefill_taps, first, false, chunk_progress, images, shared_prefix);
             if (sequence_->committed() != bulk_end || cancelled()) return cancel_prefill();
             if (count) draft->context(prefill_taps.rows, count, first);
         }
@@ -374,6 +391,10 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             }
             return true;
         };
+        if (shared_prefix && sequence_->committed() < shared_prefix) {
+            if (!prompt_tail(shared_prefix)) return cancel_prefill();
+            conversations_->checkpoint(*sequence_, model_->geometry);
+        }
         if (checkpoint) {
             if (!prompt_tail(turn_prefix)) return cancel_prefill();
             conversations_->checkpoint(*sequence_, model_->geometry);

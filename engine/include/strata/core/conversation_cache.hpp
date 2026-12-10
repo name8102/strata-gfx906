@@ -12,9 +12,11 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <system_error>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -191,6 +193,34 @@ int64_t conversation_prefix(const ConversationCheckpoint& c, const std::vector<T
     return (int64_t) n;
 }
 
+// Image keys are strictly ordered by start. A token match is not sufficient
+// past the first missing or changed image, even when every pad ID is equal.
+inline int64_t conversation_common_prefix(std::span<const int32_t> a, std::span<const ConversationImageKey> ai,
+                                          std::span<const int32_t> b, std::span<const ConversationImageKey> bi) {
+    int64_t limit = std::min(a.size(), b.size());
+    while (!ai.empty() || !bi.empty()) {
+        if (ai.empty() || bi.empty() || ai.front() != bi.front()) {
+            if (!ai.empty()) limit = std::min(limit, ai.front().start);
+            if (!bi.empty()) limit = std::min(limit, bi.front().start);
+            break;
+        }
+        if (ai.front().start >= limit) break;
+        ai = ai.subspan(1);
+        bi = bi.subspan(1);
+    }
+    return std::mismatch(a.begin(), a.begin() + limit, b.begin()).first - a.begin();
+}
+
+inline int64_t conversation_checkpoint_prefix(const std::vector<ConversationCheckpoint>& chain,
+                                               int64_t common, int64_t prompt_size, bool require_prediction) {
+    // A checkpoint has no next-token prediction. Generation needs an input row.
+    if (common <= 0 || prompt_size <= require_prediction) return 0;
+    const auto limit = static_cast<size_t>(std::min(common, prompt_size - require_prediction));
+    const auto it = std::upper_bound(chain.begin(), chain.end(), limit,
+        [](size_t n, const ConversationCheckpoint& c) { return n < c.ids.size(); });
+    return it == chain.begin() ? 0 : std::prev(it)->ids.size();
+}
+
 inline constexpr int conversation_cache_swap_default_block_mib = 0;
 inline bool parse_conversation_cache_swap_block_mib(std::string_view text, int& mib) {
     if (text.empty()) return false;
@@ -340,6 +370,26 @@ public:
         return best;
     }
 
+    // Workstation images have a validated checkpoint chain and use INT8 KV.
+    // Match the tokens/images once per image, not once per checkpoint.
+    Match best_sequence(const std::vector<int32_t>& prompt,
+                        const std::vector<ConversationImageKey>& images, bool require_prediction = true) const {
+        Match best;
+        for (size_t i = entries_.size(); i-- > 0;) {
+            const auto& e = entries_[i];
+            if (e.cvec || static_cast<int64_t>(e.live.ids.size()) <= best.tokens) continue;
+            const auto common = conversation_common_prefix(e.live.ids, e.live.imgs, prompt, images);
+            if (common == static_cast<int64_t>(e.live.ids.size()) &&
+                (!require_prediction || common < static_cast<int64_t>(prompt.size()) || !e.next_logits.empty())) {
+                best = {i, common, true, serials_[i]};
+                continue;
+            }
+            const auto n = conversation_checkpoint_prefix(e.checkpoints, common, prompt.size(), require_prediction);
+            if (n > best.tokens) best = {i, n, false, serials_[i]};
+        }
+        return best;
+    }
+
     /// A parked conversation holds this state already (its live tokens or one of its checkpoints start with `ids`,
     /// same pictures, same steering): see conversation_covers.  Read-only; no LRU effect.
     template<class Token>
@@ -360,6 +410,30 @@ public:
                 if (conversation_covers(c, ids, images)) return true;
         }
         return false;
+    }
+
+    // Workstation's branch images can share payload allocations. Count each
+    // allocation once, including those held across a park/restore transition.
+    size_t sequence_bytes() const { return sequence_usage({}, {}, false); }
+
+    bool make_sequence_room(size_t extra, const ConversationKvReuse& reuse, const SavedConversation& held) {
+        return make_sequence_room(extra, reuse, held, {});
+    }
+
+    bool put_sequence(SavedConversation&& image, const SavedConversation& held) {
+        const size_t logical = image.bytes();
+        if (!make_sequence_room(0, {}, held, image)) return false;
+        serials_.push_back(next_serial_);
+        try { entries_.push_back(std::move(image)); }
+        catch (...) { serials_.pop_back(); throw; }
+        ++next_serial_;
+        bytes_ += logical;
+        return true;
+    }
+
+    void retain_sequence(ConversationKvReuse&& candidate) {
+        reuse_ = {};
+        if (enabled() && sequence_usage(candidate, {}, false) <= budget_) reuse_ = std::move(candidate);
     }
 
     SavedConversation take(size_t index) {
@@ -660,6 +734,35 @@ public:
     }
 
 private:
+    size_t sequence_usage(const ConversationKvReuse& reuse, const SavedConversation& held, bool guarded_only,
+                          const SavedConversation& extra = {}) const {
+        std::unordered_set<const void*> seen;
+        size_t total = 0;
+        auto include = [&](const auto& state) {
+            total += state.bytes();
+            for (const auto& layer : state.kv)
+                for (const auto* part : {&layer.k, &layer.v, &layer.k_scale, &layer.v_scale, &layer.pooled})
+                    part->visit_allocations([&](const void* p, size_t n, size_t) {
+                        if (!seen.insert(p).second) total -= n;
+                        return true;
+                    });
+        };
+        include(reuse); include(held); include(extra);
+        if (!guarded_only) include(reuse_);
+        for (size_t i = 0; i < entries_.size(); ++i)
+            if (!guarded_only || (guarded_ && serials_[i] == guarded_) || entries_[i].pinned()) include(entries_[i]);
+        return total;
+    }
+
+    bool make_sequence_room(size_t extra, const ConversationKvReuse& reuse, const SavedConversation& held,
+                            const SavedConversation& image) {
+        if (!enabled() || extra > budget_ || sequence_usage(reuse, held, true, image) > budget_ - extra) return false;
+        if (guarded_ && slots_ < 2) return false;
+        while (entries_.size() >= slots_ || sequence_usage(reuse, held, false, image) > budget_ - extra)
+            if (!drop_oldest()) return false;
+        return true;
+    }
+
     // gives the pool's idle bytes back as far as images + idle + `incoming` would pass the budget (images alone never
     // need more than the loop in make_room leaves them)
     void trim_pool(size_t incoming_and_held) {

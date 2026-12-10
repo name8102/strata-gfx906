@@ -194,7 +194,7 @@ void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights,
         const ops::F32Output down{moe.down_rows + r0 * g.n_embd, nr, g.n_embd, g.n_embd};
         const auto scratch_stride = 2 * g.n_ff * sizeof(float);
         if (format == ops::ActivationFormat::q8_1) {
-            const ops::ExpertScratch scratch{moe.expert_scratch, entries * scratch_stride};
+            const ops::ExpertScratch scratch{moe.expert_scratch, moe.expert_scratch_bytes};
             if (native_expert_scratch_bytes(nr, g.n_ff) > scratch.bytes)
                 throw std::runtime_error("expert scratch is too small for Q8_1");
             ops::routed_experts(fmt, group_batch.rows, ops::Q8Rows::compact(moe.activation, rows, g.n_embd), scratch, down, m.compute);

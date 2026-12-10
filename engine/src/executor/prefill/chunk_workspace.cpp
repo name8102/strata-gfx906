@@ -1,7 +1,9 @@
 #include "strata/executor/prefill/chunk_workspace.hpp"
 
 #include "strata/core/layout.hpp"
+#include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/qsa.hpp"
+#include "strata/ops/moe.hpp"
 #include "strata/kernels/qsa_select.hpp"
 #include "expert_group.hpp"
 #include "strata/prefill/kernels.hpp"
@@ -76,7 +78,11 @@ ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64
     take(RouteRows, routes * sizeof(int32_t));
     take(Activation, rows * ops::activation_row_bytes(ops::ActivationFormat::i8, g.n_embd));
     take(GroupRecord, expert_group::kRecBytes);
-    take(ExpertScratch, routes * 2 * g.n_ff * sizeof(float));
+    // Sparse chunks use Q8_1, whose intermediate FP32 layout takes more
+    // bytes per routed row than the tiled INT8 layout.
+    const auto sparse_routes = std::min(routes, ops::prompt_i8_min_entries_per_expert * g.n_expert);
+    const auto sparse_bytes = kernels::native_expert_scratch_bytes(sparse_routes, g.n_ff);
+    take(ExpertScratch, std::max(routes * 2 * g.n_ff * sizeof(float), sparse_bytes));
     take(DownRows, routes * g.n_embd * sizeof(float));
     bytes_ = std::max(bytes_, attention_end);
     if (prompt_end > selection_capacity_) {
@@ -123,7 +129,7 @@ model::qwen4::ChunkMoe ChunkWorkspace::moe(void* base) const {
             at<int32_t>(base, offsets_[GroupTokens]), at<int32_t>(base, offsets_[RouteRows]),
             at<int32_t>(base, offsets_[Identity]), at<uint8_t>(base, offsets_[Activation]),
             at<uint8_t>(base, offsets_[GroupRecord]), at<float>(base, offsets_[ExpertScratch]),
-            at<float>(base, offsets_[DownRows])};
+            offsets_[DownRows] - offsets_[ExpertScratch], at<float>(base, offsets_[DownRows])};
 }
 
 int32_t* ChunkWorkspace::tokens(void* base) const { return at<int32_t>(base, offsets_[Tokens]); }

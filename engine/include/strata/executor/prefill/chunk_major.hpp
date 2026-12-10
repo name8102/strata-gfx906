@@ -22,6 +22,6 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
                                     core::ExpertCache& cache, void* compute, backend::hip::GemmBinding* gemm, bool kv_timing,
                                     model::qwen4::TargetTaps taps = {}, int64_t first_tap = 0, bool return_logits = true,
                                     const std::function<bool(int64_t)>& stop_after_chunk = {},
-                                    std::span<const model::qwen4::ImageInput> images = {});
+                                    std::span<const model::qwen4::ImageInput> images = {}, int64_t split_at = 0);
 
 }  // namespace strata::executor

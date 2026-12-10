@@ -32,14 +32,18 @@ bool conversation_snapshot_sources(SavedConversation&, std::vector<SessionKvSour
 bool conversation_session_read_limits(SessionReadLimits&, const state::ResidentSequence&, const ModelGeometry&,
                                       uint64_t max_tokens, uint64_t max_checkpoints, std::string& error);
 
+// Use only with a validated donor. This shares host allocations; it does not
+// read or write the active device binding.
+ConversationKvReuse conversation_snapshot_borrow_kv(const SavedConversation&, const state::ResidentSequence&,
+                                                    const ModelGeometry&, int64_t upto);
+
 enum class ConversationRestore { restored, invalid, transfer_failed };
 // Validate the entire image before writing. A transfer failure may leave partial
-// state: the caller must not continue inference. Full restore publishes tokens;
-// prefix restore copies KV only, then the caller restores its turn checkpoint.
+// state: the caller must not continue inference. Both restore the running
+// state and publish the tokens for the selected extent.
 ConversationRestore conversation_snapshot_restore(const SavedConversation&, state::ResidentSequence&,
                                                    const ModelGeometry&, std::string& error);
-ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation&, int64_t upto,
-                                                          state::ResidentSequence&, const ModelGeometry&,
-                                                          std::string& error);
+ConversationRestore conversation_snapshot_restore_at(const SavedConversation&, const ConversationCheckpoint&,
+                                                      state::ResidentSequence&, const ModelGeometry&, std::string& error);
 
 }  // namespace strata::core

@@ -26,6 +26,11 @@ std::array<void*, 5> pools(const state::ResidentSequence& seq, int64_t layer) {
     return {q.k, q.v, q.k_scale, q.v_scale, q.index_pooled};
 }
 
+size_t keep_bytes(const kernels::QsaShapes& s, size_t part, int64_t tokens) {
+    return part == 4 ? tokens / s.idx_block * s.idx_dim * sizeof(float)
+        : tokens / s.page_size * s.page_size * (part < 2 ? s.head_dim : s.head_dim / kernels::KV_Q8_GROUP * 2) * s.n_head_kv;
+}
+
 bool transfer(void* dst, const void* src, size_t bytes, std::string& error) {
     if (!bytes) return true;
     const auto status = copy_nonblocking(dst, src, bytes);
@@ -132,13 +137,32 @@ std::array<uint64_t, 5> kv_part_sizes(const state::ResidentSequence& seq, const 
     return {layout.code_bytes(), layout.code_bytes(), layout.scale_bytes(), layout.scale_bytes(), pooled};
 }
 
-bool kv_capture_bytes(const ConversationKv& image, const state::ResidentSequence& seq, const ModelGeometry& g,
-                      int64_t upto, size_t& bytes, std::string& error) {
+ConversationKv kv_borrow(const ConversationKv& donor, const state::ResidentSequence& seq,
+                           const ModelGeometry& g, int64_t upto) {
+    ConversationKv out;
+    metadata(out, g, upto);
     const auto sizes = kv_part_sizes(seq, g, upto);
+    const auto src = buffers(donor);
+    const auto dst = buffers(out);
+    for (size_t i = 0; i < sizes.size(); ++i) *dst[i] = src[i]->share_prefix(sizes[i]);
+    return out;
+}
+
+bool kv_capture_bytes(const ConversationKv& image, const state::ResidentSequence& seq, const ModelGeometry& g,
+                      int64_t upto, int64_t unchanged, size_t& bytes, std::string& error) {
+    const auto sizes = kv_part_sizes(seq, g, upto);
+    const auto s = qsa_shapes(g);
     const auto parts = buffers(image);
     bytes = 0;
     for (size_t i = 0; i < parts.size(); ++i) {
-        const auto peak = parts[i]->allocation_peak(sizes[i]);
+        const auto keep = keep_bytes(s, i, unchanged);
+        auto peak = parts[i]->allocation_peak(sizes[i]);
+        if (parts[i]->shares_suffix(keep)) {
+            const auto prefix = parts[i]->share_prefix(keep);
+            const size_t grown = prefix.allocation_peak(sizes[i]);
+            peak = parts[i]->bytes();
+            if (grown == SIZE_MAX || !add(peak, grown - prefix.bytes())) peak = SIZE_MAX;
+        }
         if (peak == SIZE_MAX || !add(bytes, peak)) {
             error = "conversation snapshot: segmented KV allocation overflow";
             return false;
@@ -176,12 +200,12 @@ bool kv_save(ConversationKv& image, const state::ResidentSequence& seq, const Mo
     for (size_t i = 0; i < dst.size(); ++i) {
         // The partial page and moving pooled row can contain new or rejected
         // rows. Only whole unchanged pages and completed pooled rows are kept.
-        const size_t keep = i == 4 ? unchanged / s.idx_block * s.idx_dim * sizeof(float)
-            : unchanged / s.page_size * s.page_size * (i < 2 ? s.head_dim : s.head_dim / kernels::KV_Q8_GROUP * 2) * s.n_head_kv;
+        const auto keep = keep_bytes(s, i, unchanged);
         if (keep > dst[i]->size() || keep > sizes[i]) {
             error = "conversation snapshot: missing reusable prefix";
             return false;
         }
+        if (dst[i]->shares_suffix(keep)) dst[i]->resize(keep);
         dst[i]->resize_for_overwrite(sizes[i]);
         if (!dst[i]->visit(keep, sizes[i] - keep, [&](uint8_t* p, size_t n, size_t at) {
             const auto* source = static_cast<const uint8_t*>(src[i]) + at;

@@ -1235,5 +1235,48 @@ int main() {
         check(conversation_checkpoints_prefixing(checks, live, true).empty(),
               "#2518: an image prompt carries no checkpoints (its tokens do not match again)");
     }
+    {
+        ConversationCache cache(1 << 20, 2);
+        auto a = image({1, 2, 3, 4, 5, 6}, false);
+        a.live.imgs = {{2, 100}};
+        a.checkpoints = {image({1, 2}, false).live, image({1, 2, 3, 4}, false).live};
+        a.checkpoints.back().imgs = a.live.imgs;
+        check(cache.put(std::move(a)), "park donor with two checkpoints");
+        auto old = cache.best_sequence({1, 2, 3, 4, 7}, {{2, 100}});
+        check(old.tokens == 4 && !old.live, "choose deepest compatible branch boundary");
+        check(cache.best_sequence({1, 2, 3, 4, 7}, {{2, 200}}).tokens == 2,
+              "same pad tokens with different image can only share rows before the image");
+        check(cache.best_sequence({1, 2, 3, 4}, {{2, 100}}).tokens == 2,
+              "retry without a saved prediction must leave an input row");
+        check(cache.best_sequence({1, 2, 3, 4}, {{2, 100}}, false).tokens == 4 &&
+              cache.best_sequence({1, 2, 3, 4, 5, 6}, {{2, 100}}, false).live,
+              "fixed-token readers can restore the full extent without a prediction");
+        check(cache.best_sequence({1, 2, 3, 4, 5, 6, 7}, {{2, 100}}).live, "extend parked donor");
+        cache.guard(old.serial);
+        check(cache.put(image({9}, false)) && cache.put(image({10}, false)), "park while donor is guarded");
+        cache.unguard();
+        check(cache.find(old.serial) != nullptr && cache.evictions() == 1, "parking cannot invalidate a selected donor");
+    }
+    {
+        constexpr size_t MiB = 1 << 20;
+        ConversationCache cache(16 * MiB, 3);
+        auto donor = image({1, 2, 3}, false);
+        auto branch = image({1, 2, 4}, false);
+        auto& a = donor.kv.emplace_back().k;
+        auto& b = branch.kv.emplace_back().k;
+        a.resize(12 * MiB, 7);
+        b = a.share_prefix(10 * MiB);
+        b.resize(11 * MiB, 9);
+        uint8_t byte = 0;
+        check(b.read(&byte, 10 * MiB, 1) && byte == 9 && a.read(&byte, 10 * MiB, 1) && byte == 7,
+              "appended branch does not change donor bytes");
+        check(cache.put_sequence(std::move(donor), {}) && cache.put_sequence(std::move(branch), {}),
+              "admission counts a shared prefix allocation once");
+        check(cache.size() == 2 && cache.sequence_bytes() < 16 * MiB,
+              "both branches fit under the physical cache limit");
+        check(cache.evict_oldest() && cache.sequence_bytes() >= 12 * MiB,
+              "reclaiming the donor does not uncharge a live shared allocation");
+        check(cache.evict_oldest() && cache.sequence_bytes() == 0, "last reference frees the shared allocation");
+    }
     std::printf("conversation_cache_test: %d checks passed\n", checks);
 }

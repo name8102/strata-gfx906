@@ -25,6 +25,7 @@ struct ExpertScratch { void* data; size_t bytes; };
 // Q8_1, but keep their original quantizers (different FP16 sum rounding).
 // The tiled Prefill path uses FP32-scale INT8, then H15 for IQ Down or INT8
 // otherwise. Both paths use INT32 block dots, FP32 scaled sums and FP32 output.
+inline constexpr int64_t prompt_i8_min_entries_per_expert = 7;
 ActivationFormat prompt_expert_input(const BoundExpertWeights& weights, int64_t entries, int64_t experts);
 void quantize_expert_input(F32Rows input, Q8Output output, void* stream);
 void quantize_expert_input(F32Rows input, QuantizedRows<ActivationFormat::i8, true> output, void* stream);

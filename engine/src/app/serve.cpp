@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <charconv>
@@ -217,17 +218,24 @@ int serve(runtime::InferenceEngine& engine, int width, double draft_confidence, 
                         throw std::runtime_error("cannot write first logits");
                 };
                 const auto& s = request.sampling;
-                int64_t turn_prefix = 0;
-                // Qwen4's template ends with its assistant header. A raw
-                // token prompt does not need a checkpoint at an older turn.
+                int64_t turn_prefix = 0, shared_prefix = 0;
+                // Qwen4's template ends with its assistant header. Raw token
+                // requests do not claim template turn boundaries.
                 constexpr int32_t im_start = 248045;
-                if (request.checkpoint && (request.ids.size() > 2048 || (vision && request.ids.size() >= 16))) {
-                    const auto last = std::find(request.ids.rbegin(), request.ids.rbegin()+16, im_start);
-                    if (last != request.ids.rbegin()+16) turn_prefix = last.base()-request.ids.begin()-1;
+                constexpr std::array<int32_t, 2> user_header{im_start, 846};
+                if (request.checkpoint) {
+                    const auto end = request.ids.rbegin() + std::min<size_t>(16, request.ids.size());
+                    const auto last = std::find(request.ids.rbegin(), end, im_start);
+                    if (last != end) turn_prefix = last.base()-request.ids.begin()-1;
+                    // The template may emit several system messages (effort,
+                    // tools, system instructions) before the first user.
+                    const auto user = std::search(request.ids.begin(), request.ids.end(),
+                                                  user_header.begin(), user_header.end());
+                    if (user-request.ids.begin() < turn_prefix) shared_prefix = user-request.ids.begin();
                 }
                 const auto result = engine.generate(request.ids, request.max_new, width, draft_confidence, true, events,
                                                     s.temperature > 0 || s.penalty_last_n > 0 ? &s : nullptr,
-                                                    turn_prefix, images);
+                                                    turn_prefix, images, shared_prefix);
                 const char* finish = result.finish == Generation::Finish::stop ? "stop" :
                                      result.finish == Generation::Finish::cancelled ? "cancel" : "length";
                 cout << "DONE " << result.tokens.size() << ' ' << request.ids.size() << ' ' << result.prefill_seconds*1000

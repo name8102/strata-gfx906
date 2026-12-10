@@ -75,7 +75,7 @@ void sequence(bool streamed) {
         check(hipMemcpy(q.index_position, &position, sizeof position, hipMemcpyHostToDevice));
     }
     const std::vector<core::ConversationImageKey> images;
-    const std::vector<core::ConversationCheckpoint> checkpoints;
+    const std::vector<core::ConversationCheckpoint> checkpoints{prefix};
     const core::ConversationView view{ids, images, checkpoints};
     core::SavedConversation original, restored;
     require(core::conversation_snapshot_save(original, view, seq, g, error), error);
@@ -111,10 +111,10 @@ void sequence(bool streamed) {
     require(core::conversation_snapshot_save(restored, view, seq, g, error, std::move(reuse), &kept), error);
     require(kept > 0, "unchanged pages were not retained");
     same(original, restored);
-    // Prefix restoration shares the same CPU-authoritative path. A checkpoint
-    // then restores the moving pooled row and publishes the shorter prefix.
-    require(core::conversation_snapshot_restore_prefix(original, count - 7, seq, g, error) == core::ConversationRestore::restored, error);
-    require(core::conversation_checkpoint_restore(prefix, seq, g, error), error);
+    // Prefix restore mounts the matching running state, including the moving
+    // index row that the donor has advanced past.
+    require(core::conversation_snapshot_restore_at(original, original.checkpoints.front(), seq, g, error) ==
+            core::ConversationRestore::restored, error);
     require(seq.committed() == count - 7, "prefix checkpoint did not publish tokens");
     core::SavedConversation short_image;
     require(core::conversation_snapshot_save(short_image, {prefix.ids, images, checkpoints}, seq, g, error), error);

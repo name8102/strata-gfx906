@@ -67,12 +67,15 @@ bool checkpoint_validate(const ConversationCheckpoint& c, const state::ResidentS
 bool view_validate(const ConversationView& view, const state::ResidentSequence& seq,
                    const ModelGeometry& g, std::string& error) {
     if (view.ids.empty() || view.ids.size() > static_cast<uint64_t>(seq.capacity()) ||
-        !image_keys(view.images, view.ids.size()) || view.checkpoints.size() > 1 ||
+        !image_keys(view.images, view.ids.size()) ||
         std::any_of(view.ids.begin(), view.ids.end(), [&](int32_t id) { return id < 0 || id >= g.n_vocab; }))
         return fail(error, "invalid live token/image metadata");
+    size_t previous = 0;
     for (const auto& c : view.checkpoints) {
-        if (c.ids.empty() || c.ids.size() > view.ids.size() || !std::equal(c.ids.begin(), c.ids.end(), view.ids.begin()) ||
-            !checkpoint_validate(c, seq, g, error)) return fail(error, "checkpoint is not a valid live prefix");
+        if (c.ids.size() <= previous || c.ids.size() > view.ids.size() ||
+            !checkpoint_validate(c, seq, g, error) || !std::equal(c.ids.begin(), c.ids.end(), view.ids.begin()))
+            return fail(error, "checkpoint is not a valid live prefix");
+        previous = c.ids.size();
         size_t image = 0;
         for (const auto& key : view.images) {
             if (static_cast<uint64_t>(key.start) >= c.ids.size()) break;
@@ -180,7 +183,7 @@ bool conversation_snapshot_capture_bytes(const ConversationKvReuse& reuse, const
         const auto& kv = reuse.kv.empty() ? empty : reuse.kv[i];
         size_t peak = 0;
         if ((!reuse.kv.empty() && !kv_validate(kv, seq, g, reuse.captured_tokens, error)) ||
-            !kv_capture_bytes(kv, seq, g, view.ids.size(), peak, error)) return false;
+            !kv_capture_bytes(kv, seq, g, view.ids.size(), reuse.unchanged_tokens, peak, error)) return false;
         if (!add(bytes, peak)) return fail(error, "snapshot size overflow");
     }
     return true;
@@ -242,17 +245,28 @@ ConversationRestore conversation_snapshot_restore(const SavedConversation& image
     return ConversationRestore::restored;
 }
 
-ConversationRestore conversation_snapshot_restore_prefix(const SavedConversation& image, int64_t upto,
-                                                          state::ResidentSequence& seq, const ModelGeometry& g,
-                                                          std::string& error) {
-    if (!snapshot_validate(image, seq, g, error) || upto < 1 || upto > static_cast<int64_t>(image.live.ids.size())) {
-        if (error.empty()) fail(error, "prefix outside the captured sequence");
+ConversationKvReuse conversation_snapshot_borrow_kv(const SavedConversation& image, const state::ResidentSequence& seq,
+                                                    const ModelGeometry& g, int64_t upto) {
+    if (upto <= 0 || upto > static_cast<int64_t>(image.live.ids.size())) throw std::out_of_range("borrowed KV extent");
+    ConversationKvReuse reuse;
+    reuse.captured_tokens = reuse.unchanged_tokens = upto;
+    reuse.ids.assign(image.live.ids.begin(), image.live.ids.begin() + upto);
+    reuse.kv.reserve(image.kv.size());
+    for (const auto& layer : image.kv) reuse.kv.push_back(kv_borrow(layer, seq, g, upto));
+    return reuse;
+}
+
+ConversationRestore conversation_snapshot_restore_at(const SavedConversation& image, const ConversationCheckpoint& checkpoint,
+                                                      state::ResidentSequence& seq, const ModelGeometry& g,
+                                                      std::string& error) {
+    if (!snapshot_validate(image, seq, g, error) ||
+        std::none_of(image.checkpoints.begin(), image.checkpoints.end(),
+                     [&](const auto& c) { return &c == &checkpoint; }))
         return ConversationRestore::invalid;
-    }
     if (!sync(error)) return ConversationRestore::transfer_failed;
     for (size_t j = 0; j < image.kv.size(); ++j)
-        if (!kv_restore(image.kv[j], seq, g, j, upto, error)) return ConversationRestore::transfer_failed;
-    return sync(error) ? ConversationRestore::restored : ConversationRestore::transfer_failed;
+        if (!kv_restore(image.kv[j], seq, g, j, checkpoint.ids.size(), error)) return ConversationRestore::transfer_failed;
+    return checkpoint_restore(checkpoint, seq, g, error) ? ConversationRestore::restored : ConversationRestore::transfer_failed;
 }
 
 }  // namespace strata::core

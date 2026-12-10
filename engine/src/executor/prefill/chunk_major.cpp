@@ -145,7 +145,7 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
                                     core::ExpertCache& cache, void* compute, backend::hip::GemmBinding* gemm_binding, bool kv_timing,
                                     model::qwen4::TargetTaps taps, int64_t first_tap, bool return_logits,
                                     const std::function<bool(int64_t)>& stop_after_chunk,
-                                    std::span<const model::qwen4::ImageInput> images) {
+                                    std::span<const model::qwen4::ImageInput> images, int64_t split_at) {
     using namespace model::qwen4;
     const auto& g = m.geometry;
     const auto capacity = sequence.capacity();
@@ -190,9 +190,10 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     } drain{stream};
 
     const float* final_residual = nullptr;
-    for (int64_t offset = 0; offset < total; offset += chunk_rows) {
+    for (int64_t offset = 0; offset < total;) {
         const auto pos = start + offset;
-        const auto rows = std::min(chunk_rows, total - offset);
+        auto rows = std::min(chunk_rows, total - offset);
+        if (split_at > pos) rows = std::min(rows, split_at - pos);
         const auto batch = tokens.subspan(offset, rows);
         if (stage_pages) stage.load(0, sequence.qsa(0).host_cpu, pos);
         check(hipMemcpyAsync(device_tokens, batch.data(), rows * sizeof(int32_t), hipMemcpyHostToDevice, stream), "upload tokens");
@@ -256,6 +257,7 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
         stage.sample_waits();
         sequence.publish(batch);
         final_residual = chunk.residual + (rows - 1) * g.hc_dim();
+        offset += rows;
         if (stop_after_chunk && stop_after_chunk(sequence.committed())) {
             loan.return_slots();
             return {};

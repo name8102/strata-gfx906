@@ -41,7 +41,7 @@ void describe_experts(const ExpertWeights& w, ExpertBatch b, QuantizedRows<forma
 ActivationFormat prompt_expert_input(const BoundExpertWeights& weights, int64_t entries, int64_t experts) {
     // Retain the verified density crossover. Test the format independently of
     // the density: a supported tile may run for a tail group with fewer rows.
-    if (experts <= 0 || entries < 7 * experts || !weights.tiled_i8)
+    if (experts <= 0 || entries < prompt_i8_min_entries_per_expert * experts || !weights.tiled_i8)
         return ActivationFormat::q8_1;
     return ActivationFormat::i8;
 }

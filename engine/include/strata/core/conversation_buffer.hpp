@@ -32,8 +32,8 @@ inline void segment_free(void* p, size_t bytes) noexcept {
 }   // namespace conversation_buffer_detail
 
 // Snapshot-owned host storage. Appending never relocates existing payloads;
-// only the small segment directory can move. No sharing or copy-on-write is
-// needed because a parked image and its retained active buffers have one owner.
+// only the small segment directory can move. A borrowed prefix can explicitly
+// share immutable segment slices; ordinary copies are independent.
 class ConversationBuffer {
 public:
     static constexpr size_t segment_bytes = 16 * 1024 * 1024;
@@ -45,8 +45,34 @@ public:
             return true;
         });
     }
-    ConversationBuffer(const ConversationBuffer&) = default;
-    ConversationBuffer& operator=(const ConversationBuffer&) = default;
+    ConversationBuffer(const ConversationBuffer& other) {
+        resize_for_overwrite(other.size());
+        visit(0, size(), [&](uint8_t* p, size_t n, size_t at) { return other.read(p, at, n); });
+    }
+    ConversationBuffer& operator=(const ConversationBuffer& other) {
+        if (this != &other) *this = ConversationBuffer(other);
+        return *this;
+    }
+    ConversationBuffer share_prefix(size_t n) const {
+        ConversationBuffer out;
+        for (const auto& segment : segments_) {
+            if (out.size_ == n) break;
+            const size_t used = std::min(n - out.size_, segment.size());
+            out.segments_.push_back({segment.storage, used});
+            out.size_ += used;
+        }
+        return out;
+    }
+    // On capture, discard the shared tail rather than doing copy-on-write on
+    // bytes that will be overwritten by the new branch anyway.
+    bool shares_suffix(size_t keep) const {
+        size_t end = 0;
+        for (const auto& segment : segments_) {
+            end += segment.size();
+            if (end > keep && !segment.storage.unique()) return true;
+        }
+        return false;
+    }
     ConversationBuffer(ConversationBuffer&& other) noexcept
         : segments_(std::move(other.segments_)), size_(std::exchange(other.size_, 0)) {}
     ConversationBuffer& operator=(ConversationBuffer&& other) noexcept {
@@ -69,7 +95,7 @@ public:
     size_t allocation_peak(size_t n) const {
         size_t total = bytes();
         if (n <= size_) return total;
-        const size_t spare = segments_.empty() ? 0 : segments_.back().capacity() - segments_.back().size();
+        const size_t spare = segments_.empty() ? 0 : segments_.back().spare();
         const size_t extra = n - size_ - std::min(n - size_, spare);
         const size_t full = extra / segment_bytes, tail = extra % segment_bytes;
         if (!add(total, full * segment_bytes)) return SIZE_MAX;
@@ -86,22 +112,20 @@ public:
         if (n > size_) {
             const size_t held = size_;
             const bool growing = held != 0;
-            const size_t spare = segments_.empty() ? 0 : segments_.back().capacity() - segments_.back().size();
+            const size_t spare = segments_.empty() ? 0 : segments_.back().spare();
             const size_t extend = std::min(n - size_, spare);
             const size_t extra = n - size_ - extend;
             segments_.reserve(segments_.size() + extra / segment_bytes + (extra % segment_bytes != 0));
             if (extend) {
-                if (value) segments_.back().resize(segments_.back().size() + extend, *value);
-                else segments_.back().resize(segments_.back().size() + extend);
+                segments_.back().extend(extend, value);
                 size_ += extend;
             }
             while (size_ < n) {
                 const size_t count = std::min(segment_bytes, n - size_);
                 const size_t previous = segments_.empty() ? 0 : segments_.back().capacity();
-                Segment segment;
-                segment.reserve(segment_capacity(count, previous, growing, held));
-                if (value) segment.resize(count, *value);
-                else segment.resize(count);
+                Segment segment{std::make_shared<Storage>(), 0};
+                segment.storage->reserve(segment_capacity(count, previous, growing, held));
+                segment.extend(count, value);
                 segments_.push_back(std::move(segment));
                 size_ += count;
                 progress_beat();   // #2049: zero-filling 16 MiB of fresh pages is slow when the host is paging
@@ -111,7 +135,7 @@ public:
                 size_ -= segments_.back().size();
                 segments_.pop_back();
             }
-            if (size_ > n) segments_.back().resize(segments_.back().size() - (size_ - n));
+            if (size_ > n) segments_.back().used -= size_ - n;
             size_ = n;
         }
     }
@@ -166,7 +190,25 @@ private:
         template<class U> void construct(U* p) { ::new ((void*) p) U; }
         template<class U, class... A> void construct(U* p, A&&... a) { ::new ((void*) p) U(std::forward<A>(a)...); }
     };
-    using Segment = std::vector<uint8_t, DefaultInit<uint8_t>>;
+    using Storage = std::vector<uint8_t, DefaultInit<uint8_t>>;
+    struct Segment {
+        std::shared_ptr<Storage> storage;
+        size_t used;
+        size_t size() const { return used; }
+        size_t capacity() const { return storage->capacity(); }
+        size_t spare() const { return storage.unique() ? capacity() - used : 0; }
+        const uint8_t* data() const { return storage->data(); }
+        uint8_t* data() {
+            if (!storage.unique()) storage = std::make_shared<Storage>(storage->begin(), storage->begin() + used);
+            return storage->data();
+        }
+        void extend(size_t count, const uint8_t* value) {
+            storage->resize(used);
+            if (value) storage->resize(used + count, *value);
+            else storage->resize(used + count);
+            used += count;
+        }
+    };
     // A fresh capture allocates exactly its payload. Later appends reserve
     // geometrically growing segments, bounded by 16 MiB. Small chat turns then
     // extend the final allocation instead of adding one transfer per turn.

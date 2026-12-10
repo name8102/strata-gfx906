@@ -21,10 +21,12 @@ public:
     // Select the deepest complete state that prefixes the requested tokens.
     // Park the current state if another conversation needs the device binding.
     bool select(state::ResidentSequence& sequence, const core::ModelGeometry& geometry,
-                const std::vector<int32_t>& prompt, std::span<const model::qwen4::ImageGrid> grids = {});
+                const std::vector<int32_t>& prompt, std::span<const model::qwen4::ImageGrid> grids,
+                bool require_prediction = true);
     size_t save(const std::string& path, state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     size_t restore(const std::string& path, state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     void checkpoint(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
+    int64_t last_checkpoint() const { return checkpoints_.empty() ? 0 : checkpoints_.back().ids.size(); }
     void invalidate_live_reuse() { cache_.limit_reuse(0); next_logits.clear(); checkpoints_.clear(); images.clear(); }
     std::vector<float> next_logits;
     std::vector<model::qwen4::ImageGrid> images;
@@ -32,7 +34,7 @@ public:
 private:
     const core::SessionFileIdentity& identity();
     core::ConversationCache cache_;
-    // One turn boundary, sharing all K/V pages with the complete live state.
+    // Running-state boundaries; every checkpoint uses the live sequence's KV.
     std::vector<core::ConversationCheckpoint> checkpoints_;
     std::vector<core::SessionModelFile> inputs_;
     std::string draft_vocab_;
