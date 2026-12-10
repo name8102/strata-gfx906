@@ -1,0 +1,1359 @@
+{
+  "schema_version": 1,
+  "workload": "Workstation fixed 8K target Verify at 125 W",
+  "source_trace": "/data/llm-reference/stage-ii-a-window/fixed-trace/trace/dispatch_kernel_trace.csv",
+  "source_baseline_executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+  "widths": [1, 2, 3, 4, 5, 6, 7, 8],
+  "baseline_native_wave_formats": {
+    "IQ4XS": {
+      "dispatches_per_verify": [30, 30, 30, 30, 30, 30, 30, 30],
+      "elapsed_sum_across_3_graphs_ns": [1873920, 2297600, 2575040, 3802880, 3822561, 4457280, 5119360, 6198560]
+    },
+    "Q4K": {
+      "dispatches_per_verify": [20, 20, 20, 20, 20, 20, 20, 20],
+      "elapsed_sum_across_3_graphs_ns": [2118720, 1416640, 1764320, 2530560, 2586560, 3571360, 3972960, 4108960]
+    },
+    "Q5K_2048": {
+      "dispatches_per_verify": [20, 20, 20, 20, 20, 20, 20, 20],
+      "elapsed_sum_across_3_graphs_ns": [1064160, 1122400, 1403520, 1978080, 2065280, 2748480, 3048160, 3432320]
+    },
+    "Q5K_4096": {
+      "dispatches_per_verify": [14, 14, 14, 14, 14, 14, 14, 14],
+      "elapsed_sum_across_3_graphs_ns": [599360, 782240, 998880, 1407840, 1450400, 1968480, 2200160, 2276320]
+    },
+    "Q5K_8192": {
+      "dispatches_per_verify": [17, 17, 17, 17, 17, 17, 17, 17],
+      "elapsed_sum_across_3_graphs_ns": [1304960, 1713760, 2203040, 3167520, 3251840, 4537600, 5047360, 5283040],
+      "exported_vgpr_count": [36, 40, 48, 48, 64, 56, 60, 84]
+    },
+    "Q6K_2048": {
+      "dispatches_per_verify": [9, 9, 9, 9, 9, 9, 9, 9],
+      "elapsed_sum_across_3_graphs_ns": [1292640, 666560, 994240, 1217120, 1424960, 1631200, 1807680, 1929760]
+    },
+    "Q6K_248320": {
+      "dispatches_per_verify": [1, 1, 1, 1, 1, 1, 1, 1],
+      "elapsed_sum_across_3_graphs_ns": [2387520, 3281120, 4706880, 6062400, 7909920, 9338880, 10405440, 12632960]
+    }
+  },
+  "q5_rank_2_gguf_shapes": [
+    {
+      "K": 4096,
+      "N": 2048,
+      "matrices": 20
+    },
+    {
+      "K": 2048,
+      "N": 4096,
+      "matrices": 14
+    },
+    {
+      "K": 2048,
+      "N": 8192,
+      "matrices": 17
+    }
+  ],
+  "q5_shape_source": "Rank-2 GGUF directory entries with type 13 in the same deployed trunk.gguf. The N=8192 group contains 14 GDN QKV and three QSA full-Q matrices.",
+  "candidate_source_commit": "c85268f56",
+  "candidate_shape": {
+    "K": 2048,
+    "N": 8192
+  },
+  "candidate_layout_policy": {
+    "T1": "control",
+    "T2_to_T4": "baseline packed Q8_1 rows staged to LDS, one row per wave",
+    "T5_to_T8": "two output rows per wave share the baseline Q8_1 fragment and dot-with-ones term"
+  },
+  "assessment_cpu_codegen": {
+    "toolchain": "ROCm 7.14 gfx906 clang 23",
+    "variants": {
+      "rows_1_stage_x_0": {
+        "widths": [1, 2, 3, 4, 5, 6, 7, 8],
+        "vgpr_count": [36, 38, 48, 45, 63, 55, 58, 84],
+        "private_segment_bytes": [0, 0, 0, 0, 0, 0, 0, 0],
+        "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0, 0],
+        "static_global_load_dword_instructions": [11, 17, 23, 29, 35, 41, 47, 53],
+        "static_v_dot4_i32_i8_instructions": [8, 16, 24, 32, 40, 48, 56, 64]
+      },
+      "rows_1_stage_x_1": {
+        "widths": [1, 2, 3, 4],
+        "vgpr_count": [26, 31, 36, 39],
+        "private_segment_bytes": [0, 0, 0, 0],
+        "vgpr_spill_count": [0, 0, 0, 0],
+        "static_global_load_dword_instructions": [6, 6, 6, 6],
+        "static_v_dot4_i32_i8_instructions": [8, 16, 24, 32]
+      },
+      "rows_2_stage_x_0": {
+        "widths": [2, 3, 4, 5, 6, 7, 8],
+        "vgpr_count": [58, 64, 75, 82, 78, 84, 122],
+        "private_segment_bytes": [0, 0, 0, 0, 0, 0, 0],
+        "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+        "static_global_load_dword_instructions": [22, 28, 34, 40, 46, 52, 58],
+        "static_v_dot4_i32_i8_instructions": [24, 36, 48, 60, 72, 84, 96]
+      },
+      "rows_4_stage_x_0": {
+        "widths": [2, 3, 4, 5, 6, 7, 8],
+        "vgpr_count": [81, 98, 126, 120, 128, 192, 208],
+        "private_segment_bytes": [0, 0, 0, 0, 0, 0, 0],
+        "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+        "static_global_load_dword_instructions": [32, 38, 44, 50, 56, 62, 68],
+        "static_v_dot4_i32_i8_instructions": [40, 60, 80, 100, 120, 140, 160]
+      }
+    },
+    "limits": "Static instruction counts and register allocation describe the code object, not device traffic, occupancy, or execution time. The experimental R=4 and T=1 StageX instructions were never selected in the final build."
+  },
+  "final_cpu_build": {
+    "exe_sha256": "210e11f01bc0a4838973ca76d55b32b4e8c8dbda9de8058c3bb108e14cad1d2e",
+    "native_mmvq_object_sha256": "183c9e031fe2041e1d0771d4cab281290c6b0872a6231a9923c867582b879b3b",
+    "widths": [2, 3, 4, 5, 6, 7, 8],
+    "vgpr_count": [31, 36, 39, 82, 78, 84, 122],
+    "sgpr_count": [20, 22, 25, 26, 36, 34, 26],
+    "private_segment_bytes": [0, 0, 0, 0, 0, 0, 0],
+    "configured_dynamic_lds_bytes": [4608, 6912, 9216, 0, 0, 0, 0]
+  },
+  "decision": "Do not integrate Q5 reuse. StageX loses at T=2 and T=3 with no convincing gain at T=4. R2 improves only the T=5\u20137 target kernels; T=6/7 are absent from the natural sample and T=5 is rare. Do not treat the T=8 regression as a direct occupancy measurement. The natural generation has no demonstrated improvement and no measured energy reduction. Keep the selected Q6 vocabulary head independently.",
+  "gpu_ab": {
+    "archive": "/data/llm-reference/stage-ii-e-q5-results-r2",
+    "git_checkout": "/data/llm-reference/stage-ii-e-q5/repo",
+    "comparison_sha256": "8b7f58c4d5071b1df1106e568f0255171004c4b2ae1338d5f74ec5d9029dcaab",
+    "build": {
+      "build_source_commit": "ec39e0d437a8b744c09fc7349de464a43e26d86a",
+      "engine_tree": "144a071922f572fff7991be671a3e5cddb34ffb4",
+      "executable_sha256": "39380c5bef008ebcc77f12bc9ddf82df8dc426286f30211677b6679f4ce49c5f",
+      "model_identity_record": "/data/llm-reference/strata-precision-i.P6RnIAwo/weight-identity.json",
+      "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+      "gpu_bdf": "0000:19:00.0",
+      "executable": "/data/llm-reference/stage-ii-e-q5/build/strata"
+    },
+    "identity_inputs": {
+      "fixed-timing": {
+        "prompt_tokens_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+        "follow_sha256": "37bc1a187d8f915381ffb62f8cb5a443c59a2675c8e4600633a6aadc4d1d9f15",
+        "rows_or_generation_budget": 720,
+        "rocblas_tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+      },
+      "fixed-trace": {
+        "prompt_tokens_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+        "follow_sha256": "6cc61f10cafc7dee76b318e3866411cee45bdb33973d4d4e27553a1dfd70ec46",
+        "rows_or_generation_budget": 108,
+        "rocblas_tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+      },
+      "draft-timing": {
+        "prompt_tokens_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+        "follow_sha256": null,
+        "rows_or_generation_budget": 128,
+        "rocblas_tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+        "draft_vocab_sha256": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91"
+      }
+    },
+    "caps": {
+      "power_w": 125,
+      "production_state": "inactive",
+      "resident_experts": 10240,
+      "logical_kv_cells": 262144,
+      "resident_kv_cells": 32768,
+      "device_weight_bytes": 2434789888,
+      "device_kv_bytes": 752026112,
+      "pinned_host_kv_bytes": 2768240640
+    },
+    "fixed_host_steady_rounds_per_width": 19,
+    "fixed_trace_verify_replays_per_width": 3,
+    "q6_head_r2_confirmed_in_both_arms_T2_to_T8": true,
+    "arms": {
+      "off": {
+        "fixed-timing": {
+          "run_json_sha256": "559c11ea526af65e54b6888f1a6ba435ec43d44049a5db9f19427563e94d4164",
+          "summary_json_sha256": "c72617f410996fc1c76615ba648be0747fdd39bfa23391e5cceed92d7475b52d",
+          "peak_sampled_vram_bytes": 15955484672,
+          "fixed_steady_host_mean_ms": [16.001, 19.0058, 22.9496, 27.4868, 30.8843, 35.6062, 39.6954, 43.3721],
+          "energy": {
+            "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+            "estimate_available": true,
+            "start_ns": 484512901726181,
+            "end_ns": 484517805685517,
+            "seconds": 4.903959336,
+            "samples_in_phase": 96,
+            "max_sample_gap_ms": 53.298831,
+            "average_w": 120.90261916129717,
+            "average_sclk_mhz": 1488.4477203211452,
+            "average_mclk_mhz": 987.4077126522178,
+            "average_busy_pct": 92.75702667018471,
+            "rows": 720,
+            "joules": 592.9015279828957,
+            "joules_per_row": 0.8234743444206885,
+            "peak_celsius": {
+              "edge": 44.0,
+              "junction": 61.0,
+              "hbm": 45.0
+            },
+            "sample_power_w": {
+              "median": 123.0,
+              "max": 203.0,
+              "count_ge_165": 3
+            }
+          }
+        },
+        "fixed-trace": {
+          "run_json_sha256": "d83166114dddf8be1a3352b92ba629916403983653a3ce8aab6caf658b5a70b0",
+          "summary_json_sha256": "e2803fafe47370f3097da1c762fc988c1f308f0878e6e95b6548f1784e1deba6",
+          "peak_sampled_vram_bytes": 15955492864,
+          "fixed_steady_host_mean_ms": [16.9683, 19.1662, 23.2063, 27.8659, 31.2248, 35.6109, 40.3055, 42.8936],
+          "target_sum_ns": {
+            "median": [423360, 581441, 752320, 1046240, 1087200, 1486720, 1680001, 1747520],
+            "min": [423360, 562240, 720960, 1029760, 1082720, 1460000, 1631520, 1745600],
+            "max": [448320, 582080, 753120, 1059680, 1117280, 1507200, 1706720, 1791360]
+          },
+          "verify_span_ns": {
+            "median": [16096800, 17909761, 21550398, 26189441, 29086760, 33556321, 37298536, 40122347],
+            "min": [16014080, 17642401, 21311215, 25720161, 28928318, 32933601, 36152114, 39829922],
+            "max": [18494080, 18830081, 21924923, 26197601, 29206561, 33782081, 37378936, 40514562]
+          },
+          "commit_span_median_ns": [null, 440000, 506080, 572480, 636320, 653920, 720320, 800960],
+          "verify_dispatches": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+          "commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+          "target_resources": {
+            "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+            "Grid_Size_X": [524288, 524288, 524288, 524288, 524288, 524288, 524288, 524288],
+            "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+            "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+            "VGPR_Count": [36, 40, 48, 48, 64, 56, 60, 84],
+            "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+            "dispatches": [17, 17, 17, 17, 17, 17, 17, 17]
+          },
+          "logits_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+          "effective_state": "112a2bf84673d9d8"
+        },
+        "draft-timing": {
+          "run_json_sha256": "9e41ec45970ebf7ef2164de3653da4eec93081ffe636211b1067ad4484fd12ea",
+          "summary_json_sha256": "3d7b2d76895aa3446b177cadb64e25087697b50deeff36e4302b5da44e4afc36",
+          "peak_sampled_vram_bytes": 16515272704,
+          "energy": {
+            "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+            "estimate_available": true,
+            "start_ns": 484607178717717,
+            "end_ns": 484608548897717,
+            "seconds": 1.37018,
+            "samples_in_phase": 26,
+            "max_sample_gap_ms": 53.522262,
+            "average_w": 120.7823758727332,
+            "average_sclk_mhz": 1505.4489676568082,
+            "average_mclk_mhz": 997.8522380992964,
+            "average_busy_pct": 96.88754025887263,
+            "rows": 128,
+            "joules": 165.49359577330156,
+            "peak_celsius": {
+              "edge": 47.0,
+              "junction": 63.0,
+              "hbm": 48.0
+            },
+            "joules_per_committed_token": 1.2929187169789185,
+            "sample_power_w": {
+              "median": 121.5,
+              "max": 197.0,
+              "count_ge_165": 1
+            }
+          },
+          "decode": {
+            "boundary": "generation_after_first_pick_through_final_context_and_readback",
+            "tokens": 128,
+            "seconds": 1.37018,
+            "windows": 56,
+            "tokens_per_second": 93.41838298617701
+          },
+          "acceptance": {
+            "accepted": 72,
+            "proposed": 90
+          },
+          "effective_state": "6179701a8b8a122c",
+          "generated_ids_sha256": "8931ed27a39b0e300e4491e2fbb4de259dc7b14790ad7bbdc7fe8e32a10fc032",
+          "schedule_sha256": "28182fee111b4be1cc7939b94b824e4e64060aab453637459dde57cf709888d3",
+          "windows_per_width": [14, 13, 16, 10, 2, 0, 0, 1],
+          "draft_host_ms": {
+            "verify_ms": {
+              "median": [16.1645, 18.7747, 22.2909, 26.843249999999998, 30.45795, null, null, 48.4425],
+              "sum": [226.0966, 244.7237, 359.8524, 268.2963, 60.9159, 0, 0, 48.4425]
+            },
+            "draft_ms": {
+              "median": [2.4109499999999997, 2.4804, 2.4804500000000003, 2.4547, 2.5115, null, null, 2.4622],
+              "sum": [34.0075, 31.7638, 39.8771, 24.5582, 5.023, 0, 0, 2.4622]
+            },
+            "commit_ms": {
+              "median": [0.0, 0.4388, 0.5398499999999999, 0.60475, 0.76, null, null, 1.1358],
+              "sum": [0.0, 5.8917, 8.8104, 5.9924, 1.52, 0, 0, 1.1358]
+            }
+          }
+        }
+      },
+      "on": {
+        "fixed-timing": {
+          "run_json_sha256": "435d62fb7d7237c3d0aa59c110d1dc982688916a40f3902e4eef43625c8f7e51",
+          "summary_json_sha256": "123a83009eab69c94671555d53ced40990d0b6c0adb23c164893d427a962aeea",
+          "peak_sampled_vram_bytes": 15955492864,
+          "fixed_steady_host_mean_ms": [16.015, 19.0295, 22.9513, 27.3861, 30.8908, 35.3632, 39.6336, 43.4111],
+          "energy": {
+            "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+            "estimate_available": true,
+            "start_ns": 484544531186848,
+            "end_ns": 484549418681814,
+            "seconds": 4.887494966,
+            "samples_in_phase": 95,
+            "max_sample_gap_ms": 53.477369,
+            "average_w": 123.92023667164891,
+            "average_sclk_mhz": 1505.5907216411306,
+            "average_mclk_mhz": 991.7314633608565,
+            "average_busy_pct": 94.84069362643194,
+            "rows": 720,
+            "joules": 605.6595329182127,
+            "joules_per_row": 0.8411937957197398,
+            "peak_celsius": {
+              "edge": 46.0,
+              "junction": 64.0,
+              "hbm": 47.0
+            },
+            "sample_power_w": {
+              "median": 124.0,
+              "max": 184.0,
+              "count_ge_165": 2
+            }
+          }
+        },
+        "fixed-trace": {
+          "run_json_sha256": "ebeea364d3a61f1a6fb62f03ab9d617fbadabcf0310448a739f1a02aa64c5fd2",
+          "summary_json_sha256": "60ff9d6b7b63bae0541f0432358c161a20f35a3ee240ca7e4b868633fedcd2e6",
+          "peak_sampled_vram_bytes": 15955492864,
+          "fixed_steady_host_mean_ms": [17.0097, 19.334, 23.1355, 27.9373, 31.2054, 35.8699, 39.7734, 43.3712],
+          "target_sum_ns": {
+            "median": [425600, 652960, 814560, 1046400, 1027360, 1336000, 1526400, 1890560],
+            "min": [421760, 632800, 779040, 999200, 997920, 1321120, 1498720, 1878400],
+            "max": [444000, 658880, 818720, 1052960, 1035840, 1337760, 1536480, 1890561]
+          },
+          "verify_span_ns": {
+            "median": [16150400, 17975201, 21387994, 26083840, 29096074, 33489441, 37134918, 40614401],
+            "min": [16039040, 17846561, 21325384, 25672480, 29013410, 33384001, 37119047, 40278286],
+            "max": [18534240, 18544321, 21739540, 26257280, 29114240, 33932801, 37173860, 40626383]
+          },
+          "commit_span_median_ns": [null, 411200, 503200, 569920, 640161, 683040, 780800, 786880],
+          "verify_dispatches": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+          "commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+          "target_resources": {
+            "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+            "Grid_Size_X": [524288, 524288, 524288, 524288, 262144, 262144, 262144, 262144],
+            "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+            "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+            "VGPR_Count": [36, 32, 36, 40, 84, 80, 84, 124],
+            "SGPR_Count": [16, 32, 32, 32, 32, 48, 48, 32],
+            "dispatches": [17, 17, 17, 17, 17, 17, 17, 17]
+          },
+          "logits_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+          "effective_state": "112a2bf84673d9d8"
+        },
+        "draft-timing": {
+          "run_json_sha256": "d7e85329ed5a6887e14204e23008287d66fd41f15a7ce12425417f2cf99c172b",
+          "summary_json_sha256": "a005dba95cb5ac1137a522ef4e8ff1803df5ec1129b99d8be73c7cc408c1ff1e",
+          "peak_sampled_vram_bytes": 16515264512,
+          "energy": {
+            "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+            "estimate_available": true,
+            "start_ns": 484577690737177,
+            "end_ns": 484579062947177,
+            "seconds": 1.37221,
+            "samples_in_phase": 27,
+            "max_sample_gap_ms": 52.84788,
+            "average_w": 125.29327581626976,
+            "average_sclk_mhz": 1503.6836056590614,
+            "average_mclk_mhz": 981.4235166160579,
+            "average_busy_pct": 95.82987818382489,
+            "rows": 128,
+            "joules": 171.9286860078435,
+            "peak_celsius": {
+              "edge": 46.0,
+              "junction": 62.0,
+              "hbm": 48.0
+            },
+            "joules_per_committed_token": 1.3431928594362774,
+            "sample_power_w": {
+              "median": 123.0,
+              "max": 182.0,
+              "count_ge_165": 1
+            }
+          },
+          "decode": {
+            "boundary": "generation_after_first_pick_through_final_context_and_readback",
+            "tokens": 128,
+            "seconds": 1.37221,
+            "windows": 56,
+            "tokens_per_second": 93.28018306235927
+          },
+          "acceptance": {
+            "accepted": 72,
+            "proposed": 90
+          },
+          "effective_state": "6179701a8b8a122c",
+          "generated_ids_sha256": "8931ed27a39b0e300e4491e2fbb4de259dc7b14790ad7bbdc7fe8e32a10fc032",
+          "schedule_sha256": "28182fee111b4be1cc7939b94b824e4e64060aab453637459dde57cf709888d3",
+          "windows_per_width": [14, 13, 16, 10, 2, 0, 0, 1],
+          "draft_host_ms": {
+            "verify_ms": {
+              "median": [16.206899999999997, 18.847, 22.46535, 27.0061, 30.37655, null, null, 48.532],
+              "sum": [226.462, 245.6212, 361.3171, 269.1725, 60.7531, 0, 0, 48.532]
+            },
+            "draft_ms": {
+              "median": [2.4644500000000003, 2.3967, 2.42865, 2.4722, 2.52225, null, null, 2.4905],
+              "sum": [34.227, 30.9962, 39.1971, 24.69, 5.0445, 0, 0, 2.4905]
+            },
+            "commit_ms": {
+              "median": [0.0, 0.4355, 0.54545, 0.6071500000000001, 0.6707, null, null, 1.1394],
+              "sum": [0.0, 5.8445, 8.5419, 5.9835, 1.3414, 0, 0, 1.1394]
+            }
+          }
+        }
+      }
+    },
+    "fixed_logits_comparison": {
+      "off": {
+        "reference": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-candidate/logits.f32",
+        "reference_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+        "trace_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+        "compared_rows": 109,
+        "different_row_indices": []
+      },
+      "on": {
+        "reference": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-candidate/logits.f32",
+        "reference_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+        "trace_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+        "compared_rows": 109,
+        "different_row_indices": []
+      }
+    },
+    "partial_commit_windows_at_t2_to_t4_off_on": [9, 9],
+    "on_over_off_percent": {
+      "target_median_duration": [0.529101, 12.300302, 8.273075, 0.015293, -5.504047, -10.137753, -9.142911, 8.185314],
+      "verify_median_span": [0.332985, 0.365387, -0.753601, -0.40322, 0.032021, -0.199307, -0.438671, 1.226384],
+      "fixed_host_mean": [0.087495, 0.124699, 0.007408, -0.366358, 0.021046, -0.682465, -0.155686, 0.08992],
+      "draft_seconds": 0.148156,
+      "mixed_fixed_joules_per_row": 2.151792,
+      "draft_joules_per_committed_token": 3.888423
+    },
+    "scope": "One unprofiled pair per workload and three fixed Verify graph replays per width per arm. No standalone greedy generation, real draft tracing, long context, or occupancy counter. Logged K/V byte sizes and sampled VRAM do not measure host RSS. Card energy is a sampled estimate; the fixed cycle includes capture and logit writes. The 125 W cap field stayed constant, and individual power readings could exceed the cap. The profiler LDS column does not include the dynamic staging allocation."
+  },
+  "broader_r2_trial": {
+    "source_commit": "15251d861",
+    "cpu_build_executable_sha256": "3efdb73c9dfe3a66f431e6ffc8f8dc281e27adbf777dbd10a7ad061963710d2d",
+    "cpu_build_object_sha256": "119f835121b577971cdbd416690c38d3939dcb27719558e70825f581fa883072",
+    "source_trace": "/data/llm-reference/stage-ii-e-q5-results-r2/fixed-trace-off/trace/dispatch_kernel_trace.csv",
+    "control_executable_sha256": "39380c5bef008ebcc77f12bc9ddf82df8dc426286f30211677b6679f4ce49c5f",
+    "widths": [1, 2, 3, 4, 5, 6, 7, 8],
+    "control_gguf_shapes": {
+      "Q5K-K4096-N2048": {
+        "dispatches_per_verify": 20,
+        "r2_trial_widths": [2, 3, 4, 5, 6, 7],
+        "duration_sum_ns_across_three_control_replays": [1053920, 1130880, 1399360, 1958240, 2096481, 2716800, 3042880, 3424320],
+        "control_to_r2_workgroups_per_dispatch": [512, 256]
+      },
+      "Q5K-K2048-N4096": {
+        "dispatches_per_verify": 14,
+        "r2_trial_widths": [2, 3, 4, 5, 6, 7],
+        "duration_sum_ns_across_three_control_replays": [604320, 783520, 1000000, 1402880, 1450560, 1946881, 2184960, 2264800],
+        "control_to_r2_workgroups_per_dispatch": [1024, 512]
+      },
+      "Q5K-K2048-N8192": {
+        "dispatches_per_verify": 17,
+        "r2_trial_widths": [2, 3, 4, 5, 6, 7],
+        "duration_sum_ns_across_three_control_replays": [1295040, 1725761, 2226400, 3135680, 3287200, 4453920, 5018241, 5284480],
+        "control_to_r2_workgroups_per_dispatch": [2048, 1024]
+      },
+      "Q4K-K4096-N2048": {
+        "dispatches_per_verify": 7,
+        "r2_trial_widths": [],
+        "duration_sum_ns_across_three_control_replays": [984000, 377920, 477120, 668640, 687680, 920640, 1018400, 1077440]
+      },
+      "Q4K-K2048-N4096": {
+        "dispatches_per_verify": 6,
+        "r2_trial_widths": [2, 3, 4, 5, 6, 7],
+        "duration_sum_ns_across_three_control_replays": [518240, 312000, 413600, 598880, 604320, 811200, 910240, 924320],
+        "control_to_r2_workgroups_per_dispatch": [1024, 512]
+      },
+      "Q4K-K2048-N8192": {
+        "dispatches_per_verify": 7,
+        "r2_trial_widths": [2, 3, 4, 5, 6, 7],
+        "duration_sum_ns_across_three_control_replays": [554720, 656800, 883360, 1285280, 1336480, 1803360, 1995521, 2057120],
+        "control_to_r2_workgroups_per_dispatch": [2048, 1024]
+      },
+      "IQ4XS-K4096-N2048": {
+        "dispatches_per_verify": 4,
+        "r2_trial_widths": [],
+        "duration_sum_ns_across_three_control_replays": [218560, 242400, 256801, 332160, 371360, 429120, 502720, 576480]
+      },
+      "IQ4XS-K2048-N4096": {
+        "dispatches_per_verify": 10,
+        "r2_trial_widths": [2, 3, 4, 5, 6, 7],
+        "duration_sum_ns_across_three_control_replays": [453440, 563040, 604640, 911680, 906560, 1042880, 1200480, 1437600],
+        "control_to_r2_workgroups_per_dispatch": [1024, 512]
+      },
+      "IQ4XS-K2048-N8192": {
+        "dispatches_per_verify": 16,
+        "r2_trial_widths": [2, 3, 4, 5, 6, 7],
+        "duration_sum_ns_across_three_control_replays": [1205440, 1511200, 1668160, 2578080, 2519360, 2898561, 3360480, 4165760],
+        "control_to_r2_workgroups_per_dispatch": [2048, 1024]
+      },
+      "Q6K-K4096-N2048": {
+        "dispatches_per_verify": 9,
+        "r2_trial_widths": [3, 4, 5, 6, 7],
+        "duration_sum_ns_across_three_control_replays": [1281760, 669280, 993760, 1305280, 1443200, 1631200, 1816320, 1935360],
+        "control_to_r2_workgroups_per_dispatch": [512, 256]
+      },
+      "Q6K-K2048-N248320": {
+        "dispatches_per_verify": 1,
+        "r2_trial_widths": [],
+        "duration_sum_ns_across_three_control_replays": [2347840, 2608640, 3648800, 5215200, 5739040, 8241280, 9194080, 10374880]
+      }
+    },
+    "switched_dispatches_per_verify": [0, 90, 99, 99, 99, 99, 99, 0],
+    "cpu_codegen": {
+      "Q5K": {
+        "rows_2": {
+          "widths": [2, 3, 4, 5, 6, 7],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0],
+          "sgpr_count": [19, 22, 24, 24, 32, 32],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0],
+          "vgpr_count": [62, 64, 82, 82, 84, 84],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [22, 28, 34, 40, 46, 52],
+          "static_v_dot4_i32_i8": [24, 36, 48, 60, 72, 84]
+        },
+        "rows_1": {
+          "widths": [2, 3, 4, 5, 6, 7, 8],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "sgpr_count": [19, 22, 30, 24, 30, 30, 24],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "vgpr_count": [38, 48, 45, 63, 55, 58, 84],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [17, 23, 29, 35, 41, 47, 53],
+          "static_v_dot4_i32_i8": [16, 24, 32, 40, 48, 56, 64]
+        }
+      },
+      "IQ4XS": {
+        "rows_2": {
+          "widths": [2, 3, 4, 5, 6, 7],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0],
+          "sgpr_count": [18, 22, 24, 24, 24, 24],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0],
+          "vgpr_count": [65, 65, 56, 61, 63, 65],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [4, 5, 6, 7, 8, 9],
+          "static_v_dot4_i32_i8": [32, 48, 64, 80, 96, 112]
+        },
+        "rows_1": {
+          "widths": [2, 3, 4, 5, 6, 7, 8],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "sgpr_count": [20, 20, 25, 24, 26, 28, 30],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "vgpr_count": [35, 40, 45, 42, 43, 44, 57],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [3, 4, 5, 6, 7, 8, 9],
+          "static_v_dot4_i32_i8": [16, 24, 32, 40, 48, 56, 64]
+        }
+      },
+      "Q4K": {
+        "rows_2": {
+          "widths": [2, 3, 4, 5, 6, 7],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0],
+          "sgpr_count": [22, 21, 23, 23, 27, 27],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0],
+          "vgpr_count": [45, 62, 80, 82, 84, 84],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [18, 24, 30, 36, 42, 48],
+          "static_v_dot4_i32_i8": [24, 36, 48, 60, 72, 84]
+        },
+        "rows_1": {
+          "widths": [2, 3, 4, 5, 6, 7, 8],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "sgpr_count": [18, 21, 27, 23, 27, 27, 29],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "vgpr_count": [35, 48, 44, 61, 54, 57, 64],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [15, 21, 27, 33, 39, 45, 51],
+          "static_v_dot4_i32_i8": [16, 24, 32, 40, 48, 56, 64]
+        }
+      },
+      "Q6K": {
+        "rows_2": {
+          "widths": [2, 3, 4, 5, 6, 7, 8],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "sgpr_count": [20, 24, 24, 26, 24, 24, 24],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "vgpr_count": [41, 44, 46, 58, 52, 54, 56],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [12, 16, 20, 24, 28, 32, 36],
+          "static_v_dot4_i32_i8": [8, 12, 16, 20, 24, 28, 32]
+        },
+        "rows_1": {
+          "widths": [2, 3, 4, 5, 6, 7, 8],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "sgpr_count": [20, 22, 24, 24, 24, 24, 24],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "vgpr_count": [28, 36, 36, 37, 38, 39, 47],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [10, 14, 18, 22, 26, 30, 34],
+          "static_v_dot4_i32_i8": [4, 6, 8, 10, 12, 14, 16]
+        },
+        "rows_4": {
+          "widths": [2, 3, 4, 5, 6, 7, 8],
+          "group_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "private_segment_fixed_size": [0, 0, 0, 0, 0, 0, 0],
+          "sgpr_count": [22, 28, 28, 30, 30, 26, 26],
+          "sgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "vgpr_count": [62, 55, 63, 71, 80, 77, 81],
+          "vgpr_spill_count": [0, 0, 0, 0, 0, 0, 0],
+          "wavefront_size": [64, 64, 64, 64, 64, 64, 64],
+          "static_global_load_dword": [16, 20, 24, 28, 32, 36, 40],
+          "static_v_dot4_i32_i8": [16, 24, 32, 40, 48, 56, 64]
+        }
+      }
+    },
+    "r4_head_static_probe": {
+      "workgroups_r2": 31040,
+      "workgroups_r4": 15520,
+      "scope": "Compiled only, using four full Q6_K weight rows and the same per-row K order. R4 cuts static dword loads per output row but increases register allocation and work per wave. It is not in the shipped test executable; no performance or occupancy conclusion follows."
+    },
+    "scope": "No new GPU run. Exact baseline Q8_1 packing, per-row accumulation and wave reduction. No new StageX or persistent storage. Internal Q6_K T=2 keeps its existing LDS path; Q6_K vocabulary R2 is unchanged. Small Q4_K and IQ4_XS 4096x2048 shapes are left out to bound the first real test. Source-level register counts, CTA geometry and spill/LDS metadata are not measurements of achieved occupancy. No VGPR threshold selects a default.",
+    "gpu_ab": {
+      "archive": "/data/llm-reference/stage-ii-e-mmvq-r2",
+      "comparison_sha256": "cc21244b00177551f08a45645ac10e9c945f5fd63823ce2dff1396e00b5556a9",
+      "build": {
+        "build_source_commit": "eb6933223f38fd2c1a4c8f647c54b15ee5364d53",
+        "engine_tree": "27c0e6a42e34e95e94c2bbfc507172026b62c80e",
+        "executable_sha256": "2c92d19a190f237497e636df7af0433742b770831e902dc6d286f80856c2c961",
+        "gpu_bdf": "0000:19:00.0",
+        "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "model_identity_record": "/data/llm-reference/strata-precision-i.P6RnIAwo/weight-identity.json",
+        "executable": "/data/llm-reference/stage-ii-e-mmvq-build/strata"
+      },
+      "inputs": {
+        "fixed-timing": {
+          "prompt_tokens_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+          "follow_sha256": "37bc1a187d8f915381ffb62f8cb5a443c59a2675c8e4600633a6aadc4d1d9f15",
+          "rows_or_generation_budget": 720,
+          "rocblas_tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+        },
+        "fixed-trace": {
+          "prompt_tokens_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+          "follow_sha256": "6cc61f10cafc7dee76b318e3866411cee45bdb33973d4d4e27553a1dfd70ec46",
+          "rows_or_generation_budget": 108,
+          "rocblas_tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+        },
+        "draft-timing": {
+          "prompt_tokens_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+          "follow_sha256": null,
+          "rows_or_generation_budget": 128,
+          "rocblas_tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+          "draft_vocab_sha256": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91"
+        }
+      },
+      "caps": {
+        "power_w": 125,
+        "production_state": "inactive",
+        "resident_experts": 10240,
+        "logical_kv_cells": 262144,
+        "resident_kv_cells": 32768,
+        "device_weight_bytes": 2434789888,
+        "device_kv_bytes": 752026112,
+        "pinned_host_kv_bytes": 2768240640
+      },
+      "fixed_host_steady_rounds_per_width": 19,
+      "fixed_trace_verify_replays_per_width": 3,
+      "arms": {
+        "off": {
+          "fixed-timing": {
+            "run_json_sha256": "1c65b93ddce836d3b76973ef97247e25b815d66486f748196eb22dbe155da1e2",
+            "summary_json_sha256": "6da8cfdcccaec057aadbf4a420f90524b3face610ce80839dfcc4ef6ea32b7ea",
+            "wall_seconds": 32.073070779966656,
+            "peak_sampled_vram_bytes": 15955546112,
+            "fixed_steady_host_mean_ms": [15.9696, 19.4032, 22.9624, 27.4629, 30.8449, 35.6164, 39.815, 43.4016],
+            "energy": {
+              "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+              "estimate_available": true,
+              "start_ns": 485606398773119,
+              "end_ns": 485611309649996,
+              "seconds": 4.910876877,
+              "samples_in_phase": 96,
+              "max_sample_gap_ms": 55.173499,
+              "average_w": 119.69896694709027,
+              "average_sclk_mhz": 1470.8122574019137,
+              "average_mclk_mhz": 988.7181642843583,
+              "average_busy_pct": 91.38154916182495,
+              "rows": 720,
+              "joules": 587.8268889812529,
+              "joules_per_row": 0.8164262346961846,
+              "peak_celsius": {
+                "edge": 49.0,
+                "junction": 66.0,
+                "hbm": 50.0
+              },
+              "sample_power_w": {
+                "median": 123.0,
+                "max": 194.0,
+                "samples_ge_165_w": 1
+              },
+              "shifted_phase_j_per_row_offsets_ms": [-50, 0, 50],
+              "shifted_phase_j_per_row": [0.80999507737319, 0.8164262346961844, 0.8199722318621806]
+            }
+          },
+          "fixed-trace": {
+            "run_json_sha256": "96da71647d6919912cc786f0e516e7b475b5e0ccfe5255395dc9b37286d7f411",
+            "summary_json_sha256": "d93e36718525146a56b81a027c80cc18f00b852c47d92c2d375ab7b6c0943f9a",
+            "wall_seconds": 29.43873740802519,
+            "peak_sampled_vram_bytes": 15955542016,
+            "verify_span_ns": {
+              "min": [16075521, 17894402, 21357193, 25825122, 29199510, 33531843, 37197971, 40509413],
+              "median": [16142242, 17916161, 21759898, 26116642, 29263203, 33617922, 37301940, 40714269],
+              "max": [18332801, 18760962, 22106869, 26387683, 29546655, 34151043, 37398157, 40715844]
+            },
+            "commit_span_median_ns": [null, 386080, 506560, 554400, 625280, 673601, 781920, 790080],
+            "verify_dispatches": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+            "commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+            "bundle_shape_sum_ns": {
+              "min": [2307681, 2433120, 3028960, 4296960, 4500481, 5795040, 6536960, 7247681],
+              "median": [2405440, 2459040, 3081600, 4355360, 4600640, 5839200, 6619042, 7277761],
+              "max": [2438241, 2473761, 3184160, 4411520, 4650400, 5875842, 6622560, 7280960]
+            },
+            "shape_sum_ns": {
+              "Q5K-K4096-N2048": {
+                "min": [327680, 367680, 456640, 636640, 684320, 904800, 1012160, 1181440],
+                "median": [360960, 375200, 466240, 655680, 694720, 911360, 1027360, 1183840],
+                "max": [367040, 379680, 466720, 672640, 731680, 917600, 1039840, 1196320]
+              },
+              "Q5K-K2048-N4096": {
+                "min": [195360, 255040, 323520, 459680, 478720, 650720, 730080, 761601],
+                "median": [196000, 264160, 339520, 476000, 492160, 654880, 738400, 764000],
+                "max": [211520, 266880, 340960, 476960, 494880, 662720, 741600, 764800]
+              },
+              "Q5K-K2048-N8192": {
+                "min": [425921, 562720, 716640, 1041280, 1077281, 1494080, 1680160, 1758240],
+                "median": [427200, 582400, 752800, 1074240, 1108320, 1506880, 1703680, 1768641],
+                "max": [450880, 588480, 753920, 1075520, 1108800, 1517761, 1709282, 1776480]
+              },
+              "Q4K-K4096-N2048": {
+                "min": [326080, 126080, 152480, 224320, 227680, 306080, 343680, 360640],
+                "median": [327200, 129600, 158560, 228640, 230880, 309440, 344960, 361600],
+                "max": [332960, 131680, 158880, 228960, 232160, 311520, 346400, 365440]
+              },
+              "Q4K-K2048-N4096": {
+                "min": [167200, 105760, 136800, 194400, 202560, 272480, 307200, 314400],
+                "median": [220800, 106401, 137600, 194880, 202720, 276640, 307200, 315040],
+                "max": [284800, 110400, 160000, 199680, 204960, 280320, 311680, 318080]
+              },
+              "Q4K-K2048-N8192": {
+                "min": [181440, 220480, 292480, 419360, 438400, 596320, 668800, 692160],
+                "median": [182880, 224960, 292480, 419680, 438720, 606880, 671680, 692640],
+                "max": [196160, 227680, 310400, 432000, 440800, 612640, 679840, 702880]
+              },
+              "IQ4XS-K4096-N2048": {
+                "min": [70560, 79680, 83040, 110400, 123040, 144480, 168800, 189120],
+                "median": [72320, 82720, 85600, 111840, 124320, 144960, 169760, 189280],
+                "max": [73600, 85120, 87360, 112320, 126400, 146720, 170720, 189440]
+              },
+              "IQ4XS-K2048-N4096": {
+                "min": [151200, 184320, 202240, 299680, 299040, 349120, 403840, 484480],
+                "median": [153440, 185120, 204000, 301760, 310400, 352800, 405440, 484480],
+                "max": [166560, 187840, 230400, 313760, 314240, 356000, 407360, 485120]
+              },
+              "IQ4XS-K2048-N8192": {
+                "min": [391040, 487680, 556960, 810720, 833440, 981600, 1129440, 1403520],
+                "median": [396640, 493760, 558400, 824640, 862720, 982880, 1142080, 1404000],
+                "max": [400000, 497760, 570080, 854560, 874400, 988481, 1144000, 1407360]
+              },
+              "Q6K-K4096-N2048": {
+                "min": [424320, 225440, 330880, 406080, 484320, 542240, 601920, 647680],
+                "median": [424960, 228480, 341920, 406720, 485760, 544800, 605280, 648320],
+                "max": [447361, 237600, 353120, 417280, 488160, 546080, 610240, 650880]
+              },
+              "Q6K-K2048-N248320": {
+                "min": [782400, 867520, 1248640, 1715040, 1922880, 2746400, 3079040, 3466080],
+                "median": [817280, 907680, 1261760, 1773281, 1924961, 2797921, 3087840, 3481121],
+                "max": [819200, 945760, 1264000, 1775840, 1991840, 2805440, 3148480, 3512640]
+              }
+            },
+            "bundle_shape_family_sum_ns": {
+              "Q5K": {
+                "min": [950240, 1185440, 1496800, 2137600, 2240321, 3049600, 3422400, 3703681],
+                "median": [982881, 1221760, 1560000, 2208160, 2297920, 3073120, 3469440, 3714081],
+                "max": [1029440, 1235040, 1560160, 2222880, 2332640, 3098081, 3490722, 3737600]
+              },
+              "Q4K": {
+                "min": [348640, 326240, 429280, 614080, 641440, 868800, 976000, 1007040],
+                "median": [416960, 331361, 430080, 614240, 643360, 887200, 978880, 1007200],
+                "max": [467680, 338080, 470400, 631680, 643360, 889280, 991520, 1020960]
+              },
+              "IQ4XS": {
+                "min": [544480, 672000, 760640, 1110400, 1132480, 1332000, 1533280, 1888480],
+                "median": [551200, 678880, 760960, 1126400, 1173120, 1334400, 1547520, 1888640],
+                "max": [563200, 685600, 800480, 1168320, 1188640, 1344481, 1551360, 1891840]
+              },
+              "Q6K": {
+                "min": [424320, 225440, 330880, 406080, 484320, 542240, 601920, 647680],
+                "median": [424960, 228480, 341920, 406720, 485760, 544800, 605280, 648320],
+                "max": [447361, 237600, 353120, 417280, 488160, 546080, 610240, 650880]
+              }
+            },
+            "shape_resources": {
+              "Q5K-K4096-N2048": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [131072, 131072, 131072, 131072, 131072, 131072, 131072, 131072],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [36, 40, 48, 48, 64, 56, 60, 84],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [20, 20, 20, 20, 20, 20, 20, 20]
+              },
+              "Q5K-K2048-N4096": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [262144, 262144, 262144, 262144, 262144, 262144, 262144, 262144],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [36, 40, 48, 48, 64, 56, 60, 84],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [14, 14, 14, 14, 14, 14, 14, 14]
+              },
+              "Q5K-K2048-N8192": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [524288, 524288, 524288, 524288, 524288, 524288, 524288, 524288],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [36, 40, 48, 48, 64, 56, 60, 84],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [17, 17, 17, 17, 17, 17, 17, 17]
+              },
+              "Q4K-K4096-N2048": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [131072, 131072, 131072, 131072, 131072, 131072, 131072, 131072],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 36, 48, 44, 64, 56, 60, 64],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [7, 7, 7, 7, 7, 7, 7, 7]
+              },
+              "Q4K-K2048-N4096": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [262144, 262144, 262144, 262144, 262144, 262144, 262144, 262144],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 36, 48, 44, 64, 56, 60, 64],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [6, 6, 6, 6, 6, 6, 6, 6]
+              },
+              "Q4K-K2048-N8192": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [524288, 524288, 524288, 524288, 524288, 524288, 524288, 524288],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 36, 48, 44, 64, 56, 60, 64],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [7, 7, 7, 7, 7, 7, 7, 7]
+              },
+              "IQ4XS-K4096-N2048": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [131072, 131072, 131072, 131072, 131072, 131072, 131072, 131072],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [32, 36, 40, 48, 44, 44, 44, 60],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [4, 4, 4, 4, 4, 4, 4, 4]
+              },
+              "IQ4XS-K2048-N4096": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [262144, 262144, 262144, 262144, 262144, 262144, 262144, 262144],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [32, 36, 40, 48, 44, 44, 44, 60],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [10, 10, 10, 10, 10, 10, 10, 10]
+              },
+              "IQ4XS-K2048-N8192": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [524288, 524288, 524288, 524288, 524288, 524288, 524288, 524288],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [32, 36, 40, 48, 44, 44, 44, 60],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [16, 16, 16, 16, 16, 16, 16, 16]
+              },
+              "Q6K-K4096-N2048": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [131072, 131072, 131072, 131072, 131072, 131072, 131072, 131072],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 28, 36, 36, 40, 40, 40, 48],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [9, 9, 9, 9, 9, 9, 9, 9]
+              },
+              "Q6K-K2048-N248320": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [15892480, 7946240, 7946240, 7946240, 7946240, 7946240, 7946240, 7946240],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 44, 44, 48, 60, 52, 56, 56],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [1, 1, 1, 1, 1, 1, 1, 1]
+              }
+            },
+            "fixed_logits_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+            "effective_state": "112a2bf84673d9d8"
+          },
+          "draft-timing": {
+            "run_json_sha256": "04143d21826fec34e4bbf1cc6368fa14f5a995cecf04ec49c8d2c400450bf348",
+            "summary_json_sha256": "76258a3055990dc6d3bc80cda9602280044d6db54a38e286be2f3aa84698498c",
+            "wall_seconds": 29.97206559602637,
+            "peak_sampled_vram_bytes": 16515325952,
+            "decode": {
+              "boundary": "generation_after_first_pick_through_final_context_and_readback",
+              "tokens": 128,
+              "seconds": 1.3734,
+              "windows": 56,
+              "tokens_per_second": 93.19935925440512
+            },
+            "acceptance": {
+              "accepted": 72,
+              "proposed": 90
+            },
+            "effective_state": "6179701a8b8a122c",
+            "ids_sha256": "8931ed27a39b0e300e4491e2fbb4de259dc7b14790ad7bbdc7fe8e32a10fc032",
+            "schedule_sha256": "28182fee111b4be1cc7939b94b824e4e64060aab453637459dde57cf709888d3",
+            "windows_per_width": [14, 13, 16, 10, 2, 0, 0, 1],
+            "draft_host_phase_ms": {
+              "draft_ms": {
+                "median": [2.43855, 2.4699, 2.46865, 2.4496, 2.44035, null, null, 2.4887],
+                "sum": [33.9812, 33.3492, 39.5631, 24.5318, 4.8807, 0, 0, 2.4887]
+              },
+              "verify_ms": {
+                "median": [16.137, 18.7629, 22.5139, 26.92895, 30.42585, null, null, 48.4629],
+                "sum": [225.6518, 244.8985, 361.2966, 269.1426, 60.8517, 0, 0, 48.4629]
+              },
+              "commit_ms": {
+                "median": [0.0, 0.446, 0.5377000000000001, 0.6099, 0.7903, null, null, 1.1491],
+                "sum": [0.0, 6.0912, 8.6018, 6.0558, 1.5806, 0, 0, 1.1491]
+              }
+            },
+            "energy": {
+              "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+              "estimate_available": true,
+              "start_ns": 485701229659331,
+              "end_ns": 485702603059331,
+              "seconds": 1.3734,
+              "samples_in_phase": 27,
+              "max_sample_gap_ms": 51.441149,
+              "average_w": 119.04583027616509,
+              "average_sclk_mhz": 1527.609551910934,
+              "average_mclk_mhz": 999.9444008141289,
+              "average_busy_pct": 98.36826416915954,
+              "rows": 128,
+              "joules": 163.49754330128513,
+              "peak_celsius": {
+                "edge": 48.0,
+                "junction": 65.0,
+                "hbm": 49.0
+              },
+              "joules_per_committed_token": 1.27732455704129,
+              "sample_power_w": {
+                "median": 122.0,
+                "max": 133.0,
+                "samples_ge_165_w": 0
+              },
+              "shifted_phase_j_per_row_offsets_ms": [-50, 0, 50],
+              "shifted_phase_j_per_row": [1.2595948172208158, 1.2773245570412903, 1.2549593614039827]
+            }
+          }
+        },
+        "on": {
+          "fixed-timing": {
+            "run_json_sha256": "c2c5e06f675c9f73230dd5bab27c7fd4fdd13dd14ecf5fee90bd410a4a61c688",
+            "summary_json_sha256": "4fc1599229b02a16f29875fa210075c415d5ed630042c36d6a2181f8c3773320",
+            "wall_seconds": 31.869982916978188,
+            "peak_sampled_vram_bytes": 15955554304,
+            "fixed_steady_host_mean_ms": [15.9514, 19.052, 22.6729, 26.5223, 30.4125, 34.8203, 39.1892, 43.6758],
+            "energy": {
+              "boundary": "line_receipt_after_prefill_to_first_cycle_summary; includes graph captures and logits writes",
+              "estimate_available": true,
+              "start_ns": 485638360559865,
+              "end_ns": 485643207467403,
+              "seconds": 4.846907538,
+              "samples_in_phase": 95,
+              "max_sample_gap_ms": 51.713925,
+              "average_w": 124.44218922155737,
+              "average_sclk_mhz": 1486.5851462947992,
+              "average_mclk_mhz": 996.1837625848821,
+              "average_busy_pct": 93.92656523213064,
+              "rows": 720,
+              "joules": 603.1597849831887,
+              "joules_per_row": 0.8377219235877621,
+              "peak_celsius": {
+                "edge": 50.0,
+                "junction": 66.0,
+                "hbm": 50.0
+              },
+              "sample_power_w": {
+                "median": 125.0,
+                "max": 190.0,
+                "samples_ge_165_w": 3
+              },
+              "shifted_phase_j_per_row_offsets_ms": [-50, 0, 50],
+              "shifted_phase_j_per_row": [0.8324484449664786, 0.8377219235877621, 0.8402776664899516]
+            }
+          },
+          "fixed-trace": {
+            "run_json_sha256": "e801d8d6cda5c7e6c64cdfb2d9788fd2d89c7b83154ed8628c81db81d80ec6c9",
+            "summary_json_sha256": "86f415b058a4ca255f5f4f9ac238fa0e1a3d8af4fd02608901d3dc05aa151350",
+            "wall_seconds": 29.765165434975643,
+            "peak_sampled_vram_bytes": 15955550208,
+            "verify_span_ns": {
+              "min": [15770080, 17502401, 21054241, 24697030, 28118401, 32896641, 36462154, 40312802],
+              "median": [16346639, 17669761, 21202441, 25129121, 28351068, 32980998, 36517281, 40523150],
+              "max": [18577760, 18717280, 21844828, 25262241, 28883041, 33182881, 36624546, 40829922]
+            },
+            "commit_span_median_ns": [null, 404800, 491840, 569120, 630240, 664800, 734560, 787680],
+            "verify_dispatches": [1390, 1381, 1381, 1381, 1381, 1381, 1381, 1381],
+            "commit_dispatches": [null, 4, 4, 4, 4, 4, 4, 4],
+            "bundle_shape_sum_ns": {
+              "min": [2283360, 2212320, 2894720, 3468321, 4107520, 5201280, 6009600, 7207521],
+              "median": [2356000, 2227680, 2967520, 3548640, 4133600, 5276800, 6116480, 7248800],
+              "max": [2446560, 2229760, 2968800, 3574560, 4207360, 5286080, 6116800, 7284800]
+            },
+            "shape_sum_ns": {
+              "Q5K-K4096-N2048": {
+                "min": [326080, 365600, 452320, 537920, 641120, 824160, 946880, 1186240],
+                "median": [341920, 371840, 463520, 559200, 654080, 848160, 953440, 1188160],
+                "max": [403040, 375360, 463680, 569280, 659200, 850720, 958720, 1189440]
+              },
+              "Q5K-K2048-N4096": {
+                "min": [194880, 230240, 289440, 369760, 432320, 559680, 634400, 761120],
+                "median": [195040, 233120, 295360, 383680, 442400, 560480, 640480, 765120],
+                "max": [213440, 235680, 297440, 386080, 445280, 560480, 642720, 772160]
+              },
+              "Q5K-K2048-N8192": {
+                "min": [425920, 514080, 633760, 829600, 1008960, 1282720, 1506240, 1765280],
+                "median": [426080, 519040, 647200, 860800, 1029280, 1294880, 1513760, 1772000],
+                "max": [451040, 528000, 654400, 865440, 1031520, 1298560, 1519360, 1788000]
+              },
+              "Q4K-K4096-N2048": {
+                "min": [326720, 125600, 154080, 223680, 226720, 304640, 342720, 356480],
+                "median": [330880, 129440, 165600, 228320, 230560, 307520, 344800, 358720],
+                "max": [333120, 131520, 167040, 228640, 232000, 308000, 344960, 366720]
+              },
+              "Q4K-K2048-N4096": {
+                "min": [179680, 95520, 125760, 158080, 183040, 238080, 264000, 302880],
+                "median": [183200, 98560, 125760, 159360, 188480, 238240, 272960, 314880],
+                "max": [200480, 102720, 126880, 164000, 191520, 239040, 273600, 316800]
+              },
+              "Q4K-K2048-N8192": {
+                "min": [190720, 197600, 263360, 341120, 396960, 525120, 586240, 671200],
+                "median": [196320, 202560, 265920, 344800, 409440, 528800, 611040, 691520],
+                "max": [239840, 212160, 267200, 353120, 414400, 530560, 612480, 696000]
+              },
+              "IQ4XS-K4096-N2048": {
+                "min": [71840, 82240, 82080, 109920, 121280, 143840, 167360, 188480],
+                "median": [72160, 85440, 86080, 113600, 123840, 144000, 168320, 190240],
+                "max": [73440, 85760, 86400, 114080, 124640, 145760, 169920, 190720]
+              },
+              "IQ4XS-K2048-N4096": {
+                "min": [142080, 146400, 214240, 231040, 276160, 315680, 359360, 484320],
+                "median": [152000, 150400, 239040, 239520, 278560, 327200, 360480, 485920],
+                "max": [160800, 156960, 240960, 244800, 288960, 328160, 360800, 488000]
+              },
+              "IQ4XS-K2048-N8192": {
+                "min": [380160, 409120, 646240, 635361, 757920, 860960, 1094400, 1390880],
+                "median": [391680, 414720, 661760, 658560, 769760, 888320, 1098880, 1394561],
+                "max": [404320, 422080, 666240, 672640, 781760, 894080, 1109120, 1394880]
+              },
+              "Q6K-K4096-N2048": {
+                "min": [422720, 220480, 258880, 339200, 377280, 588480, 618080, 624320],
+                "median": [426560, 228000, 262080, 340640, 393120, 590720, 652000, 646400],
+                "max": [437920, 239520, 269600, 347520, 396960, 590880, 653440, 651040]
+              },
+              "Q6K-K2048-N248320": {
+                "min": [781440, 851040, 1244640, 1686880, 1843840, 2809600, 3118560, 3453600],
+                "median": [781440, 865280, 1266080, 1723360, 1874400, 2824000, 3148640, 3473440],
+                "max": [782560, 913280, 1269920, 1744000, 1891360, 2834880, 3183040, 3536640]
+              }
+            },
+            "bundle_shape_family_sum_ns": {
+              "Q5K": {
+                "min": [947200, 1117760, 1375520, 1737280, 2082400, 2666560, 3087520, 3714560],
+                "median": [962720, 1119680, 1406080, 1810720, 2128000, 2703520, 3107680, 3726560],
+                "max": [1067520, 1135520, 1415520, 1813760, 2133760, 2709760, 3120800, 3746400]
+              },
+              "Q4K": {
+                "min": [376000, 293120, 389120, 499200, 580000, 763360, 850240, 974080],
+                "median": [391200, 301120, 391680, 504160, 597920, 766880, 884000, 1006400],
+                "max": [423040, 314880, 394080, 517120, 605920, 769600, 886080, 1012800]
+              },
+              "IQ4XS": {
+                "min": [522240, 555520, 860480, 866401, 1034080, 1176640, 1453760, 1876800],
+                "median": [543680, 565120, 902720, 898080, 1048320, 1215520, 1459680, 1879200],
+                "max": [565120, 579040, 905280, 917440, 1070720, 1222240, 1469600, 1882561]
+              },
+              "Q6K": {
+                "min": [422720, 220480, 258880, 339200, 377280, 588480, 618080, 624320],
+                "median": [426560, 228000, 262080, 340640, 393120, 590720, 652000, 646400],
+                "max": [437920, 239520, 269600, 347520, 396960, 590880, 653440, 651040]
+              }
+            },
+            "shape_resources": {
+              "Q5K-K4096-N2048": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [131072, 65536, 65536, 65536, 65536, 65536, 65536, 131072],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [36, 64, 64, 84, 84, 84, 84, 84],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [20, 20, 20, 20, 20, 20, 20, 20]
+              },
+              "Q5K-K2048-N4096": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [262144, 131072, 131072, 131072, 131072, 131072, 131072, 262144],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [36, 64, 64, 84, 84, 84, 84, 84],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [14, 14, 14, 14, 14, 14, 14, 14]
+              },
+              "Q5K-K2048-N8192": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [524288, 262144, 262144, 262144, 262144, 262144, 262144, 524288],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [36, 64, 64, 84, 84, 84, 84, 84],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [17, 17, 17, 17, 17, 17, 17, 17]
+              },
+              "Q4K-K4096-N2048": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [131072, 131072, 131072, 131072, 131072, 131072, 131072, 131072],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 36, 48, 44, 64, 56, 60, 64],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [7, 7, 7, 7, 7, 7, 7, 7]
+              },
+              "Q4K-K2048-N4096": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [262144, 131072, 131072, 131072, 131072, 131072, 131072, 262144],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 48, 64, 80, 84, 84, 84, 64],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [6, 6, 6, 6, 6, 6, 6, 6]
+              },
+              "Q4K-K2048-N8192": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [524288, 262144, 262144, 262144, 262144, 262144, 262144, 524288],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 48, 64, 80, 84, 84, 84, 64],
+                "SGPR_Count": [16, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [7, 7, 7, 7, 7, 7, 7, 7]
+              },
+              "IQ4XS-K4096-N2048": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [131072, 131072, 131072, 131072, 131072, 131072, 131072, 131072],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [32, 36, 40, 48, 44, 44, 44, 60],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [4, 4, 4, 4, 4, 4, 4, 4]
+              },
+              "IQ4XS-K2048-N4096": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [262144, 131072, 131072, 131072, 131072, 131072, 131072, 262144],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [32, 68, 68, 56, 64, 64, 68, 60],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [10, 10, 10, 10, 10, 10, 10, 10]
+              },
+              "IQ4XS-K2048-N8192": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [524288, 262144, 262144, 262144, 262144, 262144, 262144, 524288],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [32, 68, 68, 56, 64, 64, 68, 60],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [16, 16, 16, 16, 16, 16, 16, 16]
+              },
+              "Q6K-K4096-N2048": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [131072, 131072, 65536, 65536, 65536, 65536, 65536, 131072],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 28, 44, 48, 60, 52, 56, 48],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [9, 9, 9, 9, 9, 9, 9, 9]
+              },
+              "Q6K-K2048-N248320": {
+                "Workgroup_Size_X": [256, 256, 256, 256, 256, 256, 256, 256],
+                "Grid_Size_X": [15892480, 7946240, 7946240, 7946240, 7946240, 7946240, 7946240, 7946240],
+                "LDS_Block_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "Scratch_Size": [0, 0, 0, 0, 0, 0, 0, 0],
+                "VGPR_Count": [28, 44, 44, 48, 60, 52, 56, 56],
+                "SGPR_Count": [32, 32, 32, 32, 32, 32, 32, 32],
+                "dispatches": [1, 1, 1, 1, 1, 1, 1, 1]
+              }
+            },
+            "fixed_logits_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+            "effective_state": "112a2bf84673d9d8"
+          },
+          "draft-timing": {
+            "run_json_sha256": "dd1dff2eee201154450db76d60e0e5967101576a783d3530e4d8f5ab74a9bc88",
+            "summary_json_sha256": "71d142c41949227670e161e5ad20617375307d13d4c3943304e4412da3654bfc",
+            "wall_seconds": 29.564413184998557,
+            "peak_sampled_vram_bytes": 16515334144,
+            "decode": {
+              "boundary": "generation_after_first_pick_through_final_context_and_readback",
+              "tokens": 128,
+              "seconds": 1.35434,
+              "windows": 56,
+              "tokens_per_second": 94.51097951769864
+            },
+            "acceptance": {
+              "accepted": 72,
+              "proposed": 90
+            },
+            "effective_state": "6179701a8b8a122c",
+            "ids_sha256": "8931ed27a39b0e300e4491e2fbb4de259dc7b14790ad7bbdc7fe8e32a10fc032",
+            "schedule_sha256": "28182fee111b4be1cc7939b94b824e4e64060aab453637459dde57cf709888d3",
+            "windows_per_width": [14, 13, 16, 10, 2, 0, 0, 1],
+            "draft_host_phase_ms": {
+              "draft_ms": {
+                "median": [2.4873000000000003, 2.4967, 2.46535, 2.4884500000000003, 2.43665, null, null, 2.3841],
+                "sum": [34.3845, 32.204, 39.364, 24.8322, 4.8733, 0, 0, 2.3841]
+              },
+              "verify_ms": {
+                "median": [16.18685, 18.5685, 22.16245, 26.01935, 29.740850000000002, null, null, 48.4093],
+                "sum": [226.8666, 241.7633, 356.453, 259.1322, 59.4817, 0, 0, 48.4093]
+              },
+              "commit_ms": {
+                "median": [0.0, 0.4412, 0.5419, 0.6073999999999999, 0.7850999999999999, null, null, 1.1966],
+                "sum": [0.0, 6.0024, 8.6202, 5.9698, 1.5702, 0, 0, 1.1966]
+              }
+            },
+            "energy": {
+              "boundary": "generated_ids_line_receipt_minus_engine_decode_seconds",
+              "estimate_available": true,
+              "start_ns": 485671234739168,
+              "end_ns": 485672589079168,
+              "seconds": 1.35434,
+              "samples_in_phase": 26,
+              "max_sample_gap_ms": 51.428581,
+              "average_w": 125.19054178269924,
+              "average_sclk_mhz": 1518.9288371404684,
+              "average_mclk_mhz": 990.4119387658728,
+              "average_busy_pct": 96.50015429330112,
+              "rows": 128,
+              "joules": 169.5505583579809,
+              "peak_celsius": {
+                "edge": 49.0,
+                "junction": 66.0,
+                "hbm": 50.0
+              },
+              "joules_per_committed_token": 1.3246137371717257,
+              "sample_power_w": {
+                "median": 125.5,
+                "max": 202.0,
+                "samples_ge_165_w": 1
+              },
+              "shifted_phase_j_per_row_offsets_ms": [-50, 0, 50],
+              "shifted_phase_j_per_row": [1.3438677113656057, 1.3246137371717255, 1.2821644435334512]
+            }
+          }
+        }
+      },
+      "fixed_logits_comparison": {
+        "off": {
+          "reference": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-candidate/logits.f32",
+          "reference_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "trace_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+          "compared_rows": 109,
+          "different_row_indices": []
+        },
+        "on": {
+          "reference": "/data/llm-reference/stage-i-perf/dense-results/scoped/calibration-w1-candidate/logits.f32",
+          "reference_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "trace_sha256": "e1420bc7f9e9314286c8cea2bdc0d3c4d6e3d3a07ac668432be6a0ea7973891f",
+          "compared_rows": 109,
+          "different_row_indices": []
+        }
+      },
+      "partial_commit_windows_at_t2_to_t4_off_on": [9, 9],
+      "on_over_off_percent": {
+        "fixed_host_mean": [-0.113967, -1.810011, -1.260757, -3.424984, -1.401852, -2.235206, -1.571769, 0.631774],
+        "fixed_verify_median_span": [1.266224, -1.375295, -2.561855, -3.781194, -3.117003, -1.894597, -2.103534, -0.469415],
+        "fixed_bundle_median_kernel_duration": [-2.055341, -9.40855, -3.701973, -18.522464, -10.151631, -9.631456, -7.59267, -0.397938],
+        "fixed_bundle_family_median_kernel_duration": {
+          "Q5K": [-2.051215, -8.35516, -9.866667, -17.998696, -7.394513, -12.026865, -10.427043, 0.335992],
+          "Q4K": [-6.178051, -9.1263, -8.928571, -17.921334, -7.06292, -13.561767, -9.69271, -0.079428],
+          "IQ4XS": [-1.364296, -16.757012, 18.6291, -20.269886, -10.638298, -8.908873, -5.676179, -0.499831],
+          "Q6K": [0.376506, -0.210084, -23.350491, -16.24705, -19.071146, 8.428781, 7.718742, -0.29615]
+        },
+        "fixed_shape_median_kernel_duration": {
+          "Q5K-K4096-N2048": [-5.274823, -0.895522, -0.583391, -14.714495, -5.849839, -6.934691, -7.195141, 0.364914],
+          "Q5K-K2048-N4096": [-0.489796, -11.750454, -13.006598, -19.394958, -10.110533, -14.414855, -13.261105, 0.146597],
+          "Q5K-K2048-N8192": [-0.262172, -10.879121, -14.02763, -19.868931, -7.131514, -14.068804, -11.147633, 0.18992],
+          "Q4K-K4096-N2048": [1.124694, -0.123457, 4.43996, -0.139958, -0.1386, -0.620476, -0.046382, -0.79646],
+          "Q4K-K2048-N4096": [-17.028986, -7.369292, -8.604651, -18.226601, -7.024467, -13.880856, -11.145833, -0.050787],
+          "Q4K-K2048-N8192": [7.349081, -9.957326, -9.080963, -17.842165, -6.673961, -12.865805, -9.028109, -0.1617],
+          "IQ4XS-K4096-N2048": [-0.221239, 3.288201, 0.560748, 1.573677, -0.3861, -0.662252, -0.848256, 0.507185],
+          "IQ4XS-K2048-N4096": [-0.938478, -18.755402, 17.176471, -20.625663, -10.257732, -7.256236, -11.089187, 0.297226],
+          "IQ4XS-K2048-N8192": [-1.250504, -16.007777, 18.510029, -20.139697, -10.775223, -9.620706, -3.782572, -0.672293],
+          "Q6K-K4096-N2048": [0.376506, -0.210084, -23.350491, -16.24705, -19.071146, 8.428781, 7.718742, -0.29615],
+          "Q6K-K2048-N248320": [-4.385278, -4.67125, 0.342379, -2.815177, -2.626599, 0.932085, 1.969014, -0.220647]
+        },
+        "natural_draft_verify_median": [0.308917, -1.036087, -1.561036, -3.377777, -2.251375, null, null, -0.1106],
+        "natural_draft_seconds": -1.387797,
+        "natural_draft_tokens_per_second": 1.407328,
+        "natural_draft_j_per_token": 3.702206,
+        "fixed_mixed_cycle_j_per_row": 2.608403,
+        "natural_draft_shifted_j_per_token": [6.690476, 3.702206, 2.167806],
+        "fixed_mixed_cycle_shifted_j_per_row": [2.772038, 2.608403, 2.476356]
+      },
+      "scope": "One natural 128-token pair and one fixed timing pair on the same binary; fixed trace has three graphs per width per arm. Format sums cover only the bundle-selected shape set and combine shapes before taking the median; Q6_K internal T=2 and all T=1/T=8 are unchanged. No profiled draft, standalone greedy, independent FP32, long-context acceptance or achieved occupancy evidence. Fixed energy estimate includes capture and logit writes. Card-wide sampled energy is not per-kernel energy or a repeatability estimate.",
+      "recommendation": {
+        "status": "pursue_scoped_trial_not_default",
+        "keep_trial": "Q5_K K2048 with N4096/8192 and Q4_K K2048 with N4096/8192 at T=2\u20137; Q5_K K4096 with N2048 only at T=4\u20137 pending stronger small-width evidence. Keep IQ4_XS on its selected shapes at T=2 and T=4\u20137, and internal Q6_K at T=3\u20135.",
+        "drop_from_trial": "IQ4_XS R2 at T=3 and internal Q6_K R2 at T=6\u20137. Their family-level fixed replay ranges separate in favor of the original kernels; the smaller IQ4_XS shape has overlapping per-shape ranges. Keep original T=1/T=8 and T=2 internal Q6_K LDS behavior. Do not change the selected Q6_K vocabulary head.",
+        "next": "A single longer order-balanced A/B of the narrowed policy with unchanged target settings, exact outputs and state. Confirm throughput and phase energy before any default or R4 experiment. The time and energy effects of the narrower policy were not measured by this pair."
+      }
+    },
+    "default_handoff": {
+      "base_commit": "97fc43210e06b60811e0ba48c28d1d0da7b953f0",
+      "candidate_commit": "f091166bf686ab94816206ac85911cb6d6f2b3ff",
+      "candidate_engine_tree": "7a086b005bf19d756c0dc9ae010a936e11b8842b",
+      "dispatch_policy": "Exactly the tested on arm. The only source change from the tested MMVQ translation unit is removing the experiment environment gate. It does not implement the narrower proposed policy.",
+      "integration_decision": "Select the measured bundle for the development default without a standalone repeat. No claim of an energy improvement: both phase energy estimates increased in the single pair, and they do not establish steady-state cost. Do not extend shape or width eligibility from these results.",
+      "cpu_compile_target": "CMakeFiles/strata_kernels.dir/src/kernels/cuda/native_mmvq.cu.o",
+      "candidate_object_sha256": "73425d5c5d6363e3227e3b35a54fd96e0b4719aa25ffb97f00ef7f47f066c90c",
+      "tested_workstation_object": "/data/llm-reference/stage-ii-e-mmvq-build/CMakeFiles/strata_kernels.dir/src/kernels/cuda/native_mmvq.cu.o",
+      "tested_workstation_object_sha256": "fcb3ca566bbf931a23871640c6bceeb095a325198c04f83a164b0793b8410335",
+      "equal_gfx906_sections_sha256": {
+        "text": "e1d8780264bf6fac08363f108af2d4209962165bf6630b5edcf74a2a4a92a894",
+        "rodata": "767da10aef447e94cb638d94aed34e75b8837b16d1fbd4193646815d662073b1",
+        "notes": "100a6dc6ee040e6a6ffbd7a5a2a41596b3d434de656cd3c03ef15c0cfd34ac45"
+      },
+      "local_rebuild_and_candidate_identical_device_elf_sha256": "0c8c80dfdac4536f93ed86b23c90652be95544073050aba8cb115ef64d230ee8",
+      "scope": "CPU-only object compile. The GPU record applies to the earlier same-binary A/B. No GPU run, full-engine link, deployment or default selection on the integration branch was performed for this handoff. Energy and performance acceptance of the combined build remain separate."
+    }
+  }
+}
