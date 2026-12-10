@@ -1073,14 +1073,20 @@ struct IQ4XSTraits {
     [[maybe_unused]] static constexpr int TYPE = 23;   // ggml type
     static constexpr int DIV = 256, T = 8, KBY = 8, BPI = 4 * WARPS * WARP / 32;
     __device__ static int kqs(int tid) { return 4 * (tid % 8); }
-    struct W { int2 v[4]; int ls; float dw; int bq8_offset; };
+    struct W { int2 v[4]; int scale; float dw; int bq8_offset; };
     __device__ static W load(const Block* __restrict__ w, int iqs) {
         W r;
 #pragma unroll
         for (int j = 0; j < 4; ++j) r.v[j] = iq4_table_lookup(reinterpret_cast<const int*>(w->qs)[iqs + j]);
-        r.ls = ((w->scales_l[iqs / 8] >> (iqs & 0x04)) & 0x0f) | (((w->scales_h >> (iqs / 2)) & 0x03) << 4);
-        r.dw = __half2float(w->d);
         r.bq8_offset = iqs / 4;
+        const int sub = r.bq8_offset;
+        // The little-endian GGUF header occupies two words. Fetch both before selecting the subgroup.
+        uint2 header;
+        __builtin_memcpy(&header, w, sizeof(header));
+        const int lo = (header.y >> (4 * sub)) & 0xf;
+        const int hi = (header.x >> (16 + 2 * sub)) & 0x3;
+        r.scale = (lo | (hi << 4)) - 32;
+        r.dw = __half2float(__ushort_as_half(static_cast<uint16_t>(header.x)));
         return r;
     }
     struct X { int u[8]; float d8; };
@@ -1099,9 +1105,9 @@ struct IQ4XSTraits {
             sumi = STRATA_DP4A(r.v[j].x, x.u[j], sumi);
             sumi = STRATA_DP4A(r.v[j].y, x.u[j + 4], sumi);
         }
-        sumi *= r.ls - 32;
         const float d = r.dw * x.d8;
-        return d * sumi;
+        // |sumi| <= 32 * 127 * 128, |scale| <= 32; i24 widens the product to 32 bits.
+        return d * __mul24(sumi, r.scale);
     }
     __device__ static float apply(const W& r, const Q81Block* __restrict__ x, int iqs) {
         return apply_loaded(r, load_x(x, iqs, r.bq8_offset));
