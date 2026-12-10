@@ -1,0 +1,393 @@
+{
+  "schema_version": 1,
+  "scope": "Single GPU operator replay of original Q4_K GDN QKV and group-32 activations. Not a model comparison.",
+  "gate0": "stage-iii-f-q4k-qkv-gate0.json",
+  "source_commit": "e6a29e67ecb4f2bae8f78e63809ede6e6626878e",
+  "executable_sha256": "892940020000f6834f6e6fc038106b286ae9cf90bef1f29319cea1827c9ba13a",
+  "code_object_sha256": "caa0b39234803a40edf9b94d958d99ff6bdf1aaa56942886557f163c1ccfc6da",
+  "evidence": {
+    "run_archive": "/data/llm-reference/stage-iii-f-native-q4k-run.J9r9HURl/run/replay",
+    "raw_sha256": {
+      "command.json": "2abf050a81d4d2a13764155e0358d56b17138188eb94e59ba242782a1f82b1f7",
+      "hardware.json": "9658fb80381c38cb681791fda059f2981e9bf7b0706af2efce17ac93cd2aa3e3",
+      "process.json": "2c2b7784cf058c53f3902660e21f36e6cbddf42aad7698cd6ed4548cb68298e9",
+      "result.json": "9e6d22135570e1cce68b4541ba7a6b7f7e5945d2373d1abf64abdc3d75da561c",
+      "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "5194707200bb1419dcbb9c35532134a7796e79b714554c5d38774da85825cb9d"
+    },
+    "build_source_directory": "/data/llm-reference/stage-iii-f-native-q4k.OW7Md5w7",
+    "isa_sha256": "4fcaf0a48cf06fed8a188d7b67f119622b317bd49a349e0356c7ba19c5606559",
+    "amdgpu_notes_sha256": "ae688e7409d500346df7843e30e78a4cc6b39ac7fb46746222c5b3d7a9033bea"
+  },
+  "conditions": {
+    "gpu": "MI50 gfx906 wave64",
+    "nominal_power_cap_w": 125,
+    "runtime": "ROCm 7.14.0 and rocBLAS 5.5.0.cd957402309",
+    "shape_T_N_K": [
+      8192,
+      8192,
+      2048
+    ],
+    "control": "rocBLAS default TN FP16/FP16 -> FP16 with FP32 accumulation",
+    "native": "Pack archived half activation as group-32, signed DOT4 against original Q4_K, FP32 affine correction and reduction, single FP16 store",
+    "launch": {
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "45",
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/stage-iii-f-native-q4k.OW7Md5w7/build/replay_q4k_qkv",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/gdn-qkv.x.f16",
+        "/data/llm-reference/strata-precision-i.P6RnIAwo/gdn-qkv.w.f16",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "1453730624",
+        "2",
+        "4",
+        "7",
+        "10",
+        "11",
+        "13",
+        "14",
+        "15",
+        "18",
+        "19",
+        "20",
+        "25",
+        "29",
+        "53",
+        "77"
+      ],
+      "environment": {
+        "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+        "HOME": "/root"
+      },
+      "executable_sha256": "892940020000f6834f6e6fc038106b286ae9cf90bef1f29319cea1827c9ba13a",
+      "timeout_seconds": 45
+    },
+    "process": {
+      "elapsed_seconds": 1.7647673659957945,
+      "returncode": 0
+    },
+    "sampled_power_cap_unchanged": true,
+    "weights_and_activation_identity": "Same saved operand hashes and original GGUF tensor hash as Gate 0."
+  },
+  "measurements": [
+    {
+      "kind": "config",
+      "rocblas": "5.5.0.cd957402309",
+      "activation_scratch_bytes": 18874368,
+      "original_weight_bytes": 9437184
+    },
+    {
+      "kind": "sample",
+      "output_columns": 64,
+      "token_rows": [
+        0,
+        2,
+        4,
+        7,
+        10,
+        11,
+        13,
+        14,
+        15,
+        18,
+        19,
+        20,
+        25,
+        29,
+        53,
+        77,
+        264,
+        528,
+        792,
+        1056,
+        1321,
+        1585,
+        1849,
+        2113,
+        2378,
+        2642,
+        2906,
+        3170,
+        3434,
+        3699,
+        3963,
+        4227,
+        4491,
+        4756,
+        5020,
+        5284,
+        5548,
+        5812,
+        6077,
+        6341,
+        6605,
+        6869,
+        7134,
+        7398,
+        7662,
+        7926,
+        8191
+      ],
+      "control_vs_original_fp64": {
+        "max_abs": 0.004604550119,
+        "relative_l2": 0.0002255096433
+      },
+      "native_vs_original_fp64": {
+        "max_abs": 0.02928447735,
+        "relative_l2": 0.002625246407
+      },
+      "native_vs_group_encoded_fp64": {
+        "max_abs": 0.003870763409,
+        "relative_l2": 0.0002080987294
+      },
+      "native_vs_rounded_fp32_schedule": {
+        "max_abs": 0,
+        "relative_l2": 0
+      }
+    },
+    {
+      "kind": "timing",
+      "stage": "fp32_accum_half_output",
+      "round": 0,
+      "calls": 4,
+      "batch_ms": 91.02060699
+    },
+    {
+      "kind": "timing",
+      "stage": "pack_dot4_half_store",
+      "round": 0,
+      "calls": 4,
+      "batch_ms": 109.6409149
+    },
+    {
+      "kind": "timing",
+      "stage": "pack_dot4_half_store",
+      "round": 1,
+      "calls": 4,
+      "batch_ms": 109.6986771
+    },
+    {
+      "kind": "timing",
+      "stage": "fp32_accum_half_output",
+      "round": 1,
+      "calls": 4,
+      "batch_ms": 91.14955902
+    },
+    {
+      "kind": "timing",
+      "stage": "fp32_accum_half_output",
+      "round": 2,
+      "calls": 4,
+      "batch_ms": 91.47948456
+    },
+    {
+      "kind": "timing",
+      "stage": "pack_dot4_half_store",
+      "round": 2,
+      "calls": 4,
+      "batch_ms": 109.6943588
+    },
+    {
+      "kind": "timing",
+      "stage": "pack_dot4_half_store",
+      "round": 3,
+      "calls": 4,
+      "batch_ms": 109.8863602
+    },
+    {
+      "kind": "timing",
+      "stage": "fp32_accum_half_output",
+      "round": 3,
+      "calls": 4,
+      "batch_ms": 90.96109009
+    },
+    {
+      "kind": "timing",
+      "stage": "activation_pack_only",
+      "round": 0,
+      "calls": 4,
+      "batch_ms": 1.819839954
+    },
+    {
+      "kind": "timing",
+      "stage": "prepacked_dot4_half_store",
+      "round": 0,
+      "calls": 4,
+      "batch_ms": 108.015007
+    }
+  ],
+  "hardware_process_samples": [
+    {
+      "time_unix_ns": 1796898606065291669,
+      "vram_bytes": 10944512,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 19000000,
+      "gpu_busy_percent": 0,
+      "edge_millicelsius": 31000,
+      "core_hz": 856000000,
+      "hbm_hz": 350000000
+    },
+    {
+      "time_unix_ns": 1796898606316414155,
+      "vram_bytes": 430608384,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 22000000,
+      "gpu_busy_percent": 0,
+      "edge_millicelsius": 31000,
+      "core_hz": 859000000,
+      "hbm_hz": 800000000
+    },
+    {
+      "time_unix_ns": 1796898606567367184,
+      "vram_bytes": 464502784,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 19000000,
+      "gpu_busy_percent": 0,
+      "edge_millicelsius": 31000,
+      "core_hz": 856000000,
+      "hbm_hz": 350000000
+    },
+    {
+      "time_unix_ns": 1796898606818372556,
+      "vram_bytes": 467918848,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 138000000,
+      "gpu_busy_percent": 99,
+      "edge_millicelsius": 32000,
+      "core_hz": 1242000000,
+      "hbm_hz": 1000000000
+    },
+    {
+      "time_unix_ns": 1796898607069382005,
+      "vram_bytes": 467918848,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 121000000,
+      "gpu_busy_percent": 100,
+      "edge_millicelsius": 34000,
+      "core_hz": 1129000000,
+      "hbm_hz": 1000000000
+    },
+    {
+      "time_unix_ns": 1796898607320373716,
+      "vram_bytes": 467918848,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 120000000,
+      "gpu_busy_percent": 100,
+      "edge_millicelsius": 36000,
+      "core_hz": 1016000000,
+      "hbm_hz": 1000000000
+    },
+    {
+      "time_unix_ns": 1796898607571381340,
+      "vram_bytes": 467918848,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 129000000,
+      "gpu_busy_percent": 100,
+      "edge_millicelsius": 37000,
+      "core_hz": 941000000,
+      "hbm_hz": 1000000000
+    },
+    {
+      "time_unix_ns": 1796898607822366468,
+      "vram_bytes": 11182080,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 19000000,
+      "gpu_busy_percent": 0,
+      "edge_millicelsius": 37000,
+      "core_hz": 857000000,
+      "hbm_hz": 350000000
+    }
+  ],
+  "timing": {
+    "event_batches_per_arm": 4,
+    "calls_per_batch": 4,
+    "pairs_ms_per_call": [
+      {
+        "fp32_accum_half_output_ms": 22.7551517475,
+        "pack_dot4_half_store_ms": 27.410228725
+      },
+      {
+        "fp32_accum_half_output_ms": 22.787389755,
+        "pack_dot4_half_store_ms": 27.424669275
+      },
+      {
+        "fp32_accum_half_output_ms": 22.86987114,
+        "pack_dot4_half_store_ms": 27.4235897
+      },
+      {
+        "fp32_accum_half_output_ms": 22.7402725225,
+        "pack_dot4_half_store_ms": 27.47159005
+      }
+    ],
+    "median_ms_per_call": {
+      "control": 22.77127075125,
+      "native_inclusive": 27.4241294875
+    },
+    "paired_native_time_saved_fraction": [
+      -0.20457244272218178,
+      -0.2035020057083321,
+      -0.19911430773369898,
+      -0.20805896335757068
+    ],
+    "paired_median_native_time_saved_fraction": -0.20403722421525694,
+    "single_batch_diagnostic_ms_per_call": {
+      "activation_pack": 0.4549599885,
+      "prepacked_dot4_and_half_store": 27.00375175
+    },
+    "standalone_pack_time_fraction_of_native_inclusive_median": 0.01658976955703816,
+    "prepacked_diagnostic_over_control_median_fraction": 0.18586933706884423,
+    "target_ms_at_20_and_25pct_lower_than_control": [
+      18.217016601,
+      17.0784530634375
+    ],
+    "additional_native_duration_reduction_fraction_for_20_and_25pct_targets": [
+      0.33573036076483775,
+      0.37724721321703536
+    ]
+  },
+  "precision": {
+    "sampled_output_values": 3008,
+    "sampled_activation_groups": 3008,
+    "sampled_activation_codes": 96256,
+    "matching_rounded_fp32_schedule_output_values": 3008,
+    "max_error_vs_rounded_schedule": 0,
+    "native_original_fp64_relative_l2_multiplier_vs_control": 11.641393106668977,
+    "max_abs_int32_group_dot_bound": 60960,
+    "max_abs_int32_activation_code_sum_bound": 4064,
+    "device_int32_partials_captured": false,
+    "precision_scope": "Sampled activation scales/codes and exact stored code sums pass the CPU checks. The fused arithmetic is consistent with the CPU signed-INT32/FP32 oracle at the sampled half outputs, not proof of separately matching GPU INT32 partials. The residual error against the group-encoded FP64 reference includes final half rounding. Error against original FP64 is much larger and mainly due to activation representation, consistent with Gate 0. No model-quality implication follows from the layer-0 sample alone."
+  },
+  "resources": {
+    "dot4_kernel": {
+      "vgpr": 64,
+      "sgpr": 22,
+      "lds_bytes": 10240,
+      "private_segment_bytes": 0,
+      "vgpr_spills": 0,
+      "sgpr_spills": 0,
+      "static_v_dot4_i32_i8": 128
+    },
+    "pack_kernel": {
+      "vgpr": 14,
+      "sgpr": 12,
+      "lds_bytes": 0,
+      "private_segment_bytes": 0,
+      "vgpr_spills": 0,
+      "sgpr_spills": 0
+    },
+    "peak_sampled_vram_bytes": 467918848,
+    "device_activation_scratch_bytes": 18874368,
+    "original_q4k_bytes": 9437184,
+    "global_int32_output_bytes": 0,
+    "bank_and_traffic_scope": "The standalone process holds both weight images and both arithmetic arms share one output. Samples include rocBLAS and runtime allocations; they do not establish borrowable capacity with 10240 resident experts. The process-level clock and power samples cannot be assigned to individual arms; all cap samples were 125 W."
+  },
+  "conclusion": {
+    "decision": "Do not integrate this 64x64 standalone tile or run a model pair. It loses every inclusive pair despite a fused epilogue and the no-spill ISA; do not use the signed DOT4 instruction peak as a performance estimate.",
+    "supported_mechanism": "The prepacked diagnostic still loses; the compute/staging/affine/output body is responsible for the elapsed deficit as a group. Packers are not the lever. This implementation must start a new integer partial and apply affine scales for every 32 K elements. It executes two workgroup barriers per K64 panel (64 per CTA). The static group body has 128 signed DOT4 and 40 ds_read2_b32 instructions (operands and scales). Those static counts motivate reducing LDS-to-register traffic or increasing reuse across each lane microtile, but do not prove that LDS, barriers, scheduling, or VALU issue is the dominant bottleneck.",
+    "follow_up": "Do not retune packing or sweep tile shapes on GPU. Reopen only for a qualitatively different register/panel reuse schedule with materially fewer LDS reads or synchronization per output and no spills in the compiled kernel. Keep the per-group affine correction and exact decoded weight representation. The new operator would need roughly one-third less inclusive time than this candidate to pass the agreed gate; if there is a credible candidate, repeat just this real shape and then assess independent model quality and full-resident scratch fit."
+  }
+}
