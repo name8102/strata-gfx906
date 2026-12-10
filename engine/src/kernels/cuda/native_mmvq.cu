@@ -843,26 +843,30 @@ __global__ void native_small_mmvq_kernel(const Weight* __restrict__ w,
 // passes (native_mmvq below does it for more than MAX_NCOLS) reads the dense weights twice and measured slower than 8 rows.
 constexpr int MAX_NCOLS = STRATA_VERIFY_MAX_T > 8 ? STRATA_VERIFY_MAX_T : 8;
 
-// Each format splits its dot product into `load` (everything that depends only on the weight block: codes,
-// unpacked scales, block scale) and `apply` (the activation loads and the original *_impl expression). `load` runs
-// once per (row, block) and `apply` once per column, so adding columns adds only activation work. `apply` calls
-// the same impl functions, in the same order, with the same values as the ncols = 1 dot, which is what keeps
-// every column bitwise equal to it.
+// `load` prepares weight data once per (row, block). `apply` runs the dot and scaling per activation column,
+// preserving the operation order used by the single-column dot.
+__device__ __forceinline__ int decode_q5_bytes(int vl, int vh, int i) {
+    return ((vl >> (4 * i)) & 0x0f0f0f0f) | ((uint32_t(vh) << (4 - i)) & 0x10101010);
+}
+
 struct Q5KTraits {
     using Block = Q5KBlock;
     [[maybe_unused]] static constexpr int TYPE = 13;   // ggml type
     static constexpr int DIV = QK, T = QI / VDR, KBY = QK / Q8K, BPI = VDR * WARPS * WARP / QI;
     __device__ static int kqs(int tid) { return VDR * (tid % (QI / VDR)); }
-    struct W { int vl[2], vh[2]; uint16_t aux[2]; half2 dm; int bq8_offset; };
+    struct W { int v[4], sc[2], m[2]; half2 dm; int bq8_offset; };
     __device__ static W load(const Block* __restrict__ bq5, int iqs) {
         W r;
         r.bq8_offset = 2 * ((iqs / 2) / 4);
         const int* ql = reinterpret_cast<const int*>(bq5->qs + 16 * r.bq8_offset + 4 * ((iqs / 2) % 4));
         const int* qh = reinterpret_cast<const int*>(bq5->qh + 4 * ((iqs / 2) % 4));
-        r.vl[0] = ql[0];
-        r.vl[1] = ql[4];
-        r.vh[0] = qh[0] >> r.bq8_offset;
-        r.vh[1] = qh[4] >> r.bq8_offset;
+        const int vh0 = qh[0] >> r.bq8_offset;
+        const int vh1 = qh[4] >> r.bq8_offset;
+#pragma unroll
+        for (int i = 0; i < 2; ++i) {
+            r.v[2 * i] = decode_q5_bytes(ql[0], vh0, i);
+            r.v[2 * i + 1] = decode_q5_bytes(ql[4], vh1, i);
+        }
         const uint16_t* scales = reinterpret_cast<const uint16_t*>(bq5->scales);
         const int j = r.bq8_offset / 2;
         const int jm = j & 1;
@@ -870,8 +874,12 @@ struct Q5KTraits {
         const uint32_t s2 = scales[jm + 2];
         const uint32_t s4 = scales[jm + 4];
         const uint32_t hi = uint32_t(-int32_t(j >= 2));
-        r.aux[0] = uint16_t(((s0 & 0x3f3f) & ~hi) | ((((s4 >> 0) & 0x0f0f) | ((s0 & 0xc0c0) >> 2)) & hi));
-        r.aux[1] = uint16_t(((s2 & 0x3f3f) & ~hi) | ((((s4 >> 4) & 0x0f0f) | ((s2 & 0xc0c0) >> 2)) & hi));
+        const uint32_t sc = ((s0 & 0x3f3f) & ~hi) | (((s4 & 0x0f0f) | ((s0 & 0xc0c0) >> 2)) & hi);
+        const uint32_t m = ((s2 & 0x3f3f) & ~hi) | ((((s4 >> 4) & 0x0f0f) | ((s2 & 0xc0c0) >> 2)) & hi);
+        r.sc[0] = sc & 63;
+        r.sc[1] = sc >> 8;
+        r.m[0] = m & 63;
+        r.m[1] = m >> 8;
         r.dm = bq5->dm;
         return r;
     }
@@ -889,8 +897,20 @@ struct Q5KTraits {
         return x;
     }
     __device__ static float apply_loaded(const W& r, const X& x) {
-        const uint8_t* sc = reinterpret_cast<const uint8_t*>(r.aux);
-        return q5_q8_dot_impl(r.vl, r.vh, x.u, sc, sc + 2, r.dm, x.d8);
+        float sumf_d = 0.0f;
+        float sumf_m = 0.0f;
+#pragma unroll
+        for (int i = 0; i < 2; ++i) {
+            const int u0 = x.u[2 * i];
+            const int u1 = x.u[2 * i + 1];
+            const int dot1 = STRATA_DP4A(r.v[2 * i], u0, STRATA_DP4A(r.v[2 * i + 1], u1, 0));
+            const int dot2 = STRATA_DP4A(0x01010101, u0, STRATA_DP4A(0x01010101, u1, 0));
+            // Eight signed activation bytes, 5-bit weights, and 6-bit scales fit i24 exactly.
+            sumf_d += x.d8[i] * __mul24(dot1, r.sc[i]);
+            sumf_m += x.d8[i] * __mul24(dot2, r.m[i]);
+        }
+        const float2 dm5f = __half22float2(r.dm);
+        return dm5f.x * sumf_d - dm5f.y * sumf_m;
     }
     __device__ static float apply(const W& r, const Q81Block* __restrict__ bq8, int iqs) {
         return apply_loaded(r, load_x(bq8, iqs, r.bq8_offset));
