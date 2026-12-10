@@ -1,0 +1,630 @@
+{
+  "schema_version": 1,
+  "experiment": "One 261888-token diagnostic run and its clean counterpart",
+  "conditions": {
+    "prompt": {
+      "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-261888.tokens",
+      "bytes": 1496404,
+      "mtime_ns": 1796821684668430457,
+      "sha256": "6e81500c3b091cbc5b89c320f08da42c787d817c13572567b7a6693886b4d504",
+      "token_count": 261888,
+      "unique_aligned_tiles": 32,
+      "full_8192_token_tiles": 31,
+      "final_tile_tokens": 7936,
+      "headroom_after_budget": 128,
+      "unique_aligned_32_token_blocks": 8184,
+      "packed_le_i32_sha256": "48596e98272192b693e5036bf1962882531141b6f7a5fc92beb04eed85857130"
+    },
+    "gpu_bdf": "0000:19:00.0",
+    "power_cap_watts": 125,
+    "model": {
+      "artifacts": {
+        "--native": {
+          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "bytes": 15051128128,
+          "mtime_ns": 1796747865831668458
+        },
+        "--ple-gguf": {
+          "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "bytes": 40960917696,
+          "mtime_ns": 1796747550247724413
+        },
+        "--expert-profile": {
+          "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "bytes": 81944,
+          "mtime_ns": 1796747897143837827,
+          "sha256": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c"
+        },
+        "--rocblas-tuning": {
+          "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "bytes": 2585,
+          "mtime_ns": 1796792951913779353,
+          "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+        },
+        "--draft-model": {
+          "path": "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+          "bytes": 222655488,
+          "mtime_ns": 1796742573089351379,
+          "sha256": "d6676db4a3979dc9ab930a7caec7c83928e9063f259180e05d90ca2d3b48e629"
+        },
+        "--draft-vocab": {
+          "path": "/data/llm-reference/strata-http.AM67IYet/terminal/data/draft_vocab.bin",
+          "bytes": 425196,
+          "mtime_ns": 1796781492000000000,
+          "sha256": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91"
+        }
+      },
+      "pack_index": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/index.txt",
+        "bytes": 79233,
+        "mtime_ns": 1796747894783825021,
+        "sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3"
+      },
+      "weight_identity": {
+        "path": "/data/llm-reference/strata-precision-i.P6RnIAwo/weight-identity.json",
+        "bytes": 744,
+        "mtime_ns": 1796847334196399114,
+        "sha256": "34899992a4f5898f3404c2a42273673936674d915cd7fddb732f13e18016fe1e"
+      },
+      "expected_kv": [
+        262144,
+        32768,
+        752026112,
+        2768240640
+      ],
+      "required_experts": 10240
+    },
+    "matching_engine_arguments_after_executable": [
+      "--max-context",
+      "262144",
+      "--kv-resident",
+      "32768",
+      "--vram-reserve-mib",
+      "448",
+      "--window-width",
+      "8",
+      "--pack",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+      "--native",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "--ple-gguf",
+      "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+      "--expert-profile",
+      "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+      "--rocblas-tuning",
+      "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+      "--tokens-file",
+      "/data/llm-reference/strata-http.AM67IYet/paired/history-261888.tokens",
+      "--draft-model",
+      "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+      "--draft-vocab",
+      "/data/llm-reference/strata-http.AM67IYet/terminal/data/draft_vocab.bin",
+      "--max-new",
+      "128",
+      "--draft-conf",
+      "0.55"
+    ],
+    "diagnostic_only_arguments": [
+      "--kv-stats",
+      "--decode-timing",
+      "--qsa-selection-capture",
+      "/data/llm-reference/closing-long-256k-diagnostic/selection",
+      "--qsa-selection-window",
+      "3,65792",
+      "--qsa-selection-window",
+      "3,98304",
+      "--qsa-selection-window",
+      "3,131072",
+      "--qsa-selection-window",
+      "3,196608",
+      "--qsa-selection-window",
+      "3,261624",
+      "--qsa-selection-window",
+      "19,65792",
+      "--qsa-selection-window",
+      "19,98304",
+      "--qsa-selection-window",
+      "19,131072",
+      "--qsa-selection-window",
+      "19,196608",
+      "--qsa-selection-window",
+      "19,261624",
+      "--qsa-selection-window",
+      "39,65792",
+      "--qsa-selection-window",
+      "39,98304",
+      "--qsa-selection-window",
+      "39,131072",
+      "--qsa-selection-window",
+      "39,196608",
+      "--qsa-selection-window",
+      "39,261624"
+    ],
+    "clean_build": {
+      "executable": {
+        "path": "/data/llm-reference/stage-iii-combined-2ddbaa82c/build/strata",
+        "bytes": 12254688,
+        "mtime_ns": 1796897426922278169,
+        "sha256": "2f3cb82b17bcfc73fa6ae536415cb66dcd77caf68f1b50dec51400421fce4e06"
+      },
+      "source_commit": "2ddbaa82c350930f867062c0243fda4a944ee90f",
+      "engine_tree": "524f10b3fbf08743d132ed55ca89b89c31dc9eef"
+    },
+    "diagnostic_build": {
+      "source_commit": "e5de2f1451e9fad864ed2b9735bd26cca92254e2",
+      "engine_tree": "afaa635c08e22e41d3faa43137fb549a49ad5b3f",
+      "executable": {
+        "path": "/home/charl/.cache/workstation-inference/qsa-selection-e5de2f145.85FYK7/build/strata",
+        "bytes": 12268008,
+        "mtime_ns": 1796901081133056690,
+        "sha256": "b9a7aced14e58d0f33b6f3d88306047bf653f8c3cc54266a95a3667982818c9a"
+      }
+    }
+  },
+  "evidence": {
+    "diagnostic": [
+      {
+        "path": "/data/llm-reference/closing-long-256k-diagnostic/plan.json",
+        "bytes": 9993,
+        "sha256": "b80efe24298a143e13545683075450d69e2d8e088550b80f0bc3efbce758cf3b"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-diagnostic/run/run.json",
+        "bytes": 10337,
+        "sha256": "d0748e92f361251baa8423b683c61fa830894d458d7588aa32e1053da24e7edd"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-diagnostic/run/process.json",
+        "bytes": 6092,
+        "sha256": "74dafd42c25d4f37a07c3bda31bf3ed0805f59230846edcc55f5aecd6610111d"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-diagnostic/run/engine.log",
+        "bytes": 11468,
+        "sha256": "3fc13e75128581b0a2a94457b05b0b4a5883731363c81f24e7370654cb7bdc9c"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-diagnostic/run/gpu.jsonl",
+        "bytes": 1413627,
+        "sha256": "5749eb77b27e213be7f7fcc29199c0cfa1cb50733c093d564a353ebd2f286bf2"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-diagnostic/pcie.jsonl",
+        "bytes": 26091,
+        "sha256": "11493db1b0e70b30d94211bdaeb95381baf7d788235538c5c2bbf9825f8fdcce"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-diagnostic/summary.json",
+        "bytes": 26370,
+        "sha256": "7515ffd869b364d4aa504834d2f121a5330fe3ac7e7642beb1559a8598bed2d4"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-diagnostic/selection/capture.json",
+        "bytes": 282,
+        "sha256": "0288ccda10ffd52d4f28426300fb176773382365691c840ceab77d1252573f82"
+      }
+    ],
+    "clean": [
+      {
+        "path": "/data/llm-reference/closing-long-256k-clean/plan.json",
+        "bytes": 8162,
+        "sha256": "42bd8754f457d3eac9347601c4433eeb771356d621b8b3f3d71993060b38b9c3"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-clean/run/summary.json",
+        "bytes": 3187,
+        "sha256": "8882b55ebc49a796edba7a9033cbe242832c973a46b8c007394645113fcae755"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-clean/run/engine.log",
+        "bytes": 3610,
+        "sha256": "ea0cddad4c77c1e268eff1943743f4f97422782bbdae905cb9e20e860de93a50"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-clean/run/gpu.jsonl",
+        "bytes": 1033666,
+        "sha256": "8edfbd9d8e40b002590c09a184c887ce6a1125584f8788079e233b5a40c11066"
+      },
+      {
+        "path": "/data/llm-reference/closing-long-256k-clean/run/process.json",
+        "bytes": 194,
+        "sha256": "278547b68959ea6fdf2918e93753a624871fbafe0f50290e3c172490bee4bab6"
+      }
+    ]
+  },
+  "prefill_staging": {
+    "bulk_rows": 261887,
+    "nominal_chunk_rows": 8184,
+    "chunks": 32,
+    "qsa_layers": 10,
+    "rows_per_page": 4,
+    "int8_kv_payload_bytes_per_layer_page": 4224,
+    "staged_h2d_payload_bytes": 42865827840,
+    "staged_d2h_payload_bytes": 2765537280,
+    "first_chunk_h2d_payload_bytes": 0,
+    "last_chunk_h2d_payload_bytes": 2679114240,
+    "last_chunk_d2h_payload_bytes": 86423040,
+    "h2d_to_d2h_payload_ratio": 15.5,
+    "h2d_payload_bytes_per_inclusive_prompt_second": 226495336.1830738,
+    "input_wait_event_sum_ms": 1.734,
+    "input_wait_sum_fraction_of_prompt_seconds": 9.162144597029437e-06,
+    "final_staging_join_ms": null,
+    "critical_path_copy_delay_ms": null,
+    "method": "For every QSA layer and chunk, reload the preceding prefix page span and write back only the pages touched by the chunk. Counts exclude other engine transfers and diagnostic readback. Input wait events bracket layer input dependencies on the compute stream, not copy durations or the final writeback join."
+  },
+  "window_kv": {
+    "selected_page_misses": 87882,
+    "lookups": 682930,
+    "miss_fill_payload_bytes": 371213568,
+    "resolves": 530,
+    "miss_fraction": 0.12868375968254434,
+    "includes_final_prompt_pick": true,
+    "payload_bytes_per_missed_layer_page": 4224,
+    "page_fills_per_resolve": 165.81509433962265,
+    "counter_semantics": "Lookups count each distinct selected page per query and layer. Fills count each missing page once per verify resolve and layer even if multiple queries selected it. The quotient is fills per lookup, not a per-query probability or a hardware L2 miss rate. Payload is a mapped host read, not explicit HIP DMA, and includes the final prompt pick."
+  },
+  "pcie": {
+    "path": "/sys/bus/pci/devices/0000:19:00.0/pcie_bw",
+    "source": "Linux v6.18 soc15.c vega20_get_pcie_usage; amdgpu_pm.c amdgpu_get_pcie_bw",
+    "all_samples": 208,
+    "error_samples": 0,
+    "bulk_complete_samples": 183,
+    "bulk_window_span_seconds": 187.370977733,
+    "sysfs_read_span_seconds": {
+      "min": 1.022340878,
+      "median": 1.023888446,
+      "max": 1.024910422
+    },
+    "max_payload_bytes": 256,
+    "approximate_bulk_start_ns": 520564409388142,
+    "bulk_end_receipt_ns": 520753323761243,
+    "counters": {
+      "rx_messages": {
+        "observed_event_count": 432911,
+        "mps_scaled_bytes_per_s": {
+          "min": 452538.35704507947,
+          "median": 597554.8174848094,
+          "max": 764313.7970636488
+        }
+      },
+      "tx_posted_requests": {
+        "observed_event_count": 19353436,
+        "mps_scaled_bytes_per_s": {
+          "min": 17822916.839915223,
+          "median": 27961029.178845976,
+          "max": 32445080.68061566
+        }
+      }
+    },
+    "interpretation": "Vega20 event 40 counts received messages and event 108 counts transmitted posted requests. The read gates counters for about 1 s; timestamps are userspace read bounds. MPS scaling is only a rough scale for each observed event subset, not H2D/D2H payload, wire bytes or utilization. Even its maximum RX scale is far below the exact H2D payload per inclusive prompt second. Do not add these estimates to staging or mapped-read payload and do not extrapolate to Decode."
+  },
+  "natural_decode": {
+    "same_generated_ids": true,
+    "ids_sha256_lf_int_per_line": "981a7a57bda1238fd881af9f1f20a36cc99064916b73d77c406e6fb6fd07acc5",
+    "first_pos": 261888,
+    "rows_generated": 128,
+    "draft_proposed": 80,
+    "draft_accepted": 76,
+    "verify_windows": 52,
+    "mean_verify_width": 2.5384615384615383,
+    "mean_committed_per_window": 2.4615384615384617,
+    "by_width": {
+      "1": {
+        "windows": 14,
+        "accepted": 0,
+        "proposed": 0,
+        "committed": 14,
+        "host_ms": {
+          "draft_ms": {
+            "min": 0.1951,
+            "median": 2.4468500000000004,
+            "max": 2.5642,
+            "sum": 32.0248
+          },
+          "verify_ms": {
+            "min": 16.024,
+            "median": 16.39045,
+            "max": 17.2887,
+            "sum": 231.2786
+          },
+          "commit_ms": {
+            "min": 0.0,
+            "median": 0.0,
+            "max": 0.0,
+            "sum": 0.0
+          }
+        }
+      },
+      "2": {
+        "windows": 19,
+        "accepted": 17,
+        "proposed": 19,
+        "committed": 36,
+        "host_ms": {
+          "draft_ms": {
+            "min": 2.2599,
+            "median": 2.4854,
+            "max": 2.5939,
+            "sum": 46.8256
+          },
+          "verify_ms": {
+            "min": 18.5319,
+            "median": 18.8222,
+            "max": 20.5541,
+            "sum": 360.991
+          },
+          "commit_ms": {
+            "min": 0.4079,
+            "median": 0.4475,
+            "max": 0.7683,
+            "sum": 8.8985
+          }
+        }
+      },
+      "3": {
+        "windows": 6,
+        "accepted": 12,
+        "proposed": 12,
+        "committed": 18,
+        "host_ms": {
+          "draft_ms": {
+            "min": 2.3554,
+            "median": 2.46185,
+            "max": 2.5137,
+            "sum": 14.6724
+          },
+          "verify_ms": {
+            "min": 22.2258,
+            "median": 22.618450000000003,
+            "max": 23.5107,
+            "sum": 136.2679
+          },
+          "commit_ms": {
+            "min": 0.5083,
+            "median": 0.5492,
+            "max": 0.8298,
+            "sum": 3.6364
+          }
+        }
+      },
+      "4": {
+        "windows": 9,
+        "accepted": 25,
+        "proposed": 27,
+        "committed": 34,
+        "host_ms": {
+          "draft_ms": {
+            "min": 2.3003,
+            "median": 2.4815,
+            "max": 2.6637,
+            "sum": 22.5108
+          },
+          "verify_ms": {
+            "min": 26.8651,
+            "median": 27.1103,
+            "max": 27.9542,
+            "sum": 245.2689
+          },
+          "commit_ms": {
+            "min": 0.4779,
+            "median": 0.6094,
+            "max": 0.8991,
+            "sum": 5.6301
+          }
+        }
+      },
+      "5": {
+        "windows": 2,
+        "accepted": 8,
+        "proposed": 8,
+        "committed": 10,
+        "host_ms": {
+          "draft_ms": {
+            "min": 2.3846,
+            "median": 2.47885,
+            "max": 2.5731,
+            "sum": 4.9577
+          },
+          "verify_ms": {
+            "min": 29.954,
+            "median": 30.19825,
+            "max": 30.4425,
+            "sum": 60.3965
+          },
+          "commit_ms": {
+            "min": 0.8025,
+            "median": 0.96185,
+            "max": 1.1212,
+            "sum": 1.9237
+          }
+        }
+      },
+      "6": {
+        "windows": 0,
+        "accepted": 0,
+        "proposed": 0,
+        "committed": 0
+      },
+      "7": {
+        "windows": 0,
+        "accepted": 0,
+        "proposed": 0,
+        "committed": 0
+      },
+      "8": {
+        "windows": 2,
+        "accepted": 14,
+        "proposed": 14,
+        "committed": 16,
+        "host_ms": {
+          "draft_ms": {
+            "min": 2.4593,
+            "median": 2.49665,
+            "max": 2.534,
+            "sum": 4.9933
+          },
+          "verify_ms": {
+            "min": 43.4117,
+            "median": 43.71815,
+            "max": 44.0246,
+            "sum": 87.4363
+          },
+          "commit_ms": {
+            "min": 0.8998,
+            "median": 1.05085,
+            "max": 1.2019,
+            "sum": 2.1017
+          }
+        }
+      }
+    },
+    "host_interval_sums_ms": {
+      "draft_ms": 125.9846,
+      "verify_ms": 1121.6392,
+      "commit_ms": 22.1904
+    },
+    "verify_share_of_decode_wall": 0.8826939482175181,
+    "decode_wall_seconds_not_in_rounded_interval_sums": 0.0008857999999998256,
+    "scope": "Natural greedy trajectory at confidence 0.55 and max width 8; width includes one anchor. Host intervals for draft, target verify and commit include blocking operations in those scopes, not isolated device execution."
+  },
+  "selection_capture": {
+    "total_windows": 15,
+    "rows_per_window": 256,
+    "layers": [
+      3,
+      19,
+      39
+    ],
+    "first_query": [
+      65792,
+      98304,
+      131072,
+      196608,
+      261624
+    ],
+    "readback_d2h_payload_bytes": 33860352,
+    "method": "Each capture copies selected IDs and the staged physical page table and synchronizes the compute stream. Captures cover the observed positions only; not a replacement for resident Window miss or cache counters."
+  },
+  "diagnostic_minus_clean": {
+    "prompt_seconds": {
+      "diagnostic": 189.257,
+      "clean": 188.268,
+      "difference": 0.9890000000000043,
+      "percent_change": 0.5253149765228314
+    },
+    "decode_seconds": {
+      "diagnostic": 1.2707,
+      "clean": 1.29392,
+      "difference": -0.02322000000000002,
+      "percent_change": -1.7945468035118106
+    },
+    "prompt_plus_decode_seconds": {
+      "diagnostic": 190.5277,
+      "clean": 189.56192,
+      "difference": 0.9657800000000236,
+      "percent_change": 0.5094799630643241
+    },
+    "process_wall_seconds": {
+      "diagnostic": 212.30895208299626,
+      "clean": 211.2492142660194,
+      "difference": 1.059737816976849,
+      "percent_change": 0.5016529034954681
+    },
+    "peak_sampled_vram_bytes": {
+      "diagnostic": 16635297792,
+      "clean": 16582201344,
+      "difference": 53096448,
+      "percent_change": 0.32020144309254867
+    },
+    "gpu": {
+      "diagnostic": {
+        "samples": 4126,
+        "busy_samples": 3707,
+        "sampled_seconds": 212.305727711,
+        "first_edge_c": 52.0,
+        "peak_edge_c": 71.0,
+        "median_busy_edge_c": 66.0,
+        "median_busy_core_mhz": 1118.0,
+        "median_busy_hbm_mhz": 1000.0,
+        "median_busy_board_w": 124.0,
+        "all_sampled_caps_125w": true,
+        "board_joules_sample_span": 24101.0902051525,
+        "mean_board_w_sample_span": 113.52067824547804,
+        "peak_sampled_vram_bytes": 16635297792
+      },
+      "clean": {
+        "samples": 4116,
+        "busy_samples": 3703,
+        "sampled_seconds": 211.245618074,
+        "first_edge_c": 28.0,
+        "peak_edge_c": 68.0,
+        "median_busy_edge_c": 60.0,
+        "median_busy_core_mhz": 1123.0,
+        "median_busy_hbm_mhz": 1000.0,
+        "median_busy_board_w": 124.0,
+        "all_sampled_caps_125w": true,
+        "board_joules_sample_span": 23996.518079178,
+        "mean_board_w_sample_span": 113.59534128074527,
+        "peak_sampled_vram_bytes": 16582201344
+      }
+    },
+    "host_diagnostic": {
+      "VmHWM_bytes": {
+        "n": 825,
+        "min": 471040,
+        "max": 57616535552
+      },
+      "RssAnon_bytes": {
+        "n": 825,
+        "min": 45056,
+        "max": 12477849600
+      },
+      "RssFile_bytes": {
+        "n": 825,
+        "min": 425984,
+        "max": 41175035904
+      },
+      "RssShmem_bytes": {
+        "n": 825,
+        "min": 0,
+        "max": 3963715584
+      },
+      "MemAvailable_bytes": {
+        "n": 825,
+        "min": 188791353344,
+        "max": 248661581824
+      },
+      "SwapFree_bytes": {
+        "n": 825,
+        "min": 269773336576,
+        "max": 269773336576
+      },
+      "read_bytes": {
+        "n": 825,
+        "min": 0,
+        "max": 0
+      },
+      "write_bytes": {
+        "n": 825,
+        "min": 0,
+        "max": 40815081
+      },
+      "cpu_user_ticks": {
+        "n": 825,
+        "min": 0,
+        "max": 38746
+      },
+      "cpu_system_ticks": {
+        "n": 825,
+        "min": 0,
+        "max": 1773
+      }
+    },
+    "interpretation": "The diagnostic and clean cases match all generated IDs, total accepts and Window counts. The diagnostic relink and collect paths differ, it started hotter, and OS file-page state was not controlled. This single difference is not an isolated instrumentation cost or a matched timing confidence interval. Host peak RSS includes file-backed and shared mappings; the clean run has no comparable sampled RSS."
+  },
+  "conclusions": [
+    "Bulk Prefill dominates the measured end-to-end request. Repeated full-prefix staging drives H2D byte growth: the last chunk alone requests about 2.68 GB H2D across its QSA layers. The small observed sum of layer-input waits does not support exposed input wait as the main bottleneck in this run. Simultaneous copies may still compete with compute, and the final join was not timed.",
+    "Target verification dominates the measured Decode host intervals. Resident KV miss fills are substantial by payload, but no device trace or phase-isolated miss-fill timer locates their contribution to Verify latency, and no late-Prefill module or hardware L2/HBM counters are available.",
+    "The formal rate is the separate clean measurement. The diagnostic gives a matched trajectory for this one prompt and demonstrates the instrumentation collects the requested counters; do not subtract timings to estimate a per-capture cost or generalize to other prompts."
+  ]
+}
