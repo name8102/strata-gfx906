@@ -1,0 +1,556 @@
+{
+  "schema_version": 1,
+  "archives": {
+    "baseline": "/data/llm-reference/stage-ii-checkpoint-long-baseline",
+    "new": "/data/llm-reference/stage-ii-checkpoint-long-new"
+  },
+  "source_commit_online_full": "212320f064a9cb2a54e8389a732ead4592b6d5aa",
+  "input": {
+    "path": "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens",
+    "sha256": "0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660",
+    "tokens": 261888,
+    "distinct_token_ids": 37,
+    "shortest_exact_token_period": 32768,
+    "complete_periods": 7,
+    "last_partial_period_tokens": 32512,
+    "aligned_1024_blocks": 255,
+    "distinct_aligned_1024_blocks": 32
+  },
+  "arms": {
+    "baseline": {
+      "run": {
+        "case": "long256k",
+        "mode": "timing",
+        "source_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+        "executable": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+        "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+        "argv": [
+          "timeout",
+          "--kill-after=10s",
+          "480",
+          "numactl",
+          "--cpunodebind=0",
+          "--membind=0",
+          "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+          "--max-context",
+          "262144",
+          "--kv-resident",
+          "32768",
+          "--vram-reserve-mib",
+          "448",
+          "--window-width",
+          "1",
+          "--pack",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+          "--native",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "--ple-gguf",
+          "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "--expert-profile",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "--rocblas-tuning",
+          "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "--tokens-file",
+          "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens",
+          "--max-new",
+          "1",
+          "--kv-stats"
+        ],
+        "env": {
+          "HOME": "/root",
+          "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+          "LC_ALL": "C"
+        },
+        "prompt_tokens": 261888,
+        "prompt_sha256": "0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660",
+        "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+        "model_artifacts": {
+          "--native": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+            "bytes": 15051128128,
+            "mtime_ns": 1796747865831668458
+          },
+          "--ple-gguf": {
+            "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+            "bytes": 40960917696,
+            "mtime_ns": 1796747550247724413
+          },
+          "--expert-profile": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+            "bytes": 81944,
+            "mtime_ns": 1796747897143837827
+          },
+          "--rocblas-tuning": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "bytes": 2585,
+            "mtime_ns": 1796792951913779353
+          },
+          "--tokens-file": {
+            "path": "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens",
+            "bytes": 1493969,
+            "mtime_ns": 1796800968000814361
+          }
+        },
+        "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "follow_sha256": null,
+        "prefix_sha256": null,
+        "restore_sha256": null,
+        "draft_vocab_sha256": null,
+        "gpu_bdf": "0000:19:00.0",
+        "power_cap_watts": 125,
+        "timeout_seconds": 480,
+        "initial": {
+          "monotonic_ns": 484690352481860,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 19000000,
+          "temp_millic": 35000,
+          "sclk_hz": 859000000,
+          "mclk_hz": 350000000
+        }
+      },
+      "result": {
+        "exit_code": 0,
+        "wall_seconds": 231.7857995830127,
+        "peak_sampled_vram_bytes": 16059478016,
+        "gpu_samples": 1532,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "measurements": {
+        "cold_prompt_through_first_pick_seconds": 210.899,
+        "input_tok_per_prompt_second": 1241.769757087516,
+        "single_output_window_and_readback_seconds": 0.0183609,
+        "generated_token_ids": [
+          14367
+        ],
+        "generation_windows": 1,
+        "prompt_plus_single_output_phase_seconds": 210.9173609,
+        "kv": {
+          "staged_h2d_bytes": 42865827840,
+          "staged_d2h_bytes": 2765537280,
+          "layer_input_event_wait_sum_ms": 1.793,
+          "window_page_misses": 7659,
+          "window_page_lookups": 10270,
+          "window_page_miss_fraction": 0.7457643622200584,
+          "window_miss_fill_bytes": 32351616,
+          "window_resolves": 20
+        },
+        "capacity": {
+          "logical_cells": 262144,
+          "resident_cells": 32768,
+          "planned_device_bytes": 752026112,
+          "planned_pinned_host_bytes": 2768240640,
+          "resident_experts": 10240,
+          "total_experts": 10240
+        },
+        "telemetry": {
+          "first_sample_ns": 484690354554036,
+          "last_sample_ns": 484921987743263,
+          "whole_process_sampled_board_joules": 26493.193385571,
+          "all_raw_sample_max_edge_millicelsius": 69000,
+          "busy_defined_as_percent_ge": 90,
+          "busy_samples": 1401,
+          "busy_sample_statistics": {
+            "power_uw": {
+              "min": 54000000,
+              "median": 124000000,
+              "max": 193000000,
+              "mean": 123125624.55389008,
+              "samples": 1401
+            },
+            "temp_millic": {
+              "min": 33000,
+              "median": 63000,
+              "max": 69000,
+              "mean": 60286.93790149893,
+              "samples": 1401
+            },
+            "sclk_hz": {
+              "min": 838000000,
+              "median": 1129000000,
+              "max": 1702000000,
+              "mean": 1127128479.6573875,
+              "samples": 1401
+            },
+            "mclk_hz": {
+              "min": 800000000,
+              "median": 1000000000,
+              "max": 1000000000,
+              "mean": 998572448.2512491,
+              "samples": 1401
+            },
+            "gpu_busy_pct": {
+              "min": 97,
+              "median": 100,
+              "max": 100,
+              "mean": 99.99571734475374,
+              "samples": 1401
+            }
+          },
+          "first_busy_quarter": {
+            "power_uw": {
+              "min": 54000000,
+              "median": 124000000.0,
+              "max": 181000000,
+              "mean": 123111428.57142857,
+              "samples": 350
+            },
+            "temp_millic": {
+              "min": 33000,
+              "median": 51000.0,
+              "max": 56000,
+              "mean": 49760,
+              "samples": 350
+            },
+            "sclk_hz": {
+              "min": 839000000,
+              "median": 1128000000.0,
+              "max": 1699000000,
+              "mean": 1133085714.2857144,
+              "samples": 350
+            },
+            "mclk_hz": {
+              "min": 800000000,
+              "median": 1000000000.0,
+              "max": 1000000000,
+              "mean": 995428571.4285715,
+              "samples": 350
+            },
+            "gpu_busy_pct": {
+              "min": 99,
+              "median": 100.0,
+              "max": 100,
+              "mean": 99.99714285714286,
+              "samples": 350
+            }
+          },
+          "last_busy_quarter": {
+            "power_uw": {
+              "min": 59000000,
+              "median": 124000000.0,
+              "max": 184000000,
+              "mean": 123354285.71428572,
+              "samples": 350
+            },
+            "temp_millic": {
+              "min": 66000,
+              "median": 67000.0,
+              "max": 69000,
+              "mean": 67094.28571428571,
+              "samples": 350
+            },
+            "sclk_hz": {
+              "min": 839000000,
+              "median": 1130000000.0,
+              "max": 1702000000,
+              "mean": 1115888571.4285715,
+              "samples": 350
+            },
+            "mclk_hz": {
+              "min": 800000000,
+              "median": 1000000000.0,
+              "max": 1000000000,
+              "mean": 998857142.8571428,
+              "samples": 350
+            },
+            "gpu_busy_pct": {
+              "min": 100,
+              "median": 100.0,
+              "max": 100,
+              "mean": 100,
+              "samples": 350
+            }
+          }
+        }
+      }
+    },
+    "new": {
+      "run": {
+        "case": "long256k",
+        "mode": "timing",
+        "source_commit": "212320f06",
+        "executable": "/data/llm-reference/stage-ii-checkpoint/build/strata",
+        "executable_sha256": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+        "argv": [
+          "timeout",
+          "--kill-after=10s",
+          "480",
+          "numactl",
+          "--cpunodebind=0",
+          "--membind=0",
+          "/data/llm-reference/stage-ii-checkpoint/build/strata",
+          "--max-context",
+          "262144",
+          "--kv-resident",
+          "32768",
+          "--vram-reserve-mib",
+          "448",
+          "--window-width",
+          "1",
+          "--pack",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+          "--native",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "--ple-gguf",
+          "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "--expert-profile",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "--rocblas-tuning",
+          "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "--tokens-file",
+          "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens",
+          "--max-new",
+          "1",
+          "--kv-stats"
+        ],
+        "env": {
+          "HOME": "/root",
+          "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+          "LC_ALL": "C"
+        },
+        "prompt_tokens": 261888,
+        "prompt_sha256": "0e815103be0f374295a96e58e93d3b4bdf4e56838a77c18037cd9d99e7a81660",
+        "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+        "model_artifacts": {
+          "--native": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+            "bytes": 15051128128,
+            "mtime_ns": 1796747865831668458
+          },
+          "--ple-gguf": {
+            "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+            "bytes": 40960917696,
+            "mtime_ns": 1796747550247724413
+          },
+          "--expert-profile": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+            "bytes": 81944,
+            "mtime_ns": 1796747897143837827
+          },
+          "--rocblas-tuning": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "bytes": 2585,
+            "mtime_ns": 1796792951913779353
+          },
+          "--tokens-file": {
+            "path": "/data/llm-reference/strata-long.lPGHfokx/prompt-261888.tokens",
+            "bytes": 1493969,
+            "mtime_ns": 1796800968000814361
+          }
+        },
+        "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "follow_sha256": null,
+        "prefix_sha256": null,
+        "restore_sha256": null,
+        "draft_vocab_sha256": null,
+        "gpu_bdf": "0000:19:00.0",
+        "power_cap_watts": 125,
+        "timeout_seconds": 480,
+        "initial": {
+          "monotonic_ns": 484922366276815,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 22000000,
+          "temp_millic": 62000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        }
+      },
+      "result": {
+        "exit_code": 0,
+        "wall_seconds": 214.309521046991,
+        "peak_sampled_vram_bytes": 16059551744,
+        "gpu_samples": 1418,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "measurements": {
+        "cold_prompt_through_first_pick_seconds": 193.591,
+        "input_tok_per_prompt_second": 1352.7901606996193,
+        "single_output_window_and_readback_seconds": 0.0181099,
+        "generated_token_ids": [
+          14367
+        ],
+        "generation_windows": 1,
+        "prompt_plus_single_output_phase_seconds": 193.60910990000002,
+        "kv": {
+          "staged_h2d_bytes": 42865827840,
+          "staged_d2h_bytes": 2765537280,
+          "layer_input_event_wait_sum_ms": 1.762,
+          "window_page_misses": 7532,
+          "window_page_lookups": 10270,
+          "window_page_miss_fraction": 0.733398247322298,
+          "window_miss_fill_bytes": 31815168,
+          "window_resolves": 20
+        },
+        "capacity": {
+          "logical_cells": 262144,
+          "resident_cells": 32768,
+          "planned_device_bytes": 752026112,
+          "planned_pinned_host_bytes": 2768240640,
+          "resident_experts": 10240,
+          "total_experts": 10240
+        },
+        "telemetry": {
+          "first_sample_ns": 484922368475951,
+          "last_sample_ns": 485136525604363,
+          "whole_process_sampled_board_joules": 24469.918942199503,
+          "all_raw_sample_max_edge_millicelsius": 71000,
+          "busy_defined_as_percent_ge": 90,
+          "busy_samples": 1288,
+          "busy_sample_statistics": {
+            "power_uw": {
+              "min": 58000000,
+              "median": 124000000.0,
+              "max": 190000000,
+              "mean": 123472049.689441,
+              "samples": 1288
+            },
+            "temp_millic": {
+              "min": 56000,
+              "median": 68000.0,
+              "max": 71000,
+              "mean": 67253.10559006211,
+              "samples": 1288
+            },
+            "sclk_hz": {
+              "min": 838000000,
+              "median": 1122000000.0,
+              "max": 1703000000,
+              "mean": 1092994565.2173913,
+              "samples": 1288
+            },
+            "mclk_hz": {
+              "min": 800000000,
+              "median": 1000000000.0,
+              "max": 1000000000,
+              "mean": 998136645.9627329,
+              "samples": 1288
+            },
+            "gpu_busy_pct": {
+              "min": 95,
+              "median": 100.0,
+              "max": 100,
+              "mean": 99.98913043478261,
+              "samples": 1288
+            }
+          },
+          "first_busy_quarter": {
+            "power_uw": {
+              "min": 58000000,
+              "median": 123000000.0,
+              "max": 186000000,
+              "mean": 121810559.00621118,
+              "samples": 322
+            },
+            "temp_millic": {
+              "min": 56000,
+              "median": 63000.0,
+              "max": 66000,
+              "mean": 62776.39751552795,
+              "samples": 322
+            },
+            "sclk_hz": {
+              "min": 839000000,
+              "median": 1109000000.0,
+              "max": 1703000000,
+              "mean": 1095552795.031056,
+              "samples": 322
+            },
+            "mclk_hz": {
+              "min": 800000000,
+              "median": 1000000000.0,
+              "max": 1000000000,
+              "mean": 993788819.8757764,
+              "samples": 322
+            },
+            "gpu_busy_pct": {
+              "min": 99,
+              "median": 100.0,
+              "max": 100,
+              "mean": 99.99378881987577,
+              "samples": 322
+            }
+          },
+          "last_busy_quarter": {
+            "power_uw": {
+              "min": 58000000,
+              "median": 125000000.0,
+              "max": 190000000,
+              "mean": 123807453.41614906,
+              "samples": 322
+            },
+            "temp_millic": {
+              "min": 69000,
+              "median": 70000.0,
+              "max": 71000,
+              "mean": 70220.49689440994,
+              "samples": 322
+            },
+            "sclk_hz": {
+              "min": 838000000,
+              "median": 1126000000.0,
+              "max": 1699000000,
+              "mean": 1100916149.068323,
+              "samples": 322
+            },
+            "mclk_hz": {
+              "min": 800000000,
+              "median": 1000000000.0,
+              "max": 1000000000,
+              "mean": 998757763.9751552,
+              "samples": 322
+            },
+            "gpu_busy_pct": {
+              "min": 99,
+              "median": 100.0,
+              "max": 100,
+              "mean": 99.98757763975155,
+              "samples": 322
+            }
+          }
+        }
+      }
+    }
+  },
+  "order": {
+    "arm_order": [
+      "baseline",
+      "new"
+    ],
+    "new_minus_baseline_last_sample_to_initial_seconds": 0.378533552,
+    "initial_edge_millicelsius": [
+      35000,
+      62000
+    ]
+  },
+  "comparison": {
+    "seconds_saved_prompt_through_first_pick": 17.307999999999993,
+    "prompt_latency_reduction_fraction": 0.08206771961934378,
+    "prompt_rate_gain_fraction": 0.0894049826696488,
+    "process_seconds_saved": 17.47627853602171,
+    "peak_vram_change_bytes": 73728,
+    "unchanged_output_token": true,
+    "window_page_misses_delta": -127,
+    "window_miss_fill_delta_bytes": -536448,
+    "whole_process_sampled_board_joules_delta": -2023.274443371498,
+    "whole_process_sampled_board_energy_change_fraction": -0.07636959478329386
+  },
+  "method": {
+    "scope": "One ordered cold CLI pair, original scoped baseline then combined checkpoint; width 1, one generated token, KV stats enabled, no draft sidecar and no ROCProfiler. Same options, model artifact metadata, tuning and prompt; rehashed both binaries and prompt.",
+    "input": "An exact 32768-token tile repeated seven times and followed by its first 32512 tokens. The prompt is not an independent or nonrepeated long history. Repetition may affect sparse selection or locality; this timing pair does not measure that effect.",
+    "timing": "The engine prompt timer ends after the first target pick. It is a cold engine time-to-first-pick proxy, not HTTP or streamed TTFT. The following single Window and readback are not a steady Decode measurement. Whole process includes load and exit.",
+    "power": "All samples show the commanded 125 W cap. Joules integrate board power samples over the whole process; do not identify them as Prefill energy. Busy medians and quarters use >=90 percent busy samples, not identified GPU phases. Only edge temperature is sampled here. A hotter start and the fixed order are uncontrolled; clocks, temperature and comparison direction are reported but not used to adjust time.",
+    "kv": "Prefill H2D and D2H counts are stage bytes; the input wait is summed stream event time, not DMA or bus throughput. Window miss counts cover the reported resolves for the prompt boundary and one output Window; they are not long generation hit rates. Planned pinned host bytes are not sampled host RAM or RSS."
+  },
+  "interpretation": {
+    "performance": "The combined checkpoint is faster in this measured ordered repeated-input pair. It starts hotter, and the sampled median busy core clock is not higher. The measurement does not isolate online QSA or any other checkpoint component and is not a repeatability estimate.",
+    "accuracy": "Two arms pick the same single greedy token. No independent long reference, logits, ranked choices, decoded answer, DFlash2 trajectory or multi-token acceptance was measured.",
+    "next": "Keep this result distinct from the pending nonrepeated checkpoint pair. No long-term strategy switch or general 256K gain claim from this input or timing order."
+  }
+}
