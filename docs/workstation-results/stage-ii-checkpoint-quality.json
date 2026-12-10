@@ -1,0 +1,958 @@
+{
+  "schema_version": 1,
+  "checkpoint": {
+    "source": "212320f064a9cb2a54e8389a732ead4592b6d5aa",
+    "engine_tree": "07a314c7bda577af80ec9324b6c48bdfb9411469",
+    "source_verification": {
+      "tracked_engine_blobs_checked": 1149,
+      "mismatches": []
+    },
+    "integration3_reference": "f1a41f41f3f13888b4066dbf699ab2245b2847c9",
+    "baseline_source": "8458f69a33a44d09716c0ff74b863b88914f783c",
+    "configuration": "C HC inject, F DFlash2, E paired Q6, index prepack, online QSA, sample TopK, split H15 Down and B3 fused MoE/HC."
+  },
+  "scope": {
+    "model": "Three cold 8192-token fixed Prefills followed by T=1 fixed tokens. No multi-row Q6, DFlash2 trajectory or long-context claim.",
+    "exactness": "Recomputed all six complete logit and row JSON SHA256 pairs versus Integration3, matched the independent-reference results, checked prompt/follow and FP32 manifest identities. Reused existing archives without running the GPU.",
+    "topk": "Synthetic validation compares selector output with the original selector and a CPU oracle, including ties, NaNs, infinities, masks, budget edges and fallback. The packed-score case also compares live scorer bits before selection. The 262147 case is a synthetic selector boundary, not evidence of model capacity.",
+    "activation": "The 8K model quality inputs are below the 16384-cell sampled-selector band. Exact checkpoint logits do not validate a new sampled-selector model trajectory in that band. No dispatch profiler was collected here.",
+    "timings": "One fixed-token timing per arm and input; the previous session is not a timing A/B. Process board joules are a sampled trapezoid including load and cleanup, not Prefill energy. Host RSS was not measured."
+  },
+  "decision": {
+    "quality": "Bit-identical to Integration3 on all sampled outputs and baseline controls. Its existing mixed independent-FP32 quality and continuation outliers carry forward unchanged; there is no newly observed shift at this checkpoint.",
+    "resources": "Same planned sequence bytes and full 10240 resident experts, with no material VRAM difference. All observations within the 125 W cap setting.",
+    "next": "Use the pending separate-binary packed/online subset-head comparison on the five short prompts and the nonrepeated 32K history to judge overall DFlash2 trajectory, cost and longer cold Prefill. Do not change strategy on the fixed-row metrics or treat synthetic selector parity as long model acceptance."
+  },
+  "archive": "/data/llm-reference/stage-ii-checkpoint",
+  "exact_reference_archive": "/data/llm-reference/stage-ii-integration3",
+  "checkpoint_executable_sha256": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+  "cases": {
+    "calibration": {
+      "reference": {
+        "path": "/data/llm-reference/runs/733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+        "manifest_sha256": "59d8236ced401be2e57cda8c6a58c54bcb9164d4952b1d26d154bad102c29ca4",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+          "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+          "sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+          "count": 256
+        }
+      },
+      "tuning_table": {
+        "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+      },
+      "arms": {
+        "control": {
+          "path": "/data/llm-reference/stage-ii-checkpoint/quality/calibration-w1-control",
+          "matching_archive": "/data/llm-reference/stage-ii-integration3/quality/calibration-w1-control",
+          "exact_matches_sha256": {
+            "logits.f32": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+            "rows.json": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b"
+          },
+          "identity": {
+            "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+            "command": {
+              "argv": [
+                "timeout",
+                "--kill-after=10s",
+                "120",
+                "numactl",
+                "--cpunodebind=0",
+                "--membind=0",
+                "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+                "--pack",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+                "--native",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+                "--ple-gguf",
+                "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+                "--expert-profile",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+                "--max-context",
+                "262144",
+                "--kv-resident",
+                "32768",
+                "--vram-reserve-mib",
+                "448",
+                "--rocblas-tuning",
+                "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+                "--window-width",
+                "1",
+                "--tokens-file",
+                "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+                "--follow-file",
+                "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+                "--logits-file",
+                "/data/llm-reference/stage-ii-checkpoint/quality/calibration-w1-control/logits.f32"
+              ],
+              "environment": {
+                "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+                "HOME": "/root"
+              },
+              "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+              "timeout_seconds": 120
+            }
+          },
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.62272,
+            "tokens_per_second": 1074.68,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.22172,
+            "tokens_per_second": 60.6389
+          },
+          "quality_vs_independent_fp32": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.061607452208023036,
+              "p50": 0.034160510533676934,
+              "p95": 0.12514100485995527,
+              "p99": 0.6849604883151101,
+              "max": 1.8081162587010597
+            },
+            "weighted_centered_logit_rms": 0.36410420136788574,
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.054879025875909,
+            "delta_nll": -0.08213836962804599,
+            "top1_agreement": 0.734375,
+            "reference_top1_candidate_rank": {
+              "median": 1.0,
+              "max": 6
+            },
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 4
+            },
+            "top_k_agreement": {
+              "5": {
+                "exact_set_rate": 0.3984375,
+                "mean_fraction_shared": 0.8578125
+              },
+              "10": {
+                "exact_set_rate": 0.3359375,
+                "mean_fraction_shared": 0.913671875
+              }
+            }
+          },
+          "planned_kv": {
+            "logical_cells": 262144,
+            "resident_cells": 32768,
+            "device_bytes": 752026112,
+            "pinned_host_bytes": 2768240640
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "telemetry": {
+            "samples": 124,
+            "peak_vram_bytes": 15955419136,
+            "board_joules_process": 1730.9494081135,
+            "busy_core_median_hz": 1226500000.0,
+            "busy_hbm_median_hz": 1000000000.0,
+            "peak_edge_millicelsius": 42000,
+            "power_cap_w": 125
+          },
+          "process": {
+            "elapsed_seconds": 31.00759841798572,
+            "returncode": 0
+          }
+        },
+        "candidate": {
+          "path": "/data/llm-reference/stage-ii-checkpoint/quality/calibration-w1-candidate",
+          "matching_archive": "/data/llm-reference/stage-ii-integration3/quality/calibration-w1-candidate",
+          "exact_matches_sha256": {
+            "logits.f32": "2bd744d0dcda266112973e164d10977fbad28d911f2f99ed0c4a45cbae961f90",
+            "rows.json": "7f12100dbbfefd258b20611591a4e22ad576a99a659bbd82771d8ef27cdf6e17"
+          },
+          "identity": {
+            "executable_sha256": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+            "command": {
+              "argv": [
+                "timeout",
+                "--kill-after=10s",
+                "120",
+                "numactl",
+                "--cpunodebind=0",
+                "--membind=0",
+                "/data/llm-reference/stage-ii-checkpoint/build/strata",
+                "--pack",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+                "--native",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+                "--ple-gguf",
+                "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+                "--expert-profile",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+                "--max-context",
+                "262144",
+                "--kv-resident",
+                "32768",
+                "--vram-reserve-mib",
+                "448",
+                "--rocblas-tuning",
+                "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+                "--window-width",
+                "1",
+                "--tokens-file",
+                "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+                "--follow-file",
+                "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+                "--logits-file",
+                "/data/llm-reference/stage-ii-checkpoint/quality/calibration-w1-candidate/logits.f32"
+              ],
+              "environment": {
+                "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+                "HOME": "/root"
+              },
+              "executable_sha256": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+              "timeout_seconds": 120
+            }
+          },
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.28136,
+            "tokens_per_second": 1125.06,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 256,
+            "seconds": 4.2222,
+            "tokens_per_second": 60.6318
+          },
+          "quality_vs_independent_fp32": {
+            "rows": 256,
+            "kld": {
+              "mean": 0.06867870887090506,
+              "p50": 0.0481002107659992,
+              "p95": 0.13739730962106095,
+              "p99": 0.5510718800316728,
+              "max": 1.3167057886548184
+            },
+            "weighted_centered_logit_rms": 0.3647303346152853,
+            "reference_nll": 4.137017395503955,
+            "candidate_nll": 4.047882879755862,
+            "delta_nll": -0.08913451574809272,
+            "top1_agreement": 0.69140625,
+            "reference_top1_candidate_rank": {
+              "median": 1.0,
+              "max": 6
+            },
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 58,
+              "changed": 2
+            },
+            "top_k_agreement": {
+              "5": {
+                "exact_set_rate": 0.37109375,
+                "mean_fraction_shared": 0.8421875
+              },
+              "10": {
+                "exact_set_rate": 0.2734375,
+                "mean_fraction_shared": 0.90078125
+              }
+            }
+          },
+          "planned_kv": {
+            "logical_cells": 262144,
+            "resident_cells": 32768,
+            "device_bytes": 752026112,
+            "pinned_host_bytes": 2768240640
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "telemetry": {
+            "samples": 123,
+            "peak_vram_bytes": 15955472384,
+            "board_joules_process": 1647.373749601,
+            "busy_core_median_hz": 1556000000.0,
+            "busy_hbm_median_hz": 1000000000.0,
+            "peak_edge_millicelsius": 44000,
+            "power_cap_w": 125
+          },
+          "process": {
+            "elapsed_seconds": 30.694808643951546,
+            "returncode": 0
+          }
+        }
+      },
+      "paired_sample": {
+        "prefill_latency_reduction_fraction": 0.04478191511691365,
+        "prefill_latency_saved_seconds": 0.3413599999999999,
+        "fixed_window_elapsed_delta_seconds": 0.00047999999999959186,
+        "peak_vram_delta_bytes": 53248
+      }
+    },
+    "heldout-prose": {
+      "reference": {
+        "path": "/data/llm-reference/runs/83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+        "manifest_sha256": "5996c1ec60caddffbba924cbae6ee3a02935939e5f9b4e106fa7dad705d94567",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.prompt",
+          "sha256": "bd9ce585addfdef27d8a2fa27037d6a43deaae74272b1247efabfcc8b2006cc7",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.follow",
+          "sha256": "54433283f515ec9b79e382d3d5f9b51331a9e33fb80875a7fcc9fbaf75404179",
+          "count": 128
+        }
+      },
+      "tuning_table": {
+        "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+      },
+      "arms": {
+        "control": {
+          "path": "/data/llm-reference/stage-ii-checkpoint/quality/heldout-prose-w1-control",
+          "matching_archive": "/data/llm-reference/stage-ii-integration3/quality/heldout-prose-w1-control",
+          "exact_matches_sha256": {
+            "logits.f32": "8c510286c4ae36c5cc30913b644b44442a2ca62e38e1f1675612b5b13bbddae3",
+            "rows.json": "03ea2c42380af8c821f556764207038ba37a05650b541698c37458198570f426"
+          },
+          "identity": {
+            "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+            "command": {
+              "argv": [
+                "timeout",
+                "--kill-after=10s",
+                "120",
+                "numactl",
+                "--cpunodebind=0",
+                "--membind=0",
+                "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+                "--pack",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+                "--native",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+                "--ple-gguf",
+                "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+                "--expert-profile",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+                "--max-context",
+                "262144",
+                "--kv-resident",
+                "32768",
+                "--vram-reserve-mib",
+                "448",
+                "--rocblas-tuning",
+                "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+                "--window-width",
+                "1",
+                "--tokens-file",
+                "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.prompt",
+                "--follow-file",
+                "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.follow",
+                "--logits-file",
+                "/data/llm-reference/stage-ii-checkpoint/quality/heldout-prose-w1-control/logits.f32"
+              ],
+              "environment": {
+                "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+                "HOME": "/root"
+              },
+              "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+              "timeout_seconds": 120
+            }
+          },
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.51739,
+            "tokens_per_second": 1089.74,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.18064,
+            "tokens_per_second": 58.6984
+          },
+          "quality_vs_independent_fp32": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.016037356941950954,
+              "p50": 0.014253228430163942,
+              "p95": 0.04546480917738653,
+              "p99": 0.05923091452725271,
+              "max": 0.09737443580754175
+            },
+            "weighted_centered_logit_rms": 0.17918288170360325,
+            "reference_nll": 2.741180428898406,
+            "candidate_nll": 2.7366165059897565,
+            "delta_nll": -0.004563922908649598,
+            "top1_agreement": 0.9296875,
+            "reference_top1_candidate_rank": {
+              "median": 1.0,
+              "max": 3
+            },
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 59,
+              "changed": 0
+            },
+            "top_k_agreement": {
+              "5": {
+                "exact_set_rate": 0.640625,
+                "mean_fraction_shared": 0.921875
+              },
+              "10": {
+                "exact_set_rate": 0.3515625,
+                "mean_fraction_shared": 0.91953125
+              }
+            }
+          },
+          "planned_kv": {
+            "logical_cells": 262144,
+            "resident_cells": 32768,
+            "device_bytes": 752026112,
+            "pinned_host_bytes": 2768240640
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "telemetry": {
+            "samples": 115,
+            "peak_vram_bytes": 15955415040,
+            "board_joules_process": 1474.1339692555002,
+            "busy_core_median_hz": 1171000000,
+            "busy_hbm_median_hz": 1000000000,
+            "peak_edge_millicelsius": 44000,
+            "power_cap_w": 125
+          },
+          "process": {
+            "elapsed_seconds": 28.635116154968273,
+            "returncode": 0
+          }
+        },
+        "candidate": {
+          "path": "/data/llm-reference/stage-ii-checkpoint/quality/heldout-prose-w1-candidate",
+          "matching_archive": "/data/llm-reference/stage-ii-integration3/quality/heldout-prose-w1-candidate",
+          "exact_matches_sha256": {
+            "logits.f32": "351da5fc57293868b8a80bfa9b0363a349b1ca4c431c21862e87a9066ebe5f8f",
+            "rows.json": "1a54f505d6e630e70e3bfee66694df7f354a3079d59643fedea6c5411f009c66"
+          },
+          "identity": {
+            "executable_sha256": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+            "command": {
+              "argv": [
+                "timeout",
+                "--kill-after=10s",
+                "120",
+                "numactl",
+                "--cpunodebind=0",
+                "--membind=0",
+                "/data/llm-reference/stage-ii-checkpoint/build/strata",
+                "--pack",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+                "--native",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+                "--ple-gguf",
+                "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+                "--expert-profile",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+                "--max-context",
+                "262144",
+                "--kv-resident",
+                "32768",
+                "--vram-reserve-mib",
+                "448",
+                "--rocblas-tuning",
+                "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+                "--window-width",
+                "1",
+                "--tokens-file",
+                "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.prompt",
+                "--follow-file",
+                "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.follow",
+                "--logits-file",
+                "/data/llm-reference/stage-ii-checkpoint/quality/heldout-prose-w1-candidate/logits.f32"
+              ],
+              "environment": {
+                "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+                "HOME": "/root"
+              },
+              "executable_sha256": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+              "timeout_seconds": 120
+            }
+          },
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.48011,
+            "tokens_per_second": 1095.17,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.16366,
+            "tokens_per_second": 59.1589
+          },
+          "quality_vs_independent_fp32": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.018229205503014514,
+              "p50": 0.013090702007755375,
+              "p95": 0.05522262879216633,
+              "p99": 0.08972758379182434,
+              "max": 0.1425850047081831
+            },
+            "weighted_centered_logit_rms": 0.19356002388030483,
+            "reference_nll": 2.741180428898406,
+            "candidate_nll": 2.7523282642058717,
+            "delta_nll": 0.011147835307465659,
+            "top1_agreement": 0.8984375,
+            "reference_top1_candidate_rank": {
+              "median": 1.0,
+              "max": 4
+            },
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 59,
+              "changed": 0
+            },
+            "top_k_agreement": {
+              "5": {
+                "exact_set_rate": 0.5390625,
+                "mean_fraction_shared": 0.896875
+              },
+              "10": {
+                "exact_set_rate": 0.4140625,
+                "mean_fraction_shared": 0.92890625
+              }
+            }
+          },
+          "planned_kv": {
+            "logical_cells": 262144,
+            "resident_cells": 32768,
+            "device_bytes": 752026112,
+            "pinned_host_bytes": 2768240640
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "telemetry": {
+            "samples": 115,
+            "peak_vram_bytes": 15955476480,
+            "board_joules_process": 1390.7981467020002,
+            "busy_core_median_hz": 1228000000,
+            "busy_hbm_median_hz": 1000000000,
+            "peak_edge_millicelsius": 45000,
+            "power_cap_w": 125
+          },
+          "process": {
+            "elapsed_seconds": 28.75549954798771,
+            "returncode": 0
+          }
+        }
+      },
+      "paired_sample": {
+        "prefill_latency_reduction_fraction": 0.00495916800910956,
+        "prefill_latency_saved_seconds": 0.03727999999999998,
+        "fixed_window_elapsed_delta_seconds": -0.016979999999999773,
+        "peak_vram_delta_bytes": 61440
+      }
+    },
+    "heldout-code-math": {
+      "reference": {
+        "path": "/data/llm-reference/runs/574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+        "manifest_sha256": "ac941fe337a8892cad72360a1288b3e1d92a09ba7001156b93bcc36fd053772b",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+          "sha256": "e039f8d21b93b8370a3d542ea49c57ebcd7bf1721a8776a5a56105003a3761ed",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.follow",
+          "sha256": "d151ddcffcb5f11b425ae7e7efc4e5b20b2b527ee12e63e3498066c32182a036",
+          "count": 128
+        }
+      },
+      "tuning_table": {
+        "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+      },
+      "arms": {
+        "control": {
+          "path": "/data/llm-reference/stage-ii-checkpoint/quality/heldout-code-math-w1-control",
+          "matching_archive": "/data/llm-reference/stage-ii-integration3/quality/heldout-code-math-w1-control",
+          "exact_matches_sha256": {
+            "logits.f32": "924e740b49a0c13875185c954a3f35da1528a09b9a3ff1d4ef39a3c16391255b",
+            "rows.json": "87eed0089bb812b801f156886ded1e676d3ac75eb724712c35d108e82a064d25"
+          },
+          "identity": {
+            "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+            "command": {
+              "argv": [
+                "timeout",
+                "--kill-after=10s",
+                "120",
+                "numactl",
+                "--cpunodebind=0",
+                "--membind=0",
+                "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+                "--pack",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+                "--native",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+                "--ple-gguf",
+                "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+                "--expert-profile",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+                "--max-context",
+                "262144",
+                "--kv-resident",
+                "32768",
+                "--vram-reserve-mib",
+                "448",
+                "--rocblas-tuning",
+                "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+                "--window-width",
+                "1",
+                "--tokens-file",
+                "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+                "--follow-file",
+                "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.follow",
+                "--logits-file",
+                "/data/llm-reference/stage-ii-checkpoint/quality/heldout-code-math-w1-control/logits.f32"
+              ],
+              "environment": {
+                "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+                "HOME": "/root"
+              },
+              "executable_sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+              "timeout_seconds": 120
+            }
+          },
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.81959,
+            "tokens_per_second": 1047.63,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.17909,
+            "tokens_per_second": 58.7402
+          },
+          "quality_vs_independent_fp32": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.01271050741666459,
+              "p50": 0.0030182157488766754,
+              "p95": 0.06127067273225676,
+              "p99": 0.09337559441479723,
+              "max": 0.12367014272703915
+            },
+            "weighted_centered_logit_rms": 0.1583093104717484,
+            "reference_nll": 1.164997932468692,
+            "candidate_nll": 1.1553520298002216,
+            "delta_nll": -0.00964590266847054,
+            "top1_agreement": 0.953125,
+            "reference_top1_candidate_rank": {
+              "median": 1.0,
+              "max": 6
+            },
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 100,
+              "changed": 0
+            },
+            "top_k_agreement": {
+              "5": {
+                "exact_set_rate": 0.6328125,
+                "mean_fraction_shared": 0.91875
+              },
+              "10": {
+                "exact_set_rate": 0.2890625,
+                "mean_fraction_shared": 0.89453125
+              }
+            }
+          },
+          "planned_kv": {
+            "logical_cells": 262144,
+            "resident_cells": 32768,
+            "device_bytes": 752026112,
+            "pinned_host_bytes": 2768240640
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "telemetry": {
+            "samples": 117,
+            "peak_vram_bytes": 15955410944,
+            "board_joules_process": 1427.361168757,
+            "busy_core_median_hz": 1201000000,
+            "busy_hbm_median_hz": 1000000000,
+            "peak_edge_millicelsius": 45000,
+            "power_cap_w": 125
+          },
+          "process": {
+            "elapsed_seconds": 29.183234631025698,
+            "returncode": 0
+          }
+        },
+        "candidate": {
+          "path": "/data/llm-reference/stage-ii-checkpoint/quality/heldout-code-math-w1-candidate",
+          "matching_archive": "/data/llm-reference/stage-ii-integration3/quality/heldout-code-math-w1-candidate",
+          "exact_matches_sha256": {
+            "logits.f32": "d20ae9182f1563ad44552c1f42db39ffe541a6399ecb20604acda11fe78742c9",
+            "rows.json": "40cf95ffb7c134c093faf61da1fa9459bdf1ab44ad2a78863eeb6811bb5c5f03"
+          },
+          "identity": {
+            "executable_sha256": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+            "command": {
+              "argv": [
+                "timeout",
+                "--kill-after=10s",
+                "120",
+                "numactl",
+                "--cpunodebind=0",
+                "--membind=0",
+                "/data/llm-reference/stage-ii-checkpoint/build/strata",
+                "--pack",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+                "--native",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+                "--ple-gguf",
+                "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+                "--expert-profile",
+                "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+                "--max-context",
+                "262144",
+                "--kv-resident",
+                "32768",
+                "--vram-reserve-mib",
+                "448",
+                "--rocblas-tuning",
+                "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+                "--window-width",
+                "1",
+                "--tokens-file",
+                "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+                "--follow-file",
+                "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.follow",
+                "--logits-file",
+                "/data/llm-reference/stage-ii-checkpoint/quality/heldout-code-math-w1-candidate/logits.f32"
+              ],
+              "environment": {
+                "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+                "HOME": "/root"
+              },
+              "executable_sha256": "0c318a526ec81934255957d5d21560a45cd488a36ea2c6f0045d027480d6ce25",
+              "timeout_seconds": 120
+            }
+          },
+          "prefill": {
+            "tokens": 8192,
+            "seconds": 7.37294,
+            "tokens_per_second": 1111.09,
+            "reused": 0
+          },
+          "fixed_window": {
+            "execution": "Graph",
+            "width": 1,
+            "tokens": 128,
+            "seconds": 2.15943,
+            "tokens_per_second": 59.2748
+          },
+          "quality_vs_independent_fp32": {
+            "rows": 128,
+            "kld": {
+              "mean": 0.009476826151131578,
+              "p50": 0.0007010764713992561,
+              "p95": 0.04717798287030745,
+              "p99": 0.08994926217935698,
+              "max": 0.12234661752060512
+            },
+            "weighted_centered_logit_rms": 0.13635889012237107,
+            "reference_nll": 1.164997932468692,
+            "candidate_nll": 1.1872700493918011,
+            "delta_nll": 0.022272116923109042,
+            "top1_agreement": 0.984375,
+            "reference_top1_candidate_rank": {
+              "median": 1.0,
+              "max": 9
+            },
+            "high_margin_reference_top1": {
+              "margin_at_least": 1.0,
+              "rows": 100,
+              "changed": 0
+            },
+            "top_k_agreement": {
+              "5": {
+                "exact_set_rate": 0.625,
+                "mean_fraction_shared": 0.9171875
+              },
+              "10": {
+                "exact_set_rate": 0.3125,
+                "mean_fraction_shared": 0.90390625
+              }
+            }
+          },
+          "planned_kv": {
+            "logical_cells": 262144,
+            "resident_cells": 32768,
+            "device_bytes": 752026112,
+            "pinned_host_bytes": 2768240640
+          },
+          "experts": {
+            "resident": 10240,
+            "total": 10240
+          },
+          "telemetry": {
+            "samples": 117,
+            "peak_vram_bytes": 15955492864,
+            "board_joules_process": 1448.814374946,
+            "busy_core_median_hz": 1180000000,
+            "busy_hbm_median_hz": 1000000000,
+            "peak_edge_millicelsius": 46000,
+            "power_cap_w": 125
+          },
+          "process": {
+            "elapsed_seconds": 29.177917602995876,
+            "returncode": 0
+          }
+        }
+      },
+      "paired_sample": {
+        "prefill_latency_reduction_fraction": 0.0571193630356579,
+        "prefill_latency_saved_seconds": 0.44665,
+        "fixed_window_elapsed_delta_seconds": -0.01966000000000001,
+        "peak_vram_delta_bytes": 81920
+      }
+    }
+  },
+  "topk_parity": {
+    "archive": "/data/llm-reference/stage-ii-checkpoint/topk-parity",
+    "cases_passed": [
+      {
+        "context_cells": 16383,
+        "batch": 256,
+        "packed_scores": false
+      },
+      {
+        "context_cells": 16384,
+        "batch": 256,
+        "packed_scores": false
+      },
+      {
+        "context_cells": 262144,
+        "batch": 256,
+        "packed_scores": false
+      },
+      {
+        "context_cells": 262147,
+        "batch": 256,
+        "packed_scores": false
+      },
+      {
+        "context_cells": 16387,
+        "batch": 255,
+        "packed_scores": false
+      },
+      {
+        "context_cells": 16387,
+        "batch": 256,
+        "packed_scores": true
+      }
+    ],
+    "command": {
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "120",
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/data/llm-reference/stage-ii-checkpoint/build/qsa_topk_sample"
+      ],
+      "environment": {
+        "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+        "HOME": "/root"
+      },
+      "executable_sha256": "97098c2cd3839a786924a2bfd73b242f73793c0c11b482478d18e99aacbdbb67",
+      "timeout_seconds": 120
+    },
+    "process": {
+      "elapsed_seconds": 0.9942158460034989,
+      "returncode": 0
+    },
+    "hardware": [
+      {
+        "time_unix_ns": 1796864349634111521,
+        "vram_bytes": 10944512,
+        "power_cap_microwatts": 125000000,
+        "power_microwatts": 19000000,
+        "gpu_busy_percent": 0,
+        "edge_millicelsius": 28000,
+        "core_hz": 856000000,
+        "hbm_hz": 350000000
+      },
+      {
+        "time_unix_ns": 1796864349885579465,
+        "vram_bytes": 271687680,
+        "power_cap_microwatts": 125000000,
+        "power_microwatts": 24000000,
+        "gpu_busy_percent": 0,
+        "edge_millicelsius": 28000,
+        "core_hz": 889000000,
+        "hbm_hz": 800000000
+      },
+      {
+        "time_unix_ns": 1796864350138365309,
+        "vram_bytes": 202493952,
+        "power_cap_microwatts": 125000000,
+        "power_microwatts": 19000000,
+        "gpu_busy_percent": 0,
+        "edge_millicelsius": 28000,
+        "core_hz": 856000000,
+        "hbm_hz": 800000000
+      },
+      {
+        "time_unix_ns": 1796864350389673765,
+        "vram_bytes": 271695872,
+        "power_cap_microwatts": 125000000,
+        "power_microwatts": 19000000,
+        "gpu_busy_percent": 0,
+        "edge_millicelsius": 27000,
+        "core_hz": 857000000,
+        "hbm_hz": 350000000
+      }
+    ],
+    "stdout": "QSA Prefill TopK: context 16383, batch 256, packed=0: PASS\nQSA Prefill TopK: context 16384, batch 256, packed=0: PASS\nQSA Prefill TopK: context 262144, batch 256, packed=0: PASS\nQSA Prefill TopK: context 262147, batch 256, packed=0: PASS\nQSA Prefill TopK: context 16387, batch 255, packed=0: PASS\nQSA Prefill TopK: context 16387, batch 256, packed=1: PASS\n"
+  }
+}
