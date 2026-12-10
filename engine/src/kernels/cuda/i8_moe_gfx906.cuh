@@ -52,7 +52,11 @@ moe_iq_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __r
     constexpr int R = Rows / Lanes, Half = Rows / 2;
     constexpr bool WaveGuard = Fast && KS == 1;
     __shared__ S s;
-    constexpr int MB = BM / (NT / Lanes), AB = GU ? sizeof(block_q8_1) : sizeof(I8H15Block), NA = AB / 4;
+    constexpr int MB = BM / (NT / Lanes), AB = GU ? sizeof(block_q8_1) : sizeof(I8H15Block);
+    // Stage one H15 plane per wave to shorten the live global prefetch across DOT4.
+    // The high-plane wave also owns the scale. LDS and consumer order are unchanged.
+    constexpr int NA = 9, ActivationLoaders = BM * S::KS * (GU ? 1 : 2);
+    static_assert(ActivationLoaders <= NT);
     const int tid = threadIdx.x, lane = tid & (Lanes - 1);
     const int ti = blockIdx.x, ng = *n_groups;
     if (ti >= tile_off[ng]) return;
@@ -72,6 +76,7 @@ moe_iq_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __r
     const int ns = k / (32 * S::KS);
     const int wr = tid % Rows, wp = tid / Rows;
     const int ea = tid % BM, ap = (tid / BM) % S::KS;
+    const bool low_plane = !GU && tid >= BM * S::KS;
     const int src = ea < nv ? (GU ? ent_idx[e0 + ea] : e0 + ea) : 0;
     I8P const ba = i8_uniform(I8_GPTR(input));
     const uint32_t ao = (uint32_t) ((size_t) src * ((k / 32) * AB)) + ap * AB;
@@ -100,10 +105,12 @@ moe_iq_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __r
             const int sb = st * S::KS + wp;
             i8_load_bp<T>(bw + (uint32_t) wo + (sb >> 3) * i8_block_bytes(T), sb & 7, w);
         }
-        if (tid < BM * S::KS) {
+        if (tid < ActivationLoaders) {
             I8P p = ba + ao + st * (S::KS * AB);
+            if (!low_plane) a[0] = i8_ldw(p);
+            p += low_plane ? 36 : 4;
 #pragma unroll
-            for (int j = 0; j < NA; ++j) a[j] = i8_ldw(p + 4 * j);
+            for (int j = 0; j < 8; ++j) a[j + 1] = i8_ldw(p + 4 * j);
         }
     };
     auto stage = [&](int st, uint32_t (&w)[I8NR<T>], uint32_t (&a)[NA]) {
@@ -124,12 +131,12 @@ moe_iq_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __r
             s.scale[b][row] = i8_two_scales(T) ? d : d * (float) m0;
             if constexpr (i8_two_scales(T)) s.m[b][row] = (uint32_t) m0 | ((uint32_t) m1 << 16);
         }
-        if (tid < BM * S::KS) {
+        if (tid < ActivationLoaders) {
             const int row = ap * BM + ea;
-            uint32_t* dst = s.a[b] + row * S::AQ;
+            uint32_t* dst = s.a[b] + row * S::AQ + (low_plane ? 8 : 0);
 #pragma unroll
-            for (int j = 0; j < S::AQ; ++j) dst[j] = a[j + 1];
-            s.ad[b][row] = __uint_as_float(a[0]);
+            for (int j = 0; j < 8; ++j) dst[j] = a[j + 1];
+            if (!low_plane) s.ad[b][row] = __uint_as_float(a[0]);
         }
     };
     uint32_t wraw[I8NR<T>], araw[NA];

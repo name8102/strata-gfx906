@@ -1,0 +1,507 @@
+{
+  "experiment": "Workstation Stage II B2: split H15 Down activation prefetch across waves",
+  "hypothesis": "Halve the number of activation words live per Down loader by assigning the two H15 planes to separate waves. Keep both LDS buffers, the scale, and consumer arithmetic. Gate/Up still stages one plane and its scale.",
+  "archive": "workstation:/data/strata-stage-ii-b2-screen",
+  "identity": {
+    "control": {
+      "commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+      "path": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+      "sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c"
+    },
+    "candidate": {
+      "commit": "971e0cdffd035d0d6ebfd40428a00c85c0d494fe",
+      "path": "/data/llm-reference/stage-ii-b2/build/strata",
+      "sha256": "a29241f5da8006f76b53f7ef4e72b8d3f8b8424381897026dee174f975eeec4a"
+    }
+  },
+  "source_comparison": {
+    "control_engine_tree_matches": "89d9cfb27797adc44412024b75cbd0226a4cc3e4",
+    "candidate_kernel_change_commit": "d627fd6e6c8e644fb06bb09e2e4d1f59de297dfb",
+    "engine_source_delta": "Only engine/src/kernels/cuda/i8_moe_gfx906.cuh differs. Different executable builds; this comparison does not establish byte identity outside the changed kernel."
+  },
+  "conditions": {
+    "device": "gfx906 MI50-class Radeon Pro VII",
+    "bdf": "0000:19:00.0",
+    "rocm": "7.14.0",
+    "rocblas": "5.5.0.cd957402309",
+    "power_cap_w": 125,
+    "numa_node": 0,
+    "max_context": 262144,
+    "resident_kv_cells": 32768,
+    "vram_reserve_mib": 448,
+    "kv_format": "INT8",
+    "device_kv_bytes": 752026112,
+    "pinned_host_kv_bytes": 2768240640,
+    "model": "Abliterated GSQ-RCO IQ3_XXS trunk with BF16 PLE; mixed expert formats",
+    "device_weight_bytes": 2434789888,
+    "bound_layers": 40,
+    "resident_experts": 10240,
+    "total_experts": 10240,
+    "window_width": 1,
+    "model_artifacts": {
+      "--native": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "bytes": 15051128128,
+        "mtime_ns": 1796747865831668458
+      },
+      "--ple-gguf": {
+        "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "bytes": 40960917696,
+        "mtime_ns": 1796747550247724413
+      },
+      "--expert-profile": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "bytes": 81944,
+        "mtime_ns": 1796747897143837827
+      },
+      "--rocblas-tuning": {
+        "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "bytes": 2585,
+        "mtime_ns": 1796792951913779353
+      },
+      "--tokens-file": {
+        "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+        "bytes": 46597,
+        "mtime_ns": 1796821684516429584
+      }
+    },
+    "model_identity_limit": "Large model files identified by archive path, size and mtime, not a fresh payload hash.",
+    "pack_path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+    "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+    "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+    "tuning_solutions_accepted": 33,
+    "tuning_rows": 40,
+    "trace_input": {
+      "new_tokens": 8192,
+      "reused_tokens": 0,
+      "sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+      "max_new": 1,
+      "draft": false
+    },
+    "trace_order": [
+      "control",
+      "candidate"
+    ]
+  },
+  "traces": {
+    "control": {
+      "raw_run": "trace-control/run.json",
+      "raw_result": "trace-control/result.json",
+      "kernel_trace_sha256": "29f5b9caf0e16bf86e225d198918f9871eafc239693cac65dd2b78e43aee30cf",
+      "raw_gpu_samples": "trace-control/gpu.jsonl",
+      "cli_prompt_through_first_pick_s": 6.1829,
+      "cli_prompt_new_tokens_per_s": 1324.945,
+      "cli_generated_token_ids": [
+        42
+      ],
+      "cli_generation_s": 0.0179462,
+      "wall_s_including_load_and_trace": 28.289261192956474,
+      "exit_code": 0,
+      "gpu_samples": 187,
+      "peak_sampled_vram_bytes": 15992610816,
+      "all_sampled_caps_125w": true,
+      "prompt_kernel_cluster": {
+        "start_ns": 476866536284788,
+        "end_ns": 476872353585652,
+        "span_ms": 5817.300864,
+        "kernel_dispatches": 8937,
+        "kernel_sum_ms": 5862.77079,
+        "iq_gate_up_ms": 892.705341,
+        "iq_gate_up_launches": 442,
+        "iq_down_ms": 753.461166,
+        "iq_down_launches": 442,
+        "gpu_samples": 38,
+        "energy_estimate_j": 706.972,
+        "time_weighted_power_estimate_w": 121.529,
+        "sampled_power_range_w": [
+          58.0,
+          170.0
+        ],
+        "peak_sampled_temp_c": 45.0,
+        "median_sclk_mhz": 1133.5,
+        "median_mclk_mhz": 1000.0
+      },
+      "whole_record_energy_estimate_j": 1236.564,
+      "whole_record_sample_span_s": 28.136878837
+    },
+    "candidate": {
+      "raw_run": "trace-candidate/run.json",
+      "raw_result": "trace-candidate/result.json",
+      "kernel_trace_sha256": "de6958e62a2ae1f768566474d931f11826b05c0e1934c14f1777e92b7259df4b",
+      "raw_gpu_samples": "trace-candidate/gpu.jsonl",
+      "cli_prompt_through_first_pick_s": 6.18034,
+      "cli_prompt_new_tokens_per_s": 1325.493,
+      "cli_generated_token_ids": [
+        42
+      ],
+      "cli_generation_s": 0.0178382,
+      "wall_s_including_load_and_trace": 28.741510741994716,
+      "exit_code": 0,
+      "gpu_samples": 190,
+      "peak_sampled_vram_bytes": 15992619008,
+      "all_sampled_caps_125w": true,
+      "prompt_kernel_cluster": {
+        "start_ns": 476895638344001,
+        "end_ns": 476901446361856,
+        "span_ms": 5808.017855,
+        "kernel_dispatches": 8937,
+        "kernel_sum_ms": 5857.193528,
+        "iq_gate_up_ms": 897.37638,
+        "iq_gate_up_launches": 442,
+        "iq_down_ms": 739.925815,
+        "iq_down_launches": 442,
+        "gpu_samples": 38,
+        "energy_estimate_j": 714.332,
+        "time_weighted_power_estimate_w": 122.991,
+        "sampled_power_range_w": [
+          102.0,
+          189.0
+        ],
+        "peak_sampled_temp_c": 46.0,
+        "median_sclk_mhz": 1126.5,
+        "median_mclk_mhz": 1000.0
+      },
+      "whole_record_energy_estimate_j": 1224.244,
+      "whole_record_sample_span_s": 28.589411112
+    }
+  },
+  "down_comparison": {
+    "scope": "Tiled moe_iq_kernel specializations with GateUp=false; not all possible Down paths. Equal multiset of kernel names and grid/workgroup shapes across the two traces.",
+    "total_ms_control_candidate": [
+      753.461166,
+      739.925815
+    ],
+    "saved_ms": 13.535351,
+    "duration_change_percent": -1.7964,
+    "control_share_of_trace_cli_prompt_percent": 12.1862,
+    "iq3_s_share_of_control_down_percent": 73.6362,
+    "spill_types_share_of_down_saving_percent": 84.2109,
+    "isolated_down_saving_as_percent_of_control_cli_prompt": 0.2189,
+    "by_type": [
+      {
+        "weight_type": "IQ2_XXS",
+        "type_id": 16,
+        "signature": "16, false, true, 1, false",
+        "launches": 12,
+        "allocated_vgprs_per_lane": 128,
+        "lds_block_bytes": 22528,
+        "scratch_bytes_control_candidate": [
+          0,
+          0
+        ],
+        "prior_compiler_vgpr_spills_control_candidate": [
+          0,
+          0
+        ],
+        "ms_control_candidate": [
+          17.518081,
+          17.528321
+        ],
+        "saved_ms": -0.01024,
+        "duration_change_percent": 0.0585
+      },
+      {
+        "weight_type": "IQ2_XS",
+        "type_id": 17,
+        "signature": "17, false, true, 1, false",
+        "launches": 13,
+        "allocated_vgprs_per_lane": 128,
+        "lds_block_bytes": 25088,
+        "scratch_bytes_control_candidate": [
+          16,
+          0
+        ],
+        "prior_compiler_vgpr_spills_control_candidate": [
+          3,
+          0
+        ],
+        "ms_control_candidate": [
+          21.116482,
+          19.574081
+        ],
+        "saved_ms": 1.542401,
+        "duration_change_percent": -7.3043
+      },
+      {
+        "weight_type": "IQ3_XXS",
+        "type_id": 18,
+        "signature": "18, false, true, 1, false",
+        "launches": 39,
+        "allocated_vgprs_per_lane": 128,
+        "lds_block_bytes": 21504,
+        "scratch_bytes_control_candidate": [
+          0,
+          0
+        ],
+        "prior_compiler_vgpr_spills_control_candidate": [
+          0,
+          0
+        ],
+        "ms_control_candidate": [
+          70.770563,
+          70.144167
+        ],
+        "saved_ms": 0.626396,
+        "duration_change_percent": -0.8851
+      },
+      {
+        "weight_type": "IQ3_S",
+        "type_id": 21,
+        "signature": "21, false, true, 1, false",
+        "launches": 335,
+        "allocated_vgprs_per_lane": 128,
+        "lds_block_bytes": 22528,
+        "scratch_bytes_control_candidate": [
+          0,
+          0
+        ],
+        "prior_compiler_vgpr_spills_control_candidate": [
+          0,
+          0
+        ],
+        "ms_control_candidate": [
+          554.820034,
+          553.299082
+        ],
+        "saved_ms": 1.520952,
+        "duration_change_percent": -0.2741
+      },
+      {
+        "weight_type": "IQ2_S",
+        "type_id": 22,
+        "signature": "22, false, true, 1, false",
+        "launches": 43,
+        "allocated_vgprs_per_lane": 128,
+        "lds_block_bytes": 29184,
+        "scratch_bytes_control_candidate": [
+          24,
+          0
+        ],
+        "prior_compiler_vgpr_spills_control_candidate": [
+          5,
+          0
+        ],
+        "ms_control_candidate": [
+          89.236006,
+          79.380164
+        ],
+        "saved_ms": 9.855842,
+        "duration_change_percent": -11.0447
+      }
+    ],
+    "resource_interpretation": "IQ2_XS and IQ2_S lost private scratch and account for most savings. No LDS or allocated VGPR reduction in the trace; no evidence of increased occupancy. Prior object metadata in h15-down-cpu.json counts compiler spills and raw VGPRs, not the profiler allocation granularity. IQ3_S had no spills to remove."
+  },
+  "model_timing_interpretation": {
+    "trace_prompt_saved_ms": 2.56,
+    "trace_prompt_rate_change_percent": 0.0414,
+    "prior_context_only": {
+      "source_commit": "024499326e7aedd3706162619851ab8bdba080ae",
+      "trace": "/data/llm-reference/stage-i-perf/prefill8k-trace/trace/dispatch_kernel_trace.csv",
+      "prompt_s": 6.05304,
+      "down_ms": 747.489839,
+      "caveat": "Same archived prompt and cap but different binary and Down dispatch mix; not a repeat of the current control and not a variance estimate."
+    },
+    "conclusion": "The summed Down gain did not produce a resolvable model gain in one profiled pair. The first-pick wall difference is smaller than the summed kernel saving; the unrelated Gate/Up sum alone moved by more than the entire first-pick wall difference. Full process times include model load and profiler finalization. The forced calibration run dumps a synchronized fixture and logits; its Prefill difference does not establish normal generation speed. One output token and one forced Window run give no Decode throughput conclusion; DFlash2 was not tested."
+  },
+  "energy_method_and_limit": "Linearly interpolate power samples on the monotonic timeline and integrate between endpoints. The prompt kernel cluster starts at the first embed_rows_kernel and ends at the last kernel before the next gap over 50 ms; does not cover the later copy and Window cluster or the full CLI prompt interval. Whole-record energy includes setup and idle. At about 151 ms cadence with outliers above the configured cap, neither estimate demonstrates an energy change. No peak host process RAM was measured.",
+  "fixture": {
+    "raw_pair": "paired-down.json",
+    "weight_type": "IQ3_S (layer 0 Down tensor, same trunk identity as h15-down-cpu.json)",
+    "metadata": {
+      "layer": 0,
+      "first": 8176,
+      "rows": 16,
+      "input": 2048,
+      "hidden": 512,
+      "experts": 256,
+      "routes": 8,
+      "streams": 4,
+      "hc_rank": 256,
+      "eps": 1e-06,
+      "shared_dtype": "f16"
+    },
+    "checked_output_values": 262144,
+    "paired_result": {
+      "down": {
+        "relative_rms": 0.0,
+        "rms": 0.0,
+        "max_abs": 0.0,
+        "mean_error": 0.0
+      },
+      "route_weighted_sum": {
+        "relative_rms": 0.0,
+        "rms": 0.0,
+        "max_abs": 0.0,
+        "mean_error": 0.0
+      }
+    },
+    "same_operands": true,
+    "bit_identical_down": true,
+    "byte_identical_all_fixture_files": true,
+    "sha256_for_both_arms": {
+      "combined.f32": "c873c3612f9a31f728feccd35d00f4f21b1a7cb156a55c87baa8529feeddd591",
+      "down.f32": "bb7b76a75495ce2c30ae3c656c841b6178f5f12742b6b9d8d4715a4f6ed8503f",
+      "experts.i32": "27d50563fd874e031d2b43d3e3a3ffbf305b4b49098e468ff7d75186112128d2",
+      "fixture.json": "d72177ccde29cabd28100b01edea477e34eb0fe1393e2cc76f206e2ea9d5e552",
+      "hc-down.f32": "266894d7562debad2fe58d335d844be39dfdf945e730ba440ef4bda226cfc74e",
+      "hc-inject.f32": "366467c343d8a0e46144263939fec8f754887936e5451b4e26b5e9a05267c192",
+      "hc-normalized.f16": "b9b9e784864e5f6d3ff346213631fd650a41200975d3623b1535aac0aa19aa8f",
+      "hc-residual-in.f32": "cbca2da5c599228381466bc588eacdbc92aaa459b414b08f9a2d0135e6f5cbb1",
+      "hc-residual-out.f32": "9e878c8d9f9a08a8a33f1ac9fc1288765ac89906e0e75c154795e544a6381e25",
+      "hc-scale.f32": "d78db295475cc4d632f50e54ec7a91279dc062d9d0d66cd98b323bf4d301a36b",
+      "hc-silu.bf16": "5ebb0b4b541c74f561265ecc22af7e561670130b20e644ba449fa0e856c496bc",
+      "hc-up.f16": "6248aff6a8d5855080debcfca6f6291d6c1c919af85a3f11a104ae8cde41e803",
+      "h.h15": "6205d1a8cf1131318c3ac320df8b5b1b569253c6ceb3900df9d831cbd384909d",
+      "input.f32": "fe94347c55ecfd3a91e2ed3219e9d990aad409f50ff4a04d34a27012ebbf34d0",
+      "input.i8": "a126fb48e399902564f4a5002f2d5a7851a6b4a9d7e32e78d6d6e24e13ea9057",
+      "router.f32": "73be09e9ec247e77ae7261a9a378601ed89ed141dd579f041a2314f4f2fcdb83",
+      "shared.f16": "9d791e84d0f35e1e84b8a11fcb8388bc774c12ea59f3313472c1de4d44cae743",
+      "shared-gate.f32": "d2b88803cc7a352957843f3229bf818b09e9b2f6902a0ead746a43556a4ed065",
+      "weights.f32": "be274eda5ae89972d470c2bed7f258eb8fa3e2459d9c55b1c2af10ad19295066"
+    },
+    "coverage_limit": "One layer and 16 late prompt rows; does not directly sample the two spill-removal types."
+  },
+  "calibration": {
+    "schedule": "One fixed 8192-token Prefill and 256 teacher-forced T=1 Window positions per arm. Separate input from the timing traces.",
+    "inputs": {
+      "prompt": {
+        "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+        "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+        "count": 8192
+      },
+      "follow": {
+        "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+        "sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+        "count": 256
+      }
+    },
+    "arms": {
+      "control": {
+        "prefill": {
+          "tokens": 8192,
+          "seconds": 8.602,
+          "tokens_per_second": 952.337,
+          "reused": 0
+        },
+        "fixed_window": {
+          "execution": "Graph",
+          "width": 1,
+          "tokens": 256,
+          "seconds": 4.23682,
+          "tokens_per_second": 60.4227
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        },
+        "peak_sampled_vram_bytes": 15955447808,
+        "hardware_samples": 133,
+        "diagnostic_timing": true,
+        "raw_directory": "diagnostic/calibration-w1-control",
+        "process": {
+          "elapsed_seconds": 33.18628916598391,
+          "returncode": 0
+        },
+        "logits": {
+          "path": "/data/strata-stage-ii-b2-screen/diagnostic/calibration-w1-control/logits.f32",
+          "sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "scored_positions": [
+            8191,
+            8446
+          ],
+          "unscored_final_position": 8447
+        }
+      },
+      "candidate": {
+        "prefill": {
+          "tokens": 8192,
+          "seconds": 7.61131,
+          "tokens_per_second": 1076.29,
+          "reused": 0
+        },
+        "fixed_window": {
+          "execution": "Graph",
+          "width": 1,
+          "tokens": 256,
+          "seconds": 4.23495,
+          "tokens_per_second": 60.4493
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        },
+        "peak_sampled_vram_bytes": 15955419136,
+        "hardware_samples": 140,
+        "diagnostic_timing": true,
+        "raw_directory": "diagnostic/calibration-w1-candidate",
+        "process": {
+          "elapsed_seconds": 34.9660694609629,
+          "returncode": 0
+        },
+        "logits": {
+          "path": "/data/strata-stage-ii-b2-screen/diagnostic/calibration-w1-candidate/logits.f32",
+          "sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "scored_positions": [
+            8191,
+            8446
+          ],
+          "unscored_final_position": 8447
+        }
+      }
+    },
+    "byte_identical_logits": true,
+    "direct_control_candidate": {
+      "max_abs_logit_delta": 0,
+      "kl_divergence": 0,
+      "top1_agreement": 1
+    },
+    "independent_fp32_reference": {
+      "path": "/data/llm-reference/runs/733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+      "manifest_sha256": "59d8236ced401be2e57cda8c6a58c54bcb9164d4952b1d26d154bad102c29ca4",
+      "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+      "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+    },
+    "same_score_summary_for_both_arms": {
+      "rows": 256,
+      "kld": {
+        "mean": 0.06160745220802302,
+        "p50": 0.034160510533677205,
+        "p95": 0.12514100485995347,
+        "p99": 0.6849604883151121,
+        "max": 1.8081162587010617
+      },
+      "weighted_centered_logit_rms": 0.36410420136788574,
+      "reference_nll": 4.137017395503955,
+      "candidate_nll": 4.054879025875909,
+      "delta_nll": -0.08213836962804599,
+      "top1_agreement": 0.734375,
+      "reference_top1_candidate_rank": {
+        "median": 1.0,
+        "max": 6
+      },
+      "high_margin_reference_top1": {
+        "margin_at_least": 1.0,
+        "rows": 58,
+        "changed": 4
+      },
+      "top_k_agreement": {
+        "5": {
+          "exact_set_rate": 0.3984375,
+          "mean_fraction_shared": 0.8578125
+        },
+        "10": {
+          "exact_set_rate": 0.3359375,
+          "mean_fraction_shared": 0.913671875
+        }
+      }
+    },
+    "coverage_limit": "Both logits files match byte for byte including the unscored last row. Identical errors versus independent FP32 on calibration do not prove held-out parity."
+  },
+  "decision": {
+    "next": "Prioritize the next exact H15 dataflow experiment rather than the three-input B2-only check. Keep B2 as a spill-removal result, not a demonstrated model speedup.",
+    "target": "Start with IQ3_S Down. Look for additional reuse of unpacked weights and scales across activation rows, or reduce LDS operand traffic and bank conflicts. Retain H15, DOT4 order and expert/context capacity. Measure on the same work sizes and include producer/consumer costs. Do not substitute Q8 based on the local FP64 representation study.",
+    "screen": "Check matching operands and outputs, report per-type kernel resources/timing, and use interleaved uninstrumented 8K runs at 125 W if the changed path is large enough to resolve. Use a 3-input check at the integration checkpoint or before promoting a candidate with a credible model speedup. Time and score separately.",
+    "optional_parent_only_numerics_command": "bash /data/llm-reference/stage-ii-b2/run-parent.sh model /data/llm-reference/stage-ii-b2/repo /data/llm-reference/stage-ii-b2/build/strata /data/strata-stage-ii-b2-model",
+    "optional_model_check_estimated_minutes": "3–5 wall minutes for the six T=1 scoring runs; not a generation benchmark."
+  }
+}
