@@ -48,10 +48,7 @@ struct ChunkQsa {
     float* scores;
     int32_t* selected;
     int32_t* steps;
-    float* attention_scratch;
-    uint64_t attention_scratch_floats;
     int64_t selection_batch;
-    int64_t attention_batch;
     int64_t selection_capacity;
     uint32_t* packed_key = nullptr;
     uint32_t* packed_query = nullptr;

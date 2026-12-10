@@ -23,13 +23,12 @@ private:
     enum Buffer {
         Tokens, Embedding, Residual, RowScale, Normalized, Down, Activated, Up, Inject, Mixed, MixedBf16,
         MixedHalf, Qkv, Z, AlphaBeta, Gate, Beta, Convolved, GdnNorm, GdnNormHalf, Output,
-        IndexKey, IndexQuery, Scores, Selected, Steps, AttentionScratch, Experts, RouteWeights,
+        IndexKey, IndexQuery, Scores, Selected, Steps, Experts, RouteWeights,
         GroupTokens, RouteRows, Identity, Activation, GroupRecord, ExpertScratch, DownRows,
         DenseScratch, SideScratch, PackedKey, PackedQuery, Count
     };
     uint64_t offsets_[Count] = {};
     uint64_t bytes_ = 0;
-    uint64_t attention_scratch_floats_;
     int64_t selection_capacity_;
     int64_t packed_key_capacity_ = 0;
 };

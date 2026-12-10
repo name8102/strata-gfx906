@@ -1,7 +1,7 @@
 #include "strata/executor/prefill/chunk_workspace.hpp"
 
 #include "strata/core/layout.hpp"
-#include "strata/kernels/qsa_decode_attn.hpp"
+#include "strata/kernels/qsa.hpp"
 #include "expert_group.hpp"
 #include "strata/prefill/kernels.hpp"
 
@@ -13,7 +13,6 @@ namespace {
 
 constexpr int64_t kDenseElements = 32ll << 20;
 constexpr int64_t kSelectionBatch = 256;
-constexpr int64_t kAttentionBatch = 32;
 
 template <class T> T* at(void* base, uint64_t offset) {
     return reinterpret_cast<T*>(static_cast<uint8_t*>(base) + offset);
@@ -68,8 +67,6 @@ ChunkWorkspace::ChunkWorkspace(const core::ModelGeometry& g, int64_t rows, int64
     take(Scores, kSelectionBatch * (capacity / s.idx_block + 2) * sizeof(float));
     selection_capacity_ = kernels::qsa_selection_width(kernels::kTopkMaxCells, s);
     take(Selected, rows * selection_capacity_ * sizeof(int32_t));
-    attention_scratch_floats_ = kAttentionBatch * kernels::qsa_decode_attn_scratch_floats(selection_capacity_, s);
-    take(AttentionScratch, attention_scratch_floats_ * sizeof(float));
     const auto attention_end = bytes_;
     bytes_ = phase_start;
     take(Experts, routes * sizeof(int32_t));
@@ -116,8 +113,7 @@ model::qwen4::ChunkAttention ChunkWorkspace::bind(void* base, uint64_t capacity,
 model::qwen4::ChunkQsa ChunkWorkspace::qsa(void* base) const {
     return {at<float>(base, offsets_[IndexKey]), at<float>(base, offsets_[IndexQuery]), at<float>(base, offsets_[Scores]),
             at<int32_t>(base, offsets_[Selected]), at<int32_t>(base, offsets_[Steps]),
-            at<float>(base, offsets_[AttentionScratch]), attention_scratch_floats_, kSelectionBatch, kAttentionBatch,
-            selection_capacity_, packed_key_capacity_ ? at<uint32_t>(base, offsets_[PackedKey]) : nullptr,
+            kSelectionBatch, selection_capacity_, packed_key_capacity_ ? at<uint32_t>(base, offsets_[PackedKey]) : nullptr,
             packed_key_capacity_ ? at<uint32_t>(base, offsets_[PackedQuery]) : nullptr, packed_key_capacity_};
 }
 

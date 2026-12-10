@@ -20,6 +20,12 @@ Keep the Prefill indexer on the FP16 dot2 scorer. Signed INT8 dot4 can enclose t
 
 The last prompt token changes both the Prefill product shape and the initial states seen by the continuation. Its scheduling experiment shows why a sequence of Decode errors cannot be counted as error introduced by Decode alone. Same-input Router scoring retained its expert set, yet the independent model selected a different expert on one sampled row. The remaining continuation tail is not assigned to individual layers, KV, or recurrent state.
 
+## Workstation QSA Prefill attention
+
+The development candidate uses online attention for the fixed gfx906 GQA8 geometry. It consumes the original selected IDs, causal width, and paged INT8 KV, not a new selection or state format. Each wave uses its own running maximum and FP32 accumulators, then merges the wave states on a common maximum. This schedule avoids preserving scores or probabilities in global scratch. It rounds probabilities to FP16 against the running maximum rather than the final maximum, so matching inputs do not imply bit-identical outputs to the former packed path.
+
+The [QSA attention record](workstation-results/qsa-online.json) gives the experimental commits and the same-selection, trace, generation, and held-out comparisons. Use those commits to reproduce the packed and experimental controls; this build has only the online Prefill path. The real attention and prompt phases became faster, but the greedy continuation followed a different trajectory with more DFlash2 verification rounds and no request-time gain on the short workload. Check the complete request and held-out quality in the combined candidate. Neither the short trace nor that generation pair establishes a longer-context gain. Window attention, snapshots, and the INT8 KV representation are unchanged.
+
 ## Dense accumulation and tuning checks
 
 Use `terminal/tools/hip/build_workstation_dense.sh BUILD CACHE` on a clean checkout of the development commit. `BUILD` must be a new directory; `CACHE` can be `/data/llm-reference/strata-resources.gVyLbINw/build/CMakeCache.txt` on Workstation. The CPU-only build saves separate scoped and uniform Prefill executables, the source patch for the uniform candidate, and executable hashes. It does not run GPU tests.

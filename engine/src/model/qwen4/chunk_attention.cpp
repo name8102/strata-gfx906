@@ -261,7 +261,7 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
     if (prepack)
         qsa_pack_score_operands(state.index_pooled, qsa.index_query, complete_blocks, rows,
                                qsa.packed_key, qsa.packed_query, stream);
-    diagnostics::operator_dispatch("qsa rows=%lld q=f32 q-pitch=%lld index=f32 score=fdot2-%s/f32 tail=f32 score-pitch=%lld kv=int8/f16-scale attention=packed-fdot2/f32-or-chunk-fallback visible=steps rope=f32-fast-math",
+    diagnostics::operator_dispatch("qsa rows=%lld q=f32 q-pitch=%lld index=f32 score=fdot2-%s/f32 tail=f32 score-pitch=%lld kv=int8/f16-scale attention=online-fdot2/f32 visible=steps rope=f32-fast-math",
                                    (long long)rows, (long long)q_cols, prepack ? "packed-f16" : "f16", (long long)state.index_rows);
     const auto cap = qsa.selection_capacity;
     std::optional<QsaFixture> fixture;
@@ -308,16 +308,7 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
         }
     }
     const auto pools = stage ? *stage : state.pools();
-    const bool packed_attention = qsa_pattn_batch(q, pools, qsa.selected, qsa.steps, cap, s, qsa.attention_scratch,
-                                                   qsa.attention_scratch_floats, attn, rows, stream);
-    if (!packed_attention) {
-        for (int64_t first = 0; first < rows; first += qsa.attention_batch) {
-            const auto count = std::min(qsa.attention_batch, rows - first);
-            qsa_decode_attn_batch(q + first * q_cols, pools, qsa.selected + first * cap,
-                                   qsa.steps + first * kStepCount, cap, s, qsa.attention_scratch,
-                                   attn + first * q_cols, count, stream);
-        }
-    }
+    qsa_pattn_batch(q, pools, qsa.selected, qsa.steps, cap, s, attn, rows, stream);
     if (fixture) {
         fixture->dump("selected.i32", qsa.selected + sample * cap, rows - sample, cap, cap);
         if (full_fixture) {
@@ -329,8 +320,7 @@ void qsa_attention_half(const LayerWeights& weights, const core::ModelGeometry& 
              << ",\"query_heads\":" << s.n_head << ",\"kv_heads\":" << s.n_head_kv << ",\"head_dim\":" << s.head_dim
              << ",\"index_heads\":" << s.idx_n_head << ",\"index_dim\":" << s.idx_dim << ",\"block\":" << s.idx_block
              << ",\"page\":" << s.page_size << ",\"cap\":" << cap << ",\"top_k_cells\":" << s.idx_top_k
-             << ",\"v_dtype\":\"" << (v_half ? "f16" : "f32") << "\",\"attention\":\""
-             << (packed_attention ? "packed" : "split-k") << "\"}\n";
+             << ",\"v_dtype\":\"" << (v_half ? "f16" : "f32") << "\",\"attention\":\"online-v2\"}\n";
         if (!meta) throw std::runtime_error("cannot write QSA fixture metadata");
     }
     if (q_half)
