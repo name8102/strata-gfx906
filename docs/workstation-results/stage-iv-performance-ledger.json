@@ -1197,14 +1197,49 @@
         "sum": 1578089091,
         "median": 157115457.0
       },
-      "comparability": "One traced suffix restore and a separate one-counter replay of that region; not cold 72K and not an end-to-end late 256K trace. TCC_MISS lacks a hit denominator; neither HBM-only bandwidth nor dynamic occupancy was observed. Do not use partial-trace duration as production Prefill speed."
+      "cache_counter_replays": {
+        "evidence": "stage-iv-prefill-64k-cache-counters.json",
+        "dispatches_per_counter": 10,
+        "L2CacheHit_percent": {
+          "min": 38.188516,
+          "median": 48.3208785,
+          "max": 57.734683,
+          "scope": "Per-dispatch ratio across TCC slices, including reads, writes and atomics; uncached reads count as misses. The median is not an aggregate weighted hit rate."
+        },
+        "FetchSize_EA_read_bytes": {
+          "sum": 99296668800,
+          "scope": "Read transactions across EA0 and EA1 for the ten QSA online-attention dispatches. Not physical HBM-only bytes, PCIe bytes or writes."
+        },
+        "matching_snapshot_and_final_logits": true
+      },
+      "comparability": "The trace and each counter pass used separate fresh restores of the same state. The results apply only to the 65536-to-73728 append, not cold 72K, the full 256K Prefill, or Decode. Neither physical HBM bandwidth nor achieved occupancy was measured. Do not use partial-trace or counter-replay timings as production Prefill speed."
+    }
+  },
+  "closeout_decisions": {
+    "split_draft_threshold": {
+      "evidence": "stage-iii-first-gate.json",
+      "sol_assessment": "Keep both gates at 0.55. A reversed-order confirmation of 0.40 is only relevant to a future short-context task, not a length-based production policy.",
+      "gpu_observation": "At 0.45, 0.40 and 0.35 the 36K slice added 29, 40 and 57 T2 windows, all rejected, with 127 windows in every arm. The 40K input kept 67 windows; one new first accept displaced a later accept. All generated IDs match within each input.",
+      "agy_decision": "Close without a reversed-order rerun. The small short-input Decode benefit did not improve prompt plus Decode and does not warrant a second default. This is a judgment for these fixtures, not proof against order effects or other inputs."
+    },
+    "qsa_cross_query_reordering": {
+      "evidence": ["stage-iii/e-qsa-adjacent-reuse-long.json", "stage-iv-prefill-64k-region.json", "stage-iv-prefill-64k-cache-counters.json"],
+      "sol_assessment": "Defer cross-query sharing. Sampled reuse that preserves tile order is small; the current kernel has little static register headroom.",
+      "observation": "Offline analysis of captured 256K selections shows less reuse in the original 16-cell tile order than an unrestricted union. The separate restored-region trace and counter runs measure the existing kernel, not a reordered candidate.",
+      "agy_decision": "Close without a new layout or kernel. An unrestricted union would require per-query masking and numerical-order validation. Lower occupancy or spill is a resource risk, not an observed candidate outcome. Reconsider only with demonstrated register headroom and a schedule that preserves the numerical contract."
+    },
+    "hc_and_mmvq": {
+      "evidence": "stage-iv-decode-window-ledger.json",
+      "sol_assessment": "Keep the current FP32 K-split HC. No credible new HC Q8/FP16 or Q5_K sidecar candidate; the Q6_K head scheduling anomaly can remain an offline question.",
+      "gpu_observation": "The fixed replay attributes lower HC Down cost to the current build. Its Q6_K head time rises from T3 to T4, falls at T5, and rises at T6. The trace does not establish the cause or a natural Decode penalty.",
+      "agy_decision": "Close without HC Q8/FP16, a Q5_K sidecar, or a Q6_K GPU fixture. The sidecar's extra traffic and limited instruction savings are design estimates, not a measured regression. Reopen a narrow check only if offline ISA analysis identifies an actionable fix with a credible benefit at common widths."
     }
   },
   "conclusions": [
     "Current combined executable completes the cold nonrepeated 256K CLI case with all experts resident. Its real prompt rate is about 1391 tok/s and its natural Decode is about 99 tok/s on that one trajectory. The historical DOT4 arm differs by only 0.433 s in prompt time; divergent generation precludes a matched Decode speed claim.",
     "Fixed steady host C(T) improves on the measured 8K cycle. Trace identifies lower HC Down and shared-gate work, among other mixed family changes. At 40K and 256K, full request latency is dominated by the prompt; per-Window gains must not be extrapolated to natural request speed.",
     "Repeated prefix staging has large requested bytes, but measured layer-input wait is small; final join and total exposed PCIe cost remain unresolved. Verification dominates host Decode intervals, without isolated resident KV miss latency. Separate restored-region QSA telemetry does not establish late 256K HBM traffic or natural Window cache behavior.",
-    "Retain the default 0.55 policy and existing online attention. No hardware hit ratio, observed HBM bytes, or controlled whole-model gain justifies promoting adjacent-query reuse or changing the draft gate."
+    "Retain the default 0.55 policy and existing online attention. The restored 64K-to-72K QSA replays establish a local L2 hit ratio and EA read traffic, not full-256K locality, physical HBM traffic, or an end-to-end gain from adjacent-query reuse."
   ],
   "not_completed": {
     "full_functional_acceptance": "No full integration/HTTP acceptance on the combined development binary in this closeout. Historical functional coverage has different identities. CLI completions and one restored-region checksum do not replace it.",
@@ -1251,6 +1286,10 @@
     "stage-iv-prefill-64k-region.json": {
       "path": "docs/workstation-results/stage-iv-prefill-64k-region.json",
       "sha256": "9d7dcbbfa08e4b958b6620a89480008a2670047edfdec46714afb04336bc4883"
+    },
+    "stage-iv-prefill-64k-cache-counters.json": {
+      "path": "docs/workstation-results/stage-iv-prefill-64k-cache-counters.json",
+      "sha256": "bc0af5a4c49af16080c82f04a97b8963786b3cc5fa6fc7cf592ce2dce498aed4"
     },
     "stage-iii/e-qsa-adjacent-reuse-long.json": {
       "path": "docs/workstation-results/stage-iii/e-qsa-adjacent-reuse-long.json",
