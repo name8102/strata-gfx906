@@ -1,0 +1,396 @@
+{
+  "schema_version": 1,
+  "task": "stage-ii-moe-gateup",
+  "archive": "/data/strata-stage-ii-gu-guard-screen",
+  "archive_sha256": {
+    "experiment.json": "4849c17b8bfa6461c23482c0d32046163cb2660964d52da67a0e96dd1ee7a5b4",
+    "diagnostics.json": "b71c1099981c48aeb402598ec06dfd45787533d8a28988503e2cad91ecfe86ee",
+    "diagnostic-control/trace/dispatch_kernel_trace.csv": "6418b3090068467ad135764626e9d23aade91a04a99ba04832869aa3607eccf5",
+    "diagnostic-control/trace/dispatch_memory_copy_trace.csv": "c12acbd81000d781e749761b36c47c7d9576ac98fe8dd872723c431716b689d3",
+    "diagnostic-control/trace/dispatch_hip_api_trace.csv": "b45192757c6675db3a42fa32b2c71d5acb936b4973263a21a6844209512025ca",
+    "diagnostic-candidate/trace/dispatch_kernel_trace.csv": "40ee82bbe5b20bb76e5e6b1ff6f51729df93a8831bc79e3b560d000391c06ab6",
+    "diagnostic-candidate/trace/dispatch_memory_copy_trace.csv": "8ed3540b35329cf2798ace55fef007fbef13e03f56582b781b9e132dfa32bbfe",
+    "diagnostic-candidate/trace/dispatch_hip_api_trace.csv": "c66ec1b622113206aa4c8716b8b41459a4a71604cac8c2b85c692ae514e3666d"
+  },
+  "identity": {
+    "source_commit": "672bfa72e531b93b27ece8a13744adaf83528203",
+    "executable": "/data/llm-reference/stage-ii-gu-guard/build/strata",
+    "executable_sha256": "4b98713e4dda8dd02aeecee7f22fcbf9628b4cd0a139dac211c229b44af2843d",
+    "candidate": "iq3s-gu-ks2-guard",
+    "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+    "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+    "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3"
+  },
+  "conditions": {
+    "arm_order": [
+      "control",
+      "candidate"
+    ],
+    "profiled_pairs": 1,
+    "unprofiled_pairs": 0,
+    "logical_context_cells": 262144,
+    "resident_kv_cells": 32768,
+    "resident_experts_in_both_arms": 10240
+  },
+  "fixture": {
+    "metadata": {
+      "layer": 7,
+      "first": 8176,
+      "rows": 16,
+      "input": 2048,
+      "hidden": 512,
+      "experts": 256,
+      "routes": 8,
+      "streams": 4,
+      "hc_rank": 256,
+      "eps": 1e-06,
+      "shared_dtype": "f16"
+    },
+    "bytewise_cmp_verified": true,
+    "h15_error": {
+      "relative_rms": 0.0,
+      "rms": 0.0,
+      "max_abs": 0.0,
+      "mean_error": 0.0
+    },
+    "equal_files": {
+      "input.i8": {
+        "bytes": 36864,
+        "sha256": "95048d7e83778add12532a86a721a19bd2226f1b88fba46d8833557a4ef8fa1b"
+      },
+      "experts.i32": {
+        "bytes": 512,
+        "sha256": "10e1cc93a2de834e3b087b1f19dc75e81d5ab62d4ae6479ff059eeb402fc7b79"
+      },
+      "weights.f32": {
+        "bytes": 512,
+        "sha256": "054fa1439d78603e5f046f167ba307878d900ad6446434d770c4fa4f241e7753"
+      },
+      "h.h15": {
+        "bytes": 139264,
+        "sha256": "65dffc4f81f814db06bd69490e4490520a0097f36dd04a7d1964757401b2b5d4"
+      },
+      "down.f32": {
+        "bytes": 1048576,
+        "sha256": "311e6d68bb33af4905df1f64edec931db3f903847c59ed85721bf0e39ec98631"
+      },
+      "combined.f32": {
+        "bytes": 131072,
+        "sha256": "23709c7446ac23da20950d93670c5daaa54064d2b0f729211613daccdb9a8b0e"
+      }
+    }
+  },
+  "paired_dispatches": {
+    "matched_fields": [
+      "Dispatch_Id",
+      "Queue_Id",
+      "Grid_Size_X",
+      "Grid_Size_Y",
+      "Grid_Size_Z",
+      "Workgroup_Size_X",
+      "Workgroup_Size_Y",
+      "Workgroup_Size_Z"
+    ],
+    "matching_kernel_names_except_target_signature": true,
+    "count_per_arm": 9405
+  },
+  "profiled_arms": {
+    "control": {
+      "cli": {
+        "prompt": {
+          "boundary": "fixed_prefill_through_final_head",
+          "new_tokens": 8192,
+          "seconds": 7.72443,
+          "reused_tokens": 0,
+          "tokens_per_second": 1060.5313272306178
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        }
+      },
+      "process": {
+        "exit_code": 0,
+        "wall_seconds": 27.558672668994404,
+        "peak_sampled_vram_bytes": 15955476480,
+        "gpu_samples": 182,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "target_kernel": {
+        "signature": "21, true, true, 2, false, false, false",
+        "lds_bytes": 32256,
+        "vgprs": 128,
+        "sgprs": 112,
+        "scratch_bytes": 0,
+        "launches": 206,
+        "sum_ms": 394.86355,
+        "union_ms": 394.86355
+      },
+      "phase": {
+        "scope": "explicit_timestamp_clip",
+        "start_ns": 483744249847581,
+        "end_ns": 483750141672524,
+        "copy_stream_filter": null,
+        "recorded_span_ns": 5891824943,
+        "recorded_union_ns": 5768857268,
+        "gap_with_no_record_ns": 122967675,
+        "critical_path_ns": null,
+        "kernel_dispatches": 9209,
+        "kernel_sum_ns": 5874298974,
+        "kernel_union_ns": 5753548218,
+        "kernel_and_copy_overlap_ns": 149125037,
+        "copies_by_stream_and_direction": {
+          "1:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 56,
+            "sum_ns": 1096800,
+            "union_ns": 1096800,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 1096800,
+            "bytes": null
+          },
+          "1:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 83,
+            "sum_ns": 6841760,
+            "union_ns": 6841760,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 6841760,
+            "bytes": null
+          },
+          "2:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 40,
+            "sum_ns": 6224161,
+            "union_ns": 6224161,
+            "overlap_with_kernel_ns": 6224161,
+            "outside_kernel_union_ns": 0,
+            "bytes": null
+          },
+          "4:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 1650,
+            "sum_ns": 150271366,
+            "union_ns": 150271366,
+            "overlap_with_kernel_ns": 142900876,
+            "outside_kernel_union_ns": 7370490,
+            "bytes": null
+          }
+        }
+      },
+      "telemetry": {
+        "caps_watts": [
+          125.0
+        ],
+        "process": {
+          "samples": 182,
+          "median_sclk_mhz": 858.0,
+          "median_mclk_mhz": 350.0,
+          "mean_board_power_w": 45.01648351648352,
+          "peak_temperature_c": 45.0,
+          "sample_span_board_j": 1237.9081259405
+        },
+        "embed_to_head": {
+          "samples": 39,
+          "median_sclk_mhz": 1130.0,
+          "median_mclk_mhz": 1000.0,
+          "mean_board_power_w": 126.25641025641026,
+          "peak_temperature_c": 45.0,
+          "sample_span_board_j": 722.8837657015
+        },
+        "embed_to_head_busy_ge_90_pct": {
+          "samples": 38,
+          "median_sclk_mhz": 1129.5,
+          "median_mclk_mhz": 1000.0,
+          "mean_board_power_w": 126.10526315789474,
+          "peak_temperature_c": 45.0
+        }
+      }
+    },
+    "candidate": {
+      "cli": {
+        "prompt": {
+          "boundary": "fixed_prefill_through_final_head",
+          "new_tokens": 8192,
+          "seconds": 7.69983,
+          "reused_tokens": 0,
+          "tokens_per_second": 1063.9195930299759
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        }
+      },
+      "process": {
+        "exit_code": 0,
+        "wall_seconds": 27.539600850024726,
+        "peak_sampled_vram_bytes": 15955505152,
+        "gpu_samples": 182,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "target_kernel": {
+        "signature": "21, true, true, 2, false, false, true",
+        "lds_bytes": 32256,
+        "vgprs": 128,
+        "sgprs": 112,
+        "scratch_bytes": 0,
+        "launches": 206,
+        "sum_ms": 388.07844,
+        "union_ms": 388.07844
+      },
+      "phase": {
+        "scope": "explicit_timestamp_clip",
+        "start_ns": 483771878511584,
+        "end_ns": 483777760043190,
+        "copy_stream_filter": null,
+        "recorded_span_ns": 5881531606,
+        "recorded_union_ns": 5757684379,
+        "gap_with_no_record_ns": 123847227,
+        "critical_path_ns": null,
+        "kernel_dispatches": 9209,
+        "kernel_sum_ns": 5861985574,
+        "kernel_union_ns": 5742534414,
+        "kernel_and_copy_overlap_ns": 149352129,
+        "copies_by_stream_and_direction": {
+          "1:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 56,
+            "sum_ns": 1093760,
+            "union_ns": 1093760,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 1093760,
+            "bytes": null
+          },
+          "1:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 83,
+            "sum_ns": 6849761,
+            "union_ns": 6849761,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 6849761,
+            "bytes": null
+          },
+          "2:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 40,
+            "sum_ns": 6222241,
+            "union_ns": 6222241,
+            "overlap_with_kernel_ns": 6222241,
+            "outside_kernel_union_ns": 0,
+            "bytes": null
+          },
+          "4:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 1650,
+            "sum_ns": 150336332,
+            "union_ns": 150336332,
+            "overlap_with_kernel_ns": 143129888,
+            "outside_kernel_union_ns": 7206444,
+            "bytes": null
+          }
+        }
+      },
+      "telemetry": {
+        "caps_watts": [
+          125.0
+        ],
+        "process": {
+          "samples": 182,
+          "median_sclk_mhz": 857.0,
+          "median_mclk_mhz": 350.0,
+          "mean_board_power_w": 43.37362637362637,
+          "peak_temperature_c": 45.0,
+          "sample_span_board_j": 1191.6400832375
+        },
+        "embed_to_head": {
+          "samples": 39,
+          "median_sclk_mhz": 1170.0,
+          "median_mclk_mhz": 1000.0,
+          "mean_board_power_w": 119.71794871794872,
+          "peak_temperature_c": 45.0,
+          "sample_span_board_j": 695.8354513435
+        },
+        "embed_to_head_busy_ge_90_pct": {
+          "samples": 38,
+          "median_sclk_mhz": 1174.0,
+          "median_mclk_mhz": 1000.0,
+          "mean_board_power_w": 122.36842105263158,
+          "peak_temperature_c": 45.0
+        }
+      }
+    }
+  },
+  "comparison": {
+    "all_gate_up_sum_ns": [
+      891298787,
+      885130010
+    ],
+    "gate_up_sum_by_type_ns": {
+      "16": [
+        101080805,
+        101455530
+      ],
+      "29": [
+        24371840,
+        24233282
+      ],
+      "22": [
+        216200655,
+        215824825
+      ],
+      "17": [
+        94633289,
+        94465607
+      ],
+      "21": [
+        394863550,
+        388078440
+      ],
+      "18": [
+        60148648,
+        61072326
+      ]
+    },
+    "all_iq_down_sum_ns": [
+      751433812,
+      749327112
+    ],
+    "iq3s_candidate_minus_control_gu_ns": -6785110,
+    "iq3s_candidate_time_change_pct": -1.7183429566998476,
+    "iq3s_candidate_faster_layers": 17,
+    "iq3s_candidate_faster_launches": 156,
+    "iq3s_candidate_slower_launches": 50,
+    "iq3s_median_launch_delta_ns": -16720.0,
+    "iq3s_min_launch_delta_ns": -280001,
+    "iq3s_max_launch_delta_ns": 172800,
+    "layer_assignment": "Match dispatch IDs, queues, grids and workgroups in both traces. On compute queue 1, mark 40 layer ranges from i8_quantize_kernel through moe_combine4_kernel and gr_write_kernel<float>, then select IQ3_S GU layers. The ranges exclude the final one-token Window.",
+    "iq3s_quant_through_hc_write_aggregate_ns": [
+      786033269,
+      777225587
+    ],
+    "iq3s_layers": [
+      {"layer": 7, "launches": 11, "candidate_faster": 7, "gu_ns": [19505920, 19141120], "candidate_minus_control_gu_ns": -364800, "quant_through_hc_write_span_ns": [48846805, 48370785]},
+      {"layer": 15, "launches": 11, "candidate_faster": 9, "gu_ns": [22162243, 21706083], "candidate_minus_control_gu_ns": -456160, "quant_through_hc_write_span_ns": [43261284, 42552804]},
+      {"layer": 16, "launches": 11, "candidate_faster": 10, "gu_ns": [22093282, 21450880], "candidate_minus_control_gu_ns": -642402, "quant_through_hc_write_span_ns": [42893764, 42335364]},
+      {"layer": 19, "launches": 11, "candidate_faster": 7, "gu_ns": [21815201, 21281603], "candidate_minus_control_gu_ns": -533598, "quant_through_hc_write_span_ns": [42718563, 42098405]},
+      {"layer": 20, "launches": 12, "candidate_faster": 10, "gu_ns": [22012000, 21909762], "candidate_minus_control_gu_ns": -102238, "quant_through_hc_write_span_ns": [43469284, 43177605]},
+      {"layer": 21, "launches": 12, "candidate_faster": 8, "gu_ns": [22521442, 22203041], "candidate_minus_control_gu_ns": -318401, "quant_through_hc_write_span_ns": [43857284, 43177285]},
+      {"layer": 23, "launches": 11, "candidate_faster": 9, "gu_ns": [22186242, 21612803], "candidate_minus_control_gu_ns": -573439, "quant_through_hc_write_span_ns": [43046244, 42439524]},
+      {"layer": 24, "launches": 11, "candidate_faster": 10, "gu_ns": [21984801, 21546242], "candidate_minus_control_gu_ns": -438559, "quant_through_hc_write_span_ns": [43046724, 42502245]},
+      {"layer": 25, "launches": 12, "candidate_faster": 12, "gu_ns": [22514403, 21394242], "candidate_minus_control_gu_ns": -1120161, "quant_through_hc_write_span_ns": [43454244, 42494885]},
+      {"layer": 27, "launches": 12, "candidate_faster": 8, "gu_ns": [22392002, 21996642], "candidate_minus_control_gu_ns": -395360, "quant_through_hc_write_span_ns": [43507843, 43073765]},
+      {"layer": 29, "launches": 12, "candidate_faster": 8, "gu_ns": [21971042, 21833122], "candidate_minus_control_gu_ns": -137920, "quant_through_hc_write_span_ns": [43123524, 42757925]},
+      {"layer": 30, "launches": 13, "candidate_faster": 9, "gu_ns": [22504803, 22135363], "candidate_minus_control_gu_ns": -369440, "quant_through_hc_write_span_ns": [43979524, 43327045]},
+      {"layer": 31, "launches": 12, "candidate_faster": 11, "gu_ns": [22152642, 21796162], "candidate_minus_control_gu_ns": -356480, "quant_through_hc_write_span_ns": [43206564, 42692485]},
+      {"layer": 32, "launches": 13, "candidate_faster": 8, "gu_ns": [22582561, 22447523], "candidate_minus_control_gu_ns": -135038, "quant_through_hc_write_span_ns": [43873764, 43612646]},
+      {"layer": 35, "launches": 12, "candidate_faster": 7, "gu_ns": [21623361, 21551363], "candidate_minus_control_gu_ns": -71998, "quant_through_hc_write_span_ns": [46398244, 46209125]},
+      {"layer": 36, "launches": 11, "candidate_faster": 8, "gu_ns": [21620000, 21390082], "candidate_minus_control_gu_ns": -229918, "quant_through_hc_write_span_ns": [42622723, 42520325]},
+      {"layer": 38, "launches": 9, "candidate_faster": 8, "gu_ns": [22098404, 21516963], "candidate_minus_control_gu_ns": -581441, "quant_through_hc_write_span_ns": [42704484, 42033764]},
+      {"layer": 39, "launches": 10, "candidate_faster": 7, "gu_ns": [21123201, 21165444], "candidate_minus_control_gu_ns": 42243, "quant_through_hc_write_span_ns": [42022403, 41849605]}
+    ],
+    "profiled_cli_prefill_delta_s": -0.02459999999999951,
+    "embed_to_final_head_span_delta_ns": -10293337
+  },
+  "interpretation": {
+    "parity": "True layer 7 sample covering the final 16 prompt-chunk rows and 128 routes. Real input, routes and weights, H15 and downstream output bytes match; logits were discarded, so this is not a full-model numerical check.",
+    "timing": "Single same-binary profiled pair at 125 W with fixture capture. The clipped trace starts at chunk embedding (dispatch 196) and ends at the final head (9404); CLI additionally includes workspace and host work. Kernel sums and partial phase timings are not unprofiled speed. The higher busy-sample core clock in the candidate and speed changes in unmodified kernels mean the measured difference is not an isolated causal estimate of the guard.",
+    "energy": "Trapezoids between recorded board-power samples, not exact phase or total energy; no efficiency claim.",
+    "decision": "Stop this Gate/Up tail direction and retain default IQ3_S K64. The approximately 7 ms isolated gain is too small to justify ABBA or integration, and actual unprofiled performance was not measured."
+  }
+}

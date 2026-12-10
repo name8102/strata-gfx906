@@ -1,0 +1,227 @@
+{
+  "archive": "/data/strata-stage-ii-b2single-replay",
+  "scope": "Same reconstructed H15 input and packed IQ3_S weights. CPU packs the candidate activation. Tests the two Down kernels, not the upstream GPU encoder or whole model.",
+  "identity": {
+    "git_commit": "b3047b55de1b243b8f8422bdb83e0de90bd5d24f",
+    "executable": "/data/llm-reference/stage-ii-b2single/build/replay_iq3s_down",
+    "executable_sha256": "9980c8cede5a33827f1c5d56ce63c195cda27bc22ee014ae25c3a0e22c3d14a8",
+    "fixture": "/data/llm-reference/strata-precision-i.P6RnIAwo/moe-L0",
+    "fixture_sha256": {
+      "fixture.json": "d72177ccde29cabd28100b01edea477e34eb0fe1393e2cc76f206e2ea9d5e552",
+      "experts.i32": "226a30e1c1adc15aac22f5fb734b7972f9dccb25f557a08833fe4b357cb792c2",
+      "weights.f32": "00071d2a07a002fe1f2e784c1454aa2b57c3d41b49ab03fe5ac636906f4e117e",
+      "h.h15": "aa6920c7408424bd9238c930b1ebe60388667f5fbfd7d9945a61967ed0c0a322",
+      "down.f32": "5bd3856c7684ab4eb67e955d9a32b6c26e47f0f5c1c939ca29282d979bda102f"
+    },
+    "geometry": {
+      "layer": 0,
+      "first": 8176,
+      "rows": 16,
+      "input": 2048,
+      "hidden": 512,
+      "experts": 256,
+      "routes": 8,
+      "streams": 4,
+      "hc_rank": 256,
+      "eps": 1e-06,
+      "shared_dtype": "f16"
+    },
+    "trunk": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+    "weight_tensor": "blk.0.ffn_down_exps.weight",
+    "selected_experts": [
+      0,
+      3,
+      15,
+      17,
+      20,
+      21,
+      28,
+      35,
+      43,
+      47,
+      50,
+      52,
+      58,
+      60,
+      61,
+      67,
+      76,
+      99,
+      100,
+      108,
+      129,
+      135,
+      136,
+      146,
+      158,
+      165,
+      166,
+      170,
+      179,
+      187,
+      191,
+      200,
+      206,
+      209,
+      227,
+      229,
+      232,
+      240,
+      244,
+      246,
+      249,
+      251,
+      254,
+      255
+    ],
+    "packed_sha256": {
+      "weights.iq3s": "14d340784e48eeb5a8a0f84e4c861f44ec1caa0c9fb43445fc96d3a04cba1583",
+      "h.h15": "82fc77d6f98e1c051203872177cb613f7e847e4b3d8bbff095abe63d12a4b1c4",
+      "starts.i32": "438badc2293e92e58bf2a4baff822ad75fe6290817d5991aaf324ef5e9ad939a",
+      "h.i8peak": "caf246ab6945e35837f92cdc10653a2e975ad29753b73f5895fb9298d94fc428"
+    }
+  },
+  "model_executable_from_same_build": {
+    "path": "/data/llm-reference/stage-ii-b2single/build/strata",
+    "sha256": "a07f3ac3c8f9bb5e2ed3d57f379b4a1f01021ebe1f059dc27c60f4e848bed2af"
+  },
+  "command": {
+    "argv": [
+      "numactl",
+      "--cpunodebind=0",
+      "--membind=0",
+      "/data/llm-reference/stage-ii-b2single/build/replay_iq3s_down",
+      "/data/strata-stage-ii-b2single-replay/inputs",
+      "/data/strata-stage-ii-b2single-replay/run",
+      "2048",
+      "512",
+      "44",
+      "128"
+    ],
+    "environment": {
+      "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+      "HOME": "/root"
+    },
+    "executable_sha256": "9980c8cede5a33827f1c5d56ce63c195cda27bc22ee014ae25c3a0e22c3d14a8",
+    "timeout_seconds": 45
+  },
+  "process": {
+    "elapsed_seconds": 0.2165617179707624,
+    "returncode": 0
+  },
+  "hardware_samples": [
+    {
+      "time_unix_ns": 1796861195748111055,
+      "vram_bytes": 10944512,
+      "power_cap_microwatts": 125000000,
+      "power_microwatts": 19000000
+    }
+  ],
+  "result": {
+    "correctness_passed": true,
+    "arithmetic_relative_rms_limit": 2e-06,
+    "measurements": {
+      "control_given_h15": {
+        "down": {
+          "relative_rms": 7.495787264701299e-08,
+          "rms": 3.6024466490418604e-09,
+          "max_abs": 8.52290502617592e-08,
+          "mean_error": -4.651300281358227e-12
+        },
+        "weighted": {
+          "relative_rms": 6.486190823385702e-08,
+          "rms": 1.5263173419826505e-09,
+          "max_abs": 1.7469103261169572e-08,
+          "mean_error": -6.560339182269296e-12
+        }
+      },
+      "candidate_given_compact": {
+        "down": {
+          "relative_rms": 7.783750151695595e-08,
+          "rms": 3.7408562531798526e-09,
+          "max_abs": 1.0158925045633538e-07,
+          "mean_error": -5.712381528303685e-12
+        },
+        "weighted": {
+          "relative_rms": 6.731045291412403e-08,
+          "rms": 1.5839184435291925e-09,
+          "max_abs": 2.3421844977389306e-08,
+          "mean_error": -5.917653486932611e-12
+        }
+      },
+      "candidate_vs_control": {
+        "down": {
+          "relative_rms": 0.002650253411048595,
+          "rms": 0.0001273701637401622,
+          "max_abs": 0.0012785457074642181,
+          "mean_error": 2.2272780500140477e-07
+        },
+        "weighted": {
+          "relative_rms": 0.0021324430443047083,
+          "rms": 5.018021956446599e-05,
+          "max_abs": 0.0002581884939877599,
+          "mean_error": 2.5621355627778e-07
+        }
+      },
+      "fp64_representation_only": {
+        "down": {
+          "relative_rms": 0.002650253521296009,
+          "rms": 0.00012737016913305714,
+          "max_abs": 0.001278535996373023,
+          "mean_error": 2.2272886608265167e-07
+        },
+        "weighted": {
+          "relative_rms": 0.002132443856475159,
+          "rms": 5.0180238718962685e-05,
+          "max_abs": 0.000258188256188974,
+          "mean_error": 2.5621291359208473e-07
+        }
+      },
+      "control_vs_archived": {
+        "down": {
+          "relative_rms": 0.0,
+          "rms": 0.0,
+          "max_abs": 0.0,
+          "mean_error": 0.0
+        },
+        "weighted": {
+          "relative_rms": 0.0,
+          "rms": 0.0,
+          "max_abs": 0.0,
+          "mean_error": 0.0
+        }
+      }
+    },
+    "hardware": {
+      "peak_sampled_vram_bytes": 10944512,
+      "hardware_samples": 1
+    },
+    "timing_is_diagnostic": "Saved rows have sparse groups. Use full-model traces for throughput.",
+    "output_sha256": {
+      "control": "2443a5b2c57db79e944f53e68788f711bd6a210807b265dfdf28d578d79f9cb4",
+      "candidate": "cba2d434d7074998ed9fbf968627f14ce4bf99f0e6131094ab7bd759d6ccaf86"
+    }
+  },
+  "grid_geometry": {
+    "routes_per_expert_histogram": {
+      "1": 21,
+      "2": 7,
+      "3": 8,
+      "4": 1,
+      "5": 1,
+      "6": 1,
+      "7": 1,
+      "10": 1,
+      "11": 2,
+      "15": 1
+    },
+    "max_routes_per_expert": 15,
+    "routes_per_tile": 64
+  },
+  "event_ms": {
+    "control": 0.283681,
+    "candidate": 0.244641
+  },
+  "timing_limits": "One event sample per arm in fixed control-then-candidate order after warmup, includes tile-offset setup and Down. Every expert fits inside a single mostly empty tile. Startup telemetry only; no comparable power or VRAM peaks. Not evidence for Prefill throughput or full-tile speed.",
+  "decision": "This sparse replay supported the subsequent same-binary three-input model comparison and 8K trace. The replay timing is not model throughput. The later results in iq3s-single-dot4-model.json and iq3s-single-dot4-trace.json did not support adopting this candidate."
+}

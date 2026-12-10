@@ -1,0 +1,1263 @@
+{
+  "archive": "/data/strata-stage-ii-b2planar",
+  "trace_identity": {
+    "argv_by_arm": {
+      "control": [
+        "prefill8k",
+        "/data/strata-stage-ii-b2planar/trace/control",
+        "--mode",
+        "trace",
+        "--engine",
+        "/data/llm-reference/stage-ii-b2planar/build/strata",
+        "--source-commit",
+        "f240ea25e",
+        "--timeout",
+        "120"
+      ],
+      "candidate": [
+        "prefill8k",
+        "/data/strata-stage-ii-b2planar/trace/candidate",
+        "--mode",
+        "trace",
+        "--engine",
+        "/data/llm-reference/stage-ii-b2planar/build/strata",
+        "--source-commit",
+        "f240ea25e",
+        "--timeout",
+        "120",
+        "--h15-planar"
+      ]
+    },
+    "engine": "/data/llm-reference/stage-ii-b2planar/build/strata",
+    "sha256": "1a9a4282f144d58063354027e24f24bdcab7318547b43380b24e43d15fadd9f0",
+    "git_commit": "f240ea25e",
+    "original_runner": "/data/llm-reference/stage-i-perf/run_workstation_perf.py",
+    "original_runner_sha256": "1000bbdf62e677480790616aeba7616cbbd8ba33c1b57dccf4e4b679f0d46851",
+    "adapted_runner_sha256": "cc369a70aeb64a27945a0afc3f1ff3941befa6bd39c2575fa44ce563d95d7d2c",
+    "prompt_sha256": "e039f8d21b93b8370a3d542ea49c57ebcd7bf1721a8776a5a56105003a3761ed"
+  },
+  "down_replay": {
+    "identity": {
+      "git_commit": "f240ea25e",
+      "executable": "/data/llm-reference/stage-ii-b2planar/build/replay_iq3s_down",
+      "executable_sha256": "b70e6e330d0c24fe3efe0f66440ee2f15ea0884ab3c39470766400cbe0de46b1",
+      "fixture": "/data/llm-reference/strata-precision-i.P6RnIAwo/moe-L0",
+      "fixture_sha256": {
+        "fixture.json": "d72177ccde29cabd28100b01edea477e34eb0fe1393e2cc76f206e2ea9d5e552",
+        "experts.i32": "226a30e1c1adc15aac22f5fb734b7972f9dccb25f557a08833fe4b357cb792c2",
+        "weights.f32": "00071d2a07a002fe1f2e784c1454aa2b57c3d41b49ab03fe5ac636906f4e117e",
+        "h.h15": "aa6920c7408424bd9238c930b1ebe60388667f5fbfd7d9945a61967ed0c0a322",
+        "down.f32": "5bd3856c7684ab4eb67e955d9a32b6c26e47f0f5c1c939ca29282d979bda102f"
+      },
+      "geometry": {
+        "layer": 0,
+        "first": 8176,
+        "rows": 16,
+        "input": 2048,
+        "hidden": 512,
+        "experts": 256,
+        "routes": 8,
+        "streams": 4,
+        "hc_rank": 256,
+        "eps": 1e-06,
+        "shared_dtype": "f16"
+      },
+      "trunk": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+      "weight_tensor": "blk.0.ffn_down_exps.weight",
+      "selected_experts": [
+        0,
+        3,
+        15,
+        17,
+        20,
+        21,
+        28,
+        35,
+        43,
+        47,
+        50,
+        52,
+        58,
+        60,
+        61,
+        67,
+        76,
+        99,
+        100,
+        108,
+        129,
+        135,
+        136,
+        146,
+        158,
+        165,
+        166,
+        170,
+        179,
+        187,
+        191,
+        200,
+        206,
+        209,
+        227,
+        229,
+        232,
+        240,
+        244,
+        246,
+        249,
+        251,
+        254,
+        255
+      ],
+      "replay_group_counts": [
+        7,
+        31,
+        63,
+        64,
+        65,
+        127,
+        129,
+        1,
+        31,
+        63,
+        64,
+        65,
+        127,
+        129,
+        2,
+        31,
+        63,
+        64,
+        65,
+        127,
+        129,
+        3,
+        31,
+        63,
+        64,
+        65,
+        127,
+        129,
+        11,
+        31,
+        63,
+        64,
+        65,
+        127,
+        129,
+        3,
+        31,
+        63,
+        64,
+        65,
+        127,
+        129,
+        1,
+        31
+      ],
+      "planar_h15": true,
+      "packed_sha256": {
+        "starts.i32": "ef8627f9c1b6512a02e5984e94acb4b445015361e3e306479f4fd86ac3cf22ec",
+        "h.planar": "5276d150cfcf4152757138721f6793bc612b162534403e2af0abf5fa4a42b2f8",
+        "h.h15": "4f1454a72341c13a24f5aae7436e8a0cf20063bea555296d262bcb7be4356171",
+        "weights.iq3s": "14d340784e48eeb5a8a0f84e4c861f44ec1caa0c9fb43445fc96d3a04cba1583"
+      }
+    },
+    "result": {
+      "correctness_passed": true,
+      "bit_identical_outputs": true,
+      "arithmetic_relative_rms_limit": 2e-06,
+      "measurements": {
+        "control_given_h15": {
+          "down": {
+            "relative_rms": 7.722983523241575e-08,
+            "rms": 3.6294662451654547e-09,
+            "max_abs": 8.522905031727035e-08,
+            "mean_error": -3.168915108212376e-13
+          },
+          "weighted": {
+            "relative_rms": 6.486190823567289e-08,
+            "rms": 1.5263173420253808e-09,
+            "max_abs": 1.7469103261169572e-08,
+            "mean_error": -6.5603391761507446e-12
+          }
+        },
+        "candidate_given_compact": {
+          "down": {
+            "relative_rms": 7.722983523241575e-08,
+            "rms": 3.6294662451654547e-09,
+            "max_abs": 8.522905031727035e-08,
+            "mean_error": -3.168915108212376e-13
+          },
+          "weighted": {
+            "relative_rms": 6.486190823567289e-08,
+            "rms": 1.5263173420253808e-09,
+            "max_abs": 1.7469103261169572e-08,
+            "mean_error": -6.5603391761507446e-12
+          }
+        },
+        "candidate_vs_control": {
+          "down": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          },
+          "weighted": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          }
+        },
+        "fp64_representation_only": {
+          "down": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          },
+          "weighted": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          }
+        },
+        "control_vs_archived": {
+          "down": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          },
+          "weighted": {
+            "relative_rms": 0.0,
+            "rms": 0.0,
+            "max_abs": 0.0,
+            "mean_error": 0.0
+          }
+        }
+      },
+      "hardware": {
+        "peak_sampled_vram_bytes": 11153408,
+        "hardware_samples": 2
+      },
+      "timing_is_diagnostic": "Input tiles contain sampled or repeated rows. Use full-model traces for throughput.",
+      "output_sha256": {
+        "control": "1aeb659f0339b5e75cd17e948d437d42bbcf4c2569264f3e154810137b202c8c",
+        "candidate": "1aeb659f0339b5e75cd17e948d437d42bbcf4c2569264f3e154810137b202c8c"
+      }
+    },
+    "stdout": "control 0.80592\ncandidate 1.29664\n"
+  },
+  "model_parity": {
+    "fixture": {
+      "control": "/data/strata-stage-ii-b2planar/model-parity/calibration-w1-control/moe-L0",
+      "candidate": "/data/strata-stage-ii-b2planar/model-parity/calibration-w1-candidate/moe-L0",
+      "metadata": [
+        {
+          "layer": 0,
+          "first": 8176,
+          "rows": 16,
+          "input": 2048,
+          "hidden": 512,
+          "experts": 256,
+          "routes": 8,
+          "streams": 4,
+          "hc_rank": 256,
+          "eps": 1e-06,
+          "shared_dtype": "f16"
+        },
+        {
+          "layer": 0,
+          "first": 8176,
+          "rows": 16,
+          "input": 2048,
+          "hidden": 512,
+          "experts": 256,
+          "routes": 8,
+          "streams": 4,
+          "hc_rank": 256,
+          "eps": 1e-06,
+          "shared_dtype": "f16"
+        }
+      ],
+      "sha256_control_candidate": {
+        "input.i8": [
+          "a126fb48e399902564f4a5002f2d5a7851a6b4a9d7e32e78d6d6e24e13ea9057",
+          "a126fb48e399902564f4a5002f2d5a7851a6b4a9d7e32e78d6d6e24e13ea9057"
+        ],
+        "experts.i32": [
+          "27d50563fd874e031d2b43d3e3a3ffbf305b4b49098e468ff7d75186112128d2",
+          "27d50563fd874e031d2b43d3e3a3ffbf305b4b49098e468ff7d75186112128d2"
+        ],
+        "weights.f32": [
+          "be274eda5ae89972d470c2bed7f258eb8fa3e2459d9c55b1c2af10ad19295066",
+          "be274eda5ae89972d470c2bed7f258eb8fa3e2459d9c55b1c2af10ad19295066"
+        ],
+        "h.h15": [
+          "6205d1a8cf1131318c3ac320df8b5b1b569253c6ceb3900df9d831cbd384909d",
+          "6205d1a8cf1131318c3ac320df8b5b1b569253c6ceb3900df9d831cbd384909d"
+        ],
+        "down.f32": [
+          "bb7b76a75495ce2c30ae3c656c841b6178f5f12742b6b9d8d4715a4f6ed8503f",
+          "bb7b76a75495ce2c30ae3c656c841b6178f5f12742b6b9d8d4715a4f6ed8503f"
+        ],
+        "combined.f32": [
+          "c873c3612f9a31f728feccd35d00f4f21b1a7cb156a55c87baa8529feeddd591",
+          "c873c3612f9a31f728feccd35d00f4f21b1a7cb156a55c87baa8529feeddd591"
+        ]
+      },
+      "same_operands": true,
+      "bit_identical_down": true,
+      "error": {
+        "down": {
+          "relative_rms": 0.0,
+          "rms": 0.0,
+          "max_abs": 0.0,
+          "mean_error": 0.0
+        },
+        "route_weighted_sum": {
+          "relative_rms": 0.0,
+          "rms": 0.0,
+          "max_abs": 0.0,
+          "mean_error": 0.0
+        }
+      }
+    },
+    "arms": {
+      "control": {
+        "command": {
+          "argv": [
+            "numactl",
+            "--cpunodebind=0",
+            "--membind=0",
+            "/data/llm-reference/stage-ii-b2planar/build/strata",
+            "--pack",
+            "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+            "--native",
+            "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+            "--ple-gguf",
+            "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+            "--expert-profile",
+            "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+            "--max-context",
+            "262144",
+            "--kv-resident",
+            "32768",
+            "--vram-reserve-mib",
+            "448",
+            "--rocblas-tuning",
+            "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "--window-width",
+            "1",
+            "--tokens-file",
+            "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+            "--follow-file",
+            "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+            "--logits-file",
+            "/data/strata-stage-ii-b2planar/model-parity/calibration-w1-control/logits.f32",
+            "--moe-fixture",
+            "/data/strata-stage-ii-b2planar/model-parity/calibration-w1-control/moe-L0",
+            "--moe-fixture-layer",
+            "0"
+          ],
+          "environment": {
+            "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+            "HOME": "/root"
+          },
+          "executable_sha256": "1a9a4282f144d58063354027e24f24bdcab7318547b43380b24e43d15fadd9f0",
+          "timeout_seconds": 120
+        },
+        "process": {
+          "elapsed_seconds": 31.278328832995612,
+          "returncode": 0
+        },
+        "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+        "score_sha256": "8df9435035acca656aff41e0a75e87f0e6ef436eb0beb10df053b11745f19062",
+        "independent_reference": {
+          "path": "/data/llm-reference/runs/733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+          "manifest_sha256": "59d8236ced401be2e57cda8c6a58c54bcb9164d4952b1d26d154bad102c29ca4",
+          "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+          "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+        },
+        "tokens": {
+          "prompt": {
+            "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+            "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+            "count": 8192
+          },
+          "follow": {
+            "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+            "sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+            "count": 256
+          }
+        },
+        "sampled_peak_vram_bytes": 15955783680
+      },
+      "candidate": {
+        "command": {
+          "argv": [
+            "numactl",
+            "--cpunodebind=0",
+            "--membind=0",
+            "/data/llm-reference/stage-ii-b2planar/build/strata",
+            "--pack",
+            "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+            "--native",
+            "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+            "--ple-gguf",
+            "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+            "--expert-profile",
+            "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+            "--max-context",
+            "262144",
+            "--kv-resident",
+            "32768",
+            "--vram-reserve-mib",
+            "448",
+            "--rocblas-tuning",
+            "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "--window-width",
+            "1",
+            "--tokens-file",
+            "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+            "--follow-file",
+            "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+            "--logits-file",
+            "/data/strata-stage-ii-b2planar/model-parity/calibration-w1-candidate/logits.f32",
+            "--moe-fixture",
+            "/data/strata-stage-ii-b2planar/model-parity/calibration-w1-candidate/moe-L0",
+            "--moe-fixture-layer",
+            "0"
+          ],
+          "environment": {
+            "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+            "HOME": "/root",
+            "STRATA_GFX906_H15_PLANAR": "1"
+          },
+          "executable_sha256": "1a9a4282f144d58063354027e24f24bdcab7318547b43380b24e43d15fadd9f0",
+          "timeout_seconds": 120
+        },
+        "process": {
+          "elapsed_seconds": 30.934912881988566,
+          "returncode": 0
+        },
+        "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+        "score_sha256": "06f13ac27e2ac5b157bed5fdee48580cefa138d8671927294ef2d50c32022711",
+        "independent_reference": {
+          "path": "/data/llm-reference/runs/733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+          "manifest_sha256": "59d8236ced401be2e57cda8c6a58c54bcb9164d4952b1d26d154bad102c29ca4",
+          "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+          "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+        },
+        "tokens": {
+          "prompt": {
+            "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+            "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+            "count": 8192
+          },
+          "follow": {
+            "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+            "sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+            "count": 256
+          }
+        },
+        "sampled_peak_vram_bytes": 15955800064
+      }
+    }
+  },
+  "trace_arms": {
+    "control": {
+      "run": {
+        "case": "prefill8k",
+        "mode": "trace",
+        "source_commit": "f240ea25e",
+        "executable": "/data/llm-reference/stage-ii-b2planar/build/strata",
+        "executable_sha256": "1a9a4282f144d58063354027e24f24bdcab7318547b43380b24e43d15fadd9f0",
+        "argv": [
+          "timeout",
+          "--kill-after=10s",
+          "120",
+          "numactl",
+          "--cpunodebind=0",
+          "--membind=0",
+          "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/rocprofv3",
+          "--hip-runtime-trace",
+          "--kernel-trace",
+          "--memory-copy-trace",
+          "--output-format",
+          "csv",
+          "-d",
+          "/data/strata-stage-ii-b2planar/trace/control/trace",
+          "-o",
+          "dispatch",
+          "--",
+          "/data/llm-reference/stage-ii-b2planar/build/strata",
+          "--max-context",
+          "262144",
+          "--kv-resident",
+          "32768",
+          "--vram-reserve-mib",
+          "448",
+          "--window-width",
+          "1",
+          "--pack",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+          "--native",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "--ple-gguf",
+          "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "--expert-profile",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "--rocblas-tuning",
+          "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "--tokens-file",
+          "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+          "--logits-file",
+          "/dev/null"
+        ],
+        "env": {
+          "HOME": "/root",
+          "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+          "LC_ALL": "C"
+        },
+        "prompt_tokens": 8192,
+        "prompt_sha256": "e039f8d21b93b8370a3d542ea49c57ebcd7bf1721a8776a5a56105003a3761ed",
+        "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+        "model_artifacts": {
+          "--native": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+            "bytes": 15051128128,
+            "mtime_ns": 1796747865831668458
+          },
+          "--ple-gguf": {
+            "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+            "bytes": 40960917696,
+            "mtime_ns": 1796747550247724413
+          },
+          "--expert-profile": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+            "bytes": 81944,
+            "mtime_ns": 1796747897143837827
+          },
+          "--rocblas-tuning": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "bytes": 2585,
+            "mtime_ns": 1796792951913779353
+          },
+          "--tokens-file": {
+            "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+            "bytes": 36672,
+            "mtime_ns": 1796782967872529165
+          }
+        },
+        "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "follow_sha256": null,
+        "draft_vocab_sha256": null,
+        "gpu_bdf": "0000:19:00.0",
+        "power_cap_watts": 125,
+        "timeout_seconds": 120
+      },
+      "result": {
+        "exit_code": 0,
+        "wall_seconds": 28.291042184981052,
+        "peak_sampled_vram_bytes": 15955791872,
+        "gpu_samples": 187,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "cli": {
+        "prompt": {
+          "boundary": "fixed_prefill_through_final_head",
+          "new_tokens": 8192,
+          "seconds": 7.94592,
+          "reused_tokens": 0,
+          "tokens_per_second": 1030.9693528250978
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        }
+      },
+      "timeline": {
+        "scope": "whole_process_including_load",
+        "start_ns": null,
+        "end_ns": null,
+        "kernel_dispatches": 9885,
+        "kernel_sum_ns": 5929599530,
+        "kernel_union_ns": 5807457843,
+        "recorded_span_ns": 24277300356,
+        "recorded_union_ns": 7153489839,
+        "gap_with_no_record_ns": 17123810517,
+        "critical_path_ns": null,
+        "kernel_and_copy_overlap_ns": 207434204,
+        "copies_by_stream_and_direction": {
+          "0:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 1,
+            "sum_ns": 74080,
+            "union_ns": 74080,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 74080,
+            "bytes": null
+          },
+          "0:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 11065,
+            "sum_ns": 1114063642,
+            "union_ns": 1114063642,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 1114063642,
+            "bytes": null
+          },
+          "1:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 41,
+            "sum_ns": 965600,
+            "union_ns": 965600,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 965600,
+            "bytes": null
+          },
+          "1:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 2458,
+            "sum_ns": 224722241,
+            "union_ns": 224722241,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 224722241,
+            "bytes": null
+          },
+          "2:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 40,
+            "sum_ns": 6224960,
+            "union_ns": 6224960,
+            "overlap_with_kernel_ns": 6224960,
+            "outside_kernel_union_ns": 0,
+            "bytes": null
+          },
+          "4:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 2283,
+            "sum_ns": 207504157,
+            "union_ns": 207504157,
+            "overlap_with_kernel_ns": 201209244,
+            "outside_kernel_union_ns": 6294913,
+            "bytes": null
+          }
+        }
+      },
+      "raw_gpu_sha256": "b59228f7ce3ee34fe5130b20b083da9a437cb719e7e0f34ae15ecb653140029c",
+      "engine_log_sha256": "3e4afa15d01d1a02e99168c8587fca0981fb3f2dbc1436df76eeaba98da9bd3d",
+      "moe": {
+        "csv": "/data/strata-stage-ii-b2planar/trace/control/trace/dispatch_kernel_trace.csv",
+        "sha256": "c58b10dd897d4f3b67c3498a1a1b3c46a6946315061e679d3cf0639578e87e33",
+        "groups": {
+          "gate-up-for-iq3s-down": {
+            "launches": 472,
+            "total_ms": 683.476959,
+            "kernels": [
+              {
+                "signature": "16, true, true, 2, false, false, false, false",
+                "lds_bytes": 32256,
+                "vgprs": 124,
+                "scratch_bytes": 0,
+                "launches": 63,
+                "ms": 82.536478
+              },
+              {
+                "signature": "17, true, true, 2, true, false, false, false",
+                "lds_bytes": 31744,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 32,
+                "ms": 48.65856
+              },
+              {
+                "signature": "18, true, true, 2, false, false, false, false",
+                "lds_bytes": 31232,
+                "vgprs": 124,
+                "scratch_bytes": 0,
+                "launches": 32,
+                "ms": 41.9712
+              },
+              {
+                "signature": "21, true, true, 2, false, false, false, false",
+                "lds_bytes": 32256,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 266,
+                "ms": 384.98944
+              },
+              {
+                "signature": "22, true, false, 1, false, false, false, false",
+                "lds_bytes": 25088,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 79,
+                "ms": 125.321281
+              }
+            ]
+          },
+          "down-iq3s": {
+            "launches": 472,
+            "total_ms": 564.01792,
+            "kernels": [
+              {
+                "signature": "21, false, true, 1, false, false, false, false",
+                "lds_bytes": 22528,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 472,
+                "ms": 564.01792
+              }
+            ]
+          },
+          "gate-up-for-other-iq-down": {
+            "launches": 157,
+            "total_ms": 237.12,
+            "kernels": [
+              {
+                "signature": "16, true, true, 2, false, false, false, false",
+                "lds_bytes": 32256,
+                "vgprs": 124,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 20.52528
+              },
+              {
+                "signature": "17, true, true, 2, true, false, false, false",
+                "lds_bytes": 31744,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 32,
+                "ms": 47.98256
+              },
+              {
+                "signature": "18, true, true, 2, false, false, false, false",
+                "lds_bytes": 31232,
+                "vgprs": 124,
+                "scratch_bytes": 0,
+                "launches": 15,
+                "ms": 20.86608
+              },
+              {
+                "signature": "21, true, true, 2, false, false, false, false",
+                "lds_bytes": 32256,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 22.65456
+              },
+              {
+                "signature": "22, true, false, 1, false, false, false, false",
+                "lds_bytes": 25088,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 62,
+                "ms": 100.40192
+              },
+              {
+                "signature": "29, true, true, 2, true, false, false, false",
+                "lds_bytes": 30208,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 24.6896
+              }
+            ]
+          },
+          "down-other-iq": {
+            "launches": 157,
+            "total_ms": 190.852002,
+            "kernels": [
+              {
+                "signature": "16, false, true, 1, false, false, false, false",
+                "lds_bytes": 22528,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 17.67728
+              },
+              {
+                "signature": "17, false, true, 1, false, false, false, false",
+                "lds_bytes": 25088,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 19.627681
+              },
+              {
+                "signature": "18, false, true, 1, false, false, false, false",
+                "lds_bytes": 21504,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 62,
+                "ms": 72.141761
+              },
+              {
+                "signature": "22, false, true, 1, false, false, false, false",
+                "lds_bytes": 29184,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 63,
+                "ms": 81.40528
+              }
+            ]
+          }
+        },
+        "paired_timestamp_overlap": {
+          "pairs": 33,
+          "max_ns": 106
+        }
+      },
+      "sampled_power_uw": {
+        "minimum": 19000000,
+        "median": 19000000,
+        "maximum": 169000000
+      }
+    },
+    "candidate": {
+      "run": {
+        "case": "prefill8k",
+        "mode": "trace",
+        "source_commit": "f240ea25e",
+        "executable": "/data/llm-reference/stage-ii-b2planar/build/strata",
+        "executable_sha256": "1a9a4282f144d58063354027e24f24bdcab7318547b43380b24e43d15fadd9f0",
+        "argv": [
+          "timeout",
+          "--kill-after=10s",
+          "120",
+          "numactl",
+          "--cpunodebind=0",
+          "--membind=0",
+          "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/rocprofv3",
+          "--hip-runtime-trace",
+          "--kernel-trace",
+          "--memory-copy-trace",
+          "--output-format",
+          "csv",
+          "-d",
+          "/data/strata-stage-ii-b2planar/trace/candidate/trace",
+          "-o",
+          "dispatch",
+          "--",
+          "/data/llm-reference/stage-ii-b2planar/build/strata",
+          "--max-context",
+          "262144",
+          "--kv-resident",
+          "32768",
+          "--vram-reserve-mib",
+          "448",
+          "--window-width",
+          "1",
+          "--pack",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+          "--native",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+          "--ple-gguf",
+          "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+          "--expert-profile",
+          "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+          "--rocblas-tuning",
+          "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+          "--tokens-file",
+          "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+          "--logits-file",
+          "/dev/null"
+        ],
+        "env": {
+          "HOME": "/root",
+          "PATH": "/run/wrappers/bin:/root/.nix-profile/bin:/nix/profile/bin:/root/.local/state/nix/profile/bin:/etc/profiles/per-user/root/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin",
+          "LC_ALL": "C",
+          "STRATA_GFX906_H15_PLANAR": "1"
+        },
+        "prompt_tokens": 8192,
+        "prompt_sha256": "e039f8d21b93b8370a3d542ea49c57ebcd7bf1721a8776a5a56105003a3761ed",
+        "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb",
+        "model_artifacts": {
+          "--native": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+            "bytes": 15051128128,
+            "mtime_ns": 1796747865831668458
+          },
+          "--ple-gguf": {
+            "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+            "bytes": 40960917696,
+            "mtime_ns": 1796747550247724413
+          },
+          "--expert-profile": {
+            "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+            "bytes": 81944,
+            "mtime_ns": 1796747897143837827
+          },
+          "--rocblas-tuning": {
+            "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+            "bytes": 2585,
+            "mtime_ns": 1796792951913779353
+          },
+          "--tokens-file": {
+            "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+            "bytes": 36672,
+            "mtime_ns": 1796782967872529165
+          }
+        },
+        "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+        "follow_sha256": null,
+        "draft_vocab_sha256": null,
+        "gpu_bdf": "0000:19:00.0",
+        "power_cap_watts": 125,
+        "timeout_seconds": 120
+      },
+      "result": {
+        "exit_code": 0,
+        "wall_seconds": 28.866932175005786,
+        "peak_sampled_vram_bytes": 15955795968,
+        "gpu_samples": 191,
+        "all_sampled_caps_125w": true,
+        "raw_log": "engine.log",
+        "raw_samples": "gpu.jsonl"
+      },
+      "cli": {
+        "prompt": {
+          "boundary": "fixed_prefill_through_final_head",
+          "new_tokens": 8192,
+          "seconds": 8.39786,
+          "reused_tokens": 0,
+          "tokens_per_second": 975.4866120654548
+        },
+        "experts": {
+          "resident": 10240,
+          "total": 10240
+        }
+      },
+      "timeline": {
+        "scope": "whole_process_including_load",
+        "start_ns": null,
+        "end_ns": null,
+        "kernel_dispatches": 9885,
+        "kernel_sum_ns": 5959572755,
+        "kernel_union_ns": 5837868702,
+        "recorded_span_ns": 24249491898,
+        "recorded_union_ns": 7183643031,
+        "gap_with_no_record_ns": 17065848867,
+        "critical_path_ns": null,
+        "kernel_and_copy_overlap_ns": 206240230,
+        "copies_by_stream_and_direction": {
+          "0:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 1,
+            "sum_ns": 73600,
+            "union_ns": 73600,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 73600,
+            "bytes": null
+          },
+          "0:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 11065,
+            "sum_ns": 1112625684,
+            "union_ns": 1112625684,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 1112625684,
+            "bytes": null
+          },
+          "1:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 41,
+            "sum_ns": 971200,
+            "union_ns": 971200,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 971200,
+            "bytes": null
+          },
+          "1:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 2458,
+            "sum_ns": 224907802,
+            "union_ns": 224907802,
+            "overlap_with_kernel_ns": 0,
+            "outside_kernel_union_ns": 224907802,
+            "bytes": null
+          },
+          "2:MEMORY_COPY_DEVICE_TO_HOST": {
+            "copies": 40,
+            "sum_ns": 6224799,
+            "union_ns": 6224799,
+            "overlap_with_kernel_ns": 6224799,
+            "outside_kernel_union_ns": 0,
+            "bytes": null
+          },
+          "4:MEMORY_COPY_HOST_TO_DEVICE": {
+            "copies": 2283,
+            "sum_ns": 207702834,
+            "union_ns": 207702834,
+            "overlap_with_kernel_ns": 200015431,
+            "outside_kernel_union_ns": 7687403,
+            "bytes": null
+          }
+        }
+      },
+      "raw_gpu_sha256": "40cca5388d1beda621ac93c417ed3ae252703b51f124f067f1a658428390bd8d",
+      "engine_log_sha256": "6dee15ed8b3447e0ee581de6d9e5ffd79d610d3bcf085f68fd37516ecf2bb717",
+      "moe": {
+        "csv": "/data/strata-stage-ii-b2planar/trace/candidate/trace/dispatch_kernel_trace.csv",
+        "sha256": "4fa676be9cb456d42f3edb4b88954a86ae2165952baf9cbc04fe64c4cca902c4",
+        "groups": {
+          "gate-up-for-iq3s-down": {
+            "launches": 472,
+            "total_ms": 670.422904,
+            "kernels": [
+              {
+                "signature": "16, true, true, 2, false, false, false, true",
+                "lds_bytes": 32256,
+                "vgprs": 124,
+                "scratch_bytes": 0,
+                "launches": 63,
+                "ms": 79.859498
+              },
+              {
+                "signature": "17, true, true, 2, true, false, false, true",
+                "lds_bytes": 31744,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 32,
+                "ms": 47.675667
+              },
+              {
+                "signature": "18, true, true, 2, false, false, false, true",
+                "lds_bytes": 31232,
+                "vgprs": 124,
+                "scratch_bytes": 0,
+                "launches": 32,
+                "ms": 41.322551
+              },
+              {
+                "signature": "21, true, true, 2, false, false, false, true",
+                "lds_bytes": 32256,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 266,
+                "ms": 379.305533
+              },
+              {
+                "signature": "22, true, false, 1, false, false, false, true",
+                "lds_bytes": 25088,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 79,
+                "ms": 122.259655
+              }
+            ]
+          },
+          "down-iq3s": {
+            "launches": 472,
+            "total_ms": 611.619566,
+            "kernels": [
+              {
+                "signature": "21, false, true, 1, false, false, false, true",
+                "lds_bytes": 22528,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 472,
+                "ms": 611.619566
+              }
+            ]
+          },
+          "gate-up-for-other-iq-down": {
+            "launches": 157,
+            "total_ms": 237.139637,
+            "kernels": [
+              {
+                "signature": "16, true, true, 2, false, false, false, false",
+                "lds_bytes": 32256,
+                "vgprs": 124,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 20.747835
+              },
+              {
+                "signature": "17, true, true, 2, true, false, false, false",
+                "lds_bytes": 31744,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 32,
+                "ms": 48.334555
+              },
+              {
+                "signature": "18, true, true, 2, false, false, false, false",
+                "lds_bytes": 31232,
+                "vgprs": 124,
+                "scratch_bytes": 0,
+                "launches": 15,
+                "ms": 20.891357
+              },
+              {
+                "signature": "21, true, true, 2, false, false, false, false",
+                "lds_bytes": 32256,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 22.586075
+              },
+              {
+                "signature": "22, true, false, 1, false, false, false, false",
+                "lds_bytes": 25088,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 62,
+                "ms": 100.153578
+              },
+              {
+                "signature": "29, true, true, 2, true, false, false, false",
+                "lds_bytes": 30208,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 24.426237
+              }
+            ]
+          },
+          "down-other-iq": {
+            "launches": 157,
+            "total_ms": 191.292443,
+            "kernels": [
+              {
+                "signature": "16, false, true, 1, false, false, false, false",
+                "lds_bytes": 22528,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 17.805915
+              },
+              {
+                "signature": "17, false, true, 1, false, false, false, false",
+                "lds_bytes": 25088,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 16,
+                "ms": 19.714397
+              },
+              {
+                "signature": "18, false, true, 1, false, false, false, false",
+                "lds_bytes": 21504,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 62,
+                "ms": 72.445748
+              },
+              {
+                "signature": "22, false, true, 1, false, false, false, false",
+                "lds_bytes": 29184,
+                "vgprs": 128,
+                "scratch_bytes": 0,
+                "launches": 63,
+                "ms": 81.326383
+              }
+            ]
+          }
+        },
+        "paired_timestamp_overlap": {
+          "pairs": 154,
+          "max_ns": 1524
+        }
+      },
+      "sampled_power_uw": {
+        "minimum": 19000000,
+        "median": 19000000,
+        "maximum": 152000000
+      }
+    }
+  },
+  "matched_dispatches": {
+    "unmatched_moe_pairs": 0,
+    "stats": {
+      "gate-up-iq3s": {
+        "pairs": 472,
+        "sum_delta_ms": -13.054055,
+        "median_delta_us": -12.4,
+        "median_relative_pct": -1.1861362074516721,
+        "candidate_slower_count": 181,
+        "candidate_faster_count": 288,
+        "sgpr_counts": {
+          "control": {
+            "112": 472
+          },
+          "candidate": {
+            "112": 472
+          }
+        }
+      },
+      "down-iq3s": {
+        "pairs": 472,
+        "sum_delta_ms": 47.601646,
+        "median_delta_us": 90.319,
+        "median_relative_pct": 8.844544606334118,
+        "candidate_slower_count": 433,
+        "candidate_faster_count": 39,
+        "sgpr_counts": {
+          "control": {
+            "112": 472
+          },
+          "candidate": {
+            "112": 472
+          }
+        }
+      },
+      "gate-up-other-iq": {
+        "pairs": 157,
+        "sum_delta_ms": 0.019637,
+        "median_delta_us": 1.92,
+        "median_relative_pct": 0.11098779134295228,
+        "candidate_slower_count": 86,
+        "candidate_faster_count": 71,
+        "sgpr_counts": {
+          "control": {
+            "112": 157
+          },
+          "candidate": {
+            "112": 157
+          }
+        }
+      },
+      "down-other-iq": {
+        "pairs": 157,
+        "sum_delta_ms": 0.440441,
+        "median_delta_us": 1.76,
+        "median_relative_pct": 0.26303204208512676,
+        "candidate_slower_count": 80,
+        "candidate_faster_count": 76,
+        "sgpr_counts": {
+          "control": {
+            "112": 157
+          },
+          "candidate": {
+            "112": 157
+          }
+        }
+      }
+    }
+  },
+  "source_identity": {
+    "matching_checkout_commit": "f240ea25e676b120bbc0ec94cf12f5e10fd701aa",
+    "candidate_source_commit": "33740a5c1f43482af8228c645e4fc71f4c13cd16",
+    "engine_git_tree": "ad10d6c00cb3c1bdd155f7dd6164217cc7422a05",
+    "engine_tracked_sha256_manifest_sha256": "6d701e4adae48d6eb5c92535c84457df82dcd60962c33352b5540a20ebc8511e",
+    "model_runner_sha256": "fabfbfa04715fd70b9c3cc69fd61f89f83850dd73befac7c793545ae80274be0",
+    "replay_runner_sha256": "0f61378377ac13a1c88dd3eba121d20a1c53834bf0f69497ff71efab8bd34237",
+    "scope": "Archive lacks git metadata; each tracked engine file and both runners hash-identical to checkout."
+  },
+  "observed_delta": {
+    "prefill_engine_seconds": 0.45193999999999956,
+    "prefill_rate_pct": -5.38160912422928,
+    "reported_kernel_sum_ms": 29.973225,
+    "reported_kernel_union_ms": 30.410859,
+    "iq3s_gate_up_and_down_sum_ms": 34.547591000000004,
+    "sampled_peak_vram_bytes": 4096
+  },
+  "method": {
+    "scope": "One fixed-order ROCProfiler pair on the 8192-token held-out code/math prompt with no continuation, at 125 W. Separately, a diagnostic calibration parity pair and a Down replay with real repeated rows. The trace does not record model logits.",
+    "matching": "Align the GU/Down pairs in per-stream dispatch order; check the weight-format id, grid dimensions and workgroup dimensions for both members. All 629 pairs matched these shape fields. Launch shapes do not prove equal operands or active-wave counts in this trace."
+  },
+  "conclusion": {
+    "numerics": "Real packed Down replay was bit-identical across full and ragged tiles; calibration H15/Down/combined samples and model logits were bit-identical. These are real operands, not proof of untested contexts or model inputs.",
+    "operator": "The planar Down penalty is broadly present across this trace, not one dispatch or a launch-shape imbalance. The corresponding GU reduction is smaller than the Down penalty. Unchanged profiler allocation fields for IQ3_S Down do not measure achieved occupancy or memory efficiency. The isolated static codegen showed identical vector-load counts.",
+    "limits": "Single profiled pair, trace and CLI timing use different bounds, no phase-aligned energy or memory transaction counters, no proof that coalescing, addressing or another mechanism caused the change. Replay time also regressed but is diagnostic only. Keep dataflow conclusions separate from performance attribution.",
+    "proposal": "Do not include this planar layout in the combined checkpoint. Keep wave64 Gate/Up on interleaved H15 and measure it independently. A no-interaction estimate charges the layout about 34.5 ms for the affected 8K GU+Down sequence (~0.43% of control Prefill time); a paired combined-vs-wave64-only comparison would need to recover this cost. An overall gain from wave64 would not demonstrate a planar contribution. Reconsider only if a new reader changes the layout transaction pattern or a counter-backed hypothesis justifies it."
+  }
+}

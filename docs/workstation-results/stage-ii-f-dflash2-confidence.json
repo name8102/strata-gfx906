@@ -1,0 +1,474 @@
+{
+  "schema_version": 1,
+  "task_id": "stage-ii-f",
+  "run_status": "completed_7_of_7_planned_arms_in_2_archives",
+  "validation_status": "archived_identity_generation_window_resource_and_telemetry_checks_passed",
+  "git": {
+    "stage_base": "89d9cfb27797adc44412024b75cbd0226a4cc3e4",
+    "runner_commit": "73a99a856e1d4054e95ecd1d737c233711b8c118",
+    "runner_path": "terminal/tools/hip/run_workstation_dflash_confidence.py",
+    "engine_source_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+    "engine_source_tree": "6e7e4c09434b1ae5cf071e339eaabab05def8504"
+  },
+  "control": {
+    "threshold": 0.55,
+    "arm": "00-conf-0.55 in each archive (also the native CLI default)",
+    "executable": "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32",
+    "sha256": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+    "identity_check": "Rehashed executable over read-only SSH; matched every plan/run, source-commit, and Stage I binary manifest. The archived engine/ sources match 1145 files in the engine source commit after applying only the saved uniform-prefill.patch (the later uniform build); ten Python bytecode cache files are not source. The stage base has the same engine tree. This is the scoped FP32 GDN QKV executable, not the overwritten dense-build/build/strata, the 043f05566 Router numerical control, the combined Stage II candidate, or production.",
+    "comparison": "Within a case all archived commands differ only at --draft-conf; model, executable, prompt and session/vocab identities are fixed. Greedy token IDs match that case\u2019s 0.55 arm exactly; no comparison to independent FP32 logits or target-only output was made."
+  },
+  "conditions": {
+    "host": "Workstation",
+    "gpu": "MI50 gfx906 16 GiB class (reported as AMD Radeon Pro VII)",
+    "gpu_bdf": "0000:19:00.0",
+    "numa_cpu_and_memory_node": 0,
+    "model": "Qwen4-35B-A3B Abliterated GSQ-RCO IQ3_XXS with BF16 PLE and INT8 KV",
+    "rocblas": "5.5.0.cd957402309 (40 tuning rows, 33 with a solution)",
+    "logical_context_cells": 262144,
+    "resident_kv_cells": 32768,
+    "resident_experts": 10240,
+    "total_experts": 10240,
+    "vram_reserve_mib": 448,
+    "planned_device_sequence_bytes": 752026112,
+    "planned_pinned_host_kv_bytes": 2768240640,
+    "window_width_cap": 8,
+    "timeout_seconds_per_arm": 120,
+    "one_serial_instrumented_run_per_arm": true,
+    "guard": "Runner requires an idle card, inactive strata.service and a 125 W cap under the MI50 lock before each arm; the GPU idle readings and sampled caps are archived, but there is no separate service-state trace.",
+    "common_input_identities": {
+      "--native": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "bytes": 15051128128,
+        "mtime_ns": 1796747865831668458,
+        "first_mib_sha256": "de046fc2fd5427eb8832c9702f9f80b4e6a4bf4579cf75a983227ec632ed184e",
+        "last_mib_sha256": "6b12be8d28c6f0d3067794c161055b933db8af799e5bb69fde7059abfc91590a"
+      },
+      "--ple-gguf": {
+        "path": "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "bytes": 40960917696,
+        "mtime_ns": 1796747550247724413,
+        "first_mib_sha256": "76ba0054574c6c8c6e0839cf4bdabd439b4ad3cc5975d87d43a90d4db5dbfc13",
+        "last_mib_sha256": "79edadd5868023e0937fc15ebcb2b0d6b65b75a8748159856765b99a89f35a88"
+      },
+      "--expert-profile": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "bytes": 81944,
+        "mtime_ns": 1796747897143837827,
+        "sha256": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c"
+      },
+      "--rocblas-tuning": {
+        "path": "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "bytes": 2585,
+        "mtime_ns": 1796792951913779353,
+        "sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+      },
+      "--draft-model": {
+        "path": "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+        "bytes": 222655488,
+        "mtime_ns": 1796742573089351379,
+        "sha256": "d6676db4a3979dc9ab930a7caec7c83928e9063f259180e05d90ca2d3b48e629"
+      },
+      "--pack/index.txt": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/index.txt",
+        "bytes": 79233,
+        "mtime_ns": 1796747894783825021,
+        "sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3"
+      },
+      "--pack/dense.bin": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/dense.bin",
+        "bytes": 1868714496,
+        "mtime_ns": 1796747894760824896,
+        "first_mib_sha256": "ffc183e6dbb8ce2675fd79b43a0d12939d5d353c384e422ca053efa16a3f37cc",
+        "last_mib_sha256": "6b12be8d28c6f0d3067794c161055b933db8af799e5bb69fde7059abfc91590a"
+      },
+      "--pack/native_experts.txt": {
+        "path": "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack/native_experts.txt",
+        "bytes": 2657,
+        "mtime_ns": 1796747896943836742,
+        "sha256": "740e72f18561224a49c4480340bcdaf614296839f258559e1531b00079e72b1d"
+      }
+    },
+    "input_check": "Common artifact fingerprints agree between plans and all run records. Rehashed both prompts, draft pack, subset vocab, expert profile, tuning table and pack index; counted prompt IDs. Restore full hash was checked by the runner, not read again. Large model, PLE and dense pack fingerprints are size, mtime and endpoint samples, not whole-file hashes."
+  },
+  "measurement": {
+    "generation": "Actual committed output tokens divided by engine Decode seconds (includes final draft-context update and target readback). Prompt time includes first pick; restored prompt time covers the 24 new tokens after SSD restore, not a cold 256K Prefill. Restore-to-first-pick excludes initial process/model load.",
+    "windows": "Proposal counts exclude the anchor; Verify width is proposals + 1 and committed is accepted + 1. Histogram arrays are counts at 0 through 7. Draft includes context update and runs before confidence cropping; Verify includes target pick and prefix check; Commit is zero or near zero for width 1. Stage measurements are host intervals, not exclusive GPU-kernel attribution. 0 disables the crop, not DFlash2; the remaining budget can still limit width.",
+    "resources": "VRAM is sampled device use for the whole process; RSS is the largest observed /proc VmHWM value, including resident file-backed pages, not PSS or private/cgroup RAM. Capacities and resident expert counts are checked in every engine log.",
+    "power_cap_w": 125,
+    "sample_period_ms": 100,
+    "telemetry_check": "All 2253 archived samples have the 125 W cap and valid power, VRAM, busy, temperature and clocks. Sample timestamps increase; starts are idle and arm traces do not overlap. Maximum sample gap across arms is 107.539 ms. The decode integral was reproduced from raw samples; whole-process energy has complete reported coverage and agrees with the bounds of the raw boundary samples (exact spawn/exit timestamps were not saved).",
+    "energy": "Integrate GPU hwmon power1_input without idle subtraction. Process power and J include model load, restore or Prefill, Decode and exit. Approximate Decode uses pipe receipt timestamps (first Window minus its measured duration through last receipt); it excludes final readback. Interpolation does not improve sensor time resolution. Samples above 125 W are not proof of a changed cap or sustained draw. Phase estimates span only 12\u201324 segments and are not whole-system energy.",
+    "raw_layout": "Both roots are on ssh host workstation. Each contains plan.json, summary.json and each named arm contains run.json, result.json, engine.log, windows.jsonl and gpu.jsonl. Raw manifest SHA-256 hashes path-sorted lines `<file SHA-256><two spaces><relative path><LF>`; the raw files are not copied into Git. Output identity hashes the compact JSON token ID array plus LF."
+  },
+  "cases": {
+    "short": {
+      "root": "/data/llm-reference/stage-ii-f-short",
+      "plan_sha256": "dafd72ef90fb8660174c3aca9bfc08e0dc608df053c8932f3744a8b90f5a5a3a",
+      "summary_sha256": "841bb89af22a2ebe0b9bba0be325e2054c4e299014a96ecfae5a52c656daa93d",
+      "raw_manifest_sha256": "95e6c4ee1640397579bdd93bfbc9f53f17822f03818f999dd2308f4219687bd4",
+      "raw_file_count": 27,
+      "prompt": {
+        "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens",
+        "bytes": 46597,
+        "mtime_ns": 1796821684516429584,
+        "sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"
+      },
+      "prompt_tokens": 8192,
+      "new_prompt_tokens": 8192,
+      "reused_prompt_tokens": 0,
+      "generated_tokens_per_arm": 128,
+      "output_token_ids_sha256": "25adf6d37bafc07beece9d48e57abcff8ebc63aa92e495c90ed7e2a825f7ea9e",
+      "all_arms_match_control_output": true,
+      "arms": [
+        {
+          "arm": "00-conf-0.55",
+          "threshold": 0.55,
+          "prefill_seconds": 6.17953,
+          "decode_seconds": 1.38535,
+          "actual_decode_tokens_per_second": 92.395424,
+          "windows": 56,
+          "accepted": 72,
+          "proposed": 90,
+          "peak_sampled_vram_bytes": 16515637248,
+          "peak_observed_engine_rss_hwm_bytes": 57615020032,
+          "target_verify_mean_width": 2.607143,
+          "accepted_prefix_mean": 1.285714,
+          "committed_mean": 2.285714,
+          "accepted_fraction": 0.8,
+          "proposed_histogram_n_0_to_7": [14, 13, 16, 10, 2, 0, 0, 1],
+          "accepted_histogram_n_0_to_7": [21, 12, 13, 9, 0, 0, 0, 1],
+          "stage_ms_sum_median": {
+            "draft_ms": [136.9468, 2.4684],
+            "verify_ms": [1223.3152, 22.0078],
+            "commit_ms": [24.1625, 0.47835]
+          },
+          "power": {
+            "samples": 310,
+            "max_sample_gap_ms": 102.303,
+            "pre_arm_idle_sensor_w": 19.0,
+            "sampled_peak_w": 181.0,
+            "edge_temp_c_initial_peak": [27.0, 40.0],
+            "process": {"seconds": 30.955149, "joules": 1428.250891, "mean_w": 46.1394},
+            "approx_decode": {
+              "seconds": 1.384757992,
+              "joules": 167.546972,
+              "joules_per_generated_token": 1.308961,
+              "mean_w": 120.9937,
+              "interpolated_w_min_max": [93.0, 144.269],
+              "segments": 15
+            }
+          },
+          "decode_rate_delta_pct_vs_0_55": 0.0,
+          "approx_decode_joules_delta_pct_vs_0_55": 0.0,
+          "cold_prompt_tokens_per_second": 1325.667
+        },
+        {
+          "arm": "01-conf-0.45",
+          "threshold": 0.45,
+          "prefill_seconds": 6.16578,
+          "decode_seconds": 1.38251,
+          "actual_decode_tokens_per_second": 92.585225,
+          "windows": 53,
+          "accepted": 75,
+          "proposed": 103,
+          "peak_sampled_vram_bytes": 16515342336,
+          "peak_observed_engine_rss_hwm_bytes": 57615040512,
+          "target_verify_mean_width": 2.943396,
+          "accepted_prefix_mean": 1.415094,
+          "committed_mean": 2.415094,
+          "accepted_fraction": 0.728155,
+          "proposed_histogram_n_0_to_7": [9, 13, 17, 7, 4, 0, 2, 1],
+          "accepted_histogram_n_0_to_7": [17, 12, 13, 10, 0, 0, 0, 1],
+          "stage_ms_sum_median": {
+            "draft_ms": [130.1891, 2.4699],
+            "verify_ms": [1226.2164, 22.6041],
+            "commit_ms": [25.3276, 0.4957]
+          },
+          "power": {
+            "samples": 303,
+            "max_sample_gap_ms": 103.93,
+            "pre_arm_idle_sensor_w": 19.0,
+            "sampled_peak_w": 196.0,
+            "edge_temp_c_initial_peak": [33.0, 42.0],
+            "process": {"seconds": 30.179919, "joules": 1397.952256, "mean_w": 46.3206},
+            "approx_decode": {
+              "seconds": 1.381960557,
+              "joules": 175.346857,
+              "joules_per_generated_token": 1.369897,
+              "mean_w": 126.8827,
+              "interpolated_w_min_max": [81.143, 196.0],
+              "segments": 15
+            }
+          },
+          "decode_rate_delta_pct_vs_0_55": 0.205,
+          "approx_decode_joules_delta_pct_vs_0_55": 4.655,
+          "cold_prompt_tokens_per_second": 1328.623
+        },
+        {
+          "arm": "02-conf-0.35",
+          "threshold": 0.35,
+          "prefill_seconds": 6.15537,
+          "decode_seconds": 1.44272,
+          "actual_decode_tokens_per_second": 88.721304,
+          "windows": 52,
+          "accepted": 76,
+          "proposed": 124,
+          "peak_sampled_vram_bytes": 16515174400,
+          "peak_observed_engine_rss_hwm_bytes": 57614938112,
+          "target_verify_mean_width": 3.384615,
+          "accepted_prefix_mean": 1.461538,
+          "committed_mean": 2.461538,
+          "accepted_fraction": 0.612903,
+          "proposed_histogram_n_0_to_7": [7, 10, 15, 10, 4, 1, 2, 3],
+          "accepted_histogram_n_0_to_7": [17, 10, 13, 11, 0, 0, 0, 1],
+          "stage_ms_sum_median": {
+            "draft_ms": [127.8821, 2.4703],
+            "verify_ms": [1288.1225, 22.7525],
+            "commit_ms": [25.8584, 0.5411]
+          },
+          "power": {
+            "samples": 294,
+            "max_sample_gap_ms": 102.306,
+            "pre_arm_idle_sensor_w": 19.0,
+            "sampled_peak_w": 191.0,
+            "edge_temp_c_initial_peak": [36.0, 44.0],
+            "process": {"seconds": 29.284023, "joules": 1422.286671, "mean_w": 48.5687},
+            "approx_decode": {
+              "seconds": 1.442207152,
+              "joules": 180.218863,
+              "joules_per_generated_token": 1.40796,
+              "mean_w": 124.9605,
+              "interpolated_w_min_max": [106.0, 191.0],
+              "segments": 15
+            }
+          },
+          "decode_rate_delta_pct_vs_0_55": -3.977,
+          "approx_decode_joules_delta_pct_vs_0_55": 7.563,
+          "cold_prompt_tokens_per_second": 1330.87
+        },
+        {
+          "arm": "03-conf-0.25",
+          "threshold": 0.25,
+          "prefill_seconds": 7.66081,
+          "decode_seconds": 1.52701,
+          "actual_decode_tokens_per_second": 83.823944,
+          "windows": 50,
+          "accepted": 78,
+          "proposed": 153,
+          "peak_sampled_vram_bytes": 16515186688,
+          "peak_observed_engine_rss_hwm_bytes": 57614925824,
+          "target_verify_mean_width": 4.06,
+          "accepted_prefix_mean": 1.56,
+          "committed_mean": 2.56,
+          "accepted_fraction": 0.509804,
+          "proposed_histogram_n_0_to_7": [2, 9, 11, 11, 7, 3, 3, 4],
+          "accepted_histogram_n_0_to_7": [15, 9, 15, 8, 2, 0, 0, 1],
+          "stage_ms_sum_median": {
+            "draft_ms": [123.641, 2.47525],
+            "verify_ms": [1374.2436, 27.01885],
+            "commit_ms": [28.2913, 0.5393]
+          },
+          "power": {
+            "samples": 309,
+            "max_sample_gap_ms": 101.892,
+            "pre_arm_idle_sensor_w": 19.0,
+            "sampled_peak_w": 185.0,
+            "edge_temp_c_initial_peak": [37.0, 45.0],
+            "process": {"seconds": 30.866059, "joules": 1439.810261, "mean_w": 46.647},
+            "approx_decode": {
+              "seconds": 1.526445185,
+              "joules": 195.68325,
+              "joules_per_generated_token": 1.528775,
+              "mean_w": 128.1954,
+              "interpolated_w_min_max": [105.03, 185.0],
+              "segments": 17
+            }
+          },
+          "decode_rate_delta_pct_vs_0_55": -9.277,
+          "approx_decode_joules_delta_pct_vs_0_55": 16.793,
+          "cold_prompt_tokens_per_second": 1069.339
+        },
+        {
+          "arm": "04-conf-0",
+          "threshold": 0.0,
+          "prefill_seconds": 7.76999,
+          "decode_seconds": 2.2859,
+          "actual_decode_tokens_per_second": 55.99545,
+          "windows": 49,
+          "accepted": 79,
+          "proposed": 338,
+          "peak_sampled_vram_bytes": 16515178496,
+          "peak_observed_engine_rss_hwm_bytes": 57614872576,
+          "target_verify_mean_width": 7.897959,
+          "accepted_prefix_mean": 1.612245,
+          "committed_mean": 2.612245,
+          "accepted_fraction": 0.233728,
+          "proposed_histogram_n_0_to_7": [0, 0, 0, 1, 0, 0, 1, 47],
+          "accepted_histogram_n_0_to_7": [14, 9, 14, 9, 2, 0, 0, 1],
+          "stage_ms_sum_median": {
+            "draft_ms": [120.6922, 2.4591],
+            "verify_ms": [2134.9027, 43.77],
+            "commit_ms": [29.4503, 0.544]
+          },
+          "power": {
+            "samples": 317,
+            "max_sample_gap_ms": 103.095,
+            "pre_arm_idle_sensor_w": 19.0,
+            "sampled_peak_w": 168.0,
+            "edge_temp_c_initial_peak": [38.0, 46.0],
+            "process": {"seconds": 31.639473, "joules": 1501.385198, "mean_w": 47.4529},
+            "approx_decode": {
+              "seconds": 2.285376413,
+              "joules": 280.816533,
+              "joules_per_generated_token": 2.193879,
+              "mean_w": 122.8754,
+              "interpolated_w_min_max": [74.0, 168.0],
+              "segments": 24
+            }
+          },
+          "decode_rate_delta_pct_vs_0_55": -39.396,
+          "approx_decode_joules_delta_pct_vs_0_55": 67.605,
+          "cold_prompt_tokens_per_second": 1054.313
+        }
+      ],
+      "draft_head": "106299-token Q4_0 vocabulary subset",
+      "draft_vocab": {
+        "path": "/data/llm-reference/strata-http.AM67IYet/terminal/data/draft_vocab.bin",
+        "bytes": 425196,
+        "mtime_ns": 1796781492000000000,
+        "sha256": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91"
+      }
+    },
+    "long-restored": {
+      "root": "/data/llm-reference/stage-ii-f-long",
+      "plan_sha256": "5f1995448865efeb8fcafea6e5494ca530609b60eadb170313fce14adb144c00",
+      "summary_sha256": "3054a1614d5e168cb965baaffc1b9a10f9da194e0f88d9d5251c8af7826102d2",
+      "raw_manifest_sha256": "ad1fbbdbd748c00571fa79a4a8c4ce0516a05a00451c832bc9c09ad0d580de32",
+      "raw_file_count": 12,
+      "prompt": {
+        "path": "/data/llm-reference/strata-long.lPGHfokx/prompt-261888-resume.tokens",
+        "bytes": 1494466,
+        "mtime_ns": 1796802656147943543,
+        "sha256": "121ce725d51c18238c7fc63ac17ab00a03f54ff9d22f59f4fe58e6db789ff1ee"
+      },
+      "prompt_tokens": 261976,
+      "new_prompt_tokens": 24,
+      "reused_prompt_tokens": 261952,
+      "generated_tokens_per_arm": 64,
+      "output_token_ids_sha256": "e51e75d67b65aec6a18b8a69b0f30cfcbdbd30f5bb69239b045c339fed69a069",
+      "all_arms_match_control_output": true,
+      "arms": [
+        {
+          "arm": "00-conf-0.55",
+          "threshold": 0.55,
+          "prefill_seconds": 0.178719,
+          "decode_seconds": 1.17676,
+          "actual_decode_tokens_per_second": 54.386621,
+          "windows": 47,
+          "accepted": 17,
+          "proposed": 23,
+          "peak_sampled_vram_bytes": 16177790976,
+          "peak_observed_engine_rss_hwm_bytes": 60686454784,
+          "target_verify_mean_width": 1.489362,
+          "accepted_prefix_mean": 0.361702,
+          "committed_mean": 1.361702,
+          "accepted_fraction": 0.73913,
+          "proposed_histogram_n_0_to_7": [26, 19, 2, 0, 0, 0, 0, 0],
+          "accepted_histogram_n_0_to_7": [31, 15, 1, 0, 0, 0, 0, 0],
+          "stage_ms_sum_median": {
+            "draft_ms": [266.9379, 5.6737],
+            "verify_ms": [898.9759, 17.6698],
+            "commit_ms": [10.053, 0.0]
+          },
+          "restore_seconds": 13.4861,
+          "restore_to_first_pick_seconds": 13.665,
+          "power": {
+            "samples": 358,
+            "max_sample_gap_ms": 101.764,
+            "pre_arm_idle_sensor_w": 19.0,
+            "sampled_peak_w": 157.0,
+            "edge_temp_c_initial_peak": [28.0, 37.0],
+            "process": {"seconds": 35.820078, "joules": 873.072011, "mean_w": 24.3738},
+            "approx_decode": {
+              "seconds": 1.176227755,
+              "joules": 130.209766,
+              "joules_per_generated_token": 2.034528,
+              "mean_w": 110.7012,
+              "interpolated_w_min_max": [78.0, 131.0],
+              "segments": 13
+            }
+          },
+          "decode_rate_delta_pct_vs_0_55": 0.0,
+          "approx_decode_joules_delta_pct_vs_0_55": 0.0
+        },
+        {
+          "arm": "01-conf-0.45",
+          "threshold": 0.45,
+          "prefill_seconds": 0.179498,
+          "decode_seconds": 1.13597,
+          "actual_decode_tokens_per_second": 56.339516,
+          "windows": 44,
+          "accepted": 20,
+          "proposed": 31,
+          "peak_sampled_vram_bytes": 16177799168,
+          "peak_observed_engine_rss_hwm_bytes": 60686843904,
+          "target_verify_mean_width": 1.704545,
+          "accepted_prefix_mean": 0.454545,
+          "committed_mean": 1.454545,
+          "accepted_fraction": 0.645161,
+          "proposed_histogram_n_0_to_7": [18, 21, 5, 0, 0, 0, 0, 0],
+          "accepted_histogram_n_0_to_7": [25, 18, 1, 0, 0, 0, 0, 0],
+          "stage_ms_sum_median": {
+            "draft_ms": [249.3386, 5.6594],
+            "verify_ms": [873.4857, 20.50045],
+            "commit_ms": [12.3512, 0.41915]
+          },
+          "restore_seconds": 13.606,
+          "restore_to_first_pick_seconds": 13.7857,
+          "power": {
+            "samples": 362,
+            "max_sample_gap_ms": 107.539,
+            "pre_arm_idle_sensor_w": 19.0,
+            "sampled_peak_w": 153.0,
+            "edge_temp_c_initial_peak": [31.0, 37.0],
+            "process": {"seconds": 36.236963, "joules": 901.846212, "mean_w": 24.8875},
+            "approx_decode": {
+              "seconds": 1.135376534,
+              "joules": 150.077226,
+              "joules_per_generated_token": 2.344957,
+              "mean_w": 132.1828,
+              "interpolated_w_min_max": [84.303, 153.0],
+              "segments": 12
+            }
+          },
+          "decode_rate_delta_pct_vs_0_55": 3.591,
+          "approx_decode_joules_delta_pct_vs_0_55": 15.258
+        }
+      ],
+      "draft_head": "Full head: no --draft-vocab, as required by the saved session",
+      "restore_session": {
+        "path": "/data/llm-reference/strata-long.lPGHfokx/prompt-261888-draft.session",
+        "bytes": 3189716560,
+        "mtime_ns": 1796802628287781542,
+        "sha256": "f851be7b95b94e261d814e288342c4601ec72022ccff1c459d7b9ebfba5140ec"
+      }
+    }
+  },
+  "decision": {
+    "status": "retain_0_55_no_default_change",
+    "short": "0.45 and 0.55 are a practical throughput tie on this one 8K input (2.84 ms apart). At 0.35 and below the extra accepted tokens do not cover wider Verify work. At 0, width 8 occurred in 47/49 Windows; accepted drafts increased only 72 to 79 versus 0.55 while proposed drafts increased 90 to 338. Verify rose from 1223 to 2135 ms and explains the bulk of the loss; Draft median stayed near 2.47 ms. Do not advance these lower thresholds on this evidence.",
+    "long_restored": "0.45 was not adopted: 47 to 44 Windows, 17 to 20 accepted drafts, 23 to 31 proposals. Draft and total Verify fell by 17.60 and 25.49 ms even though median Verify rose. The 40.79 ms Decode saving (+3.59% tok/s) came with +15.26% estimated Decode J/token and +3.30% process GPU J. The continuation copies repeated prompt content, and the full draft head differs from the short case; neither result establishes a general threshold improvement. Later nonrepeated long-context head comparisons are in dflash2-head-pair.json and dflash2-long-head-checkpoint.json.",
+    "resources": "Within each case VRAM and observed RSS high-water marks change by less than 1 MiB across thresholds. The restored run peaks near 15.07 GiB VRAM and 56.52 GiB RSS, versus 15.38 and 53.66 GiB for short. These are different whole-process peaks; no change in configured sequence space or resident experts was observed.",
+    "limits": [
+      "Short versus long changes prompt/continuation, draft head, restore state and generation budget together. Do not attribute the gap to context length, SSD restoration or the head alone. No cold long or lower-threshold long arms were run.",
+      "One input and one observation per arm, fixed order, with warmer starts. The short 0.45 arm used 2.12% less process GPU energy but 4.66% more estimated Decode energy; process totals include unrelated phase variation. The later 0.25 and 0 short Prefill times were about 7.7 s versus about 6.2 s for the first three arms; do not infer a threshold effect on Prefill. Phase speed and energy need repeated, uninstrumented measurements.",
+      "Exact within-case greedy IDs do not establish parity across window shapes on other prompts, logits parity, long-context answer quality, or production HTTP throughput."
+    ],
+    "next_evidence": [
+      "Repeat only 0.55 and 0.45 without --decode-timing on the intended integration binary. Use reversed order for a second pair, keep the exact 125 W and fixture settings, verify token IDs/resources, and assess timing variance; 8 arms across both cases would take about 4.5 min process wall at the archived durations. Keep instrumented measurements separate.",
+      "For an energy decision, use explicit Decode phase boundaries and a longer generated segment or several repeated segments; keep process and phase energy separate. Longer segments on a near-capacity fixture require planned headroom, not a context-capacity change.",
+      "Before changing the default, check held-out prompts and a matched-head long comparison (including a cold long run only if cold coverage is needed). Compare generated outputs and fixed-token logits against the appropriate numerical control where exact greedy identity is not enough."
+    ]
+  }
+}

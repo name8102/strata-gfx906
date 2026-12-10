@@ -800,7 +800,7 @@
       },
       "decision": {
         "operator": "Pass for tested accuracy and inclusive scorer cost. DOT4 pack is slower, but causal scoring time dominates and every measured inclusive pair is faster. Packed payload is smaller; the shared benchmark allocation does not measure model VRAM savings.",
-        "integration": "Do not integrate into the model now. Preserve the benchmark and existing FP16 scorer. The observed model quality tradeoff is mixed and the operator timing establishes no end-to-end gain. Revisit only if a current long-Prefill scorer budget is large enough to justify the quality cost, then compare on one matched nonrepeated long request before considering a default. No expanded model matrix."
+        "integration": "At the operator checkpoint, keep the FP16 scorer until an end-to-end comparison is available. The subsequent nonrepeated long model pair and final development decision are recorded in long_model_pair."
       }
     }
   },
@@ -1126,6 +1126,6 @@
       "decode_windows_delta": -11
     },
     "limits": ["One ordered cold-engine pair: no session restore or prefix reuse, not a cold page cache experiment. Clocks were similar on the available whole-process busy samples, but the start temperatures did not match and order is uncontrolled.", "Prompt timing includes the first pick/Window and draft context, not just Prefill or the scorer. No phase profile, score/selected-ID trace, or model scorer-only elapsed time. The signed DOT4 and selector machine-code identities do not certify the choices made from changed scores.", "FP32 tail and selection kernels are unchanged; the approximate complete-block scores can move ranked blocks at the selection boundary. No independent FP32 reference for this long input. The first divergent output proves a trajectory change, not which output is better or which selection caused it. The earlier short fixed-token results were mixed.", "Sampled board energy covers both load and cleanup and is not subsystem or phase energy. The 125 W cap setting does not mean every instantaneous sensor reading is at most 125 W. The sampled VRAM is not an allocator peak; pinned host bytes are a plan, not measured RSS.", "No claim about repeatability, alternative prompts, snapshot parity, or matched-trajectory Decode/DFlash2 throughput."],
-    "decision": "Reject DOT4 as a default for this checkpoint; keep the FP16 scorer and the experimental branch. The pair observes a small prompt and total-time benefit without changing the capacity or expert contract. It does not justify accepting the changed long generation and mixed short numerical quality at this measurement scope. This does not establish a quality regression; no further GPU runs are part of this decision."
+    "decision": "Adopt DOT4 for development Prefill when the operands fit the existing workspace; retain FP16 as the capacity fallback. The measured model pair showed a small prompt and total-time benefit without changing the capacity or expert contract. The short numerical results were mixed, the long generation trajectory changed, and the long input has no independent quality reference. This single ordered pair does not establish repeatability or a quality regression."
   }
 }

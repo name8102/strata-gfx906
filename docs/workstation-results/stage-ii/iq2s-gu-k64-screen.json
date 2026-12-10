@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "task": "stage-ii-moe-gateup",
+  "archive": "/data/strata-stage-ii-gu-screen-r2",
+  "archive_sha256": {
+    "experiment.json": "9309aa5c8b38e66fcb94dc45226e291b9fdc5903cacc808c41a10b0daf2e82e1",
+    "diagnostics.json": "3973133bd1e9b1f9e54e5e8a30b5f28285f240f358e2520ef91585a5c9e369da",
+    "model.json": "6edf2aaf94045c3bb3a25305f3f52f48e14f5433048d0b17ce2c2205d63a1630",
+    "diagnostic-k32/trace/dispatch_hip_api_trace.csv": "cac6511aaebb4c408f3bc22901e0c4a5a18b5cf37766cf1c464cf44e935385f7",
+    "diagnostic-k64/trace/dispatch_hip_api_trace.csv": "b5b8f501bf309c3ffd9eff95ad125d9d819ad28d30921383de48563121d6c677"
+  },
+  "identity": {
+    "engine_source": "6890de5cf0b92aaf362e6bfa07d8fb0a00033120",
+    "runner_fix": "48388f9cc3479a216167100384e9c59bafc735db",
+    "executable_sha256": "e53084a42792f5105b3f002f450a2340439a70903f0ceec8c5a630ae942362b9",
+    "prompt_sha256": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da",
+    "follow_sha256": "a569358579c99fc358951f574b600195d9d71d54fcca071635dfa0ce1c59a9cc",
+    "tuning_sha256": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+  },
+  "conditions": {
+    "arm_order": ["K32", "K64"],
+    "model_pairs": 1,
+    "prompt_new_tokens": 8192,
+    "prompt_reused_tokens": 0,
+    "fixed_follow_tokens": 128,
+    "fixed_window_width": 1,
+    "all_sampled_caps_watts": 125,
+    "expert_residency_both": [10240, 10240],
+    "logical_context_cells": 262144,
+    "resident_kv_cells": 32768
+  },
+  "parity": {
+    "fixture_layer": 3,
+    "sample_first_token": 8176,
+    "sample_token_rows": 16,
+    "sample_routes_per_token": 8,
+    "identical_fixture_files": ["input.i8", "experts.i32", "weights.f32", "h.h15", "down.f32", "combined.f32"],
+    "h15_max_abs_error": 0.0,
+    "identical_model_logits": true,
+    "logit_rows": 129,
+    "logits_sha256": "e039d08c592d87d4e21ddd57841eb5eb13ba464d2693982727626093c456b23a",
+    "reference": "Same executable and input, local K32 default. Not a new independent FP32 score."
+  },
+  "unprofiled": {
+    "prefill_s": [8.40029, 9.01788],
+    "prefill_tokens_per_s": [975.204427, 908.417499],
+    "fixed_window_s": [2.19369, 2.19023],
+    "fixed_window_tokens_per_s": [58.349174, 58.441351],
+    "process_wall_s": [29.645218, 30.411362],
+    "peak_sampled_vram_bytes": [15955427328, 15955435520],
+    "samples": [196, 201],
+    "sampled_process_board_energy_j": [1481.99975, 1455.11775],
+    "process_board_energy_scope": "Trapezoids between first and last ~150 ms samples, includes model load, Prefill, Window, teardown and idle; not Prefill energy.",
+    "gpu_busy_ge_90_pct_samples": [61, 61],
+    "gpu_busy_ge_90_pct_mean_power_w": [113.37705, 110.93443],
+    "gpu_busy_ge_90_pct_median_sclk_mhz": [1171, 1244],
+    "gpu_busy_ge_90_pct_median_mclk_mhz": [1000, 1000],
+    "gpu_busy_ge_90_pct_peak_edge_c": [46, 46]
+  },
+  "profiled_with_fixture": {
+    "prefill_s": [10.9658, 11.1247],
+    "iq2s_gate_up_dispatches": [94, 94],
+    "iq2s_gate_up_faster_pairs": 77,
+    "iq2s_paired_median_delta_ns": -61199.5,
+    "iq2s_same_dispatch_ids_and_grids": true,
+    "iq2s_gate_up_sum_ns": [214265394, 206558831],
+    "all_gate_up_sum_ns": [891737711, 885805878],
+    "iq3s_gate_up_sum_ns": [396754791, 397420867],
+    "iq2s_allocated_lds_bytes": [25088, 32256],
+    "iq2s_allocated_vgprs": [128, 128],
+    "iq2s_allocated_sgprs": [112, 112],
+    "iq2s_scratch_bytes": [0, 8],
+    "clip_dispatch_ids_embed_to_final_head": [196, 9404],
+    "clip_recorded_span_ns": [7613682353, 8359773937],
+    "clip_kernel_union_ns": [7460692213, 5759039947],
+    "clip_unrecorded_gap_ns": [138816548, 2586544208],
+    "clip_prefill_stream4_h2d_record_count": [1650, 1650],
+    "clip_prefill_stream4_h2d_outside_kernel_union_ns": [6155833, 6324662],
+    "k32_non_target_outliers": [
+      {"dispatch_id": 270, "kernel": "rocBLAS", "k32_ns": 555358072, "k64_ns": 10826078},
+      {"dispatch_id": 398, "kernel": "wy_prepare", "k32_ns": 597304782, "k64_ns": 19200},
+      {"dispatch_id": 529, "kernel": "rocBLAS", "k32_ns": 581008147, "k64_ns": 10941917}
+    ],
+    "k64_early_gap": {
+      "unrecorded_gap_ns": 2478131660,
+      "preceding_dispatch": 209,
+      "following_dispatch": 210,
+      "overlapping_hip_call": "hipModuleLoadData",
+      "hip_correlation_id": 11764,
+      "hip_call_duration_ns": 2489338718
+    }
+  },
+  "decision": "Keep K32. The IQ2_S dispatch result is a small local improvement with added LDS and scratch. It is less than 0.1% of the unprofiled baseline Prefill time even if it transfers in full. The one unprofiled pair did not improve, and unrelated initialization and dispatch outliers dominate the profiled timeline. Do not attribute the wall regression or the process energy difference to K64. Do not spend another GPU round resolving this marginal candidate before a larger opportunity.",
+  "next": "Screen an exact IQ3_S Gate/Up tile with 64 physical lanes across the output rows and a uniform activation row per wave. Check packed operand reads and issued LDS loads, VGPR/live weight state, padded-tail cost and two-block LDS budget before a model run. Keep the two independent 32-column H15 reductions and the original DOT4/FMA order. Prioritize a larger local gain before scheduling matched uninstrumented ABBA."
+}
