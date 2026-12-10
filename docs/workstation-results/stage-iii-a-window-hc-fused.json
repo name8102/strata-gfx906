@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "archive": "/data/llm-reference/stage-iii-a-hc-fused",
+  "source_commit": "c0a4ec3bf3742b663a4dd6efb3de98c378b3f694",
+  "executable_sha256": {
+    "/data/llm-reference/stage-iii-a-fused-build.J0hKFXR4/build/strata": "5ac0aefd03a41ec540305781703ebe70cdb263539015dcd698444e10de54e406",
+    "/data/llm-reference/stage-iii-a-fused-build.J0hKFXR4/build/replay_window_hc": "bc26e77a8e6cb089bf74d739a6e27b5a347cf7dc5a77abde8a36b7fbe84cdde7"
+  },
+  "input": {
+    "layer": 20,
+    "half": "MoE",
+    "position": 8192,
+    "captured_width": 8,
+    "archived_capture": {
+      "archive": "/data/llm-reference/stage-iii-a-hc",
+      "run_sha256": "a4fdffdaa7f3bade16d23b14b5b8b166693859e2b1f2fcd52d0ca610ea7bd8c7",
+      "follow_sha256": "b9e8c377fce5cfb6f41803804854db16a15d853bfedfdf139fc81f654767e7af",
+      "fixture_sha256": {
+        "inject.bf16": "7389c26b0a07805ada36983902e22059dfcb30759ba1f93afae7810b1ab2a252",
+        "inject.f32": "d0d616eece9f5be609e4e077390919e82b4afa07f61fa24688fea8c943f1516f",
+        "mixed.f32": "8923f3817c37cfdde50032a081faeacbc09ed197327febe56807b6104f27dcae",
+        "activation.q8_1": "bf528aa31a8b536b6eb4ccb327fa83cd10136dd09ab405c8204e629409452f28",
+        "shape.txt": "312cce845b583c7d4191d6ea41f687b3c86a484922533ee77825a45ba1e5cce3",
+        "norm.f32": "6b6d8d546be44a4539519acd47f5009ebcb340ffd857dca4ed92804339e82b71",
+        "up.bf16": "4d3385e6833f5af3371304b4e375b023c04cd10d4cbd0f8fbd6a6a142212bff9",
+        "residual.f32": "f41007597b443fe5d30e94ecb6f73e6c320bba56c2c1cc3eac650deef51e9ff2",
+        "scales.f32": "0ef383095d4327f9db84e85de7c5f51a0f03970b4ca5f102ab1ed8a81647cb08",
+        "down.bf16": "6dfd7233b604c32813eabf556fb7b73c345447e4a196185b013c5d479b4dde05",
+        "low.f32": "1a163240c3a668728bfbe4fb68184718c2711b415f5bd0d969c8f8fe2c540207"
+      }
+    }
+  },
+  "run": {
+    "gpu_bdf": "0000:19:00.0",
+    "power_cap_watts": 125,
+    "initial": {
+      "monotonic_ns": 515633155927818,
+      "vram_used_bytes": 10944512,
+      "gpu_busy_pct": 0,
+      "power_cap_uw": 125000000,
+      "power_uw": 19000000,
+      "sclk_hz": 857000000,
+      "mclk_hz": 350000000,
+      "temp1_millic": 28000,
+      "temp2_millic": 30000,
+      "temp3_millic": 29000
+    },
+    "replay": {
+      "name": "replay",
+      "exit_code": 0,
+      "wall_seconds": 0.4123037300305441,
+      "samples": 9,
+      "peak_sampled_vram_bytes": 233279488,
+      "all_sampled_caps_125w": true
+    },
+    "raw_result_sha256": "de6abf92acc09a72d1b17778499f73b6d7a7cf9209cce1560541a8ea7959ba0e",
+    "all_raw_files_sha256_verified": {
+      "replay.gpu.jsonl": "23805bb8ea9176c5abad0e17b545f5a9ba84893c0c13734b3d7a8d89e75f0e14",
+      "replay.json": "678711aac43fadcfdd57a9a5cc59101a4e4dc1d01191058a40d26b65d961fcd5",
+      "replay.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "run.json": "56e8ebbbffbde937b66cb6e07fa78113b7ccdeab3723467d03917d2d05f8cdfb"
+    }
+  },
+  "scope": {
+    "graph": "Single process reused fixture, weights and allocations across T1/T2/T3; per width, three rotating-order trials of 100 warmed operator graphs per arm. The first T1 plain trial was slower; the fused arm still beats each plain and separate-finish trial.",
+    "eager": "24 eagerly submitted HIP-event intervals per stage, including enqueue gaps and event packets. Up includes the new Finish prologue in mode 2. The measured Up median does not grow detectably; this is not a proof that the prologue is free or a sum to reconstruct graph time.",
+    "numerics": "Plain reproduces archived bytes at every width. Fused matches separate Finish bitwise on Lo, Inject, RMS scale, Mixed and Q8_1, after poisoning scratch and outputs. All modes reproduce their own T1 per-row output bitwise at T1/T2/T3. Relative FP64 errors do not grow here; FP32 operation order still differs from plain."
+  },
+  "widths": {
+    "1": {
+      "graph_median_us": {
+        "plain": 42.8590813,
+        "separate_finish": 37.5518875,
+        "fused_finish": 34.5407028
+      },
+      "graph_pct_fused_vs_plain": -19.4087,
+      "graph_pct_fused_vs_separate_finish": -8.0187,
+      "fused_faster_than_both_controls_each_trial": true,
+      "eager_phase_median_us": {
+        "plain": {
+          "norm": 11.68,
+          "down": 24.16,
+          "finish": null,
+          "up": 16.16,
+          "q8_1": 7.36
+        },
+        "separate_finish": {
+          "norm": 11.84,
+          "down": 15.36,
+          "finish": 8.08,
+          "up": 16.16,
+          "q8_1": 7.36
+        },
+        "fused_finish": {
+          "norm": 11.76,
+          "down": 15.5195,
+          "finish": null,
+          "up": 16.16,
+          "q8_1": 7.36
+        }
+      },
+      "fused_quality": {
+        "inject_exact": false,
+        "q8_bytes_changed_vs_control": 0,
+        "low_vs_control": {
+          "max_abs": 9.53674316e-07,
+          "relative_l2": 8.46368264e-08,
+          "changed_values": 134
+        },
+        "mixed_vs_control": {
+          "max_abs": 2.98023224e-07,
+          "relative_l2": 7.06600282e-08,
+          "changed_values": 881
+        },
+        "inject_vs_control": {
+          "max_abs": 1.90734863e-06,
+          "relative_l2": 6.02356812e-08,
+          "changed_values": 2
+        },
+        "mixed_vs_fp64": {
+          "max_abs": 5.6494348e-07,
+          "relative_l2": 1.19521061e-07,
+          "changed_values": 2048
+        },
+        "inject_vs_fp64": {
+          "max_abs": 7.79727249e-07,
+          "relative_l2": 2.91758661e-08,
+          "changed_values": 4
+        }
+      },
+      "plain_mixed_relative_l2_vs_fp64": 1.33330555e-07,
+      "plain_inject_relative_l2_vs_fp64": 5.05484843e-08
+    },
+    "2": {
+      "graph_median_us": {
+        "plain": 50.5470428,
+        "separate_finish": 48.1982613,
+        "fused_finish": 42.8702774
+      },
+      "graph_pct_fused_vs_plain": -15.1874,
+      "graph_pct_fused_vs_separate_finish": -11.0543,
+      "fused_faster_than_both_controls_each_trial": true,
+      "eager_phase_median_us": {
+        "plain": {
+          "norm": 11.68,
+          "down": 31.36,
+          "finish": null,
+          "up": 18.56,
+          "q8_1": 7.36
+        },
+        "separate_finish": {
+          "norm": 11.68,
+          "down": 21.28,
+          "finish": 9.92,
+          "up": 18.56,
+          "q8_1": 7.36
+        },
+        "fused_finish": {
+          "norm": 11.9195,
+          "down": 21.28,
+          "finish": null,
+          "up": 18.56,
+          "q8_1": 7.36
+        }
+      },
+      "fused_quality": {
+        "inject_exact": false,
+        "q8_bytes_changed_vs_control": 0,
+        "low_vs_control": {
+          "max_abs": 1.43051147e-06,
+          "relative_l2": 9.85147524e-08,
+          "changed_values": 273
+        },
+        "mixed_vs_control": {
+          "max_abs": 3.57627869e-07,
+          "relative_l2": 7.42295256e-08,
+          "changed_values": 1881
+        },
+        "inject_vs_control": {
+          "max_abs": 1.90734863e-06,
+          "relative_l2": 4.40011872e-08,
+          "changed_values": 3
+        },
+        "mixed_vs_fp64": {
+          "max_abs": 5.6494348e-07,
+          "relative_l2": 1.06055227e-07,
+          "changed_values": 4096
+        },
+        "inject_vs_fp64": {
+          "max_abs": 7.79727249e-07,
+          "relative_l2": 2.74236048e-08,
+          "changed_values": 8
+        }
+      },
+      "plain_mixed_relative_l2_vs_fp64": 1.09242264e-07,
+      "plain_inject_relative_l2_vs_fp64": 4.18066556e-08
+    },
+    "3": {
+      "graph_median_us": {
+        "plain": 58.550293,
+        "separate_finish": 55.0270996,
+        "fused_finish": 49.8783112
+      },
+      "graph_pct_fused_vs_plain": -14.8112,
+      "graph_pct_fused_vs_separate_finish": -9.3568,
+      "fused_faster_than_both_controls_each_trial": true,
+      "eager_phase_median_us": {
+        "plain": {
+          "norm": 12.16,
+          "down": 38.72,
+          "finish": null,
+          "up": 20.8,
+          "q8_1": 7.36
+        },
+        "separate_finish": {
+          "norm": 12.0,
+          "down": 26.24,
+          "finish": 10.08,
+          "up": 20.8,
+          "q8_1": 7.36
+        },
+        "fused_finish": {
+          "norm": 12.0,
+          "down": 26.24,
+          "finish": null,
+          "up": 20.8,
+          "q8_1": 7.36
+        }
+      },
+      "fused_quality": {
+        "inject_exact": false,
+        "q8_bytes_changed_vs_control": 0,
+        "low_vs_control": {
+          "max_abs": 1.43051147e-06,
+          "relative_l2": 1.03985394e-07,
+          "changed_values": 419
+        },
+        "mixed_vs_control": {
+          "max_abs": 4.76837158e-07,
+          "relative_l2": 7.42686559e-08,
+          "changed_values": 2795
+        },
+        "inject_vs_control": {
+          "max_abs": 1.90734863e-06,
+          "relative_l2": 4.94556861e-08,
+          "changed_values": 5
+        },
+        "mixed_vs_fp64": {
+          "max_abs": 5.6494348e-07,
+          "relative_l2": 1.00041159e-07,
+          "changed_values": 6144
+        },
+        "inject_vs_fp64": {
+          "max_abs": 7.79727249e-07,
+          "relative_l2": 2.40509547e-08,
+          "changed_values": 12
+        }
+      },
+      "plain_mixed_relative_l2_vs_fp64": 1.04652654e-07,
+      "plain_inject_relative_l2_vs_fp64": 4.76252546e-08
+    }
+  },
+  "decision": {
+    "operator_gate": "pass at widths 1\u20133; no repeat operator run needed",
+    "next": "One order-balanced fixed-token model A/B on an existing compatible Prefill or saved session. Use the same executable with STRATA_WINDOW_HC=0/2, fixed T3 (or cap width at 3) to avoid the untested T3/T4 arithmetic boundary. Capture steady Window latency and logits on identical committed tokens; compare logits to the independent FP32 reference where token schedules agree. Keep off by default until model evidence. Do not use eager capture or launch an extra Prefill per arm if the state is available.",
+    "limits": "No inference of whole-model time, drafting acceptance, workload-wide exactness, or per-arm energy from this operator screen."
+  }
+}
