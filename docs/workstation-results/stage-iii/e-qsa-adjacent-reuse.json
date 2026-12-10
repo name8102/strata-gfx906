@@ -1005,6 +1005,7 @@
     "k": "A lane subset resolves logical IDs to paged rows. K INT8 codes and scales are staged in LDS; each decoded K fragment is reused for eight GQA query heads with half2 dot2 and FP32 accumulation.",
     "v": "V is not staged with K. Each wave loads a 32-bit V code slice per lane and its scale for each cell, decoding FP16 pairs reused by all eight heads. Two pairs are prefetched; mask/padding can load row 0. Weights are round-to-FP16 against the running maximum; accumulators and merge stay FP32.",
     "raw_payload_bytes_per_selected_cell_per_kv_head": 528,
+    "raw_payload_scope": "Format arithmetic for codes and scales, not measured cache or memory traffic.",
     "profiled_resources_8k": {
       "trace": "30b64ab8aa12c19a59ac68a22b6de5b83e7e4471a4d2e2ac2704a5851d8b8188",
       "dispatches": 10,
@@ -1029,9 +1030,12 @@
     "numerical_limit": "Existing attention scores use FP16-rounded Q and half2 dot2. Quantizing Q or changing grouping/rounding cannot be presumed exact; check score/attention error and downstream quality separately. V has half probabilities after online max, so DOT4 for V would need another quantizer and would change the numerical contract. Keep V dot2. The measured DOT4 block-index scorer uses different operands and does not qualify either attention operation.",
     "decision": "Do not fold DOT4 into the Bq experiment; there is no archived advantage or quality evidence for DOT4 attention."
   },
-  "minimum_decisive_test": {
-    "recommendation": "No standalone capture now. If Task E remains a priority, piggyback one late 256-row contiguous batch on an already scheduled long-context run, one representative attention layer and preferably well past the 32K resident prefix. For roughly 64K cells, expect about 72 MiB (66 MiB paged INT8 KV, 4 MiB Q, about 2 MiB IDs plus the page table, no score or dense projection dumps). Preserve actual physical mapping and causal steps. Do not extrapolate 8K timing.",
-    "gate": "Measure Bq=2/4/8/16 overlaps offline on that batch first. Only if Bq=2 has enough schedule-usable reuse and the exact prototype has no new spill/occupancy problem, compare explicit Bq=1 versus Bq=2 with same-process ABBA on the one fixture; require bitwise output and preserve per-query folds. Event-time attention inclusively (including any sharing prepass), and collect code resources and available memory-traffic/occupancy counters once. No DOT4 or selector changes, and no broad kernel or model matrix.",
-    "stop": "If sharing is small for the relevant schedule, is already served by cache, or register/LDS costs erase the effect, stop that prototype; keep absent long-context quantities unknown rather than using the 8K slope."
+  "agy_decision": {
+    "status": "Wait for an already scheduled long-context run. No standalone capture, kernel sweep, or new GPU work now.",
+    "reason": "The real adjacent-query data cover only four eight-row captures at 8K. They do not establish reuse at 64K or more, show whether the existing L2 cache already serves that reuse, or justify choosing a query-group width or Q DOT4.",
+    "capture": "On an already scheduled long-context run, capture one contiguous batch of 256 real query rows at 64K cells or more, for one representative attention layer. Preserve the selected IDs, causal positions, actual physical page map, and replay operands.",
+    "fixture_size_estimate": "At 64K, approximately 72 MiB: 66 MiB paged INT8 K/V, 4 MiB Q, and about 2 MiB IDs plus the page table. This is a size estimate, not a GPU measurement.",
+    "evidence_gate": "Compute Bq=2/4/8/16 cell/block/page union and tile-aligned overlap offline on those rows. Then measure the existing online attention kernel's L2 behavior on the same workload before evaluating Bq=4–8 or Q DOT4. Offline overlap bounds and static resource counts are not L2/HBM measurements or speed estimates; if L2 cannot be measured, leave it unknown. Do not extrapolate timing from 8K.",
+    "followup": "Reconsider Bq=4–8 only if there is schedule-usable reuse not already served by L2 and the resource budget permits preserving each query's fold. Consider Q DOT4 separately only if score arithmetic remains a worthwhile target; its quantization cost and numerical error must be measured. Neither experiment is authorized by this record."
   }
 }
