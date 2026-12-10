@@ -1,0 +1,374 @@
+{
+  "schema_version": 1,
+  "base_engine_tree": "4420220b7c25635837c009fa6e70ac536f5fa2a3",
+  "scope": "Offline attribution and an exact Prefill page-ID interface. No new GPU measurements.",
+  "archived_integrated_8k_dispatch_trace": {
+    "archive": "/data/llm-reference/stage-iii-b.mJsFV8C2/model/baseline/fixed-trace",
+    "trace_sha256": "30b64ab8aa12c19a59ac68a22b6de5b83e7e4471a4d2e2ac2704a5851d8b8188",
+    "identity": {
+      "build_source_commit": "ca7ca86af4e3efe2f94a999055700ad3dbb8cdb9",
+      "engine_base_commit": "7a3d149e903ab396de32de20057a60b50fbbb9b9",
+      "engine_tree": "e5b180ad94ac40318b73bbcdb225b187fd350e94",
+      "executable_sha256": "30962021addf6438c87304410f57d50b5ef72a186b58e89aace10b0091fca572",
+      "prompt_tokens": 8192
+    },
+    "method": "Match literal kernel names and use ROCprof timestamps rather than CSV order. Sums of dispatch durations, not phase wall or long-context measurements.",
+    "last_prefill_attention_end_ns": 514637552799183,
+    "first_window_append_start_ns": 514638119191776,
+    "first_window_resolve_start_ns": 514638119306176,
+    "named_dispatches": {
+      "through_last_prefill_attention": {
+        "online": {
+          "count": 10,
+          "sum_ns": 476693128
+        },
+        "dot4_score": {
+          "count": 320,
+          "sum_ns": 10435188
+        },
+        "dot4_pack": {
+          "count": 10,
+          "sum_ns": 1060639
+        },
+        "score_tail": {
+          "count": 320,
+          "sum_ns": 1571040
+        },
+        "topk": {
+          "count": 320,
+          "sum_ns": 24420788
+        },
+        "resolve": {
+          "count": 0,
+          "sum_ns": 0
+        },
+        "kv_append": {
+          "count": 10,
+          "sum_ns": 4481597
+        }
+      },
+      "from_first_window_kv_append": {
+        "online": {
+          "count": 0,
+          "sum_ns": 0
+        },
+        "dot4_score": {
+          "count": 0,
+          "sum_ns": 0
+        },
+        "dot4_pack": {
+          "count": 0,
+          "sum_ns": 0
+        },
+        "score_tail": {
+          "count": 240,
+          "sum_ns": 909120
+        },
+        "topk": {
+          "count": 1440,
+          "sum_ns": 11959515
+        },
+        "resolve": {
+          "count": 240,
+          "sum_ns": 6125915
+        },
+        "kv_append": {
+          "count": 240,
+          "sum_ns": 2000797
+        }
+      }
+    }
+  },
+  "archived_long_evidence": {
+    "history_32k_online_vs_packed": {
+      "record": "../stage-ii-qsa-pair.json#/cases/history-32k",
+      "input": {
+        "path": "/data/llm-reference/strata-http.AM67IYet/paired/history-32768.tokens",
+        "tokens": 32768,
+        "sha256": "3c593f9ca29def6c9d259910679d17691cab668757eb2e78a9559255f49277c3"
+      },
+      "prompt": {
+        "online": {
+          "boundary": "generation_through_first_pick_and_optional_draft_context",
+          "new_tokens": 32768,
+          "reused_tokens": 0,
+          "seconds": 22.6148,
+          "tokens_per_second": 1448.96262624476
+        },
+        "packed": {
+          "boundary": "generation_through_first_pick_and_optional_draft_context",
+          "new_tokens": 32768,
+          "reused_tokens": 0,
+          "seconds": 23.0251,
+          "tokens_per_second": 1423.1425704991511
+        }
+      },
+      "limit": "Generation prompt phase includes first pick and draft context; no component trace."
+    },
+    "128k_exact_sample_topk": {
+      "record": "../qsa-topk-sample.json#/early_gate/model",
+      "prompt_tokens": 131072,
+      "prefill_seconds": {
+        "wide": 102.173,
+        "early": 100.436
+      },
+      "bitwise_logits": true,
+      "state_equal": true,
+      "limit": "Pre-integration whole Prefill pair, not TopK time. The current branch already selects sample TopK for eligible full batches."
+    },
+    "261888_dot4_vs_fdot2": {
+      "record": "../qsa-score-codes.json#/long_model_pair",
+      "current_tree_matches_archived_dot4_candidate": true,
+      "prompt": {
+        "control": {
+          "boundary": "generation_through_first_pick_and_optional_draft_context",
+          "new_tokens": 261888,
+          "reused_tokens": 0,
+          "seconds": 190.813,
+          "tokens_per_second": 1372.485103216238
+        },
+        "candidate": {
+          "boundary": "generation_through_first_pick_and_optional_draft_context",
+          "new_tokens": 261888,
+          "reused_tokens": 0,
+          "seconds": 188.701,
+          "tokens_per_second": 1387.8463813122348
+        }
+      },
+      "comparison": {
+        "seconds_saved": 2.1119999999999948,
+        "fraction_saved": 0.011068428251743827,
+        "rate_gain_for_same_token_count": 0.011192309526711464
+      },
+      "limit": "One whole generation-prompt pair. Different subsequent generation trajectory; no individual attention, score, TopK or KV resolve times."
+    },
+    "dot4_inclusive_operator": {
+      "record": "../qsa-score-codes.json#/dot4_operator_gate/r2",
+      "columns": [
+        "chunk_pack_plus_score_ms",
+        "pack_ms",
+        "late_score_ms"
+      ],
+      "median_ms": [
+        {
+          "blocks": 16384,
+          "fdot2": [
+            13.413276,
+            0.064319998,
+            0.44399999
+          ],
+          "dot4": [
+            9.96391435,
+            0.16815999999999998,
+            0.304439875
+          ]
+        },
+        {
+          "blocks": 32768,
+          "fdot2": [
+            27.448121,
+            0.0821599995,
+            0.849678875
+          ],
+          "dot4": [
+            20.204932499999998,
+            0.238719505,
+            0.642739
+          ]
+        },
+        {
+          "blocks": 65536,
+          "fdot2": [
+            55.375808500000005,
+            0.11744,
+            1.78065915
+          ],
+          "dot4": [
+            40.889658,
+            0.35319949500000003,
+            1.2915193
+          ]
+        }
+      ],
+      "limit": "Synthetic packed chunk arithmetic, not model timings; block counts correspond to roughly 64K, 128K and 256K cells."
+    }
+  },
+  "interpretation": [
+    "No 32K\u2013256K dispatch attribution is available in the archived comparison runs. The nearest integrated micro-attribution is the 8K fixed trace with online, DOT4 and exact selector code present; the 8K prompt does not reach the sample TopK threshold. At long contexts pooled score and selector work grow with visible blocks, while saturated attention visits a capped number of selected cells per query. Do not extrapolate the 8K component shares.",
+    "The resolve_kernel observed by the profiler belongs to Window. Prefill addresses staged/resident pages through the page table inside online attention, with separate Prefill host-stage DMA when streaming; there is no Prefill per-selection resolve dispatch to remove. Compact IDs do not reduce K/V payload bytes or staged transfers.",
+    "Prefer compact logical page descriptors over a speculative overlap prototype. First isolate exact page addressing; if the single fixture and code-object checks show no viable benefit, stop this representation rather than benchmark a long model. Overlap still needs a long profile showing comparable complementary bottlenecks; score scratch reuse, selection completion and the DMA stage lifetime would need explicit ordering."
+  ],
+  "prototype": {
+    "interface": "Prefill-only QsaPageSelectionView: uint32 logical_page_ids[nq][page_pitch] and up to two (dense_end, deficit) records per query. Retain steps for the exact cell width, and the existing QsaAttnPools. No changes to Window, snapshots, scorer inputs or physical page residency. Prototype accepts prebuilt pages converted from saved sorted IDs before touching selectors.",
+    "geometry_and_capacity": "Require idx_block == page_size == 4 and the compiled cap 2051, otherwise keep cell IDs. The causal tail and one ranked cutoff block are the only possibly short selected pages, and selection always keeps each short page from offset 0. For width 2051, at most 514 pages: omitted cells <=6, and width plus omitted cells must be a multiple of 4, so total omission <=5. Two uint32 headers plus 514 uint32 IDs are 2064 bytes/row versus 8204 bytes; this is a footprint calculation, not allocated memory or HBM evidence. Use uint32 logical IDs to handle contexts above 262144 cells.",
+    "exact_decode": "For dense selected-cell slot i, add each descriptor deficit whose dense_end <= i (test both against original i); then divide by four for compact page ordinal and take the remainder for its cell offset. Look up the logical page at consumption time; its mapping can be -1. Keep the existing cell order, masking, zero padding, tile boundaries, per-wave online max/value fold and merge. Reuse a physical page lookup between cells only when their decoded ordinal is equal, including across arbitrary partial-page offsets within a tile.",
+    "selector_contract": "Same live score image and existing order_key (normalized signed zero, NaN lowest), descending score then ascending logical block ID. A full block has weight four; a nonempty causal tail has weight n_kv % 4, empty tail is ignored. Truncate the single last ranked block at the cell budget, retaining offsets 0..take-1; if this block is the tail, emit one short descriptor, not two. Emit logical order, not rank order. Future native emit must handle both sample and wide retry without changing retry status or stable ties; use the existing bitmap/page counts for compact ordinals and track dense positions for the short records. Do not change packed workspace reach or scorer dispatch as a side effect."
+  },
+  "one_fixture_gate": {
+    "archive": "/data/llm-reference/stage-ii-qsa-code-gate/quality/calibration-w1-candidate/qsa-L3",
+    "meta": {
+      "cells": 8192,
+      "first_query": 8184,
+      "query_heads": 16,
+      "kv_heads": 2,
+      "head_dim": 256,
+      "index_heads": 4,
+      "index_dim": 128,
+      "block": 4,
+      "page": 4,
+      "cap": 2051,
+      "top_k_cells": 2048,
+      "v_dtype": "f16",
+      "attention": "online-v2"
+    },
+    "sha256": {
+      "fixture.json": "c22626a978e6461374b53b32c94f34a6906ec949df03132f9185a8cb3440e87e",
+      "selected.i32": "655a0404baf4b225fd23e573b6aee38d7c7c27783f6eb3b1832902b9c466a6d0",
+      "pages.i32": "cc76b029564c7257d6c27e130546ac40603f1e3ae5efc1106b2656294f599ec5",
+      "k.i8": "cc37ff2dd412dba7051dcf003d00048ca41f8394f2dcff8a37ede5356ed5bddf",
+      "v.i8": "2fae81aae5a21c4753a398aded8c0bb73b2391702da478ecdfb6bb8a36eee255",
+      "k-scale.f16": "d85d1f248efa4ab34a9a81cddd2013136eec27f47835850ecd5324c4c30d3b42",
+      "v-scale.f16": "67f795ae5ca93d6b8a7bce4e5d3e7909b8f790963e918e8866ce5c4ecf8f5292",
+      "q.f32": "95e0b6b826eabf15f30a3f4019bb848f3161c454f4e43045015b9d282ea3191e",
+      "attention.f32": "b2a28cdd214d0e17a921c5e0a2a7bc4a25839ae028eb78891e9d255f2e91b30a",
+      "score-8184.f32": "517378828877147b82c1718e280598792cb4b8e9901925de2e16b4e50b9b1b87",
+      "score-8185.f32": "100bc8024f4ba83831faa767f218d6be049ddca758dca17fdc864d54e0e577b4",
+      "score-8186.f32": "f440f49b910bcaffef3c837d1f2fcb50132945d41682f377fc7e463ac668c0c1",
+      "score-8187.f32": "266ef98ecea95e48df1769392edbc8b4c090192eec79e8564af2a718c830127d",
+      "score-8188.f32": "fc9ed2f5a4365cb90718a8eb979dc57668966bc57d99a5a404f2f230d32bb2ea",
+      "score-8189.f32": "1d46f665aca0396e6207ec05d95fbaa85bf14d015c94554721886541d7fdcc7e",
+      "score-8190.f32": "b0667e8d380e091889292f04c043dbe625e4704c089d59563f6cb65e6fa96140",
+      "score-8191.f32": "0b34092d98f9691ae27e3652094c1870016aa3497759c26608b4da86ce5e9da9"
+    },
+    "rows": [
+      {
+        "position": 8184,
+        "page_entries": 514,
+        "partial_dense_end_and_deficit": [
+          [
+            770,
+            2
+          ],
+          [
+            2051,
+            3
+          ]
+        ],
+        "partial_logical_pages": [
+          806,
+          2046
+        ]
+      },
+      {
+        "position": 8185,
+        "page_entries": 514,
+        "partial_dense_end_and_deficit": [
+          [
+            1745,
+            3
+          ],
+          [
+            2051,
+            2
+          ]
+        ],
+        "partial_logical_pages": [
+          1893,
+          2046
+        ]
+      },
+      {
+        "position": 8186,
+        "page_entries": 513,
+        "partial_dense_end_and_deficit": [
+          [
+            2051,
+            1
+          ]
+        ],
+        "partial_logical_pages": [
+          2046
+        ]
+      },
+      {
+        "position": 8187,
+        "page_entries": 513,
+        "partial_dense_end_and_deficit": [
+          [
+            895,
+            1
+          ]
+        ],
+        "partial_logical_pages": [
+          879
+        ]
+      },
+      {
+        "position": 8188,
+        "page_entries": 514,
+        "partial_dense_end_and_deficit": [
+          [
+            882,
+            2
+          ],
+          [
+            2051,
+            3
+          ]
+        ],
+        "partial_logical_pages": [
+          913,
+          2047
+        ]
+      },
+      {
+        "position": 8189,
+        "page_entries": 514,
+        "partial_dense_end_and_deficit": [
+          [
+            1321,
+            3
+          ],
+          [
+            2051,
+            2
+          ]
+        ],
+        "partial_logical_pages": [
+          1613,
+          2047
+        ]
+      },
+      {
+        "position": 8190,
+        "page_entries": 513,
+        "partial_dense_end_and_deficit": [
+          [
+            2051,
+            1
+          ]
+        ],
+        "partial_logical_pages": [
+          2047
+        ]
+      },
+      {
+        "position": 8191,
+        "page_entries": 513,
+        "partial_dense_end_and_deficit": [
+          [
+            947,
+            1
+          ]
+        ],
+        "partial_logical_pages": [
+          1096
+        ]
+      }
+    ],
+    "cpu_exhaustive_descriptor_cases": 991,
+    "cpu_result": "Expanded pages match all 8 captured cell rows and the existing head-0 physical-row mapping. Exhaustive 991 nonempty omission/prefix-count layouts with up to two short pages round-trip. Real rows include separate partial ranked blocks and causal tails; this check does not establish GPU parity.",
+    "test_design": "One existing L3 fixture contains q, paged INT8 K/V/scales, table, selected IDs, complete-block scores, and online attention. Compare explicit versus compact GPU attention bitwise on these 8 real rows, including injected missing-page entries as a variant of the same table. If evaluating direct emit, use small deterministic score mutations in the same harness to force equal-score tie, empty tail, interior trim, tail trim, and sample retry; the sample dispatch requires 256 rows so expand for correctness only. Archived score files omit the FP32 tail; do not claim real tail-score replay from them.",
+    "acceptance_and_limits": "Require exact expanded IDs and bitwise output, no new spills or LDS/occupancy regression; count all work if timing pack/emit together with attention. Eight real queries cannot establish saturated throughput, and duplicated query rows cannot establish real cache behavior. Treat operator timings here only as a smoke check; no new large model sweep."
+  }
+}
