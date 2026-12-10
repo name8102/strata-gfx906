@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "task_id": "stage-ii-integration1",
+  "archive": "/data/llm-reference/stage-ii-integration1/quality",
+  "candidate_commit": "b51d2d610e67f244c62d5b7e56c38d453b28d4a0",
+  "included_engine_changes": {
+    "hc_inject": "cc15d0783c7b12ec22cf80a8550809508de0dd49",
+    "q6_head": "e67de32e9ad83d2be3cfd3198da6f13b2b096b0b",
+    "full_head_dflash_restore": "3157ccbcfec74c57f4ef23e637e6656ad50f2842"
+  },
+  "control_commit": "8458f69a3a44d09716c0ff74b863b88914f783c",
+  "prior_hc_commit": "7333092c1950380b51653ef1d0837eb3a3176443",
+  "identity_check": "All 1145 tracked engine blobs in the Workstation build source matched the candidate commit. Executable hashes were recomputed and run commands checked against the prior HC arms. Model inputs, tuning table, reference manifests and token positions are unchanged. The integrated executable needs no HC switch.",
+  "output_check": "All six complete FP32 logit files and row-score JSON files matched the respective prior HC arm hashes. Independent-reference summary scores also matched exactly. This verifies 512 scored rows per arm, not equality between the integrated and scoped control logits.",
+  "scope": "Cold 8192-token fixed scoring and T=1 continuation. T=1 does not select the paired Q6 head; no DFlash2 session restore was exercised. These runs do not revalidate multi-row Q6, DFlash2 generation or long-context operation. Prefill and Window timings are observations from scoring, not generation-throughput acceptance. Whole-process sampled GPU joules include load and are not phase energy. Host process RSS was not measured.",
+  "result": "No additional numerical change in these three cases beyond the HC Inject behavior already measured; its mixed independent-reference quality remains. All experts and planned sequence storage are unchanged; sampled peak VRAM differences are at most 36 KiB.",
+  "executables_sha256": {
+    "/data/llm-reference/stage-ii-integration1/build/strata": "c15c190605f83a2b9c32f673935391993c31fedea6c03c434297e0e25ea5d6e9",
+    "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+    "/data/llm-reference/stage-ii-c-dev/build/strata": "e62230f0f1d52c7bbf11f1e732d5b49c7ae6ee3d62b9d578d8b3b040605a5e9d"
+  },
+  "cases": {
+    "calibration": {
+      "scored_rows": 256,
+      "reference_manifest_sha256": "59d8236ced401be2e57cda8c6a58c54bcb9164d4952b1d26d154bad102c29ca4",
+      "candidate_minus_control_peak_vram_bytes": 36864,
+      "candidate": {
+        "prior_hc_arm": "/data/llm-reference/stage-ii-c-quality/calibration-w1-candidate",
+        "artifact_sha256": {
+          "logits.f32": "64a609c4615ac18ff1c15c921ce0b5c910401a653d47a16c49f57b458b807443",
+          "rows.json": "7c979fe02ca59ca4f2b854c63b89c1a32c58a554d95ef0e90690e721f811a224",
+          "hardware.json": "05cdf39ba07dd4a8c5ee514959c4b8642d1b566ad2c49bf87ab52fa939c59716"
+        },
+        "process_seconds": 30.777359696978237,
+        "mean_kld": 0.07592242254153961,
+        "p99_kld": 0.30447483389161584,
+        "prefill_seconds": 7.48045,
+        "fixed_t1_window_seconds": 4.24844,
+        "samples": 123,
+        "peak_vram_bytes": 15955456000,
+        "sampled_process_gpu_joules": 1668.165208219,
+        "edge_start_c": 35.0,
+        "edge_peak_c": 46.0
+      },
+      "control": {
+        "prior_hc_arm": "/data/llm-reference/stage-ii-c-quality/calibration-w1-control",
+        "artifact_sha256": {
+          "logits.f32": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+          "rows.json": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b",
+          "hardware.json": "d462708aa592572f67e61f39fbb7b81b1d8983591f14c80770994599f43bfdd1"
+        },
+        "process_seconds": 31.107397597981617,
+        "mean_kld": 0.061607452208023036,
+        "p99_kld": 0.6849604883151101,
+        "prefill_seconds": 7.60584,
+        "fixed_t1_window_seconds": 4.26072,
+        "samples": 124,
+        "peak_vram_bytes": 15955419136,
+        "sampled_process_gpu_joules": 1672.5745854795002,
+        "edge_start_c": 31.0,
+        "edge_peak_c": 44.0
+      }
+    },
+    "heldout-prose": {
+      "scored_rows": 128,
+      "reference_manifest_sha256": "5996c1ec60caddffbba924cbae6ee3a02935939e5f9b4e106fa7dad705d94567",
+      "candidate_minus_control_peak_vram_bytes": 24576,
+      "candidate": {
+        "prior_hc_arm": "/data/llm-reference/stage-ii-c-heldout/heldout-prose-w1-candidate",
+        "artifact_sha256": {
+          "logits.f32": "adaeefe1592520b6536d525ac8633cc731120426f3ef5ecb58aaf56ca6dda4e2",
+          "rows.json": "9b41fc5eb7cd8b7c0b3ab6dd6d8a9de7d91362092c8adba7879e007da14ddfa4",
+          "hardware.json": "df0b60046c2d94941e50d025507a752e0dee6e519aaaa2dfb9a1a9fea4503201"
+        },
+        "process_seconds": 28.288550116005354,
+        "mean_kld": 0.018013344518716907,
+        "p99_kld": 0.11168780526263769,
+        "prefill_seconds": 7.42627,
+        "fixed_t1_window_seconds": 2.17477,
+        "samples": 113,
+        "peak_vram_bytes": 15955447808,
+        "sampled_process_gpu_joules": 1456.910728611,
+        "edge_start_c": 38.0,
+        "edge_peak_c": 45.0
+      },
+      "control": {
+        "prior_hc_arm": "/data/llm-reference/stage-ii-c-heldout/heldout-prose-w1-control",
+        "artifact_sha256": {
+          "logits.f32": "8c510286c4ae36c5cc30913b644b44442a2ca62e38e1f1675612b5b13bbddae3",
+          "rows.json": "03ea2c42380af8c821f556764207038ba37a05650b541698c37458198570f426",
+          "hardware.json": "3fe0e228d6afd2f7b2c4651e5eda4ebd3543566d2fab9283bc051037e85da2c7"
+        },
+        "process_seconds": 28.593297635030467,
+        "mean_kld": 0.016037356941950954,
+        "p99_kld": 0.05923091452725271,
+        "prefill_seconds": 7.65363,
+        "fixed_t1_window_seconds": 2.17694,
+        "samples": 114,
+        "peak_vram_bytes": 15955423232,
+        "sampled_process_gpu_joules": 1419.402197647,
+        "edge_start_c": 36.0,
+        "edge_peak_c": 46.0
+      }
+    },
+    "heldout-code-math": {
+      "scored_rows": 128,
+      "reference_manifest_sha256": "ac941fe337a8892cad72360a1288b3e1d92a09ba7001156b93bcc36fd053772b",
+      "candidate_minus_control_peak_vram_bytes": -4096,
+      "candidate": {
+        "prior_hc_arm": "/data/llm-reference/stage-ii-c-heldout/heldout-code-math-w1-candidate",
+        "artifact_sha256": {
+          "logits.f32": "2378f6a819a76cb520946d596e78b2dc4933dfbe3f98cdffd0215e346bdd29e1",
+          "rows.json": "d26e6faf1ba0764914906115c8bdd8cd210a8bf945dd4a62ec65ed7b34ff4fa6",
+          "hardware.json": "2d56efbbbba896ed25804da0771831d82f9aa87db7cff9ac5c1ce8e92e38e941"
+        },
+        "process_seconds": 28.562806276022457,
+        "mean_kld": 0.011015398566001137,
+        "p99_kld": 0.11191939054239218,
+        "prefill_seconds": 7.34422,
+        "fixed_t1_window_seconds": 2.174,
+        "samples": 114,
+        "peak_vram_bytes": 15955406848,
+        "sampled_process_gpu_joules": 1421.160634911,
+        "edge_start_c": 39.0,
+        "edge_peak_c": 46.0
+      },
+      "control": {
+        "prior_hc_arm": "/data/llm-reference/stage-ii-c-heldout/heldout-code-math-w1-control",
+        "artifact_sha256": {
+          "logits.f32": "924e740b49a0c13875185c954a3f35da1528a09b9a3ff1d4ef39a3c16391255b",
+          "rows.json": "87eed0089bb812b801f156886ded1e676d3ac75eb724712c35d108e82a064d25",
+          "hardware.json": "5ec13faa54fac19a78f0288b78a11ac50a9d2fb42755588433d4aa5840fb01b0"
+        },
+        "process_seconds": 28.913938944984693,
+        "mean_kld": 0.01271050741666459,
+        "p99_kld": 0.09337559441479723,
+        "prefill_seconds": 7.85398,
+        "fixed_t1_window_seconds": 2.1825,
+        "samples": 116,
+        "peak_vram_bytes": 15955410944,
+        "sampled_process_gpu_joules": 1404.8855570820003,
+        "edge_start_c": 38.0,
+        "edge_peak_c": 46.0
+      }
+    }
+  },
+  "resources": {
+    "max_sampled_vram_bytes": 15955456000,
+    "peak_vram_delta_bytes_range": [
+      -4096,
+      36864
+    ],
+    "total_gpu_samples": 704,
+    "power_limit_w": 125,
+    "resident_experts": 10240,
+    "logical_context_cells": 262144,
+    "resident_kv_cells": 32768,
+    "sequence_device_bytes": 752026112,
+    "sequence_pinned_host_bytes": 2768240640
+  }
+}
