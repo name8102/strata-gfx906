@@ -662,24 +662,6 @@ __device__ __forceinline__ float q6_q8_dot_impl(int vl, int vh, const int* __res
     }
     return d * sumf;
 }
-// q6_q8_dot_impl with the two scales already in registers (#6526: shared by Q6KTraits on CUDA & HIP and by
-// CUDA's interleaved kernels): the same expression in the same order
-__device__ __forceinline__ float q6_q8_dot_sc(int vl, int vh, const int* __restrict__ u, int sc0, int sc1, float d,
-                                            const float* __restrict__ d8) {
-    float sumf = 0.0f;
-    const int scs[2] = {sc0, sc1};
-#pragma unroll
-    for (int i = 0; i < 2; ++i) {
-        const int sc = scs[i];
-        const int vil = (vl >> (4 * i)) & 0x0f0f0f0f;
-        const int vih = ((vh >> (4 * i)) << 4) & 0x30303030;
-        const int vi = __vsubss4(vil | vih, 0x20202020);
-        sumf += d8[i] * (STRATA_DP4A(vi, u[i], 0) * sc);
-    }
-    return d * sumf;
-}
-  // !__HIPCC__
-
 __device__ __forceinline__ float q6_q8_dot(const Q6KBlock* __restrict__ w,
                                           const Q81Block* __restrict__ x, int iqs) {
     const int bq8_offset = 4 * (iqs / 16) + (iqs % 16) / 8;
@@ -1009,21 +991,31 @@ struct Q3KTraits {
         return q3_q8_dot_impl(r.vl, r.vh, u, r.scales, r.scale_offset, r.d, d8);
     }
 };
+__device__ __forceinline__ int decode_q6_bytes(int vl, int vh, int i) {
+    const uint32_t lo = (uint32_t(vl) >> (4 * i)) & 0x0f0f0f0f;
+    const uint32_t hi = (uint32_t(vh) << (4 - 4 * i)) & 0x30303030;
+    // Subtract 32 in every byte: adding 96 to a [0,63] code cannot carry into the next byte.
+    return int(((lo | hi) + 0x60606060u) ^ 0x80808080u);
+}
+
 struct Q6KTraits {
     using Block = Q6KBlock;
     [[maybe_unused]] static constexpr int TYPE = 14;   // ggml type
     static constexpr int DIV = 256, T = 32, KBY = 8, BPI = WARPS * WARP / 32;
     __device__ static int kqs(int tid) { return tid % 32; }
-    struct W { int vl, vh, sc0, sc1; float d; int bq8_offset; };
+    struct W { int v[2], sc[2]; float d; int bq8_offset; };
     __device__ static W load(const Block* __restrict__ w, int iqs) {
         W r;
         r.bq8_offset = 4 * (iqs / 16) + (iqs % 16) / 8;
         const int scale_offset = 8 * (iqs / 16) + (iqs % 16) / 4;
         const int vh_shift = 2 * ((iqs % 16) / 8);
-        r.vl = load_int_b2(w->ql, iqs);
-        r.vh = load_int_b2(w->qh, 8 * (iqs / 16) + iqs % 8) >> vh_shift;
-        r.sc0 = w->scales[scale_offset];
-        r.sc1 = w->scales[scale_offset + 4];
+        const int vl = load_int_b2(w->ql, iqs);
+        const int vh = load_int_b2(w->qh, 8 * (iqs / 16) + iqs % 8) >> vh_shift;
+#pragma unroll
+        for (int i = 0; i < 2; ++i) {
+            r.v[i] = decode_q6_bytes(vl, vh, i);
+            r.sc[i] = w->scales[scale_offset + 4 * i];
+        }
         r.d = w->d;
         return r;
     }
@@ -1039,7 +1031,14 @@ struct Q6KTraits {
         return v;
     }
     __device__ static float apply_loaded(const W& r, const X& x) {
-        return q6_q8_dot_sc(r.vl, r.vh, x.u, r.sc0, r.sc1, r.d, x.d8);
+        float sumf = 0.0f;
+#pragma unroll
+        for (int i = 0; i < 2; ++i) {
+            const int dot = STRATA_DP4A(r.v[i], x.u[i], 0);
+            // |dot| <= 4 * 32 * 128, and |sc| <= 128.
+            sumf += x.d8[i] * __mul24(dot, r.sc[i]);
+        }
+        return r.d * sumf;
     }
     __device__ static float apply(const W& r, const Q81Block* __restrict__ x, int iqs) {
         return apply_loaded(r, load_x(x, iqs, r.bq8_offset));
