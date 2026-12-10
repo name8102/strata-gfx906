@@ -14,4 +14,9 @@ void native_moe_combine(const float* parts, const float* weights, const float* s
 void native_moe_combine_multi(const float* parts, const float* weights, const float* shared, float* output,
                               int64_t n_embd, int64_t k, int n_tok, void* stream);
 
+/// Compiled geometry, compact rows and 16-byte aligned parts/shared/residual. Shared is already gated.
+/// Update the FP32 residual in place; do not write a combined row.
+void native_moe_combine_hc(const float* parts, const float* weights, const float* shared,
+                           float* residual, const float* inject, int n_tok, void* stream);
+
 }  // namespace strata::kernels

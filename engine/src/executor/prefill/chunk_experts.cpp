@@ -215,7 +215,7 @@ void ChunkExperts::run(int64_t layer, const model::qwen4::LayerWeights& weights,
         }
         if (copied) check(hipEventRecord(m.free[buffer], m.compute), "release staged expert group after last read");
     }
-    model::qwen4::finish_experts(g, rows, shared_half, x, moe, m.compute);
+    model::qwen4::finish_experts(g, rows, shared_half, x, moe, m.compute, fixture.has_value());
     if (fixture) {
         fixture->dump("experts.i32", moe.experts + first_sample*k, sample, k, k);
         fixture->dump("weights.f32", moe.weights + first_sample*k, sample, k, k);

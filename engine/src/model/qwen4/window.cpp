@@ -264,8 +264,13 @@ void window_moe(const LayerWeights& w, const core::ModelGeometry& g, const ops::
                        {{x.wide_a, x.width, g.n_ff, g.n_ff}, {x.wide_b, x.width, g.n_ff, g.n_ff},
                         {x.gate, x.width, 1, 1}, ops::Q8Output::compact(x.shared_activation, x.width, g.n_ff)},
                        {x.shared, x.width, g.n_embd, g.n_embd}, stream);
-    ops::combine_experts({x.parts, entries, g.n_embd, g.n_embd}, {x.route_weights, x.width, k, k},
-                         {x.shared, x.width, g.n_embd, g.n_embd}, {x.output, x.width, g.n_embd, g.n_embd}, stream);
+    const auto n = g.n_embd;
+    const ops::F32Rows routed{x.parts, entries, n, n}, weights{x.route_weights, x.width, k, k}, shared{x.shared, x.width, n, n};
+#if defined(STRATA_HIP_GFX906)
+    const ops::HcWrite hc{{x.residual, x.width, g.hc_dim(), g.hc_dim()}, {x.inject, x.width, g.hc, g.hc}};
+    if (ops::try_combine_experts_hc(routed, weights, shared, hc, stream)) return;
+#endif
+    ops::combine_experts(routed, weights, shared, {x.output, x.width, n, n}, stream);
     write_hc(g, x, stream);
 }
 

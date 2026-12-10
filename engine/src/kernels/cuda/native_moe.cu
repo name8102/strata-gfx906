@@ -23,6 +23,7 @@
 #include "strata/kernels/native_moe.hpp"
 #include "strata/core/geometry.hpp"
 #include <cuda_runtime.h>
+#include "native_gr_post_weight.cuh"
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -46,14 +47,17 @@ __global__ void combine(const float* __restrict__ parts, const float* __restrict
     if (shared) sum += shared[col];
     output[col] = sum;
 }
+constexpr int HC = strata::core::kCompiledGeometry.hc;
+
+template<bool WriteResidual = false>
 __global__ void combine_vec4(const float4* __restrict__ parts4, const float* __restrict__ weights,
-                                 const float4* __restrict__ shared4, float4* __restrict__ output4,
-                                 int64_t n4) {
+                             const float4* __restrict__ shared4, float4* __restrict__ output4,
+                             int64_t n4, const float* __restrict__ inject = nullptr) {
     const int64_t tk = blockIdx.y;
     parts4 += tk * KU * n4;
     weights += tk * KU;
     shared4 += tk * n4;
-    output4 += tk * n4;
+    output4 += tk * n4 * (WriteResidual ? HC : 1);
     const int64_t c4 = int64_t(blockIdx.x) * blockDim.x + threadIdx.x;
     if (c4 >= n4) return;
     const float w0 = __ldg(weights + 0);
@@ -76,7 +80,18 @@ __global__ void combine_vec4(const float4* __restrict__ parts4, const float* __r
     sum.y += sh.y;
     sum.z += sh.z;
     sum.w += sh.w;
-    output4[c4] = sum;
+    if constexpr (WriteResidual) {
+#pragma unroll
+        for (int c = 0; c < HC; ++c) {
+            const float sc = detail::gr_post_weight(inject[tk * HC + c], 1.0f / float(HC));
+            float4& r = output4[c * n4 + c4];
+            const float4 old = r;
+            r = make_float4(__fmaf_rn(sum.x, sc, old.x), __fmaf_rn(sum.y, sc, old.y),
+                            __fmaf_rn(sum.z, sc, old.z), __fmaf_rn(sum.w, sc, old.w));
+        }
+    } else {
+        output4[c4] = sum;
+    }
 }
 bool valid_span(const void* p, size_t bytes) {
     const auto address = reinterpret_cast<uintptr_t>(p);
@@ -102,7 +117,7 @@ void native_moe_combine(const float* parts, const float* weights, const float* s
     if (k == KU && shared != nullptr && (n_embd & 3) == 0 &&
         (((uintptr_t) parts | (uintptr_t) shared | (uintptr_t) output) & 15u) == 0) {
         const int64_t n4 = n_embd >> 2;
-        combine_vec4<<<unsigned((n4 + 127) / 128), 128, 0, static_cast<cudaStream_t>(stream)>>>(
+        combine_vec4<><<<unsigned((n4 + 127) / 128), 128, 0, static_cast<cudaStream_t>(stream)>>>(
             reinterpret_cast<const float4*>(parts), weights, reinterpret_cast<const float4*>(shared),
             reinterpret_cast<float4*>(output), n4);
     } else {
@@ -119,13 +134,26 @@ void native_moe_combine_multi(const float* parts, const float* weights, const fl
     if (k == KU && shared != nullptr && (n_embd & 3) == 0 &&
         (((uintptr_t) parts | (uintptr_t) shared | (uintptr_t) output) & 15u) == 0) {
         const int64_t n4 = n_embd >> 2;
-        combine_vec4<<<dim3(unsigned((n4 + 127) / 128), (unsigned) n_tok), 128, 0, static_cast<cudaStream_t>(stream)>>>(
+        combine_vec4<><<<dim3(unsigned((n4 + 127) / 128), (unsigned) n_tok), 128, 0, static_cast<cudaStream_t>(stream)>>>(
             reinterpret_cast<const float4*>(parts), weights, reinterpret_cast<const float4*>(shared),
             reinterpret_cast<float4*>(output), n4);
     } else {
         combine<<<dim3(unsigned((n_embd + 255) / 256), (unsigned) n_tok), 256, 0, static_cast<cudaStream_t>(stream)>>>(
             parts, weights, shared, output, n_embd, int(k));
     }
+    const auto error = cudaGetLastError();
+    if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
+}
+
+void native_moe_combine_hc(const float* parts, const float* weights, const float* shared,
+                           float* residual, const float* inject, int n_tok, void* stream) {
+    constexpr int64_t n4 = strata::core::kCompiledGeometry.n_embd / 4;
+    // One wave per block spreads a short Window across more CUs.
+    constexpr unsigned threads = 64;
+    combine_vec4<true><<<dim3(unsigned((n4 + threads - 1) / threads), unsigned(n_tok)), threads, 0,
+                         static_cast<cudaStream_t>(stream)>>>(
+        reinterpret_cast<const float4*>(parts), weights, reinterpret_cast<const float4*>(shared),
+        reinterpret_cast<float4*>(residual), n4, inject);
     const auto error = cudaGetLastError();
     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
 }

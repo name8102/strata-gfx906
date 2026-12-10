@@ -137,6 +137,10 @@ void moe_combine16(const uint16_t* Dm16, const int32_t* slot, const float* w, co
 void moe_combine4_f16shared(const float* Dm, const int32_t* slot, const float* w, const uint16_t* shared,
                             const float* sg, float* bo, int64_t T, void* stream, const float* row_sd,
                             bool dm16);
+/// Update packed FP32 residual streams in place, without a combined row. Uses compiled geometry and
+/// 16-byte aligned inputs (routed and shared) and residual. FP16 shared rows retain the FP32 byte pitch.
+void moe_combine_hc(const float* Dm, const int32_t* slot, const float* w, const void* shared,
+                    bool shared_f16, const float* sg, float* residual, const float* inject, int64_t T, void* stream);
 /// --peer-device's prompt share as sums: bo[t, :] = (sum over the k with slot[t, k] < rows_local of w[t, k] *
 /// D[slot[t, k], :], in k order) + peer[t, :] + shared[t, :] * sigmoid(sg[t]).  `peer` (the peer's per-token sums)
 /// may be mapped host memory.

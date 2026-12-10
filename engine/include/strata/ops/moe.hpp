@@ -58,4 +58,14 @@ struct GroupedReduction {
 void combine_experts(GroupedReduction routes, F32Rows shared, F32Output output, void* stream);
 void combine_experts(GroupedReduction routes, F16Rows shared, F32Output output, void* stream);
 
+struct HcWrite {
+    F32Output residual;
+    F32Rows inject;
+};
+// Fused epilogue for compact residual/inject views in the compiled geometry.
+// Return false without launching if the vector path is not available.
+bool try_combine_experts_hc(F32Rows routed, F32Rows weights, F32Rows shared, HcWrite hc, void* stream);
+bool try_combine_experts_hc(GroupedReduction routes, F32Rows shared, HcWrite hc, void* stream);
+bool try_combine_experts_hc(GroupedReduction routes, F16Rows shared, HcWrite hc, void* stream);
+
 }  // namespace strata::ops

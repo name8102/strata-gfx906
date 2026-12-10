@@ -375,16 +375,24 @@ bool shared_chunk(const LayerWeights& weights, const core::ModelGeometry& g, int
 }
 
 void finish_experts(const core::ModelGeometry& g, int64_t rows, bool shared_half,
-                    ChunkAttention& x, const ChunkMoe& moe, void* stream) {
+                    ChunkAttention& x, const ChunkMoe& moe, void* stream, [[maybe_unused]] bool materialize_combined) {
     const auto n = g.n_embd, k = g.n_expert_used;
     const ops::GroupedReduction routes{{moe.down_rows, rows * k, n, n}, {moe.weights, rows, k, k},
                                         moe.row_for_route, x.down};
     const ops::F32Output output{x.output, rows, n, n};
+    const auto finish = [&](auto shared) {
+#if defined(STRATA_HIP_GFX906)
+        // The fixture saves the combined row as well as the updated residual.
+        const ops::HcWrite hc{{x.residual, rows, g.hc_dim(), g.hc_dim()}, {x.inject, rows, g.hc, g.hc}};
+        if (!materialize_combined && ops::try_combine_experts_hc(routes, shared, hc, stream)) return;
+#endif
+        ops::combine_experts(routes, shared, output, stream);
+        prefill::gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+    };
     if (shared_half)
-        ops::combine_experts(routes, ops::F16Rows{reinterpret_cast<const uint16_t*>(x.convolved), rows, n, 2 * n}, output, stream);
+        finish(ops::F16Rows{reinterpret_cast<const uint16_t*>(x.convolved), rows, n, 2 * n});
     else
-        ops::combine_experts(routes, ops::F32Rows{x.convolved, rows, n, n}, output, stream);
-    prefill::gr_write(x.residual, x.output, x.inject, g.hc, rows, stream);
+        finish(ops::F32Rows{x.convolved, rows, n, n});
 }
 
 }  // namespace strata::model::qwen4

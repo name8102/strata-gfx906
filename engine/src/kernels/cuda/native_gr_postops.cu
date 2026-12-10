@@ -24,6 +24,7 @@
 
 #include "strata/kernels/native_gr_postops.hpp"
 #include <cuda_runtime.h>
+#include "native_gr_post_weight.cuh"
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -34,11 +35,7 @@ namespace strata::kernels {
 namespace {
 constexpr int THREADS = 256;
 __device__ __forceinline__ float sigmoid(float x) { return 1.0f / (1.0f + expf(-x)); }
-// ggml SCALE uses scale*x+bias, including its +0 bias. Retain this operation
-// explicitly so compile-time zero does not change signed-zero behavior.
-__device__ __forceinline__ float scale_zero_bias(float x, float scale) {
-    return __fmaf_rn(scale, x, 0.0f);
-}
+using detail::scale_zero_bias;
 __global__ void down_silu(float* lo, int count, float scale) {
     const std::size_t i = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
     if (i >= std::size_t(count)) return;
@@ -77,7 +74,7 @@ __global__ void post(const float* residual, const float* __restrict__ block_out,
     inject += t * std::size_t(hc);
     output += t * std::size_t(n_embd) * hc;
     const int c = int(i / n_embd), d = int(i % n_embd);
-    const float weight = scale_zero_bias(sigmoid(scale_zero_bias(inject[c], scale)), 2.0f);
+    const float weight = detail::gr_post_weight(inject[c], scale);
     // Exact residual/output alias is supported; no other thread reads residual[i].
     output[i] = __fmaf_rn(block_out[d], weight, residual[i]);
 }
@@ -90,7 +87,7 @@ __global__ void post_multi(const float* residual, const float* __restrict__ bloc
     const long long t = blockIdx.y;
     residual += t * r_stride; output += t * r_stride; block_out += t * b_stride; inject += t * i_stride;
     const int c = int(i / n_embd), d = int(i % n_embd);
-    const float weight = scale_zero_bias(sigmoid(scale_zero_bias(inject[c], scale)), 2.0f);
+    const float weight = detail::gr_post_weight(inject[c], scale);
     // Exact residual/output alias is supported; no other thread reads residual[i].
     output[i] = __fmaf_rn(block_out[d], weight, residual[i]);
 }

@@ -1,5 +1,6 @@
 #include "strata/ops/moe.hpp"
 
+#include "strata/core/geometry.hpp"
 #include "strata/diagnostics/operator_trace.hpp"
 #include "strata/kernels/native_moe.hpp"
 #include "strata/prefill/kernels.hpp"
@@ -94,6 +95,48 @@ void combine_experts(GroupedReduction r, F16Rows shared, F32Output y, void* stre
     assert(r.routed.stride == y.columns && shared.stride == 2 * y.columns && y.stride == y.columns);
     prefill::moe_combine4_f16shared(r.routed.data, r.row_for_route, r.route_weights.data, shared.data,
                                     r.shared_gate_logits, y.data, y.rows, stream, nullptr, false);
+}
+
+namespace {
+
+bool supports_hc(F32Rows routed, F32Rows weights, HcWrite hc, const void* shared) {
+    constexpr auto g = core::kCompiledGeometry;
+    const auto rows = weights.rows;
+    return g.n_embd % 4 == 0 && rows > 0 && weights.columns == g.n_expert_used && weights.stride == weights.columns &&
+           routed.rows == rows * weights.columns && routed.columns == g.n_embd && routed.stride == routed.columns &&
+           hc.residual.rows == rows && hc.residual.columns == g.hc_dim() && hc.residual.stride == g.hc_dim() &&
+           hc.inject.rows == rows && hc.inject.columns == g.hc && hc.inject.stride == g.hc &&
+           ((reinterpret_cast<uintptr_t>(routed.data) | reinterpret_cast<uintptr_t>(shared) |
+             reinterpret_cast<uintptr_t>(hc.residual.data)) & 15u) == 0;
+}
+
+template<class Shared>
+bool combine_grouped_hc(GroupedReduction r, Shared shared, HcWrite hc, bool f16, void* stream) {
+    if (!supports_hc(r.routed, r.route_weights, hc, shared.data) || shared.rows != r.route_weights.rows ||
+        shared.columns != r.routed.columns || shared.stride != (f16 ? 2 : 1) * shared.columns)
+        return false;
+    prefill::moe_combine_hc(r.routed.data, r.row_for_route, r.route_weights.data, shared.data, f16,
+                           r.shared_gate_logits, hc.residual.data, hc.inject.data, shared.rows, stream);
+    return true;
+}
+
+}  // namespace
+
+bool try_combine_experts_hc(F32Rows routed, F32Rows weights, F32Rows shared, HcWrite hc, void* stream) {
+    if (!supports_hc(routed, weights, hc, shared.data) || shared.rows != weights.rows ||
+        shared.columns != routed.columns || shared.stride != shared.columns)
+        return false;
+    kernels::native_moe_combine_hc(routed.data, weights.data, shared.data, hc.residual.data,
+                                  hc.inject.data, shared.rows, stream);
+    return true;
+}
+
+bool try_combine_experts_hc(GroupedReduction routes, F32Rows shared, HcWrite hc, void* stream) {
+    return combine_grouped_hc(routes, shared, hc, false, stream);
+}
+
+bool try_combine_experts_hc(GroupedReduction routes, F16Rows shared, HcWrite hc, void* stream) {
+    return combine_grouped_hc(routes, shared, hc, true, stream);
 }
 
 }  // namespace strata::ops

@@ -82,6 +82,6 @@ void route_chunk(const LayerWeights& weights, const core::ModelGeometry& geometr
 bool shared_chunk(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t rows,
                    ChunkAttention& chunk, ops::Projection& gemm);
 void finish_experts(const core::ModelGeometry& geometry, int64_t rows, bool shared_half,
-                    ChunkAttention& chunk, const ChunkMoe& moe, void* stream);
+                    ChunkAttention& chunk, const ChunkMoe& moe, void* stream, bool materialize_combined);
 
 }  // namespace strata::model::qwen4

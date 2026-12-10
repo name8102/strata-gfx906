@@ -1289,13 +1289,29 @@ __global__ void moe_combine_kernel(const float* __restrict__ Dm, const int32_t* 
     bo[i] = s + shared[i] * sigm(sg[t]);
 }
 
-// W (X5): four columns per thread, one float4 load per slot; the per-element expression and the k order are unchanged
-// (bitwise equal to moe_combine_kernel). Needs 16-byte aligned Dm / shared / bo (N * 4 bytes per row is a multiple of 16).
-template <class Shared>
+template<bool WriteResidual>
+__device__ __forceinline__ void store_moe4(float4* out, const float* inject, int64_t i, int64_t t,
+                                          int64_t d, float4 value) {
+    if constexpr (WriteResidual) {
+        float4* r = out + t * (D / 4) + d / 4;
+#pragma unroll
+        for (int c = 0; c < HC; ++c) {
+            const float sc = 2.0f * sigm(inject[t * HC + c] / (float) HC);
+            const float4 old = r[c * (N / 4)];
+            r[c * (N / 4)] = make_float4(fmaf(value.x, sc, old.x), fmaf(value.y, sc, old.y),
+                                         fmaf(value.z, sc, old.z), fmaf(value.w, sc, old.w));
+        }
+    } else {
+        out[i] = value;
+    }
+}
+
+// Four columns per thread, one float4 load per slot, in the same rank order as moe_combine_kernel.
+template <class Shared, bool WriteResidual = false>
 __global__ void moe_combine4_kernel(const float* __restrict__ Dm, const int32_t* __restrict__ slot,
                                     const float* __restrict__ w, const Shared* __restrict__ shared,
                                     const float* __restrict__ sg, float4* __restrict__ bo, int64_t T,
-                                    const float* __restrict__ row_sd) {
+                                    const float* __restrict__ row_sd, const float* __restrict__ inject = nullptr) {
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;   // float4 index
     if (i >= T * (N / 4)) return;
     const int64_t t = i / (N / 4), d = (i % (N / 4)) * 4;
@@ -1319,7 +1335,8 @@ __global__ void moe_combine4_kernel(const float* __restrict__ Dm, const int32_t*
     }
     const float g = sigm(sg[t]);
     const float4 sh = load4(shared + t * proj_stride<Shared>(N) + d);
-    bo[i] = make_float4(s.x + sh.x * g, s.y + sh.y * g, s.z + sh.z * g, s.w + sh.w * g);
+    store_moe4<WriteResidual>(bo, inject, i, t, d,
+                             make_float4(s.x + sh.x * g, s.y + sh.y * g, s.z + sh.z * g, s.w + sh.w * g));
 }
 
 // moe_combine4_kernel with the expert rows as FP16 (fused::dm_f16_used(): the down kernels wrote 2,560 halves a row): the same fmaf order, the rows
@@ -2130,6 +2147,19 @@ void moe_combine4_f16shared(const float* Dm, const int32_t* slot, const float* w
         moe_combine4_kernel<<<b, 256, 0, (cudaStream_t) stream>>>(Dm, slot, w, shared, sg,
             reinterpret_cast<float4*>(bo), T, row_sd);
     check("moe_combine4_f16shared");
+}
+void moe_combine_hc(const float* Dm, const int32_t* slot, const float* w, const void* shared,
+                    bool shared_f16, const float* sg, float* residual, const float* inject, int64_t T, void* stream) {
+    const unsigned b = blocks_for(T * (N / 4));
+    const auto st = static_cast<cudaStream_t>(stream);
+    auto* out = reinterpret_cast<float4*>(residual);
+    if (shared_f16)
+        moe_combine4_kernel<uint16_t, true><<<b, 256, 0, st>>>(Dm, slot, w, static_cast<const uint16_t*>(shared), sg,
+                                                             out, T, nullptr, inject);
+    else
+        moe_combine4_kernel<float, true><<<b, 256, 0, st>>>(Dm, slot, w, static_cast<const float*>(shared), sg,
+                                                          out, T, nullptr, inject);
+    check("moe_combine_hc");
 }
 void rms_rows(float* x, const float* w, int64_t rows, int64_t cols, int64_t ld, float eps, void* stream) {
     if (rows <= 0) return;
