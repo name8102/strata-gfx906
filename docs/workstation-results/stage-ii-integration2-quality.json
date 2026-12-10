@@ -1,0 +1,608 @@
+{
+  "schema_version": 1,
+  "archive": [
+    "/data/llm-reference/stage-ii-integration1/quality",
+    "/data/llm-reference/stage-ii-integration2/quality"
+  ],
+  "run_columns": [
+    "integration1",
+    "integration2"
+  ],
+  "build_identity": {
+    "candidate_commits": [
+      "b51d2d610e67f244c62d5b7e56c38d453b28d4a0",
+      "b99ab12c8f94b97567a1c50f65f440fd502dae59"
+    ],
+    "candidate_engine_trees": [
+      "e757f14e84a4e72187ccbe0d0d232c1d595fd008",
+      "358c3b5c0036e844ad604c3e2e87f7ef0f417d23"
+    ],
+    "tracked_engine_blobs_verified": [
+      1145,
+      1146
+    ],
+    "control_commit": "8458f69a33a44d09716c0ff74b863b88914f783c",
+    "prepack_integration_commit": "f38d13b3b609fc3dfb46708edd870cc825f44309",
+    "executables_sha256": {
+      "/data/llm-reference/stage-i-perf/dense-build/strata-qkv-f32": "cd9ee8b113ae4d7f9ba924ea07934a54b397998ab96e9f3780f3e3bf6343800c",
+      "/data/llm-reference/stage-ii-integration1/build/strata": "c15c190605f83a2b9c32f673935391993c31fedea6c03c434297e0e25ea5d6e9",
+      "/data/llm-reference/stage-ii-integration2/build/strata": "26eb9ea4c7dd850fb5b32e566d05152476dae91a3a981d7d81a48435b45a54a0"
+    }
+  },
+  "method": {
+    "outputs": "Compared recomputed SHA-256 of every complete FP32 logit file and every row-score JSON, not just KLD aggregates. Checked exact independent-reference summaries, by-origin summaries, first prediction and worst rows across archives. Recomputed each immutable input token file and reference manifest hash; run arguments and environment match after substituting the candidate executable and output paths. Every run exited successfully.",
+    "allocation_and_telemetry": "Verified process-reported resident experts and planned sequence bytes, all 125 W cap samples, and recomputed sampled peak VRAM per run. Board joules use trapezoidal integration over the recorded process-time samples, including model load; not phase energy. Host RSS was not measured.",
+    "source_identity": "Recomputed Git object hashes of the tracked engine files in both recorded CMake source directories, and checked executable hashes against the archived commands. b99ab12c8 and its engine parent f38d13b3b have the same engine tree."
+  },
+  "prepack": {
+    "dispatch_from_verified_source_and_shape": "All three candidate runs have a cold 8192-row Prefill at 262144 logical capacity with no reused tokens. The same-build CPU workspace test passed this exact case with room for all 2048 completed keys and query rows. At each QSA layer, this makes can_prepack true; automatic dispatch has no runtime toggle.",
+    "runtime_launch_trace_recorded": false,
+    "trace_limit": "The quality commands did not enable operator tracing or a GPU profiler. The decode scorer startup message is not evidence of packed Prefill dispatch. Eligibility and linked ISA are verified; there is no direct launch count in these archives.",
+    "linked_executable_gfx906_kernel_code": {
+      "tail": {
+        "bytes": 740,
+        "sha256": "5bc97ea4f611253bb0b8b9578ddb6f9f126f11ff9fb168567e25b9ce50e3767f"
+      },
+      "pack": {
+        "bytes": 288,
+        "sha256": "6b9bd41b2358ab1d3753ef78137fbfb3da91e081e0669d316e2868350d7269c0"
+      },
+      "inline": {
+        "bytes": 6592,
+        "sha256": "c3df6ada6e55d3697b23bd866efd02ce3c71afde97720c7e2ab444d7716a3df4"
+      },
+      "packed": {
+        "bytes": 5708,
+        "sha256": "508fc2f4190dd76d3f40001522a1968128258d8621a7c80a82f67d7b5ba1aa09"
+      }
+    },
+    "kernel_code_matches_prior_measured_probe": true
+  },
+  "scope": "Cold 8192-token fixed Prefill and T=1 continuation, on calibration, held-out prose, and held-out code/math. No multi-row paired Q6 head, DFlash2 generation or session restore, and no long Prefill. These are scoring runs, not generation throughput acceptance.",
+  "result": "Every complete logit and scored-row artifact matches its corresponding integration1 arm. The three integrated candidate outputs still differ from the scoped control; independent FP32 quality is mixed and unchanged from integration1. No allocation change was observed in reported expert residency or planned sequence storage; timing and board energy are unpaired scoring observations.",
+  "cases": {
+    "calibration": {
+      "allocation": {
+        "layers": 40,
+        "device_weight_bytes": 2434789888,
+        "ple_rows": 160003584,
+        "resident_experts": 10240,
+        "total_experts": 10240,
+        "logical_cells": 262144,
+        "kv_resident_cells": 32768,
+        "sequence_device_bytes": 752026112,
+        "sequence_pinned_host_bytes": 2768240640
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration.tokens",
+          "sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/home/charl/.cache/workstation-inference/gfx906-20261209/calibration-follow.tokens",
+          "sha256": "dd1d2e6f6ffdf4f1cbcbb8a3adc0daf9f901a5359ef92464719dff4f528f23b1",
+          "count": 256
+        }
+      },
+      "reference": {
+        "path": "/data/llm-reference/runs/733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+        "manifest_sha256": "59d8236ced401be2e57cda8c6a58c54bcb9164d4952b1d26d154bad102c29ca4",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "scored_positions": [
+        8191,
+        8446
+      ],
+      "unscored_final_position": 8447,
+      "logits_bytes": 255272960,
+      "stored_logit_rows": 257,
+      "control": {
+        "logits_sha256": "0cdb031f98b27d4f0aa0cf7fe1151a783e61c7fadf03c8589a3c9da03726187a",
+        "row_scores_sha256": "3e02b4a796e351fa488990fed863d3634a62709c317ac3a4c31f73667829841b",
+        "reference_accuracy": {
+          "rows": 256,
+          "kld": {
+            "mean": 0.061607452208023036,
+            "p50": 0.034160510533676934,
+            "p95": 0.12514100485995527,
+            "p99": 0.6849604883151101,
+            "max": 1.8081162587010597
+          },
+          "weighted_centered_logit_rms": 0.36410420136788574,
+          "reference_nll": 4.137017395503955,
+          "candidate_nll": 4.054879025875909,
+          "delta_nll": -0.08213836962804599,
+          "top1_agreement": 0.734375,
+          "high_margin_reference_top1": {
+            "margin_at_least": 1.0,
+            "rows": 58,
+            "changed": 4
+          }
+        },
+        "first_prediction_kld": 0.034269437129040535,
+        "run_observations": [
+          {
+            "process_s": 31.107397597981617,
+            "prefill_s": 7.60584,
+            "prefill_tok_s": 1077.07,
+            "fixed_t1_s": 4.26072,
+            "fixed_t1_tok_s": 60.0838,
+            "follow_tokens": 256,
+            "sampled_board_j": 1672.5745854795,
+            "peak_vram_bytes": 15955419136,
+            "samples": 124,
+            "edge_start_c": 31.0,
+            "edge_peak_c": 44.0,
+            "sha256": {
+              "command.json": "7239c8baa7059721071524082343b6dffd4b4b4a3ec6cee5b85bf8fc13fc3a2f",
+              "process.json": "8f95d9b606d67d3422d9d9ba620299c6a50fe33fb2c0bb327ebe40c09455cab8",
+              "score.json": "aca1bafb1dbe7b71fab62cc3a1b7e6716466d96cd9cd58652aab31352ef09e74",
+              "hardware.json": "d462708aa592572f67e61f39fbb7b81b1d8983591f14c80770994599f43bfdd1",
+              "stdout": "1c96997ffd611c3d3e3f883e29dcde7891af06257b6a0b79101af557d2efcdbe",
+              "stderr": "6aad81301143408fc1615db907a72983d8097cb745f0da64b22be3c05fffa2bd"
+            }
+          },
+          {
+            "process_s": 31.867812793992925,
+            "prefill_s": 7.69888,
+            "prefill_tok_s": 1064.05,
+            "fixed_t1_s": 4.24296,
+            "fixed_t1_tok_s": 60.3352,
+            "follow_tokens": 256,
+            "sampled_board_j": 1711.458012045,
+            "peak_vram_bytes": 15955415040,
+            "samples": 127,
+            "edge_start_c": 29.0,
+            "edge_peak_c": 42.0,
+            "sha256": {
+              "command.json": "50539e6f5c9cc273d404e1c1c56e3c003c26da41e532db5d7ae7fd7c414dd36e",
+              "process.json": "95d8013f62cfebd9c5b26dee4be5ef688a6c7c38050f946b1510055d9213d354",
+              "score.json": "04601dd1e14d5de4a2101366355348d38484359b60cfaebdd8eacdec6a6ade19",
+              "hardware.json": "4ad16da23cb5fd23fc2996412193559135f09c337ce700e4efcf0af6789b5ed2",
+              "stdout": "56417e49b09359fc2d7f86798f8038eb043c0e60c904ed861d5b15b705a02295",
+              "stderr": "3540125c8256a3c0290031b0bced45153248e721b342be0fbc7c7c338d7dab8d"
+            }
+          }
+        ],
+        "integration2_minus_integration1_sampled_peak_vram_bytes": -4096
+      },
+      "candidate": {
+        "logits_sha256": "64a609c4615ac18ff1c15c921ce0b5c910401a653d47a16c49f57b458b807443",
+        "row_scores_sha256": "7c979fe02ca59ca4f2b854c63b89c1a32c58a554d95ef0e90690e721f811a224",
+        "reference_accuracy": {
+          "rows": 256,
+          "kld": {
+            "mean": 0.07592242254153961,
+            "p50": 0.05740690239493049,
+            "p95": 0.14598045007356944,
+            "p99": 0.30447483389161584,
+            "max": 1.3699201562536398
+          },
+          "weighted_centered_logit_rms": 0.40462248921646704,
+          "reference_nll": 4.137017395503955,
+          "candidate_nll": 3.9787603140353376,
+          "delta_nll": -0.1582570814686175,
+          "top1_agreement": 0.71875,
+          "high_margin_reference_top1": {
+            "margin_at_least": 1.0,
+            "rows": 58,
+            "changed": 2
+          }
+        },
+        "first_prediction_kld": 0.029562573220777363,
+        "run_observations": [
+          {
+            "process_s": 30.777359696978237,
+            "prefill_s": 7.48045,
+            "prefill_tok_s": 1095.12,
+            "fixed_t1_s": 4.24844,
+            "fixed_t1_tok_s": 60.2574,
+            "follow_tokens": 256,
+            "sampled_board_j": 1668.165208219,
+            "peak_vram_bytes": 15955456000,
+            "samples": 123,
+            "edge_start_c": 35.0,
+            "edge_peak_c": 46.0,
+            "sha256": {
+              "command.json": "c4866e74efb15e10bbbdb93280517d267cdfc16e49f899c3e37369bb86b4a85e",
+              "process.json": "87d50137ce8767794765864c433122b6d68cf19c3c974bdc66e76b34b4484090",
+              "score.json": "9b627db6a9a3f7ddef12d896a2eff44cef3ef2283f229a2a05ed0ddc4820827d",
+              "hardware.json": "05cdf39ba07dd4a8c5ee514959c4b8642d1b566ad2c49bf87ab52fa939c59716",
+              "stdout": "4fe987efddfab6c391dfae098bfdc58808201f768708d1b30661e28be37e0e69",
+              "stderr": "907650ffa51bc9494cfdb8da716b6d50b4eb9526ae370fa8a8742f83e41f80b4"
+            }
+          },
+          {
+            "process_s": 30.875284306996036,
+            "prefill_s": 7.36059,
+            "prefill_tok_s": 1112.95,
+            "fixed_t1_s": 4.23974,
+            "fixed_t1_tok_s": 60.3811,
+            "follow_tokens": 256,
+            "sampled_board_j": 1699.0895313,
+            "peak_vram_bytes": 15955468288,
+            "samples": 123,
+            "edge_start_c": 33.0,
+            "edge_peak_c": 45.0,
+            "sha256": {
+              "command.json": "d80f987091126b093f5fd8def0ecdd1ab78ea3a93954e12df7474717d3d76030",
+              "process.json": "22bee6f1ed5018aa62722ced477f9cf018c54e08ffc741fdad9e4d16f846cf44",
+              "score.json": "acf285a065c2d5740afc01ff5198b2e0634ddc49ce270380fca1130228469ba6",
+              "hardware.json": "dfa67cb2ab6a37384967a2c2edeee1d32c48111c6668f39156321d694a42e02b",
+              "stdout": "49ecc47a58606f61234cd41b375876ef901c3f97fde98b8ed377f9d5c357dd4b",
+              "stderr": "136942e4d9369aae8146ccd3f8f52b84d4c0bb6826d82d549ac8fb7e491748d4"
+            }
+          }
+        ],
+        "integration2_minus_integration1_sampled_peak_vram_bytes": 12288
+      },
+      "integration2_candidate_minus_control_sampled_peak_vram_bytes": 53248
+    },
+    "heldout-prose": {
+      "allocation": {
+        "layers": 40,
+        "device_weight_bytes": 2434789888,
+        "ple_rows": 160003584,
+        "resident_experts": 10240,
+        "total_experts": 10240,
+        "logical_cells": 262144,
+        "kv_resident_cells": 32768,
+        "sequence_device_bytes": 752026112,
+        "sequence_pinned_host_bytes": 2768240640
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.prompt",
+          "sha256": "bd9ce585addfdef27d8a2fa27037d6a43deaae74272b1247efabfcc8b2006cc7",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-prose.follow",
+          "sha256": "54433283f515ec9b79e382d3d5f9b51331a9e33fb80875a7fcc9fbaf75404179",
+          "count": 128
+        }
+      },
+      "reference": {
+        "path": "/data/llm-reference/runs/83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+        "manifest_sha256": "5996c1ec60caddffbba924cbae6ee3a02935939e5f9b4e106fa7dad705d94567",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "scored_positions": [
+        8191,
+        8318
+      ],
+      "unscored_final_position": 8319,
+      "logits_bytes": 128133120,
+      "stored_logit_rows": 129,
+      "control": {
+        "logits_sha256": "8c510286c4ae36c5cc30913b644b44442a2ca62e38e1f1675612b5b13bbddae3",
+        "row_scores_sha256": "03ea2c42380af8c821f556764207038ba37a05650b541698c37458198570f426",
+        "reference_accuracy": {
+          "rows": 128,
+          "kld": {
+            "mean": 0.016037356941950954,
+            "p50": 0.014253228430163942,
+            "p95": 0.04546480917738653,
+            "p99": 0.05923091452725271,
+            "max": 0.09737443580754175
+          },
+          "weighted_centered_logit_rms": 0.17918288170360325,
+          "reference_nll": 2.741180428898406,
+          "candidate_nll": 2.7366165059897565,
+          "delta_nll": -0.004563922908649598,
+          "top1_agreement": 0.9296875,
+          "high_margin_reference_top1": {
+            "margin_at_least": 1.0,
+            "rows": 59,
+            "changed": 0
+          }
+        },
+        "first_prediction_kld": 0.00027951476402550104,
+        "run_observations": [
+          {
+            "process_s": 28.593297635030467,
+            "prefill_s": 7.65363,
+            "prefill_tok_s": 1070.34,
+            "fixed_t1_s": 2.17694,
+            "fixed_t1_tok_s": 58.798,
+            "follow_tokens": 128,
+            "sampled_board_j": 1419.402197647,
+            "peak_vram_bytes": 15955423232,
+            "samples": 114,
+            "edge_start_c": 36.0,
+            "edge_peak_c": 46.0,
+            "sha256": {
+              "command.json": "0e5ed1410df2ab2ba17574906aaae027822d88445cf55165ea7fc8f9e8cc16d7",
+              "process.json": "c660baa72c0d05502c768434e8c3209d151968fd50f8634517dcffe849e02bf5",
+              "score.json": "6966e06b612e291e8f0f2207457a73b847a7c2233da912ab023485deffde5774",
+              "hardware.json": "3fe0e228d6afd2f7b2c4651e5eda4ebd3543566d2fab9283bc051037e85da2c7",
+              "stdout": "f48c0cf5d3ca7cbb83e4f28235683eaf0cc8f335dfa5d1536a97eaaeaacdbeb3",
+              "stderr": "81867fc1a6c03bc70a67c69086778652327294b1e20d8cd3ea91a6e878ff3200"
+            }
+          },
+          {
+            "process_s": 29.114230508974288,
+            "prefill_s": 7.82125,
+            "prefill_tok_s": 1047.4,
+            "fixed_t1_s": 2.19191,
+            "fixed_t1_tok_s": 58.3966,
+            "follow_tokens": 128,
+            "sampled_board_j": 1473.424297461,
+            "peak_vram_bytes": 15955427328,
+            "samples": 116,
+            "edge_start_c": 36.0,
+            "edge_peak_c": 45.0,
+            "sha256": {
+              "command.json": "ebfb005e494bb15b9a68138180a54557784b529892617dbed0911bd4e386f926",
+              "process.json": "5d479b895c6c2498fb1909b895a02401b2656aa2de9b9659582ebfab2a5dd937",
+              "score.json": "2f59b42dcb46f0a318d5e601efec608ff0d56aca222c046e3141fce62f0f7fce",
+              "hardware.json": "af072c0fc7d989fbbe1b1b9126239de692da17630fa3adb9d435119960089dda",
+              "stdout": "7560893dcb1f6832b937c135b8a27d8bd7730d5c962e11ef34b1989063d94207",
+              "stderr": "b86ff04565f79c9cb2bd626977be275d0220babdcd1f3b044c41c71c244d68df"
+            }
+          }
+        ],
+        "integration2_minus_integration1_sampled_peak_vram_bytes": 4096
+      },
+      "candidate": {
+        "logits_sha256": "adaeefe1592520b6536d525ac8633cc731120426f3ef5ecb58aaf56ca6dda4e2",
+        "row_scores_sha256": "9b41fc5eb7cd8b7c0b3ab6dd6d8a9de7d91362092c8adba7879e007da14ddfa4",
+        "reference_accuracy": {
+          "rows": 128,
+          "kld": {
+            "mean": 0.018013344518716907,
+            "p50": 0.013138099050142484,
+            "p95": 0.049775749900399055,
+            "p99": 0.11168780526263769,
+            "max": 0.15362600259301654
+          },
+          "weighted_centered_logit_rms": 0.19011074274552617,
+          "reference_nll": 2.741180428898406,
+          "candidate_nll": 2.7508443938629155,
+          "delta_nll": 0.009663964964509386,
+          "top1_agreement": 0.921875,
+          "high_margin_reference_top1": {
+            "margin_at_least": 1.0,
+            "rows": 59,
+            "changed": 0
+          }
+        },
+        "first_prediction_kld": 0.00017674832052553928,
+        "run_observations": [
+          {
+            "process_s": 28.288550116005354,
+            "prefill_s": 7.42627,
+            "prefill_tok_s": 1103.11,
+            "fixed_t1_s": 2.17477,
+            "fixed_t1_tok_s": 58.8568,
+            "follow_tokens": 128,
+            "sampled_board_j": 1456.910728611,
+            "peak_vram_bytes": 15955447808,
+            "samples": 113,
+            "edge_start_c": 38.0,
+            "edge_peak_c": 45.0,
+            "sha256": {
+              "command.json": "9ea00e20862aba8c787e8715cce235dad0f91180ae2418dcd436810eb147092b",
+              "process.json": "6bcae4e6e0fb2db3e2661bd00117d3c1c455d874930322f7cddfb1a4a9309d5d",
+              "score.json": "d9330ce7460635775684fe951ce79607e3e8a0da1f17d3a4c7eeb41f44c5d3e9",
+              "hardware.json": "df0b60046c2d94941e50d025507a752e0dee6e519aaaa2dfb9a1a9fea4503201",
+              "stdout": "8317f787ea711eb898a713adc713d4616d4f5a441d7fc8af5c47aa13196a6096",
+              "stderr": "44d302e23a3ed9f94f8287f27fa323975e2101513190a6559dab5a248c205343"
+            }
+          },
+          {
+            "process_s": 28.64282521500718,
+            "prefill_s": 7.61957,
+            "prefill_tok_s": 1075.13,
+            "fixed_t1_s": 2.17269,
+            "fixed_t1_tok_s": 58.9131,
+            "follow_tokens": 128,
+            "sampled_board_j": 1360.4289573885,
+            "peak_vram_bytes": 15955468288,
+            "samples": 114,
+            "edge_start_c": 37.0,
+            "edge_peak_c": 45.0,
+            "sha256": {
+              "command.json": "82360760ce976590b97ee80a1221319b6e3dd5643e9b2d0d85cccf7346901ace",
+              "process.json": "03ed4aa47138fc48723566fe95754c2f12ab7ddf1c5034be7e0bba8928960967",
+              "score.json": "e55bb93ad7a0152d86d2d02d3091c26207097268fbe5e989162cc87ac6cac2c5",
+              "hardware.json": "d2dc3ee742050e051bdee2bb4d090dc847c393a67f9f4e191046962a9a837aa6",
+              "stdout": "3f63ad1f35e24ef220369dd0d7151bc6ac8e5c6d96b5777938eea6d798b63e04",
+              "stderr": "62eda11ec11fcec35a13d24a2e926bbf19d336994b2d481a7abda0b367bd6740"
+            }
+          }
+        ],
+        "integration2_minus_integration1_sampled_peak_vram_bytes": 20480
+      },
+      "integration2_candidate_minus_control_sampled_peak_vram_bytes": 40960
+    },
+    "heldout-code-math": {
+      "allocation": {
+        "layers": 40,
+        "device_weight_bytes": 2434789888,
+        "ple_rows": 160003584,
+        "resident_experts": 10240,
+        "total_experts": 10240,
+        "logical_cells": 262144,
+        "kv_resident_cells": 32768,
+        "sequence_device_bytes": 752026112,
+        "sequence_pinned_host_bytes": 2768240640
+      },
+      "tokens": {
+        "prompt": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.prompt",
+          "sha256": "e039f8d21b93b8370a3d542ea49c57ebcd7bf1721a8776a5a56105003a3761ed",
+          "count": 8192
+        },
+        "follow": {
+          "path": "/data/llm-reference/gfx906-next.5KhBYpmt/heldout-code-math.follow",
+          "sha256": "d151ddcffcb5f11b425ae7e7efc4e5b20b2b527ee12e63e3498066c32182a036",
+          "count": 128
+        }
+      },
+      "reference": {
+        "path": "/data/llm-reference/runs/574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+        "manifest_sha256": "ac941fe337a8892cad72360a1288b3e1d92a09ba7001156b93bcc36fd053772b",
+        "source_sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3",
+        "ple_sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+      },
+      "scored_positions": [
+        8191,
+        8318
+      ],
+      "unscored_final_position": 8319,
+      "logits_bytes": 128133120,
+      "stored_logit_rows": 129,
+      "control": {
+        "logits_sha256": "924e740b49a0c13875185c954a3f35da1528a09b9a3ff1d4ef39a3c16391255b",
+        "row_scores_sha256": "87eed0089bb812b801f156886ded1e676d3ac75eb724712c35d108e82a064d25",
+        "reference_accuracy": {
+          "rows": 128,
+          "kld": {
+            "mean": 0.01271050741666459,
+            "p50": 0.0030182157488766754,
+            "p95": 0.06127067273225676,
+            "p99": 0.09337559441479723,
+            "max": 0.12367014272703915
+          },
+          "weighted_centered_logit_rms": 0.1583093104717484,
+          "reference_nll": 1.164997932468692,
+          "candidate_nll": 1.1553520298002216,
+          "delta_nll": -0.00964590266847054,
+          "top1_agreement": 0.953125,
+          "high_margin_reference_top1": {
+            "margin_at_least": 1.0,
+            "rows": 100,
+            "changed": 0
+          }
+        },
+        "first_prediction_kld": 1.4253474561757633e-05,
+        "run_observations": [
+          {
+            "process_s": 28.913938944984693,
+            "prefill_s": 7.85398,
+            "prefill_tok_s": 1043.04,
+            "fixed_t1_s": 2.1825,
+            "fixed_t1_tok_s": 58.6483,
+            "follow_tokens": 128,
+            "sampled_board_j": 1404.885557082,
+            "peak_vram_bytes": 15955410944,
+            "samples": 116,
+            "edge_start_c": 38.0,
+            "edge_peak_c": 46.0,
+            "sha256": {
+              "command.json": "cf26f0851893d691656e0f62a2e46c98063377141d23bfd601a0ec05045f8ed5",
+              "process.json": "4fc50e03785126512b5fb4001f34d7888ab77c2311b1f9273768a88e17d7940d",
+              "score.json": "f9cf601318ff1acf1793585d5c7bce97815b073eff636e0dc42c1484409da406",
+              "hardware.json": "5ec13faa54fac19a78f0288b78a11ac50a9d2fb42755588433d4aa5840fb01b0",
+              "stdout": "918f977c89454aa1aae614b680bd31a6d8890e9f2af30a105a32d7397509cea0",
+              "stderr": "6e469acd79cb57c7de3d58ef47805301db912039da7e8425aa8340fe18d382c9"
+            }
+          },
+          {
+            "process_s": 29.023439315031283,
+            "prefill_s": 7.79348,
+            "prefill_tok_s": 1051.14,
+            "fixed_t1_s": 2.18134,
+            "fixed_t1_tok_s": 58.6795,
+            "follow_tokens": 128,
+            "sampled_board_j": 1408.7114576775,
+            "peak_vram_bytes": 15954178048,
+            "samples": 116,
+            "edge_start_c": 38.0,
+            "edge_peak_c": 45.0,
+            "sha256": {
+              "command.json": "7147c004120753703acd6eeb3c19d6bb43f8566a6fb8e2536f15e94fe0f5b592",
+              "process.json": "4d0d8c0a305551856cb5e29649ed7bf4c4ef300a41c0272ca89027e115aa6849",
+              "score.json": "c925aad25edbf978f3cc031a1fd2498f332085dba802b6ab5759881da69f157f",
+              "hardware.json": "b26dfba797450a87cd37d0af388b26c8ebb8c8f08626e5fe1110a1b65af332b8",
+              "stdout": "c761ce2d25af55c2496e8081bf43e87b7b1748b27c9ebd7d784ffaf6de764e43",
+              "stderr": "61646c24c31e3d031bbc2353cdebcc0b979ce675110cb0c078e4a97819da2936"
+            }
+          }
+        ],
+        "integration2_minus_integration1_sampled_peak_vram_bytes": -1232896
+      },
+      "candidate": {
+        "logits_sha256": "2378f6a819a76cb520946d596e78b2dc4933dfbe3f98cdffd0215e346bdd29e1",
+        "row_scores_sha256": "d26e6faf1ba0764914906115c8bdd8cd210a8bf945dd4a62ec65ed7b34ff4fa6",
+        "reference_accuracy": {
+          "rows": 128,
+          "kld": {
+            "mean": 0.011015398566001137,
+            "p50": 0.0012004311023777483,
+            "p95": 0.05010634076159643,
+            "p99": 0.11191939054239218,
+            "max": 0.14921448296822648
+          },
+          "weighted_centered_logit_rms": 0.14963026031094864,
+          "reference_nll": 1.164997932468692,
+          "candidate_nll": 1.1907115896781022,
+          "delta_nll": 0.0257136572094101,
+          "top1_agreement": 0.9609375,
+          "high_margin_reference_top1": {
+            "margin_at_least": 1.0,
+            "rows": 100,
+            "changed": 0
+          }
+        },
+        "first_prediction_kld": 5.876814634784964e-05,
+        "run_observations": [
+          {
+            "process_s": 28.562806276022457,
+            "prefill_s": 7.34422,
+            "prefill_tok_s": 1115.44,
+            "fixed_t1_s": 2.174,
+            "fixed_t1_tok_s": 58.8775,
+            "follow_tokens": 128,
+            "sampled_board_j": 1421.160634911,
+            "peak_vram_bytes": 15955406848,
+            "samples": 114,
+            "edge_start_c": 39.0,
+            "edge_peak_c": 46.0,
+            "sha256": {
+              "command.json": "d40571b23ed916f3cc36c288e7623b54101b082a66dce70522697c345c8d44e9",
+              "process.json": "9942bfeaf568823122adf752e9f4a174305cc6b312f6e916f1c2f07ecf45b260",
+              "score.json": "55b5606ad28d5a2fa2a3f67d07cf18653e4228a055e9f70acd114112c02571a4",
+              "hardware.json": "2d56efbbbba896ed25804da0771831d82f9aa87db7cff9ac5c1ce8e92e38e941",
+              "stdout": "74a12375087fb99729900032139973751a0f7739329b1713d361adf2f86de46b",
+              "stderr": "ac5fd2aa50b570556fce3be3af2ca8acdd54d2d9cbc5121ce799f745731b1fb1"
+            }
+          },
+          {
+            "process_s": 28.704123240953777,
+            "prefill_s": 7.53875,
+            "prefill_tok_s": 1086.65,
+            "fixed_t1_s": 2.17721,
+            "fixed_t1_tok_s": 58.7909,
+            "follow_tokens": 128,
+            "sampled_board_j": 1446.5506393885,
+            "peak_vram_bytes": 15955460096,
+            "samples": 115,
+            "edge_start_c": 38.0,
+            "edge_peak_c": 46.0,
+            "sha256": {
+              "command.json": "b67e05c1f06cf93841f8e1dc5f87729c83952e9a8070c6090777a3087882cf7e",
+              "process.json": "fc3d74c453eb6446198ebed19a14ae2ee80b65897b78dd66dfabc3a470fb3b8a",
+              "score.json": "fb2e6e2e7b0047b4690218549121bff6a455a65e02e3187374ef82f06da9c7f1",
+              "hardware.json": "d5689c017bdfc67eb1eac0fdf6535148a0bfd0f9d7d05135c810f5dfb3c1cef4",
+              "stdout": "1f26fb7ef46b279d0f7f93c81d0e8e982ddd61293abd024d1f69479605d72509",
+              "stderr": "735a94a8d1cdf54d6d13a146e159e15e6448d22072af752df37d0d445475d00c"
+            }
+          }
+        ],
+        "integration2_minus_integration1_sampled_peak_vram_bytes": 53248
+      },
+      "integration2_candidate_minus_control_sampled_peak_vram_bytes": 1282048
+    }
+  },
+  "totals": {
+    "matching_arm_pairs": 6,
+    "saved_bytes_per_role_per_archive": 511539200,
+    "stored_logit_rows_per_role_per_archive": 515,
+    "independent_reference_scored_rows_per_role_per_archive": 512
+  }
+}
