@@ -550,6 +550,7 @@ __global__ void native_iq4_xs_mmvq_kernel(const IQ4XSBlock* __restrict__ w,
 }
 
 // Exact pinned vec_dot_q4_K_q8_1_impl_vmmq expression and integer dot order.
+template<bool UseI24 = false>
 __device__ __forceinline__ float q4_q8_dot_impl(
     const int* __restrict__ v, const int* __restrict__ u,
     const uint8_t* __restrict__ sc, const uint8_t* __restrict__ m, const half2& dm4,
@@ -562,8 +563,11 @@ __device__ __forceinline__ float q4_q8_dot_impl(
         const int v1i = (v[1] >> (4 * i)) & 0x0f0f0f0f;
         const int dot1 = STRATA_DP4A(v1i, u[2 * i + 1], STRATA_DP4A(v0i, u[2 * i], 0));
         const int dot2 = STRATA_DP4A(0x01010101, u[2 * i + 1], STRATA_DP4A(0x01010101, u[2 * i], 0));
-        sumf_d += d8[i] * (dot1 * sc[i]);
-        sumf_m += d8[i] * (dot2 * m[i]);
+        // Eight signed activation bytes, 4-bit weights, and 6-bit scales fit i24 exactly.
+        const int scaled_d = UseI24 ? __mul24(dot1, sc[i]) : dot1 * sc[i];
+        const int scaled_m = UseI24 ? __mul24(dot2, m[i]) : dot2 * m[i];
+        sumf_d += d8[i] * scaled_d;
+        sumf_m += d8[i] * scaled_m;
     }
     const float2 dm4f = __half22float2(dm4);
     return dm4f.x * sumf_d - dm4f.y * sumf_m;
@@ -946,7 +950,7 @@ struct Q4KTraits {
     }
     __device__ static float apply_loaded(const W& r, const X& x) {
         const uint8_t* sc = reinterpret_cast<const uint8_t*>(r.aux);
-        return q4_q8_dot_impl(r.v, x.u, sc, sc + 2, r.dm, x.d8);
+        return q4_q8_dot_impl<true>(r.v, x.u, sc, sc + 2, r.dm, x.d8);
     }
     __device__ static float apply(const W& r, const Q81Block* __restrict__ bq8, int iqs) {
         return apply_loaded(r, load_x(bq8, iqs, r.bq8_offset));
