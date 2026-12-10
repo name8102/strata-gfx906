@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "experiment": "Independent gfx906 cache counter passes for restored Prefill",
+  "reference": "stage-iv-prefill-64k-region.json",
+  "archive_root": "/data/llm-reference/stage-iv-prefill-region.R1XPu8",
+  "hardware": "MI50 gfx906, 125 W",
+  "executable_sha256": "7aeb769e307d5374cfc61887ebf9453087a56ac8435331b5e10d49a0bd5cdb54",
+  "build_identity_sha256": "bbc39f2d72f30cda0c6100a7c8282ece618b712f627df4772189e11a53791050",
+  "profiler_sha256": "ff5006382319633c7101ad4e849a7dae7d076c30761d154b0f02b1c807cc3752",
+  "metric_config_sha256": "9ae8c8e260b3fee8eb16ab5a30ee1261bebb8e5dc3168949801d3722fd46bd48",
+  "model_identity_record": "/data/llm-reference/strata-precision-i.P6RnIAwo/weight-identity.json",
+  "model_identity_sha256": "34899992a4f5898f3404c2a42273673936674d915cd7fddb732f13e18016fe1e",
+  "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+  "session_sha256": "3277d0e604a430548061503efc765c8b04080758a8f83c4520c742e1e21d782c",
+  "session_bytes": 843387200,
+  "canonical_full_input_sha256": "9de6563b4f6e42612af6b5ad7061f6cd38a602500933da1c9bd3a868e2d443a8",
+  "logits_sha256": "05a0ae6f9c292b056e863178279c3d91d3fc0b700866b96cd5f28e523aa876f8",
+  "logits_bytes": 993280,
+  "scope": {
+    "position_before_append": 65536,
+    "position_after_append": 73728,
+    "passes": "two independent fresh restores of the same state, one counter per pass, no trace domains enabled",
+    "count": "10 dispatches of the same QSA kernel in each pass; not all kernels, cache traffic, or phases in the chunk",
+    "symbol": "strata::kernels::(anonymous namespace)::ps_online_kernel(float const*, strata::kernels::QsaAttnPools, int const*, int const*, int, int, int, float*)",
+    "grid_threads": 4194304,
+    "workgroup_threads": 256,
+    "ordinal_matching": "Match in launch order (ten QSA layers of this chunk), not by a shared clock or correlation ID."
+  },
+  "arms": {
+    "pmc-l2": {
+      "archive": "/data/llm-reference/stage-iv-prefill-region.R1XPu8/pmc-l2",
+      "files_sha256": {
+        "profile/dispatch_counter_collection.csv": "fc1a0f91722b3433ea95f4bd0278a971d702120e6299ade06883888d21187a1d",
+        "profile/dispatch_agent_info.csv": "d285fb268f7136f673594f9c63157ada965977105c467dd16ad3b4f5dfd773b4",
+        "run.json": "99ae97177df21475d557ea0ad7e7ef851a417022f038a12163cb6bfb65f8c15d",
+        "receipt.json": "4e45beae6ea0f7f77939fbdf37d407c2a25d5faeaf76e95699a4284f0254debd",
+        "process.json": "6cb46b64e4fcd093eead6f8457713bcc52d11fb4c289ab467a41edce7f5efea7",
+        "engine.log": "a8383442178d6bfe632fb01f8e0baaad8f208f7ef281461ce88f0db92151f60e",
+        "gpu.jsonl": "045aadf0a9a799a0f8fc54a7eed2673523d3f4073876a81b5647ac1b30b0776e",
+        "tokens.txt": "9de6563b4f6e42612af6b5ad7061f6cd38a602500933da1c9bd3a868e2d443a8",
+        "final.f32": "05a0ae6f9c292b056e863178279c3d91d3fc0b700866b96cd5f28e523aa876f8"
+      },
+      "profiler_argv": [
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/rocprofv3",
+        "--selected-regions",
+        "--output-format",
+        "csv",
+        "-d",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/pmc-l2/profile",
+        "-o",
+        "dispatch",
+        "--pmc",
+        "L2CacheHit",
+        "--kernel-include-regex",
+        "ps_online_kernel",
+        "--",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/build/strata",
+        "--max-context",
+        "262144",
+        "--kv-resident",
+        "32768",
+        "--vram-reserve-mib",
+        "448",
+        "--pack",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+        "--native",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "--ple-gguf",
+        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--expert-profile",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "--rocblas-tuning",
+        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "--tokens-file",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/pmc-l2/tokens.txt",
+        "--logits-file",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/pmc-l2/final.f32",
+        "--restore-session",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/seed/prefix.session"
+      ],
+      "process_id": 97156,
+      "exit_status": 0,
+      "same_snapshot_and_logits": true,
+      "actual_rows": {
+        "reused": 65536,
+        "new": 8192
+      },
+      "temperature_limits_millic": {
+        "edge_millic": 95000,
+        "junction_millic": 100000,
+        "hbm_millic": 89000
+      },
+      "peak_millic": {
+        "edge_millic": 41000,
+        "junction_millic": 57000,
+        "hbm_millic": 43000
+      },
+      "peak_sampled_vram_bytes": 15969423360,
+      "samples": 610,
+      "dispatch_ids": [
+        545,
+        1119,
+        1701,
+        2255,
+        2853,
+        3479,
+        4113,
+        4771,
+        5437,
+        6043
+      ],
+      "raw_counter_values": [
+        51.977002,
+        39.399423,
+        38.188516,
+        38.641097,
+        41.195312,
+        52.698839,
+        45.521533,
+        51.120224,
+        57.734683,
+        55.634536
+      ]
+    },
+    "pmc-read": {
+      "archive": "/data/llm-reference/stage-iv-prefill-region.R1XPu8/pmc-read",
+      "files_sha256": {
+        "profile/dispatch_counter_collection.csv": "00192affd2ab16e7dce6a579e77f5490ff11405a149cdd60f61e8f53d18fb447",
+        "profile/dispatch_agent_info.csv": "d285fb268f7136f673594f9c63157ada965977105c467dd16ad3b4f5dfd773b4",
+        "run.json": "fabc38fb4eefe59560f6c6672fab4c3a3b5ac21adb9d9b199c118cea7af794e5",
+        "receipt.json": "6ab5661d0b5ad5f915e64f9f2c2948346f312a9e60422489ceee929e78e9f6cd",
+        "process.json": "00138d80bec4df4b3e29b637f6b0eb5beffa17841e064b9b51ba62a9f4e87761",
+        "engine.log": "1abe60818bd0d07c5dc5307580a63496c73fca86b47e250447e226dfbe67ff2e",
+        "gpu.jsonl": "0cd0492f6a6083fb7f923efbe735948a4f0e3d05cd100f7927f02ad8f7adb1c9",
+        "tokens.txt": "9de6563b4f6e42612af6b5ad7061f6cd38a602500933da1c9bd3a868e2d443a8",
+        "final.f32": "05a0ae6f9c292b056e863178279c3d91d3fc0b700866b96cd5f28e523aa876f8"
+      },
+      "profiler_argv": [
+        "numactl",
+        "--cpunodebind=0",
+        "--membind=0",
+        "/nix/store/iw45p2mkzv77gvq5c3g9mmack828ccal-rocm-gfx906-7.14.0-gfx906+20261018172427/bin/rocprofv3",
+        "--selected-regions",
+        "--output-format",
+        "csv",
+        "-d",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/pmc-read/profile",
+        "-o",
+        "dispatch",
+        "--pmc",
+        "FetchSize",
+        "--kernel-include-regex",
+        "ps_online_kernel",
+        "--",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/build/strata",
+        "--max-context",
+        "262144",
+        "--kv-resident",
+        "32768",
+        "--vram-reserve-mib",
+        "448",
+        "--pack",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+        "--native",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+        "--ple-gguf",
+        "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--expert-profile",
+        "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+        "--rocblas-tuning",
+        "/data/llm-reference/strata-vertical-phase1.Mmx2CxTf/physical-pitch-v1.txt",
+        "--tokens-file",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/pmc-read/tokens.txt",
+        "--logits-file",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/pmc-read/final.f32",
+        "--restore-session",
+        "/data/llm-reference/stage-iv-prefill-region.R1XPu8/seed/prefix.session"
+      ],
+      "process_id": 97441,
+      "exit_status": 0,
+      "same_snapshot_and_logits": true,
+      "actual_rows": {
+        "reused": 65536,
+        "new": 8192
+      },
+      "temperature_limits_millic": {
+        "edge_millic": 95000,
+        "junction_millic": 100000,
+        "hbm_millic": 89000
+      },
+      "peak_millic": {
+        "edge_millic": 43000,
+        "junction_millic": 58000,
+        "hbm_millic": 44000
+      },
+      "peak_sampled_vram_bytes": 15969398784,
+      "samples": 607,
+      "dispatch_ids": [
+        545,
+        1119,
+        1701,
+        2255,
+        2853,
+        3479,
+        4113,
+        4771,
+        5437,
+        6043
+      ],
+      "raw_counter_values": [
+        8849693.0625,
+        11308258.9375,
+        11294285.3125,
+        11320049.875,
+        10737604.3125,
+        8817737.3125,
+        9737153.8125,
+        9018821.9375,
+        7651735.8125,
+        8234062.75
+      ]
+    }
+  },
+  "interpretation": {
+    "L2CacheHit": {
+      "unit": "percent",
+      "sdk_formula": "100*reduce(TCC_HIT,sum)/(reduce(TCC_HIT,sum)+reduce(TCC_MISS,sum))",
+      "events": {
+        "TCC_HIT": 20,
+        "TCC_MISS": 22
+      },
+      "min": 38.188516,
+      "max": 57.734683,
+      "median": 48.3208785,
+      "unweighted_dispatch_mean": 47.2111165,
+      "semantics": "Hits divided by hits plus misses summed across TCC slices within each dispatch. Counts fetch, write, atomic and other requests; uncached reads count as misses. Not a read-only ratio, and no across-dispatch weighted hit rate without raw denominators."
+    },
+    "FetchSize": {
+      "raw_unit": "KiB (confirmed from the SDK division by 1024)",
+      "sdk_formulas": {
+        "FetchSize": "FETCH_SIZE",
+        "FETCH_SIZE": "(TCC_EA_RDREQ_32B_sum*32+(TCC_EA_RDREQ_sum-TCC_EA_RDREQ_32B_sum)*64+RDATA1_SIZE)/1024",
+        "RDATA1_SIZE": "(TCC_EA1_RDREQ_32B_sum*32+(TCC_EA1_RDREQ_sum-TCC_EA1_RDREQ_32B_sum)*64)"
+      },
+      "events": {
+        "TCC_EA_RDREQ": 41,
+        "TCC_EA_RDREQ_32B": 42,
+        "TCC_EA1_RDREQ": 267,
+        "TCC_EA1_RDREQ_32B": 268
+      },
+      "converted_bytes_per_dispatch": [
+        9062085696,
+        11579657152,
+        11565348160,
+        11591731072,
+        10995306816,
+        9029363008,
+        9970845504,
+        9235273664,
+        7835377472,
+        8431680256
+      ],
+      "min_bytes": 7835377472,
+      "max_bytes": 11591731072,
+      "sum_bytes": 99296668800,
+      "semantics": "Measures EA0 and EA1 read requests at 32- or 64-byte transfer sizes. Treat as EA-derived read traffic from the ten selected dispatches. RDATA1_SIZE is bytes before the final /1024. This pass does not measure writes, PCIe wire bytes or physical HBM-only bytes."
+    },
+    "cross_pass": {
+      "descriptive_pearson_ratio_vs_read_bytes": -0.9955300823135781,
+      "limit": "Across ten logically corresponding QSA dispatches, lower hit ratio accompanies higher EA read traffic. Independent replays have different profiling and cache state. Do not reconstruct counts or assume every TCC miss has a physical HBM transaction."
+    },
+    "not_measured": {
+      "physical_HBM_bytes_or_bandwidth": null,
+      "reason": "The pinned SDK defines these gfx906 metrics at TCC and the EA interfaces; the inspected DRAM-only TCC event definitions do not include gfx906. No memory-controller source filter was measured.",
+      "DRAM_events_checked": [
+        "TCC_EA_RDREQ_DRAM",
+        "TCC_EA_WRREQ_DRAM",
+        "TCC_EA0_RDREQ_DRAM",
+        "TCC_EA0_WRREQ_DRAM",
+        "TCC_EA0_RDREQ_DRAM_32B"
+      ],
+      "production_latency_or_throughput": null,
+      "workload_extrapolation": "Only this one canonical 64K-prefix/8K-append boundary. No result for earlier/later positions, other contexts, whole-Prefill L2, or Decode."
+    }
+  }
+}
