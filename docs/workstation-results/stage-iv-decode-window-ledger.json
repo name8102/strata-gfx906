@@ -1,0 +1,3281 @@
+{
+  "schema_version": 1,
+  "measure": "Fixed Decode Window kernel attribution on exact Stage III integration executable",
+  "conditions": {
+    "gpu": "MI50 gfx906",
+    "gpu_bdf": "0000:19:00.0",
+    "power_cap_w": 125,
+    "numa_node": 0,
+    "resident_experts": 10240,
+    "kv_logical_resident_cells": [262144, 32768],
+    "prompt_new_reused": [8192, 0],
+    "prompt_tokens_sha256": "a3929c86aa280ccef2b815e0fc1eff313a7dc51e7969a66754cf23d89c91928a",
+    "follow_tokens_sha256": "6cc61f10cafc7dee76b318e3866411cee45bdb33973d4d4e27553a1dfd70ec46",
+    "pack_index_sha256": "72a9ef1efd620f85f697dd698e1a8c0b23e4be800355e6f59c19bf7dcd15dea3",
+    "rocprof_sha256": "ff5006382319633c7101ad4e849a7dae7d076c30761d154b0f02b1c807cc3752",
+    "replays_per_width": 3
+  },
+  "arms": {
+    "A": {
+      "archive": "/data/llm-reference/stage-iii-window/fixed-trace",
+      "identity": {
+        "build_source_commit": "c37697c04eeb47826a6a11da1e8258f3d9db6a96",
+        "engine_tree": "4420220b7c25635837c009fa6e70ac536f5fa2a3",
+        "executable_sha256": "b58a2b0ed370d0afbc270066aa033b74cb556152b20ff9c8910bc8a4a6f247b8"
+      },
+      "files_sha256": {
+        "dispatch_agent_info.csv": "d285fb268f7136f673594f9c63157ada965977105c467dd16ad3b4f5dfd773b4",
+        "dispatch_hip_api_trace.csv": "fdc132e885edd36ec29da9228ba7dd452016304c10a52f939c09d32becd483b7",
+        "dispatch_kernel_trace.csv": "37ff675deeb563214152083c6fabfe1d545d73620bb7dffb4a144fde654ea8e5",
+        "dispatch_memory_copy_trace.csv": "d35352a4449b78b3d87d95e14cf5d72b9bfea1995593791a14e05227f2ba2808"
+      },
+      "process_seconds": 28.795219,
+      "hardware": {
+        "samples": 561,
+        "max_gap_ms": 54.975048,
+        "peak_sampled_vram_bytes": 15955599360,
+        "initial_edge_c": 38.0,
+        "peak_temperature_c_edge_junction_hbm": [44.0, 60.0, 45.0]
+      }
+    },
+    "B": {
+      "archive": "/data/llm-reference/stage-iv-close-decode-2ddbaa82c",
+      "identity": {
+        "source_commit": "2ddbaa82c350930f867062c0243fda4a944ee90f",
+        "source_tree": "b4497f87aef81a566feaf4cc05ec8c6570733bd1",
+        "engine_tree": "524f10b3fbf08743d132ed55ca89b89c31dc9eef",
+        "source_archive_sha256": "78fb75bfa1a31b0b4aec96433d04b99d12dfcf45b8fd968e34e30a7ed0851595",
+        "pinned_toolchain_cache": "/data/llm-reference/strata-resources.gVyLbINw/build/CMakeCache.txt",
+        "pinned_toolchain_cache_sha256": "61eab510e3473e7da8eaf63194a5afa1dd98daf6267d690d3adc0ef51ae0aef4",
+        "build_cmake_cache_sha256": "90c4b76594d618f1aebe380bd9082bc5f56aada09f606848b5a2fc1c2b056e84",
+        "build_commands_sha256": "8f3abe3a4b4e8310799fff53849942ce6fd23c9b1cb3079e4dffcac9f618ac54",
+        "build_script_sha256": "bd6e74f1e1b1de407c97ceecbd888b15ca411dcf8c78c44f629d9f28ade3fcb1",
+        "executable": "/data/llm-reference/stage-iii-combined-2ddbaa82c/build/strata",
+        "executable_sha256": "2f3cb82b17bcfc73fa6ae536415cb66dcd77caf68f1b50dec51400421fce4e06",
+        "compile_wall_seconds": 234
+      },
+      "files_sha256": {
+        "dispatch_agent_info.csv": "d285fb268f7136f673594f9c63157ada965977105c467dd16ad3b4f5dfd773b4",
+        "dispatch_hip_api_trace.csv": "2d4b8b427c3456223224345e641276f12e7fc6e6d7b6fba8914ed697e468b332",
+        "dispatch_kernel_trace.csv": "08c1db30cbfa5e1462159aa68039eb0673e71a3ad27d188c2a9b9ead87e34188",
+        "dispatch_memory_copy_trace.csv": "6a0df1f6dc1091221a41a11b9ca0e93162f3a575ffd551c49e741648eb948222",
+        "run.json": "c848ff9f25e900c78dc646e2130f781add9a23b36fca6b74be86a4f824571509",
+        "process.json": "25accda0af559a620dc077ceb999871eb30cb459d5895e1e272a2070c889d441",
+        "summary.json": "d80c4fd1fc45556071c489f56de6672507927ca6d5c78a248eece34a13cf6029",
+        "gpu.jsonl": "ed7f5da4bfc6384dc1eec185383fbfc05086407b4f87d0d354183e7e75386dbc",
+        "engine.log": "59b7ae774c0f21820103a2730811175dfeca3bef7fcf11375a01e6db05fea8ff"
+      },
+      "process_seconds": 28.824909809976816,
+      "hardware": {
+        "initial_samples": {
+          "monotonic_ns": 520781995814388,
+          "vram_used_bytes": 10944512,
+          "gpu_busy_pct": 0,
+          "power_cap_uw": 125000000,
+          "power_uw": 19000000,
+          "edge_millic": 55000,
+          "junction_millic": 55000,
+          "hbm_millic": 54000,
+          "sclk_hz": 857000000,
+          "mclk_hz": 350000000
+        },
+        "peak_temperatures_millic": {
+          "edge_millic": 56000,
+          "junction_millic": 72000,
+          "hbm_millic": 58000
+        },
+        "peak_sampled_vram_bytes": 15955599360,
+        "samples": 561
+      }
+    }
+  },
+  "boundaries": {
+    "trace": "HIP graph correlation IDs ordered by launch, 40 fused route kernels identify Verify; separate Commit identified by the GDN commit kernel. T1 includes self-Commit, T2\u20138 separate full-prefix Commit. Use per-replay kernel sum, GPU union or graph span; none measure host cost. Families are disjoint and include unclassified rows.",
+    "shape": "Exported grid is in threads; aligned native wave row coverage = grid_x/workgroup_x*4*rows_per_wave. Q6_K head K=2048/N=248320 and Q5_K K=2048/N=8192 are verified source/weight shapes; other labels Ncover mean row coverage only.",
+    "resources": "Reported LDS/SGPR/VGPR allocation granularity is not identical to ELF static metadata. Dynamic LDS is computed from the two known launch sites, not measured: split HC min(T,4)*2048*sizeof(float), Q6 T2 StageX 2*4096/32*36. Both dynamic-LDS dispatches report CSV LDS=0. No occupancy, memory throughput or hardware counters.",
+    "history": "A is the actual pre-integration archive; B repeats the exact trace recipe, but other thermal conditions and process order can differ; not same-time randomized A/B. T1\u20138 in one token cycle sample different positions. Independent host data are from stage-iii-combined.json, 19 unprofiled steady rounds per width and differing logits I/O outside the timer. No natural Draft or partial-prefix Commit claims."
+  },
+  "fixed_host_ms": {
+    "source": "stage-iii-combined.json",
+    "A": [15.8229, 18.6254, 22.4979, 26.3554, 30.0987, 34.6743, 38.7752, 43.171],
+    "B": [15.4076, 17.3786, 21.0395, 25.0177, 28.3966, 33.2808, 36.6633, 40.5991],
+    "A_successive_width_marginals": [2.8025, 3.8725, 3.8575, 3.7433, 4.5756, 4.1009, 4.3958],
+    "B_successive_width_marginals": [1.971, 3.6609, 3.9782, 3.3789, 4.8842, 3.3825, 3.9358]
+  },
+  "arm_ledgers": {
+    "A": {
+      "graphs": {
+        "T1-self_commit": {
+          "replays": [
+            {
+              "id": "53584",
+              "dispatches": 1350,
+              "span_ns": 18194878,
+              "kernel_union_ns": 17841598,
+              "kernel_sum_ns": 17841598
+            },
+            {
+              "id": "53843",
+              "dispatches": 1350,
+              "span_ns": 15792317,
+              "kernel_union_ns": 15792317,
+              "kernel_sum_ns": 15792317
+            },
+            {
+              "id": "54011",
+              "dispatches": 1350,
+              "span_ns": 15674070,
+              "kernel_union_ns": 15674070,
+              "kernel_sum_ns": 15674076
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9280, 7040, 7040],
+            "hc": [4640, 4799, 4800],
+            "HC_norm": [692800, 665119, 652640],
+            "HC_down": [1675839, 1650240, 1658879],
+            "HC_up": [1037440, 971040, 971680],
+            "activation_quant": [505439, 488640, 489920],
+            "Q4K_Ncover8192": [195840, 183200, 184000],
+            "Q4K_Ncover4096": [224800, 328480, 248960],
+            "gdn": [1059040, 1039040, 1017760],
+            "Q6K_Ncover2048": [441440, 423200, 434560],
+            "HC_write": [149760, 140480, 141120],
+            "BF16_projection": [932800, 930880, 893280],
+            "route": [832160, 790080, 810400],
+            "moe_gate_up": [1340480, 1272640, 1270080],
+            "moe_down": [883520, 852159, 855680],
+            "Q8_projection": [1007360, 908640, 903840],
+            "expert_quant": [211200, 207680, 207200],
+            "shared_gate": [148000, 139200, 140160],
+            "HC_write_MoE_combine": [214080, 210880, 210400],
+            "unclassified": [122080, 117920, 119040],
+            "PLE": [16320, 15040, 14560],
+            "IQ4XS_Ncover8192": [382240, 381120, 380640],
+            "IQ4XS_Ncover4096": [153760, 142400, 141440],
+            "Q5K_Ncover2048": [360160, 320800, 322080],
+            "Q4K_Ncover2048": [333600, 328000, 328637],
+            "RoPE": [140160, 135520, 134560],
+            "qsa_kv": [69920, 63840, 62720],
+            "QSA_index": [62400, 58720, 58560],
+            "qsa_score": [121920, 118880, 120480],
+            "qsa_select": [460320, 449280, 448640],
+            "copy_kernel": [35680, 35360, 34080],
+            "KV_stream": [1893280, 252800, 232320],
+            "qsa_attention": [385600, 499040, 504320],
+            "QSA_merge": [155040, 149760, 150880],
+            "QSA_epilogue": [36640, 37120, 36000],
+            "Q5K_Ncover8192": [442720, 422560, 420800],
+            "Q5K_Ncover4096": [210400, 196320, 195840],
+            "IQ4XS_Ncover2048": [74400, 71840, 70720],
+            "Q6K_head": [819040, 782560, 795360]
+          },
+          "symbol_shapes": [
+            ["HC_down", 0, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[81, 1675839], [81, 1650240], [81, 1658879]]],
+            ["HC_up", 1, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[81, 1037440], [81, 971040], [81, 971680]]],
+            ["Q6K_head", 2, [256, 1, 1], [15892480, 1, 1], [0, 0, 28, 0, 32], null, 248320, [[1, 819040], [1, 782560], [1, 795360]]],
+            ["HC_norm", 3, [256, 1, 1], [256, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 692800], [81, 665119], [81, 652640]]],
+            ["Q5K_Ncover8192", 4, [256, 1, 1], [524288, 1, 1], [0, 0, 36, 0, 16], null, 8192, [[17, 442720], [17, 422560], [17, 420800]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 1, 1], [0, 0, 24, 0, 32], null, null, [[40, 214080], [40, 210880], [40, 210400]]],
+            ["shared_gate", 6, [128, 1, 1], [512, 1, 1], [0, 0, 12, 0, 16], null, null, [[40, 148000], [40, 139200], [40, 140160]]]
+          ]
+        },
+        "T2-commit": {
+          "replays": [
+            {
+              "id": "53620",
+              "dispatches": 4,
+              "span_ns": 444320,
+              "kernel_union_ns": 444320,
+              "kernel_sum_ns": 444320
+            },
+            {
+              "id": "53866",
+              "dispatches": 4,
+              "span_ns": 376160,
+              "kernel_union_ns": 376160,
+              "kernel_sum_ns": 376160
+            },
+            {
+              "id": "54034",
+              "dispatches": 4,
+              "span_ns": 406560,
+              "kernel_union_ns": 406560,
+              "kernel_sum_ns": 406560
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [12800, 10240, 11680],
+            "gdn_commit": [425600, 360960, 389280],
+            "commit_copy": [5920, 4960, 5600]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 7, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 411840], [1, 348320], [1, 376320]]],
+            ["gdn_commit", 8, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 13760], [1, 12640], [1, 12960]]],
+            ["kv_commit", 9, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 12800], [1, 10240], [1, 11680]]],
+            ["commit_copy", 10, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5920], [1, 4960], [1, 5600]]]
+          ]
+        },
+        "T2-verify": {
+          "replays": [
+            {
+              "id": "53597",
+              "dispatches": 1341,
+              "span_ns": 18655997,
+              "kernel_union_ns": 18655997,
+              "kernel_sum_ns": 18655997
+            },
+            {
+              "id": "53856",
+              "dispatches": 1341,
+              "span_ns": 17295197,
+              "kernel_union_ns": 17295197,
+              "kernel_sum_ns": 17295197
+            },
+            {
+              "id": "54024",
+              "dispatches": 1341,
+              "span_ns": 17498397,
+              "kernel_union_ns": 17498397,
+              "kernel_sum_ns": 17498397
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [7840, 5920, 6720],
+            "hc": [4320, 3840, 4160],
+            "HC_norm": [654400, 656160, 661120],
+            "HC_down": [2301600, 2230560, 2283199],
+            "HC_up": [1191200, 1167040, 1188160],
+            "activation_quant": [495040, 488799, 498720],
+            "Q4K_Ncover8192": [210400, 197280, 205600],
+            "Q4K_Ncover4096": [102400, 94240, 98240],
+            "gdn": [797760, 777280, 792000],
+            "Q6K_Ncover2048": [237280, 221440, 228800],
+            "HC_write": [144640, 141760, 144480],
+            "BF16_projection": [1212160, 1092000, 1117440],
+            "route": [831200, 813920, 824479],
+            "moe_gate_up": [1735518, 1764000, 1765439],
+            "moe_down": [1157120, 1147200, 1159840],
+            "Q8_projection": [1059040, 1045920, 1061920],
+            "expert_quant": [210240, 208320, 212640],
+            "shared_gate": [144000, 141120, 143040],
+            "HC_write_MoE_combine": [211840, 207200, 212640],
+            "copy_kernel": [107040, 106720, 108160],
+            "PLE": [41440, 33600, 34240],
+            "IQ4XS_Ncover8192": [434400, 416960, 420640],
+            "IQ4XS_Ncover4096": [154560, 148480, 149440],
+            "Q5K_Ncover2048": [391200, 360640, 368640],
+            "Q4K_Ncover2048": [128960, 131360, 130720],
+            "unclassified": [103360, 103360, 106240],
+            "RoPE": [139040, 139359, 142080],
+            "qsa_kv": [75680, 73280, 75520],
+            "QSA_index": [65120, 65440, 68320],
+            "qsa_score": [139360, 141440, 144960],
+            "qsa_select": [458880, 459840, 466080],
+            "KV_stream": [1340800, 288640, 178080],
+            "qsa_attention": [503200, 516960, 536320],
+            "QSA_merge": [153280, 155200, 159840],
+            "QSA_epilogue": [35360, 35360, 36000],
+            "Q5K_Ncover8192": [511840, 511520, 531040],
+            "Q5K_Ncover4096": [230880, 233440, 238880],
+            "IQ4XS_Ncover2048": [82880, 83360, 84800],
+            "Q6K_head": [850719, 886239, 909760]
+          },
+          "symbol_shapes": [
+            ["HC_down", 0, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[81, 2301600], [81, 2230560], [81, 2283199]]],
+            ["HC_up", 1, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[81, 1191200], [81, 1167040], [81, 1188160]]],
+            ["Q6K_head", 11, [256, 1, 1], [7946240, 1, 1], [0, 0, 44, 0, 32], null, 248320, [[1, 850719], [1, 886239], [1, 909760]]],
+            ["HC_norm", 3, [256, 1, 1], [512, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 654400], [81, 656160], [81, 661120]]],
+            ["Q5K_Ncover8192", 12, [256, 1, 1], [262144, 1, 1], [0, 0, 64, 0, 32], null, 8192, [[17, 511840], [17, 511520], [17, 531040]]],
+            ["Q6K_Ncover2048", 13, [256, 1, 1], [131072, 1, 1], [0, 0, 28, 0, 32], 9216, 2048, [[9, 237280], [9, 221440], [9, 228800]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 2, 1], [0, 0, 24, 0, 32], null, null, [[40, 211840], [40, 207200], [40, 212640]]],
+            ["shared_gate", 6, [128, 1, 1], [512, 2, 1], [0, 0, 12, 0, 16], null, null, [[40, 144000], [40, 141120], [40, 143040]]]
+          ]
+        },
+        "T3-commit": {
+          "replays": [
+            {
+              "id": "53655",
+              "dispatches": 4,
+              "span_ns": 507520,
+              "kernel_union_ns": 507520,
+              "kernel_sum_ns": 507520
+            },
+            {
+              "id": "53888",
+              "dispatches": 4,
+              "span_ns": 502720,
+              "kernel_union_ns": 502720,
+              "kernel_sum_ns": 502720
+            },
+            {
+              "id": "54056",
+              "dispatches": 4,
+              "span_ns": 503680,
+              "kernel_union_ns": 503680,
+              "kernel_sum_ns": 503680
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [17440, 16640, 15200],
+            "gdn_commit": [485120, 480480, 482560],
+            "commit_copy": [4960, 5600, 5920]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 7, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 474240], [1, 469600], [1, 472480]]],
+            ["kv_commit", 9, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 17440], [1, 16640], [1, 15200]]],
+            ["gdn_commit", 8, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 10880], [1, 10880], [1, 10080]]],
+            ["commit_copy", 10, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 4960], [1, 5600], [1, 5920]]]
+          ]
+        },
+        "T3-verify": {
+          "replays": [
+            {
+              "id": "53632",
+              "dispatches": 1341,
+              "span_ns": 21517698,
+              "kernel_union_ns": 21517698,
+              "kernel_sum_ns": 21518395
+            },
+            {
+              "id": "53878",
+              "dispatches": 1341,
+              "span_ns": 20578809,
+              "kernel_union_ns": 20578809,
+              "kernel_sum_ns": 20578877
+            },
+            {
+              "id": "54046",
+              "dispatches": 1341,
+              "span_ns": 21229596,
+              "kernel_union_ns": 21229596,
+              "kernel_sum_ns": 21229596
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [8800, 5920, 7360],
+            "hc": [4640, 3520, 4160],
+            "HC_norm": [646240, 653760, 658720],
+            "HC_down": [2692000, 2712160, 2778560],
+            "HC_up": [1348158, 1352960, 1386239],
+            "activation_quant": [496000, 497760, 508000],
+            "Q4K_Ncover8192": [259839, 252960, 273600],
+            "Q4K_Ncover4096": [120800, 119360, 126560],
+            "gdn": [1044320, 1047840, 1078400],
+            "Q6K_Ncover2048": [269760, 262560, 279200],
+            "HC_write": [147200, 145440, 149760],
+            "BF16_projection": [1270400, 1129760, 1382558],
+            "route": [820480, 828960, 851840],
+            "moe_gate_up": [2203680, 2195838, 2250880],
+            "moe_down": [1419200, 1423840, 1457920],
+            "Q8_projection": [1293280, 1280160, 1311680],
+            "expert_quant": [211200, 210720, 216000],
+            "shared_gate": [144800, 144640, 147200],
+            "HC_write_MoE_combine": [215520, 218560, 221759],
+            "copy_kernel": [107360, 109120, 112640],
+            "PLE": [52640, 34880, 34720],
+            "IQ4XS_Ncover8192": [623200, 637920, 641760],
+            "IQ4XS_Ncover4096": [206560, 211200, 212320],
+            "Q5K_Ncover2048": [441600, 451839, 458720],
+            "Q4K_Ncover2048": [153280, 156000, 156000],
+            "unclassified": [105760, 106560, 108640],
+            "RoPE": [137600, 141920, 143040],
+            "qsa_kv": [77760, 76960, 75680],
+            "QSA_index": [102239, 106560, 106240],
+            "qsa_score": [155520, 158400, 161440],
+            "qsa_select": [468000, 478400, 482240],
+            "KV_stream": [1244000, 372320, 314880],
+            "qsa_attention": [554080, 574560, 587040],
+            "QSA_merge": [169600, 169760, 175840],
+            "QSA_epilogue": [36160, 36640, 36800],
+            "Q5K_Ncover8192": [631840, 652480, 662400],
+            "Q5K_Ncover4096": [289920, 299680, 302240],
+            "IQ4XS_Ncover2048": [83199, 87520, 85120],
+            "Q6K_head": [1261760, 1229440, 1281440]
+          },
+          "symbol_shapes": [
+            ["HC_down", 0, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[81, 2692000], [81, 2712160], [81, 2778560]]],
+            ["HC_up", 1, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[81, 1348158], [81, 1352960], [81, 1386239]]],
+            ["Q6K_head", 14, [256, 1, 1], [7946240, 1, 1], [0, 0, 44, 0, 32], null, 248320, [[1, 1261760], [1, 1229440], [1, 1281440]]],
+            ["HC_norm", 3, [256, 1, 1], [768, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 646240], [81, 653760], [81, 658720]]],
+            ["Q5K_Ncover8192", 15, [256, 1, 1], [262144, 1, 1], [0, 0, 64, 0, 32], null, 8192, [[17, 631840], [17, 652480], [17, 662400]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 3, 1], [0, 0, 24, 0, 32], null, null, [[40, 215520], [40, 218560], [40, 221759]]],
+            ["shared_gate", 6, [128, 1, 1], [512, 3, 1], [0, 0, 12, 0, 16], null, null, [[40, 144800], [40, 144640], [40, 147200]]]
+          ]
+        },
+        "T4-commit": {
+          "replays": [
+            {
+              "id": "53690",
+              "dispatches": 4,
+              "span_ns": 543680,
+              "kernel_union_ns": 543680,
+              "kernel_sum_ns": 543680
+            },
+            {
+              "id": "53910",
+              "dispatches": 4,
+              "span_ns": 569440,
+              "kernel_union_ns": 569440,
+              "kernel_sum_ns": 569440
+            },
+            {
+              "id": "54078",
+              "dispatches": 4,
+              "span_ns": 569920,
+              "kernel_union_ns": 569920,
+              "kernel_sum_ns": 569920
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [18240, 18240, 18720],
+            "gdn_commit": [520160, 545600, 545600],
+            "commit_copy": [5280, 5600, 5600]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 7, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 509280], [1, 534560], [1, 534720]]],
+            ["kv_commit", 9, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 18240], [1, 18240], [1, 18720]]],
+            ["gdn_commit", 8, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 10880], [1, 11040], [1, 10880]]],
+            ["commit_copy", 10, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5280], [1, 5600], [1, 5600]]]
+          ]
+        },
+        "T4-verify": {
+          "replays": [
+            {
+              "id": "53667",
+              "dispatches": 1341,
+              "span_ns": 24872796,
+              "kernel_union_ns": 24872796,
+              "kernel_sum_ns": 24872796
+            },
+            {
+              "id": "53900",
+              "dispatches": 1341,
+              "span_ns": 24886396,
+              "kernel_union_ns": 24886396,
+              "kernel_sum_ns": 24886396
+            },
+            {
+              "id": "54068",
+              "dispatches": 1341,
+              "span_ns": 24472623,
+              "kernel_union_ns": 24472623,
+              "kernel_sum_ns": 24472635
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [8960, 5920, 7200],
+            "hc": [4800, 3520, 4480],
+            "HC_norm": [649920, 659200, 660319],
+            "HC_down": [3282560, 3346879, 3326080],
+            "HC_up": [1552479, 1567840, 1569760],
+            "activation_quant": [503200, 511040, 507040],
+            "Q4K_Ncover8192": [347039, 342400, 354560],
+            "Q4K_Ncover4096": [157600, 157920, 160960],
+            "gdn": [1340800, 1354240, 1360480],
+            "Q6K_Ncover2048": [346240, 340640, 351040],
+            "HC_write": [149439, 148800, 147520],
+            "BF16_projection": [1708000, 1680799, 1707200],
+            "route": [844000, 850240, 856640],
+            "moe_gate_up": [2553280, 2796000, 2637919],
+            "moe_down": [1650400, 1828320, 1689119],
+            "Q8_projection": [1350560, 1357920, 1368960],
+            "expert_quant": [215680, 218560, 217760],
+            "shared_gate": [146720, 148320, 155520],
+            "HC_write_MoE_combine": [216160, 219520, 217920],
+            "copy_kernel": [111680, 112320, 112320],
+            "PLE": [38400, 37760, 37280],
+            "IQ4XS_Ncover8192": [642720, 654559, 652960],
+            "IQ4XS_Ncover4096": [232000, 234880, 234240],
+            "Q5K_Ncover2048": [537920, 559360, 549600],
+            "Q4K_Ncover2048": [219680, 230080, 225760],
+            "unclassified": [107040, 111200, 108960],
+            "RoPE": [141760, 144640, 142560],
+            "qsa_kv": [83680, 83520, 77280],
+            "QSA_index": [110400, 114240, 112480],
+            "qsa_score": [167680, 172640, 169920],
+            "qsa_select": [482080, 494560, 486558],
+            "KV_stream": [1095840, 414080, 341280],
+            "qsa_attention": [624480, 656960, 641440],
+            "QSA_merge": [188000, 196960, 190720],
+            "QSA_epilogue": [37440, 38400, 37440],
+            "Q5K_Ncover8192": [844159, 871679, 853760],
+            "Q5K_Ncover4096": [371840, 386560, 380960],
+            "IQ4XS_Ncover2048": [111040, 114880, 116000],
+            "Q6K_head": [1697120, 1719040, 1700640]
+          },
+          "symbol_shapes": [
+            ["HC_down", 0, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[81, 3282560], [81, 3346879], [81, 3326080]]],
+            ["Q6K_head", 16, [256, 1, 1], [7946240, 1, 1], [0, 0, 48, 0, 32], null, 248320, [[1, 1697120], [1, 1719040], [1, 1700640]]],
+            ["HC_up", 1, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[81, 1552479], [81, 1567840], [81, 1569760]]],
+            ["Q5K_Ncover8192", 17, [256, 1, 1], [262144, 1, 1], [0, 0, 84, 0, 32], null, 8192, [[17, 844159], [17, 871679], [17, 853760]]],
+            ["HC_norm", 3, [256, 1, 1], [1024, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 649920], [81, 659200], [81, 660319]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 4, 1], [0, 0, 24, 0, 32], null, null, [[40, 216160], [40, 219520], [40, 217920]]],
+            ["shared_gate", 6, [128, 1, 1], [512, 4, 1], [0, 0, 12, 0, 16], null, null, [[40, 146720], [40, 148320], [40, 155520]]]
+          ]
+        },
+        "T5-commit": {
+          "replays": [
+            {
+              "id": "53725",
+              "dispatches": 4,
+              "span_ns": 585120,
+              "kernel_union_ns": 585120,
+              "kernel_sum_ns": 585120
+            },
+            {
+              "id": "53932",
+              "dispatches": 4,
+              "span_ns": 643520,
+              "kernel_union_ns": 643520,
+              "kernel_sum_ns": 643520
+            },
+            {
+              "id": "54100",
+              "dispatches": 4,
+              "span_ns": 726080,
+              "kernel_union_ns": 726080,
+              "kernel_sum_ns": 726080
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [17440, 19360, 23680],
+            "gdn_commit": [562240, 617760, 696800],
+            "commit_copy": [5440, 6400, 5600]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 7, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 552160], [1, 606880], [1, 683360]]],
+            ["kv_commit", 9, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 17440], [1, 19360], [1, 23680]]],
+            ["gdn_commit", 8, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 10080], [1, 10880], [1, 13440]]],
+            ["commit_copy", 10, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5440], [1, 6400], [1, 5600]]]
+          ]
+        },
+        "T5-verify": {
+          "replays": [
+            {
+              "id": "53702",
+              "dispatches": 1341,
+              "span_ns": 28339385,
+              "kernel_union_ns": 28339353,
+              "kernel_sum_ns": 28339353
+            },
+            {
+              "id": "53922",
+              "dispatches": 1341,
+              "span_ns": 28357755,
+              "kernel_union_ns": 28357755,
+              "kernel_sum_ns": 28357755
+            },
+            {
+              "id": "54090",
+              "dispatches": 1341,
+              "span_ns": 28099515,
+              "kernel_union_ns": 28099515,
+              "kernel_sum_ns": 28099515
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9280, 6560, 8640],
+            "hc": [4640, 3680, 4000],
+            "HC_norm": [630559, 635520, 637760],
+            "HC_down": [3913438, 3905120, 3905599],
+            "HC_up": [1779680, 1791360, 1820640],
+            "activation_quant": [523199, 516960, 515200],
+            "Q4K_Ncover8192": [410400, 406880, 423360],
+            "Q4K_Ncover4096": [185600, 185120, 183039],
+            "gdn": [1629120, 1623040, 1619200],
+            "Q6K_Ncover2048": [394240, 382720, 375360],
+            "HC_write": [153120, 151040, 150720],
+            "BF16_projection": [2005440, 2014720, 1989919],
+            "route": [841440, 854880, 844800],
+            "moe_gate_up": [3107359, 3278240, 3178240],
+            "moe_down": [1977920, 2078079, 2024320],
+            "Q8_projection": [1413920, 1427680, 1430239],
+            "expert_quant": [214880, 217600, 218880],
+            "shared_gate": [147360, 147840, 147360],
+            "HC_write_MoE_combine": [222880, 224960, 223840],
+            "copy_kernel": [110880, 113920, 113280],
+            "PLE": [42240, 39680, 40640],
+            "IQ4XS_Ncover8192": [755520, 762078, 764000],
+            "IQ4XS_Ncover4096": [273760, 279360, 278880],
+            "Q5K_Ncover2048": [639040, 648480, 649920],
+            "Q4K_Ncover2048": [226240, 232320, 230880],
+            "unclassified": [110080, 110720, 112160],
+            "RoPE": [145280, 147680, 148640],
+            "qsa_kv": [88960, 80320, 89760],
+            "QSA_index": [119520, 122080, 122720],
+            "qsa_score": [196320, 199200, 199360],
+            "qsa_select": [497120, 505600, 505120],
+            "KV_stream": [889440, 445120, 372160],
+            "qsa_attention": [964320, 1010719, 1017120],
+            "QSA_merge": [233760, 236640, 237120],
+            "QSA_epilogue": [38400, 38720, 39040],
+            "Q5K_Ncover8192": [1007678, 1020320, 1020000],
+            "Q5K_Ncover4096": [437120, 445439, 444160],
+            "IQ4XS_Ncover2048": [122400, 125600, 125760],
+            "Q6K_head": [1876800, 1941760, 1887679]
+          },
+          "symbol_shapes": [
+            ["HC_down", 0, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[81, 3913438], [81, 3905120], [81, 3905599]]],
+            ["Q6K_head", 18, [256, 1, 1], [7946240, 1, 1], [0, 0, 60, 0, 32], null, 248320, [[1, 1876800], [1, 1941760], [1, 1887679]]],
+            ["HC_up", 1, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[81, 1779680], [81, 1791360], [81, 1820640]]],
+            ["Q5K_Ncover8192", 19, [256, 1, 1], [262144, 1, 1], [0, 0, 84, 0, 32], null, 8192, [[17, 1007678], [17, 1020320], [17, 1020000]]],
+            ["HC_norm", 3, [256, 1, 1], [1280, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 630559], [81, 635520], [81, 637760]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 5, 1], [0, 0, 24, 0, 32], null, null, [[40, 222880], [40, 224960], [40, 223840]]],
+            ["shared_gate", 6, [128, 1, 1], [512, 5, 1], [0, 0, 12, 0, 16], null, null, [[40, 147360], [40, 147840], [40, 147360]]]
+          ]
+        },
+        "T6-commit": {
+          "replays": [
+            {
+              "id": "53760",
+              "dispatches": 4,
+              "span_ns": 624000,
+              "kernel_union_ns": 624000,
+              "kernel_sum_ns": 624000
+            },
+            {
+              "id": "53954",
+              "dispatches": 4,
+              "span_ns": 667360,
+              "kernel_union_ns": 667360,
+              "kernel_sum_ns": 667360
+            },
+            {
+              "id": "54122",
+              "dispatches": 4,
+              "span_ns": 664000,
+              "kernel_union_ns": 664000,
+              "kernel_sum_ns": 664000
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [23040, 22560, 21920],
+            "gdn_commit": [595680, 639520, 636640],
+            "commit_copy": [5280, 5280, 5440]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 7, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 584800], [1, 628160], [1, 625120]]],
+            ["kv_commit", 9, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 23040], [1, 22560], [1, 21920]]],
+            ["gdn_commit", 8, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 10880], [1, 11360], [1, 11520]]],
+            ["commit_copy", 10, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5280], [1, 5280], [1, 5440]]]
+          ]
+        },
+        "T6-verify": {
+          "replays": [
+            {
+              "id": "53737",
+              "dispatches": 1341,
+              "span_ns": 32796474,
+              "kernel_union_ns": 32796474,
+              "kernel_sum_ns": 32796474
+            },
+            {
+              "id": "53944",
+              "dispatches": 1341,
+              "span_ns": 32299035,
+              "kernel_union_ns": 32299035,
+              "kernel_sum_ns": 32299035
+            },
+            {
+              "id": "54112",
+              "dispatches": 1341,
+              "span_ns": 32353367,
+              "kernel_union_ns": 32353367,
+              "kernel_sum_ns": 32353434
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9920, 8320, 8480],
+            "hc": [4960, 4160, 4480],
+            "HC_norm": [630400, 636480, 640800],
+            "HC_down": [4440479, 4437119, 4444160],
+            "HC_up": [1952798, 1997120, 1999200],
+            "activation_quant": [510560, 516480, 517439],
+            "Q4K_Ncover8192": [509600, 525280, 527040],
+            "Q4K_Ncover4096": [232160, 231840, 229760],
+            "gdn": [1854080, 1868480, 1868480],
+            "Q6K_Ncover2048": [556960, 566400, 568800],
+            "HC_write": [155200, 156320, 155680],
+            "BF16_projection": [2191679, 2230080, 2226879],
+            "route": [854240, 855519, 859360],
+            "moe_gate_up": [3659520, 3625439, 3614720],
+            "moe_down": [2334399, 2282879, 2266080],
+            "Q8_projection": [1532640, 1548159, 1550879],
+            "expert_quant": [214240, 216480, 215840],
+            "shared_gate": [147840, 147520, 147520],
+            "HC_write_MoE_combine": [227040, 228000, 226880],
+            "copy_kernel": [113440, 113920, 113920],
+            "PLE": [43360, 44320, 43520],
+            "IQ4XS_Ncover8192": [865760, 881920, 874879],
+            "IQ4XS_Ncover4096": [315680, 318080, 316800],
+            "Q5K_Ncover2048": [817920, 828960, 825600],
+            "Q4K_Ncover2048": [304320, 307840, 306400],
+            "unclassified": [109440, 111520, 111200],
+            "RoPE": [145120, 144800, 146880],
+            "qsa_kv": [89120, 98240, 93278],
+            "QSA_index": [143360, 145440, 146080],
+            "qsa_score": [200640, 199840, 200800],
+            "qsa_select": [513280, 523360, 520640],
+            "KV_stream": [998400, 423040, 406400],
+            "qsa_attention": [1041280, 1060320, 1062560],
+            "QSA_merge": [246560, 248800, 250080],
+            "QSA_epilogue": [37440, 38400, 39040],
+            "Q5K_Ncover8192": [1275840, 1286240, 1296320],
+            "Q5K_Ncover4096": [556159, 559840, 560800],
+            "IQ4XS_Ncover2048": [142560, 146080, 144320],
+            "Q6K_head": [2818080, 2736000, 2821440]
+          },
+          "symbol_shapes": [
+            ["HC_down", 0, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[81, 4440479], [81, 4437119], [81, 4444160]]],
+            ["Q6K_head", 20, [256, 1, 1], [7946240, 1, 1], [0, 0, 52, 0, 32], null, 248320, [[1, 2818080], [1, 2736000], [1, 2821440]]],
+            ["HC_up", 1, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[81, 1952798], [81, 1997120], [81, 1999200]]],
+            ["Q5K_Ncover8192", 21, [256, 1, 1], [262144, 1, 1], [0, 0, 84, 0, 32], null, 8192, [[17, 1275840], [17, 1286240], [17, 1296320]]],
+            ["HC_norm", 3, [256, 1, 1], [1536, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 630400], [81, 636480], [81, 640800]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 6, 1], [0, 0, 24, 0, 32], null, null, [[40, 227040], [40, 228000], [40, 226880]]],
+            ["shared_gate", 6, [128, 1, 1], [512, 6, 1], [0, 0, 12, 0, 16], null, null, [[40, 147840], [40, 147520], [40, 147520]]]
+          ]
+        },
+        "T7-commit": {
+          "replays": [
+            {
+              "id": "53795",
+              "dispatches": 4,
+              "span_ns": 728480,
+              "kernel_union_ns": 728480,
+              "kernel_sum_ns": 728480
+            },
+            {
+              "id": "53976",
+              "dispatches": 4,
+              "span_ns": 783039,
+              "kernel_union_ns": 783039,
+              "kernel_sum_ns": 783039
+            },
+            {
+              "id": "54144",
+              "dispatches": 4,
+              "span_ns": 719519,
+              "kernel_union_ns": 719519,
+              "kernel_sum_ns": 719519
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [23840, 23040, 20800],
+            "gdn_commit": [699680, 754239, 693279],
+            "commit_copy": [4960, 5760, 5440]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 7, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 688800], [1, 743359], [1, 682879]]],
+            ["kv_commit", 9, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 23840], [1, 23040], [1, 20800]]],
+            ["gdn_commit", 8, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 10880], [1, 10880], [1, 10400]]],
+            ["commit_copy", 10, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 4960], [1, 5760], [1, 5440]]]
+          ]
+        },
+        "T7-verify": {
+          "replays": [
+            {
+              "id": "53772",
+              "dispatches": 1341,
+              "span_ns": 36407529,
+              "kernel_union_ns": 36407512,
+              "kernel_sum_ns": 36407512
+            },
+            {
+              "id": "53966",
+              "dispatches": 1341,
+              "span_ns": 36251085,
+              "kernel_union_ns": 36251033,
+              "kernel_sum_ns": 36251033
+            },
+            {
+              "id": "54134",
+              "dispatches": 1341,
+              "span_ns": 36322074,
+              "kernel_union_ns": 36322074,
+              "kernel_sum_ns": 36322074
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9280, 9600, 8640],
+            "hc": [4800, 4800, 4640],
+            "HC_norm": [638720, 649600, 642880],
+            "HC_down": [4966240, 4997599, 5025120],
+            "HC_up": [2197440, 2215519, 2216320],
+            "activation_quant": [521120, 522558, 524960],
+            "Q4K_Ncover8192": [600000, 614560, 618560],
+            "Q4K_Ncover4096": [267360, 272640, 275520],
+            "gdn": [2056480, 2067679, 2085280],
+            "Q6K_Ncover2048": [647040, 654720, 646240],
+            "HC_write": [155040, 154720, 154879],
+            "BF16_projection": [2922078, 2955359, 2969278],
+            "route": [868960, 866880, 878080],
+            "moe_gate_up": [4088638, 4071360, 4051839],
+            "moe_down": [2533279, 2497120, 2559039],
+            "Q8_projection": [1670399, 1660320, 1660000],
+            "expert_quant": [218240, 218560, 218720],
+            "shared_gate": [148480, 147360, 148640],
+            "HC_write_MoE_combine": [231520, 231360, 231360],
+            "copy_kernel": [113280, 114880, 113120],
+            "PLE": [50080, 45920, 45120],
+            "IQ4XS_Ncover8192": [1103199, 1100160, 1100000],
+            "IQ4XS_Ncover4096": [360800, 357920, 360160],
+            "Q5K_Ncover2048": [948800, 958560, 965920],
+            "Q4K_Ncover2048": [339040, 346720, 345440],
+            "unclassified": [111200, 112160, 110880],
+            "RoPE": [146240, 147520, 145760],
+            "qsa_kv": [97280, 102880, 83840],
+            "QSA_index": [144800, 148160, 146720],
+            "qsa_score": [201600, 202400, 201600],
+            "qsa_select": [523840, 529760, 526400],
+            "KV_stream": [767680, 491360, 424320],
+            "qsa_attention": [1096320, 1090399, 1088319],
+            "QSA_merge": [251360, 253440, 251360],
+            "QSA_epilogue": [38880, 39040, 38880],
+            "Q5K_Ncover8192": [1485120, 1509440, 1510880],
+            "Q5K_Ncover4096": [635200, 637280, 642400],
+            "IQ4XS_Ncover2048": [168480, 167360, 167360],
+            "Q6K_head": [3079199, 3083360, 3133600]
+          },
+          "symbol_shapes": [
+            ["HC_down", 0, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[81, 4966240], [81, 4997599], [81, 5025120]]],
+            ["Q6K_head", 22, [256, 1, 1], [7946240, 1, 1], [0, 0, 56, 0, 32], null, 248320, [[1, 3079199], [1, 3083360], [1, 3133600]]],
+            ["HC_up", 1, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[81, 2197440], [81, 2215519], [81, 2216320]]],
+            ["Q5K_Ncover8192", 23, [256, 1, 1], [262144, 1, 1], [0, 0, 84, 0, 32], null, 8192, [[17, 1485120], [17, 1509440], [17, 1510880]]],
+            ["HC_norm", 3, [256, 1, 1], [1792, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 638720], [81, 649600], [81, 642880]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 7, 1], [0, 0, 24, 0, 32], null, null, [[40, 231520], [40, 231360], [40, 231360]]],
+            ["shared_gate", 6, [128, 1, 1], [512, 7, 1], [0, 0, 12, 0, 16], null, null, [[40, 148480], [40, 147360], [40, 148640]]]
+          ]
+        },
+        "T8-commit": {
+          "replays": [
+            {
+              "id": "53830",
+              "dispatches": 4,
+              "span_ns": 737920,
+              "kernel_union_ns": 737920,
+              "kernel_sum_ns": 737920
+            },
+            {
+              "id": "53998",
+              "dispatches": 4,
+              "span_ns": 807680,
+              "kernel_union_ns": 807680,
+              "kernel_sum_ns": 807680
+            },
+            {
+              "id": "54166",
+              "dispatches": 4,
+              "span_ns": 813920,
+              "kernel_union_ns": 813920,
+              "kernel_sum_ns": 813920
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [21120, 24160, 24160],
+            "gdn_commit": [711840, 778240, 784480],
+            "commit_copy": [4960, 5280, 5280]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 7, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 701760], [1, 767360], [1, 773600]]],
+            ["kv_commit", 9, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 21120], [1, 24160], [1, 24160]]],
+            ["gdn_commit", 8, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 10080], [1, 10880], [1, 10880]]],
+            ["commit_copy", 10, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 4960], [1, 5280], [1, 5280]]]
+          ]
+        },
+        "T8-verify": {
+          "replays": [
+            {
+              "id": "53807",
+              "dispatches": 1341,
+              "span_ns": 40150491,
+              "kernel_union_ns": 40150394,
+              "kernel_sum_ns": 40150394
+            },
+            {
+              "id": "53988",
+              "dispatches": 1341,
+              "span_ns": 40294873,
+              "kernel_union_ns": 40294873,
+              "kernel_sum_ns": 40294873
+            },
+            {
+              "id": "54156",
+              "dispatches": 1341,
+              "span_ns": 40427904,
+              "kernel_union_ns": 40427832,
+              "kernel_sum_ns": 40427832
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [10880, 10080, 10560],
+            "hc": [4640, 4800, 4640],
+            "HC_norm": [635680, 636320, 637440],
+            "HC_down": [5594400, 5643837, 5647200],
+            "HC_up": [2426399, 2432320, 2432640],
+            "activation_quant": [523840, 528319, 530240],
+            "Q4K_Ncover8192": [672960, 696480, 691680],
+            "Q4K_Ncover4096": [304160, 317280, 313440],
+            "gdn": [2293920, 2360480, 2354400],
+            "Q6K_Ncover2048": [619360, 678560, 666560],
+            "HC_write": [159360, 159840, 171040],
+            "BF16_projection": [3244480, 3233120, 3217919],
+            "route": [871520, 876000, 873920],
+            "moe_gate_up": [4410398, 4553439, 4641919],
+            "moe_down": [2739840, 2768160, 2846559],
+            "Q8_projection": [1746400, 1748960, 1755520],
+            "expert_quant": [221120, 222880, 221920],
+            "shared_gate": [150720, 151040, 149760],
+            "HC_write_MoE_combine": [240640, 237920, 239040],
+            "copy_kernel": [117120, 122560, 116160],
+            "PLE": [52960, 52800, 52480],
+            "IQ4XS_Ncover8192": [1390079, 1400960, 1401919],
+            "IQ4XS_Ncover4096": [481120, 488000, 486880],
+            "Q5K_Ncover2048": [1160159, 1181920, 1179359],
+            "Q4K_Ncover2048": [359360, 357440, 360960],
+            "unclassified": [113440, 112800, 114080],
+            "RoPE": [152960, 151200, 151200],
+            "qsa_kv": [88639, 98880, 102560],
+            "QSA_index": [158720, 156320, 158560],
+            "qsa_score": [207200, 207520, 208800],
+            "qsa_select": [560800, 560000, 561760],
+            "KV_stream": [718240, 503840, 476960],
+            "qsa_attention": [1173760, 1169280, 1187997],
+            "QSA_merge": [260960, 259520, 261920],
+            "QSA_epilogue": [39360, 40160, 40000],
+            "Q5K_Ncover8192": [1759040, 1770880, 1782880],
+            "Q5K_Ncover4096": [755040, 766719, 771040],
+            "IQ4XS_Ncover2048": [188000, 186720, 189440],
+            "Q6K_head": [3542720, 3447519, 3416480]
+          },
+          "symbol_shapes": [
+            ["HC_down", 0, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[81, 5594400], [81, 5643837], [81, 5647200]]],
+            ["Q6K_head", 24, [256, 1, 1], [7946240, 1, 1], [0, 0, 56, 0, 32], null, 248320, [[1, 3542720], [1, 3447519], [1, 3416480]]],
+            ["HC_up", 1, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[81, 2426399], [81, 2432320], [81, 2432640]]],
+            ["Q5K_Ncover8192", 25, [256, 1, 1], [524288, 1, 1], [0, 0, 84, 0, 32], null, 8192, [[17, 1759040], [17, 1770880], [17, 1782880]]],
+            ["HC_norm", 3, [256, 1, 1], [2048, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 635680], [81, 636320], [81, 637440]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 8, 1], [0, 0, 24, 0, 32], null, null, [[40, 240640], [40, 237920], [40, 239040]]],
+            ["shared_gate", 6, [128, 1, 1], [512, 8, 1], [0, 0, 12, 0, 16], null, null, [[40, 150720], [40, 151040], [40, 149760]]]
+          ]
+        }
+      },
+      "transitions": {
+        "T1->T2": {
+          "verify_or_self_commit_delta_ns": [814399, 1502880, 1824321],
+          "independent_commit_delta_ns": [444320, 376160, 406560],
+          "verify_plus_commit_kernel_sum_delta_ns": [1258719, 1879040, 2230881],
+          "family_delta_ns": {
+            "HC_down": [625761, 580320, 624320],
+            "moe_gate_up": [395038, 491360, 495359],
+            "moe_down": [273600, 295041, 304160],
+            "BF16_projection": [279360, 161120, 224160],
+            "HC_up": [153760, 196000, 216480],
+            "Q8_projection": [51680, 137280, 158080],
+            "Q5K_Ncover8192": [69120, 88960, 110240],
+            "Q6K_head": [31679, 103679, 114400],
+            "copy_kernel": [71360, 71360, 74080],
+            "qsa_attention": [117600, 17920, 32000],
+            "IQ4XS_Ncover8192": [52160, 35840, 40000],
+            "Q5K_Ncover2048": [31040, 39840, 46560],
+            "Q5K_Ncover4096": [20480, 37120, 43040],
+            "qsa_score": [17440, 22560, 24480],
+            "PLE": [25120, 18560, 19680],
+            "Q4K_Ncover8192": [14560, 14080, 21600],
+            "route": [-960, 23840, 14079],
+            "IQ4XS_Ncover2048": [8480, 11520, 14080],
+            "qsa_kv": [5760, 9440, 12800],
+            "qsa_select": [-1440, 10560, 17440],
+            "QSA_index": [2720, 6720, 9760],
+            "IQ4XS_Ncover4096": [800, 6080, 8000],
+            "QSA_merge": [-1760, 5440, 8960],
+            "RoPE": [-1120, 3839, 7520],
+            "expert_quant": [-960, 640, 5440],
+            "shared_gate": [-4000, 1920, 2880],
+            "HC_write": [-5120, 1280, 3360],
+            "activation_quant": [-10399, 159, 8800],
+            "hc": [-320, -959, -640],
+            "embedding": [-1440, -1120, -320],
+            "QSA_epilogue": [-1280, -1760, 0],
+            "HC_write_MoE_combine": [-2240, -3680, 2240],
+            "HC_norm": [-38400, -8959, 8480],
+            "unclassified": [-18720, -14560, -12800],
+            "Q4K_Ncover4096": [-122400, -234240, -150720],
+            "KV_stream": [-552480, 35840, -54240],
+            "Q4K_Ncover2048": [-204640, -196640, -197917],
+            "Q6K_Ncover2048": [-204160, -201760, -205760],
+            "gdn": [-261280, -261760, -225760]
+          },
+          "verify_graph_span_median_delta_ns": 1706080,
+          "separate_commit_span_median_delta_ns": 406560
+        },
+        "T2->T3": {
+          "verify_or_self_commit_delta_ns": [2862398, 3283680, 3731199],
+          "independent_commit_delta_ns": [63200, 126560, 97120],
+          "verify_plus_commit_kernel_sum_delta_ns": [2925598, 3410240, 3828319],
+          "family_delta_ns": {
+            "moe_gate_up": [468162, 431838, 485441],
+            "HC_down": [390400, 481600, 495361],
+            "Q6K_head": [411041, 343201, 371680],
+            "moe_down": [262080, 276640, 298080],
+            "gdn": [246560, 270560, 286400],
+            "Q8_projection": [234240, 234240, 249760],
+            "IQ4XS_Ncover8192": [188800, 220960, 221120],
+            "HC_up": [156958, 185920, 198079],
+            "Q5K_Ncover8192": [120000, 140960, 131360],
+            "BF16_projection": [58240, 37760, 265118],
+            "Q5K_Ncover2048": [50400, 91199, 90080],
+            "Q5K_Ncover4096": [59040, 66240, 63360],
+            "IQ4XS_Ncover4096": [52000, 62720, 62880],
+            "Q4K_Ncover8192": [49439, 55680, 68000],
+            "qsa_attention": [50880, 57600, 50720],
+            "Q6K_Ncover2048": [32480, 41120, 50400],
+            "KV_stream": [-96800, 83680, 136800],
+            "QSA_index": [37119, 41120, 37920],
+            "Q4K_Ncover2048": [24320, 24640, 25280],
+            "Q4K_Ncover4096": [18400, 25120, 28320],
+            "qsa_score": [16160, 16960, 16480],
+            "QSA_merge": [16320, 14560, 16000],
+            "qsa_select": [9120, 18560, 16160],
+            "route": [-10720, 15040, 27361],
+            "HC_write_MoE_combine": [3680, 11360, 9119],
+            "activation_quant": [960, 8961, 9280],
+            "PLE": [11200, 1280, 480],
+            "HC_write": [2560, 3680, 5280],
+            "shared_gate": [800, 3520, 4160],
+            "unclassified": [2400, 3200, 2400],
+            "copy_kernel": [320, 2400, 4480],
+            "expert_quant": [960, 2400, 3360],
+            "qsa_kv": [2080, 3680, 160],
+            "IQ4XS_Ncover2048": [319, 4160, 320],
+            "QSA_epilogue": [800, 1280, 800],
+            "RoPE": [-1440, 2561, 960],
+            "embedding": [960, 0, 640],
+            "hc": [320, -320, 0],
+            "HC_norm": [-8160, -2400, -2400]
+          },
+          "verify_graph_span_median_delta_ns": 3731199,
+          "separate_commit_span_median_delta_ns": 97120
+        },
+        "T3->T4": {
+          "verify_or_self_commit_delta_ns": [3354401, 4307519, 3243039],
+          "independent_commit_delta_ns": [36160, 66720, 66240],
+          "verify_plus_commit_kernel_sum_delta_ns": [3390561, 4374239, 3309279],
+          "family_delta_ns": {
+            "HC_down": [590560, 634719, 547520],
+            "Q6K_head": [435360, 489600, 419200],
+            "moe_gate_up": [349600, 600162, 387039],
+            "BF16_projection": [437600, 551039, 324642],
+            "gdn": [296480, 306400, 282080],
+            "moe_down": [231200, 404480, 231199],
+            "Q5K_Ncover8192": [212319, 219199, 191360],
+            "HC_up": [204321, 214880, 183521],
+            "Q5K_Ncover2048": [96320, 107521, 90880],
+            "Q4K_Ncover8192": [87200, 89440, 80960],
+            "Q5K_Ncover4096": [81920, 86880, 78720],
+            "Q6K_Ncover2048": [76480, 78080, 71840],
+            "Q4K_Ncover2048": [66400, 74080, 69760],
+            "qsa_attention": [70400, 82400, 54400],
+            "Q8_projection": [57280, 77760, 57280],
+            "Q4K_Ncover4096": [36800, 38560, 34400],
+            "IQ4XS_Ncover2048": [27841, 27360, 30880],
+            "IQ4XS_Ncover4096": [25440, 23680, 21920],
+            "QSA_merge": [18400, 27200, 14880],
+            "route": [23520, 21280, 4800],
+            "IQ4XS_Ncover8192": [19520, 16639, 11200],
+            "qsa_score": [12160, 14240, 8480],
+            "qsa_select": [14080, 16160, 4318],
+            "QSA_index": [8161, 7680, 6240],
+            "activation_quant": [7200, 13280, -960],
+            "expert_quant": [4480, 7840, 1760],
+            "qsa_kv": [5920, 6560, 1600],
+            "shared_gate": [1920, 3680, 8320],
+            "HC_norm": [3680, 5440, 1599],
+            "copy_kernel": [4320, 3200, -320],
+            "RoPE": [4160, 2720, -480],
+            "unclassified": [1280, 4640, 320],
+            "QSA_epilogue": [1280, 1760, 640],
+            "HC_write": [2239, 3360, -2240],
+            "hc": [160, 0, 320],
+            "embedding": [160, 0, -160],
+            "HC_write_MoE_combine": [640, 960, -3839],
+            "PLE": [-14240, 2880, 2560],
+            "KV_stream": [-148160, 41760, 26400]
+          },
+          "verify_graph_span_median_delta_ns": 3643200,
+          "separate_commit_span_median_delta_ns": 65760
+        },
+        "T4->T5": {
+          "verify_or_self_commit_delta_ns": [3466557, 3471359, 3626880],
+          "independent_commit_delta_ns": [41440, 74080, 156160],
+          "verify_plus_commit_kernel_sum_delta_ns": [3507997, 3545439, 3783040],
+          "verify_graph_span_median_delta_ns": 3466589,
+          "separate_commit_span_median_delta_ns": 74080
+        },
+        "T5->T6": {
+          "verify_or_self_commit_delta_ns": [4457121, 3941280, 4253919],
+          "independent_commit_delta_ns": [38880, 23840, -62080],
+          "verify_plus_commit_kernel_sum_delta_ns": [4496001, 3965120, 4191839],
+          "verify_graph_span_median_delta_ns": 4013982,
+          "separate_commit_span_median_delta_ns": 20480
+        },
+        "T6->T7": {
+          "verify_or_self_commit_delta_ns": [3611038, 3951998, 3968640],
+          "independent_commit_delta_ns": [104480, 115679, 55519],
+          "verify_plus_commit_kernel_sum_delta_ns": [3715518, 4067677, 4024159],
+          "verify_graph_span_median_delta_ns": 3968707,
+          "separate_commit_span_median_delta_ns": 64480
+        },
+        "T7->T8": {
+          "verify_or_self_commit_delta_ns": [3742882, 4043840, 4105758],
+          "independent_commit_delta_ns": [9440, 24641, 94401],
+          "verify_plus_commit_kernel_sum_delta_ns": [3752322, 4068481, 4200159],
+          "verify_graph_span_median_delta_ns": 3972799,
+          "separate_commit_span_median_delta_ns": 79200
+        }
+      },
+      "symbol_shape_columns": [
+        "module",
+        "symbol",
+        "workgroup",
+        "grid_threads",
+        "trace_resources",
+        "source_launch_dynamic_lds_bytes",
+        "aligned_row_coverage",
+        "replay_dispatches_sum_ns"
+      ],
+      "symbol_table": {
+        "0": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_down_multi_kernel<2048, 8, false>(strata::kernels::(anonymous namespace)::GrMulti)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_120gr_down_multi_kernelILi2048ELi8ELb0EEEvNS1_7GrMultiE",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 52,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 65,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "1": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_up_fast_kernel<8>(strata::kernels::(anonymous namespace)::GrMulti)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_117gr_up_fast_kernelILi8EEEvNS1_7GrMultiE",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 9216,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 17,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 79,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "2": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi1ELi1ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 18,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 28,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "3": {
+          "symbol": "strata::kernels::(anonymous namespace)::gr_norm_fast_kernel(strata::kernels::(anonymous namespace)::GrMulti)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_119gr_norm_fast_kernelENS1_7GrMultiE",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 144,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 28,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 94,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "4": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi1ELi1ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 16,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 36,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "5": {
+          "symbol": "void strata::kernels::(anonymous namespace)::combine_vec4<true>(HIP_vector_type<float, 4u> const*, float const*, HIP_vector_type<float, 4u> const*, HIP_vector_type<float, 4u>*, long, float const*)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_112combine_vec4ILb1EEEvPK15HIP_vector_typeIfLj4EEPKfS6_PS4_lS8_",
+            "code_object": "strata.12.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 32,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 22,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "6": {
+          "symbol": "strata::ops::(anonymous namespace)::sigmoid_scale_rows_vec4_kernel(HIP_vector_type<float, 4u>*, float const*, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata3ops12_GLOBAL__N_130sigmoid_scale_rows_vec4_kernelEP15HIP_vector_typeIfLj4EEPKfi",
+            "code_object": "strata.1.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 12,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 12,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "7": {
+          "symbol": "strata::kernels::(anonymous namespace)::gdn_step_commit_layers_kernel(float*, long long, float const*, long long, int, float const*, float const*, long long, int, int, int const*)"
+        },
+        "8": {
+          "symbol": "strata::kernels::(anonymous namespace)::gdn_conv_commit_layers_kernel(float*, long long, float const*, long long, int, int const*)"
+        },
+        "9": {
+          "symbol": "void strata::kernels::(anonymous namespace)::append_layers<false>(float const*, long long, int const*, int, int, int, float, strata::kernels::QsaIndexerLayers, int, float, float, float, float, float, float, int const*, strata::kernels::RopeTab)"
+        },
+        "10": {
+          "symbol": "strata::kernels::(anonymous namespace)::copy_indexed_kernel(float*, float const*, long, int const*, long)"
+        },
+        "11": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi2ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 20,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 41,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "12": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi2ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 19,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 62,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "13": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 2, 1, true>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi2ELi1ELb1EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 22,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 28,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "14": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi3ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 44,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "15": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi3ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 22,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 64,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "16": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi4ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 46,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "17": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi4ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 82,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "18": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 5, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi5ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 26,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 58,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "19": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 5, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi5ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 82,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "20": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 6, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi6ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 52,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "21": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 6, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi6ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 32,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 84,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "22": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 7, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi7ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 54,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "23": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 7, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi7ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 32,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 84,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "24": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 8, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi8ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 56,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "25": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 8, 1, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi8ELi1ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 84,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        }
+      },
+      "symbol_shape_trace_resource_columns": [
+        "LDS_Block_Size",
+        "Scratch_Size",
+        "VGPR_Count",
+        "Accum_VGPR_Count",
+        "SGPR_Count"
+      ]
+    },
+    "B": {
+      "graphs": {
+        "T1-self_commit": {
+          "replays": [
+            {
+              "id": "51424",
+              "dispatches": 1310,
+              "span_ns": 17480646,
+              "kernel_union_ns": 16959846,
+              "kernel_sum_ns": 16959846
+            },
+            {
+              "id": "51683",
+              "dispatches": 1310,
+              "span_ns": 14899505,
+              "kernel_union_ns": 14899505,
+              "kernel_sum_ns": 14899525
+            },
+            {
+              "id": "51851",
+              "dispatches": 1310,
+              "span_ns": 14691205,
+              "kernel_union_ns": 14691205,
+              "kernel_sum_ns": 14691205
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9440, 7200, 6720],
+            "hc": [4160, 4960, 4640],
+            "HC_norm": [722080, 706880, 682723],
+            "HC_down": [944801, 955522, 934240],
+            "HC_up": [1017761, 990080, 974080],
+            "activation_quant": [510400, 498560, 492000],
+            "Q4K_Ncover8192": [274240, 174880, 176800],
+            "Q4K_Ncover4096": [220640, 246080, 249120],
+            "gdn": [1057761, 1025280, 1007040],
+            "Q6K_Ncover2048": [437600, 426080, 429920],
+            "HC_write": [148640, 142720, 142080],
+            "BF16_projection": [1043840, 887200, 886720],
+            "route": [839840, 837281, 822561],
+            "moe_gate_up": [1321280, 1289920, 1276481],
+            "moe_down": [882400, 862401, 851840],
+            "Q8_projection": [1018880, 933280, 935680],
+            "expert_quant": [215040, 229920, 207840],
+            "HC_write_MoE_combine": [233760, 230400, 225760],
+            "unclassified": [124800, 124160, 118080],
+            "PLE": [32000, 20000, 14560],
+            "IQ4XS_Ncover8192": [391200, 391040, 375840],
+            "IQ4XS_Ncover4096": [148480, 148640, 140000],
+            "Q5K_Ncover2048": [356960, 333600, 310880],
+            "Q4K_Ncover2048": [333281, 329440, 329920],
+            "RoPE": [140960, 137601, 136160],
+            "qsa_kv": [68320, 63200, 62720],
+            "QSA_index": [60960, 60320, 59360],
+            "qsa_score": [120960, 118080, 119680],
+            "qsa_select": [454561, 447680, 445120],
+            "copy_kernel": [35040, 34400, 34560],
+            "KV_stream": [1867680, 252000, 230720],
+            "qsa_attention": [384641, 502400, 499840],
+            "QSA_merge": [154400, 152000, 151680],
+            "QSA_epilogue": [39040, 37760, 38080],
+            "Q5K_Ncover8192": [414880, 396320, 394080],
+            "Q5K_Ncover4096": [199520, 181760, 183040],
+            "IQ4XS_Ncover2048": [71040, 68960, 70080],
+            "Q6K_head": [658560, 651520, 670560]
+          },
+          "symbol_shapes": [
+            ["HC_up", 0, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[80, 1004961], [80, 977120], [80, 960800]]],
+            ["HC_down", 1, [512, 1, 1], [16896, 4, 1], [0, 0, 40, 0, 32], 8192, null, [[80, 920801], [80, 930882], [80, 910080]]],
+            ["HC_norm", 2, [256, 1, 1], [256, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 722080], [81, 706880], [81, 682723]]],
+            ["Q6K_head", 3, [256, 1, 1], [15892480, 1, 1], [0, 0, 28, 0, 16], null, 248320, [[1, 658560], [1, 651520], [1, 670560]]],
+            ["Q5K_Ncover8192", 4, [256, 1, 1], [524288, 1, 1], [0, 0, 32, 0, 32], null, 8192, [[17, 414880], [17, 396320], [17, 394080]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 1, 1], [0, 0, 24, 0, 32], null, null, [[40, 233760], [40, 230400], [40, 225760]]],
+            ["HC_down", 6, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[1, 24000], [1, 24640], [1, 24160]]],
+            ["HC_up", 7, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[1, 12800], [1, 12960], [1, 13280]]]
+          ]
+        },
+        "T2-commit": {
+          "replays": [
+            {
+              "id": "51460",
+              "dispatches": 4,
+              "span_ns": 374880,
+              "kernel_union_ns": 374880,
+              "kernel_sum_ns": 374880
+            },
+            {
+              "id": "51706",
+              "dispatches": 4,
+              "span_ns": 417921,
+              "kernel_union_ns": 417921,
+              "kernel_sum_ns": 417921
+            },
+            {
+              "id": "51874",
+              "dispatches": 4,
+              "span_ns": 441760,
+              "kernel_union_ns": 441760,
+              "kernel_sum_ns": 441760
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [10080, 9280, 12160],
+            "gdn_commit": [359840, 402881, 423520],
+            "commit_copy": [4960, 5760, 6080]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 8, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 347360], [1, 390561], [1, 409280]]],
+            ["gdn_commit", 9, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 12480], [1, 12320], [1, 14240]]],
+            ["kv_commit", 10, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 10080], [1, 9280], [1, 12160]]],
+            ["commit_copy", 11, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 4960], [1, 5760], [1, 6080]]]
+          ]
+        },
+        "T2-verify": {
+          "replays": [
+            {
+              "id": "51437",
+              "dispatches": 1301,
+              "span_ns": 17323526,
+              "kernel_union_ns": 17323526,
+              "kernel_sum_ns": 17323526
+            },
+            {
+              "id": "51696",
+              "dispatches": 1301,
+              "span_ns": 16506566,
+              "kernel_union_ns": 16506566,
+              "kernel_sum_ns": 16506566
+            },
+            {
+              "id": "51864",
+              "dispatches": 1301,
+              "span_ns": 16402686,
+              "kernel_union_ns": 16402565,
+              "kernel_sum_ns": 16402565
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [8960, 5120, 5600],
+            "hc": [4160, 3840, 3840],
+            "HC_norm": [669280, 684960, 683200],
+            "HC_down": [1417121, 1402561, 1424000],
+            "HC_up": [1176160, 1169601, 1168801],
+            "activation_quant": [497920, 505920, 507040],
+            "Q4K_Ncover8192": [195520, 185760, 189921],
+            "Q4K_Ncover4096": [94720, 90720, 92160],
+            "gdn": [798880, 806240, 804960],
+            "Q6K_Ncover2048": [222560, 211520, 211200],
+            "HC_write": [146080, 146400, 145920],
+            "BF16_projection": [1179841, 1140321, 1150400],
+            "route": [840640, 844001, 839680],
+            "moe_gate_up": [1711200, 1856001, 1817600],
+            "moe_down": [1159840, 1194560, 1192960],
+            "Q8_projection": [1071040, 1063361, 1059680],
+            "expert_quant": [212000, 214400, 214721],
+            "HC_write_MoE_combine": [232961, 223680, 224000],
+            "copy_kernel": [106880, 109440, 109920],
+            "PLE": [41280, 35680, 32800],
+            "IQ4XS_Ncover8192": [384480, 384160, 381440],
+            "IQ4XS_Ncover4096": [140160, 138880, 136640],
+            "Q5K_Ncover2048": [349440, 355680, 352481],
+            "Q4K_Ncover2048": [119200, 130560, 127840],
+            "unclassified": [104480, 108480, 107520],
+            "RoPE": [140320, 146080, 144960],
+            "qsa_kv": [75360, 77760, 76800],
+            "QSA_index": [65281, 68640, 70081],
+            "qsa_score": [140160, 145440, 144320],
+            "qsa_select": [457760, 472160, 473280],
+            "KV_stream": [1350081, 294720, 191200],
+            "qsa_attention": [504000, 542880, 546400],
+            "QSA_merge": [151840, 160800, 161120],
+            "QSA_epilogue": [38400, 37280, 36960],
+            "Q5K_Ncover8192": [462720, 486880, 488800],
+            "Q5K_Ncover4096": [213440, 223840, 226080],
+            "IQ4XS_Ncover2048": [72961, 77280, 77600],
+            "Q6K_head": [766400, 760960, 780640]
+          },
+          "symbol_shapes": [
+            ["HC_down", 12, [512, 1, 1], [16896, 4, 1], [0, 0, 76, 0, 32], 16384, null, [[80, 1384161], [80, 1369281], [80, 1389120]]],
+            ["HC_up", 0, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[80, 1161120], [80, 1154561], [80, 1153281]]],
+            ["Q6K_head", 13, [256, 1, 1], [7946240, 1, 1], [0, 0, 36, 0, 32], null, 248320, [[1, 766400], [1, 760960], [1, 780640]]],
+            ["HC_norm", 2, [256, 1, 1], [512, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 669280], [81, 684960], [81, 683200]]],
+            ["Q5K_Ncover8192", 14, [256, 1, 1], [262144, 1, 1], [0, 0, 48, 0, 32], null, 8192, [[17, 462720], [17, 486880], [17, 488800]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 2, 1], [0, 0, 24, 0, 32], null, null, [[40, 232961], [40, 223680], [40, 224000]]],
+            ["Q6K_Ncover2048", 15, [256, 1, 1], [131072, 1, 1], [0, 0, 28, 0, 32], 9216, 2048, [[9, 222560], [9, 211520], [9, 211200]]],
+            ["HC_down", 6, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[1, 32960], [1, 33280], [1, 34880]]],
+            ["HC_up", 7, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[1, 15040], [1, 15040], [1, 15520]]]
+          ]
+        },
+        "T3-commit": {
+          "replays": [
+            {
+              "id": "51495",
+              "dispatches": 4,
+              "span_ns": 505280,
+              "kernel_union_ns": 505280,
+              "kernel_sum_ns": 505280
+            },
+            {
+              "id": "51728",
+              "dispatches": 4,
+              "span_ns": 627520,
+              "kernel_union_ns": 627520,
+              "kernel_sum_ns": 627520
+            },
+            {
+              "id": "51896",
+              "dispatches": 4,
+              "span_ns": 628001,
+              "kernel_union_ns": 628001,
+              "kernel_sum_ns": 628001
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [17120, 20480, 20800],
+            "gdn_commit": [482240, 600000, 600161],
+            "commit_copy": [5920, 7040, 7040]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 8, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 471040], [1, 587360], [1, 587521]]],
+            ["kv_commit", 10, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 17120], [1, 20480], [1, 20800]]],
+            ["gdn_commit", 9, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 11200], [1, 12640], [1, 12640]]],
+            ["commit_copy", 11, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5920], [1, 7040], [1, 7040]]]
+          ]
+        },
+        "T3-verify": {
+          "replays": [
+            {
+              "id": "51472",
+              "dispatches": 1301,
+              "span_ns": 19963048,
+              "kernel_union_ns": 19963048,
+              "kernel_sum_ns": 19963048
+            },
+            {
+              "id": "51718",
+              "dispatches": 1301,
+              "span_ns": 19883528,
+              "kernel_union_ns": 19883528,
+              "kernel_sum_ns": 19883528
+            },
+            {
+              "id": "51886",
+              "dispatches": 1301,
+              "span_ns": 19612007,
+              "kernel_union_ns": 19612007,
+              "kernel_sum_ns": 19612007
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9120, 5920, 6080],
+            "hc": [4800, 3680, 3680],
+            "HC_norm": [661280, 678560, 674720],
+            "HC_down": [1811680, 1900161, 1849921],
+            "HC_up": [1352961, 1422080, 1373600],
+            "activation_quant": [503041, 514080, 515200],
+            "Q4K_Ncover8192": [251680, 256000, 247520],
+            "Q4K_Ncover4096": [121920, 123360, 118080],
+            "gdn": [1068961, 1107201, 1095201],
+            "Q6K_Ncover2048": [224000, 231680, 213600],
+            "HC_write": [147680, 150080, 148640],
+            "BF16_projection": [1192321, 1336960, 1313760],
+            "route": [861921, 865600, 856320],
+            "moe_gate_up": [2219200, 2281281, 2286721],
+            "moe_down": [1401920, 1455681, 1465761],
+            "Q8_projection": [1263680, 1317281, 1306241],
+            "expert_quant": [212320, 219680, 219681],
+            "HC_write_MoE_combine": [221120, 231680, 229280],
+            "copy_kernel": [108000, 112960, 113120],
+            "PLE": [35040, 42240, 36960],
+            "IQ4XS_Ncover8192": [575841, 629760, 593120],
+            "IQ4XS_Ncover4096": [207361, 230400, 215200],
+            "Q5K_Ncover2048": [415680, 431360, 434080],
+            "Q4K_Ncover2048": [150240, 154240, 154880],
+            "unclassified": [107520, 109280, 108800],
+            "RoPE": [142560, 148160, 147840],
+            "qsa_kv": [78400, 77920, 78240],
+            "QSA_index": [104640, 107680, 108480],
+            "qsa_score": [159360, 162880, 162240],
+            "qsa_select": [475200, 489440, 490081],
+            "KV_stream": [1256640, 374081, 319840],
+            "qsa_attention": [560000, 588161, 598240],
+            "QSA_merge": [168640, 170880, 177120],
+            "QSA_epilogue": [38240, 39520, 38080],
+            "Q5K_Ncover8192": [596000, 636800, 635200],
+            "Q5K_Ncover4096": [273920, 292480, 293280],
+            "IQ4XS_Ncover2048": [87680, 91040, 89760],
+            "Q6K_head": [892481, 893281, 893440]
+          },
+          "symbol_shapes": [
+            ["HC_down", 16, [512, 1, 1], [16896, 4, 1], [0, 0, 108, 0, 32], 24576, null, [[80, 1771040], [80, 1859521], [80, 1809601]]],
+            ["HC_up", 0, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[80, 1335041], [80, 1403680], [80, 1355840]]],
+            ["Q6K_head", 17, [256, 1, 1], [7946240, 1, 1], [0, 0, 48, 0, 32], null, 248320, [[1, 892481], [1, 893281], [1, 893440]]],
+            ["HC_norm", 2, [256, 1, 1], [768, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 661280], [81, 678560], [81, 674720]]],
+            ["Q5K_Ncover8192", 18, [256, 1, 1], [262144, 1, 1], [0, 0, 64, 0, 32], null, 8192, [[17, 596000], [17, 636800], [17, 635200]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 3, 1], [0, 0, 24, 0, 32], null, null, [[40, 221120], [40, 231680], [40, 229280]]],
+            ["HC_down", 6, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[1, 40640], [1, 40640], [1, 40320]]],
+            ["HC_up", 7, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[1, 17920], [1, 18400], [1, 17760]]]
+          ]
+        },
+        "T4-commit": {
+          "replays": [
+            {
+              "id": "51530",
+              "dispatches": 4,
+              "span_ns": 547681,
+              "kernel_union_ns": 547681,
+              "kernel_sum_ns": 547681
+            },
+            {
+              "id": "51750",
+              "dispatches": 4,
+              "span_ns": 572000,
+              "kernel_union_ns": 572000,
+              "kernel_sum_ns": 572000
+            },
+            {
+              "id": "51918",
+              "dispatches": 4,
+              "span_ns": 569281,
+              "kernel_union_ns": 569281,
+              "kernel_sum_ns": 569281
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [19040, 17920, 17920],
+            "gdn_commit": [523361, 548160, 545601],
+            "commit_copy": [5280, 5920, 5760]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 8, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 512321], [1, 536800], [1, 534561]]],
+            ["kv_commit", 10, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 19040], [1, 17920], [1, 17920]]],
+            ["gdn_commit", 9, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 11040], [1, 11360], [1, 11040]]],
+            ["commit_copy", 11, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5280], [1, 5920], [1, 5760]]]
+          ]
+        },
+        "T4-verify": {
+          "replays": [
+            {
+              "id": "51507",
+              "dispatches": 1301,
+              "span_ns": 23678569,
+              "kernel_union_ns": 23678569,
+              "kernel_sum_ns": 23678569
+            },
+            {
+              "id": "51740",
+              "dispatches": 1301,
+              "span_ns": 23811212,
+              "kernel_union_ns": 23811208,
+              "kernel_sum_ns": 23811208
+            },
+            {
+              "id": "51908",
+              "dispatches": 1301,
+              "span_ns": 23444489,
+              "kernel_union_ns": 23444489,
+              "kernel_sum_ns": 23444489
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9760, 6080, 6400],
+            "hc": [4800, 3520, 3840],
+            "HC_norm": [665280, 686720, 685601],
+            "HC_down": [2077760, 2122562, 2131840],
+            "HC_up": [1560480, 1614561, 1592800],
+            "activation_quant": [513280, 520320, 523520],
+            "Q4K_Ncover8192": [337760, 345120, 335200],
+            "Q4K_Ncover4096": [157280, 159200, 155360],
+            "gdn": [1347520, 1378720, 1380320],
+            "Q6K_Ncover2048": [310400, 313600, 298401],
+            "HC_write": [154881, 155520, 156800],
+            "BF16_projection": [1809920, 1796800, 1742401],
+            "route": [867202, 884482, 916322],
+            "moe_gate_up": [2632001, 2870721, 2765602],
+            "moe_down": [1698563, 1874241, 1756321],
+            "Q8_projection": [1368161, 1395520, 1397280],
+            "expert_quant": [218400, 220640, 220320],
+            "HC_write_MoE_combine": [230400, 235200, 235200],
+            "copy_kernel": [112160, 114240, 115520],
+            "PLE": [38400, 56800, 44320],
+            "IQ4XS_Ncover8192": [650081, 659040, 687200],
+            "IQ4XS_Ncover4096": [234560, 237600, 247200],
+            "Q5K_Ncover2048": [520000, 538400, 547840],
+            "Q4K_Ncover2048": [220000, 225600, 225280],
+            "unclassified": [109600, 113440, 112000],
+            "RoPE": [144960, 157760, 148800],
+            "qsa_kv": [85120, 84640, 78720],
+            "QSA_index": [112800, 117120, 115680],
+            "qsa_score": [172000, 176640, 175840],
+            "qsa_select": [491680, 504160, 504160],
+            "KV_stream": [1102080, 427200, 356000],
+            "qsa_attention": [639840, 669120, 669121],
+            "QSA_merge": [188160, 198241, 193920],
+            "QSA_epilogue": [40000, 39680, 39360],
+            "Q5K_Ncover8192": [819520, 848480, 846560],
+            "Q5K_Ncover4096": [362080, 378720, 377120],
+            "IQ4XS_Ncover2048": [106560, 108960, 109440],
+            "Q6K_head": [1565120, 1571840, 1546880]
+          },
+          "symbol_shapes": [
+            ["HC_down", 19, [512, 1, 1], [16896, 4, 1], [0, 0, 40, 0, 32], 32768, null, [[80, 2030080], [80, 2074882], [80, 2083200]]],
+            ["HC_up", 0, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[80, 1540000], [80, 1594081], [80, 1571840]]],
+            ["Q6K_head", 20, [256, 1, 1], [7946240, 1, 1], [0, 0, 48, 0, 32], null, 248320, [[1, 1565120], [1, 1571840], [1, 1546880]]],
+            ["Q5K_Ncover8192", 21, [256, 1, 1], [262144, 1, 1], [0, 0, 84, 0, 32], null, 8192, [[17, 819520], [17, 848480], [17, 846560]]],
+            ["HC_norm", 2, [256, 1, 1], [1024, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 665280], [81, 686720], [81, 685601]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 4, 1], [0, 0, 24, 0, 32], null, null, [[40, 230400], [40, 235200], [40, 235200]]],
+            ["HC_down", 6, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[1, 47680], [1, 47680], [1, 48640]]],
+            ["HC_up", 7, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[1, 20480], [1, 20480], [1, 20960]]]
+          ]
+        },
+        "T5-commit": {
+          "replays": [
+            {
+              "id": "51565",
+              "dispatches": 4,
+              "span_ns": 656641,
+              "kernel_union_ns": 656641,
+              "kernel_sum_ns": 656641
+            },
+            {
+              "id": "51772",
+              "dispatches": 4,
+              "span_ns": 639360,
+              "kernel_union_ns": 639360,
+              "kernel_sum_ns": 639360
+            },
+            {
+              "id": "51940",
+              "dispatches": 4,
+              "span_ns": 775840,
+              "kernel_union_ns": 775840,
+              "kernel_sum_ns": 775840
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [24640, 19680, 24480],
+            "gdn_commit": [626561, 613920, 746080],
+            "commit_copy": [5440, 5760, 5280]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 8, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 614081], [1, 602880], [1, 732800]]],
+            ["kv_commit", 10, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 24640], [1, 19680], [1, 24480]]],
+            ["gdn_commit", 9, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 12480], [1, 11040], [1, 13280]]],
+            ["commit_copy", 11, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5440], [1, 5760], [1, 5280]]]
+          ]
+        },
+        "T5-verify": {
+          "replays": [
+            {
+              "id": "51542",
+              "dispatches": 1301,
+              "span_ns": 26318730,
+              "kernel_union_ns": 26318730,
+              "kernel_sum_ns": 26318730
+            },
+            {
+              "id": "51762",
+              "dispatches": 1301,
+              "span_ns": 25684489,
+              "kernel_union_ns": 25684489,
+              "kernel_sum_ns": 25684489
+            },
+            {
+              "id": "51930",
+              "dispatches": 1301,
+              "span_ns": 26274714,
+              "kernel_union_ns": 26274714,
+              "kernel_sum_ns": 26274730
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9120, 7520, 7360],
+            "hc": [5280, 4640, 4160],
+            "HC_norm": [647840, 647840, 665760],
+            "HC_down": [2170400, 2160800, 2225600],
+            "HC_up": [1786720, 1788801, 1823680],
+            "activation_quant": [521920, 528800, 526240],
+            "Q4K_Ncover8192": [399840, 392480, 404641],
+            "Q4K_Ncover4096": [185760, 178560, 186880],
+            "gdn": [1644641, 1628321, 1683521],
+            "Q6K_Ncover2048": [296320, 291200, 303520],
+            "HC_write": [157120, 152800, 158240],
+            "BF16_projection": [2084960, 2069441, 2088160],
+            "route": [881280, 860800, 892640],
+            "moe_gate_up": [3172324, 3241601, 3324482],
+            "moe_down": [2064480, 2061921, 2102881],
+            "Q8_projection": [1443681, 1408001, 1444000],
+            "expert_quant": [219200, 217920, 224640],
+            "HC_write_MoE_combine": [229440, 226880, 233600],
+            "copy_kernel": [114400, 111680, 115040],
+            "PLE": [41440, 42720, 40000],
+            "IQ4XS_Ncover8192": [776801, 768960, 793280],
+            "IQ4XS_Ncover4096": [279681, 277760, 285920],
+            "Q5K_Ncover2048": [600960, 605280, 618720],
+            "Q4K_Ncover2048": [223360, 225121, 234080],
+            "unclassified": [111680, 109760, 113921],
+            "RoPE": [149120, 147840, 151840],
+            "qsa_kv": [90400, 81120, 91840],
+            "QSA_index": [123360, 120480, 124320],
+            "qsa_score": [201760, 199200, 205120],
+            "qsa_select": [508480, 501600, 517601],
+            "KV_stream": [895361, 445600, 372960],
+            "qsa_attention": [991360, 1007360, 1039360],
+            "QSA_merge": [236000, 237120, 241440],
+            "QSA_epilogue": [40000, 39200, 39840],
+            "Q5K_Ncover8192": [960480, 944481, 984002],
+            "Q5K_Ncover4096": [422880, 416960, 436320],
+            "IQ4XS_Ncover2048": [123040, 125760, 131360],
+            "Q6K_head": [1507841, 1408161, 1437761]
+          },
+          "symbol_shapes": [
+            ["HC_down", 19, [512, 1, 1], [16896, 4, 2], [0, 0, 40, 0, 32], 32768, null, [[80, 2117120], [80, 2108640], [80, 2172160]]],
+            ["HC_up", 0, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[80, 1763360], [80, 1764961], [80, 1800320]]],
+            ["Q6K_head", 22, [256, 1, 1], [7946240, 1, 1], [0, 0, 64, 0, 32], null, 248320, [[1, 1507841], [1, 1408161], [1, 1437761]]],
+            ["Q5K_Ncover8192", 23, [256, 1, 1], [262144, 1, 1], [0, 0, 84, 0, 32], null, 8192, [[17, 960480], [17, 944481], [17, 984002]]],
+            ["HC_norm", 2, [256, 1, 1], [1280, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 647840], [81, 647840], [81, 665760]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 5, 1], [0, 0, 24, 0, 32], null, null, [[40, 229440], [40, 226880], [40, 233600]]],
+            ["HC_down", 6, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[1, 53280], [1, 52160], [1, 53440]]],
+            ["HC_up", 7, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[1, 23360], [1, 23840], [1, 23360]]]
+          ]
+        },
+        "T6-commit": {
+          "replays": [
+            {
+              "id": "51600",
+              "dispatches": 4,
+              "span_ns": 714881,
+              "kernel_union_ns": 714881,
+              "kernel_sum_ns": 714881
+            },
+            {
+              "id": "51794",
+              "dispatches": 4,
+              "span_ns": 683040,
+              "kernel_union_ns": 683040,
+              "kernel_sum_ns": 683040
+            },
+            {
+              "id": "51962",
+              "dispatches": 4,
+              "span_ns": 702880,
+              "kernel_union_ns": 702880,
+              "kernel_sum_ns": 702880
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [23360, 22560, 23040],
+            "gdn_commit": [685281, 655040, 674560],
+            "commit_copy": [6240, 5440, 5280]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 8, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 673441], [1, 644160], [1, 663360]]],
+            ["kv_commit", 10, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 23360], [1, 22560], [1, 23040]]],
+            ["gdn_commit", 9, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 11840], [1, 10880], [1, 11200]]],
+            ["commit_copy", 11, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 6240], [1, 5440], [1, 5280]]]
+          ]
+        },
+        "T6-verify": {
+          "replays": [
+            {
+              "id": "51577",
+              "dispatches": 1301,
+              "span_ns": 30687851,
+              "kernel_union_ns": 30687851,
+              "kernel_sum_ns": 30687851
+            },
+            {
+              "id": "51784",
+              "dispatches": 1301,
+              "span_ns": 30334874,
+              "kernel_union_ns": 30334731,
+              "kernel_sum_ns": 30334731
+            },
+            {
+              "id": "51952",
+              "dispatches": 1301,
+              "span_ns": 30446412,
+              "kernel_union_ns": 30446412,
+              "kernel_sum_ns": 30446412
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9920, 8160, 8320],
+            "hc": [4960, 4640, 4800],
+            "HC_norm": [648001, 643682, 652000],
+            "HC_down": [2335841, 2318401, 2338880],
+            "HC_up": [2004160, 1992323, 2016480],
+            "activation_quant": [526721, 524640, 529920],
+            "Q4K_Ncover8192": [519680, 518080, 529121],
+            "Q4K_Ncover4096": [231680, 234240, 236480],
+            "gdn": [1920320, 1908481, 1939520],
+            "Q6K_Ncover2048": [585440, 575520, 588480],
+            "HC_write": [158240, 158240, 159200],
+            "BF16_projection": [2252801, 2424321, 2259202],
+            "route": [876800, 884800, 893600],
+            "moe_gate_up": [3732803, 3710880, 3757122],
+            "moe_down": [2353920, 2348160, 2340961],
+            "Q8_projection": [1560961, 1588480, 1579041],
+            "expert_quant": [218240, 218240, 221281],
+            "HC_write_MoE_combine": [236160, 239040, 237760],
+            "copy_kernel": [115520, 116000, 116000],
+            "PLE": [45120, 42400, 42240],
+            "IQ4XS_Ncover8192": [888321, 888000, 895520],
+            "IQ4XS_Ncover4096": [325121, 322720, 326240],
+            "Q5K_Ncover2048": [783040, 787681, 793920],
+            "Q4K_Ncover2048": [317920, 317441, 321440],
+            "unclassified": [112320, 111840, 113600],
+            "RoPE": [148160, 149280, 149920],
+            "qsa_kv": [89760, 98080, 96320],
+            "QSA_index": [146880, 146560, 149920],
+            "qsa_score": [203840, 203840, 208320],
+            "qsa_select": [527840, 526080, 532320],
+            "KV_stream": [989440, 431360, 414240],
+            "qsa_attention": [1083840, 1083040, 1091041],
+            "QSA_merge": [252320, 250720, 256160],
+            "QSA_epilogue": [40960, 38400, 39680],
+            "Q5K_Ncover8192": [1238400, 1224160, 1244962],
+            "Q5K_Ncover4096": [541600, 542560, 550880],
+            "IQ4XS_Ncover2048": [172320, 169600, 175680],
+            "Q6K_head": [2488481, 2584641, 2635841]
+          },
+          "symbol_shapes": [
+            ["Q6K_head", 24, [256, 1, 1], [7946240, 1, 1], [0, 0, 52, 0, 32], null, 248320, [[1, 2488481], [1, 2584641], [1, 2635841]]],
+            ["HC_down", 19, [512, 1, 1], [16896, 4, 2], [0, 0, 40, 0, 32], 32768, null, [[80, 2275201], [80, 2257441], [80, 2279520]]],
+            ["HC_up", 0, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[80, 1977120], [80, 1965603], [80, 1990240]]],
+            ["Q5K_Ncover8192", 25, [256, 1, 1], [262144, 1, 1], [0, 0, 76, 0, 32], null, 8192, [[17, 1238400], [17, 1224160], [17, 1244962]]],
+            ["HC_norm", 2, [256, 1, 1], [1536, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 648001], [81, 643682], [81, 652000]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 6, 1], [0, 0, 24, 0, 32], null, null, [[40, 236160], [40, 239040], [40, 237760]]],
+            ["HC_down", 6, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[1, 60640], [1, 60960], [1, 59360]]],
+            ["HC_up", 7, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[1, 27040], [1, 26720], [1, 26240]]]
+          ]
+        },
+        "T7-commit": {
+          "replays": [
+            {
+              "id": "51635",
+              "dispatches": 4,
+              "span_ns": 688481,
+              "kernel_union_ns": 688481,
+              "kernel_sum_ns": 688481
+            },
+            {
+              "id": "51816",
+              "dispatches": 4,
+              "span_ns": 732480,
+              "kernel_union_ns": 732480,
+              "kernel_sum_ns": 732480
+            },
+            {
+              "id": "51984",
+              "dispatches": 4,
+              "span_ns": 785440,
+              "kernel_union_ns": 785440,
+              "kernel_sum_ns": 785440
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [20320, 23520, 23040],
+            "gdn_commit": [662561, 703360, 757120],
+            "commit_copy": [5600, 5600, 5280]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 8, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 652641], [1, 692160], [1, 745920]]],
+            ["kv_commit", 10, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 20320], [1, 23520], [1, 23040]]],
+            ["gdn_commit", 9, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 9920], [1, 11200], [1, 11200]]],
+            ["commit_copy", 11, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5600], [1, 5600], [1, 5280]]]
+          ]
+        },
+        "T7-verify": {
+          "replays": [
+            {
+              "id": "51612",
+              "dispatches": 1301,
+              "span_ns": 34387249,
+              "kernel_union_ns": 34387213,
+              "kernel_sum_ns": 34387213
+            },
+            {
+              "id": "51806",
+              "dispatches": 1301,
+              "span_ns": 34289933,
+              "kernel_union_ns": 34289933,
+              "kernel_sum_ns": 34289933
+            },
+            {
+              "id": "51974",
+              "dispatches": 1301,
+              "span_ns": 34014885,
+              "kernel_union_ns": 34014885,
+              "kernel_sum_ns": 34014892
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [8960, 8960, 8960],
+            "hc": [4800, 4800, 4960],
+            "HC_norm": [668640, 668480, 684000],
+            "HC_down": [2810080, 2826561, 2846242],
+            "HC_up": [2195681, 2201120, 2200160],
+            "activation_quant": [533440, 536160, 534080],
+            "Q4K_Ncover8192": [596160, 607200, 601601],
+            "Q4K_Ncover4096": [263520, 267202, 267521],
+            "gdn": [2109920, 2113121, 2133761],
+            "Q6K_Ncover2048": [640160, 645600, 656480],
+            "HC_write": [162080, 162080, 180000],
+            "BF16_projection": [3114083, 3078722, 2961760],
+            "route": [888800, 892000, 895040],
+            "moe_gate_up": [4164162, 4166401, 4151043],
+            "moe_down": [2574081, 2596961, 2562240],
+            "Q8_projection": [1707840, 1717601, 1696960],
+            "expert_quant": [224800, 226240, 225280],
+            "HC_write_MoE_combine": [254560, 256001, 252320],
+            "copy_kernel": [116480, 118400, 116160],
+            "PLE": [49440, 46720, 46400],
+            "IQ4XS_Ncover8192": [1139040, 1142400, 1146081],
+            "IQ4XS_Ncover4096": [373760, 370400, 374720],
+            "Q5K_Ncover2048": [890081, 904321, 902080],
+            "Q4K_Ncover2048": [342400, 345920, 348160],
+            "unclassified": [113440, 115680, 113440],
+            "RoPE": [149120, 152320, 150880],
+            "qsa_kv": [99360, 103360, 86720],
+            "QSA_index": [150880, 153440, 153280],
+            "qsa_score": [206720, 209760, 208321],
+            "qsa_select": [536160, 543200, 540960],
+            "KV_stream": [781441, 501440, 441920],
+            "qsa_attention": [1115201, 1132961, 1131520],
+            "QSA_merge": [255520, 257760, 258720],
+            "QSA_epilogue": [40640, 40480, 39360],
+            "Q5K_Ncover8192": [1427361, 1443200, 1451200],
+            "Q5K_Ncover4096": [615361, 623200, 630560],
+            "IQ4XS_Ncover2048": [171360, 169280, 171840],
+            "Q6K_head": [2891681, 2940481, 2840162]
+          },
+          "symbol_shapes": [
+            ["Q6K_head", 26, [256, 1, 1], [7946240, 1, 1], [0, 0, 56, 0, 32], null, 248320, [[1, 2891681], [1, 2940481], [1, 2840162]]],
+            ["HC_down", 19, [512, 1, 1], [16896, 4, 2], [0, 0, 40, 0, 32], 32768, null, [[80, 2742080], [80, 2762241], [80, 2780002]]],
+            ["HC_up", 0, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[80, 2166081], [80, 2172640], [80, 2171200]]],
+            ["Q5K_Ncover8192", 27, [256, 1, 1], [262144, 1, 1], [0, 0, 84, 0, 32], null, 8192, [[17, 1427361], [17, 1443200], [17, 1451200]]],
+            ["HC_norm", 2, [256, 1, 1], [1792, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 668640], [81, 668480], [81, 684000]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 7, 1], [0, 0, 24, 0, 32], null, null, [[40, 254560], [40, 256001], [40, 252320]]],
+            ["HC_down", 6, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[1, 68000], [1, 64320], [1, 66240]]],
+            ["HC_up", 7, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[1, 29600], [1, 28480], [1, 28960]]]
+          ]
+        },
+        "T8-commit": {
+          "replays": [
+            {
+              "id": "51670",
+              "dispatches": 4,
+              "span_ns": 770560,
+              "kernel_union_ns": 770560,
+              "kernel_sum_ns": 770560
+            },
+            {
+              "id": "51838",
+              "dispatches": 4,
+              "span_ns": 788000,
+              "kernel_union_ns": 788000,
+              "kernel_sum_ns": 788000
+            },
+            {
+              "id": "52006",
+              "dispatches": 4,
+              "span_ns": 801920,
+              "kernel_union_ns": 801920,
+              "kernel_sum_ns": 801920
+            }
+          ],
+          "family_vectors_ns": {
+            "kv_commit": [22240, 21280, 24480],
+            "gdn_commit": [743200, 761280, 772160],
+            "commit_copy": [5120, 5440, 5280]
+          },
+          "symbol_shapes": [
+            ["gdn_commit", 8, [32, 4, 1], [1024, 16, 30], [1024, 0, 140, 0, 32], null, null, [[1, 732480], [1, 750560], [1, 761280]]],
+            ["kv_commit", 10, [256, 1, 1], [2560, 1, 1], [1024, 0, 48, 0, 80], null, null, [[1, 22240], [1, 21280], [1, 24480]]],
+            ["gdn_commit", 9, [256, 1, 1], [8192, 30, 1], [0, 0, 8, 0, 32], null, null, [[1, 10720], [1, 10720], [1, 10880]]],
+            ["commit_copy", 11, [256, 1, 1], [16384, 1, 1], [0, 0, 12, 0, 32], null, null, [[1, 5120], [1, 5440], [1, 5280]]]
+          ]
+        },
+        "T8-verify": {
+          "replays": [
+            {
+              "id": "51647",
+              "dispatches": 1301,
+              "span_ns": 37603374,
+              "kernel_union_ns": 37603374,
+              "kernel_sum_ns": 37603374
+            },
+            {
+              "id": "51828",
+              "dispatches": 1301,
+              "span_ns": 37841201,
+              "kernel_union_ns": 37841201,
+              "kernel_sum_ns": 37841294
+            },
+            {
+              "id": "51996",
+              "dispatches": 1301,
+              "span_ns": 38066592,
+              "kernel_union_ns": 38066255,
+              "kernel_sum_ns": 38066255
+            }
+          ],
+          "family_vectors_ns": {
+            "embedding": [9920, 9280, 8961],
+            "hc": [4800, 4640, 4800],
+            "HC_norm": [671040, 680320, 684160],
+            "HC_down": [3188961, 3210240, 3230720],
+            "HC_up": [2451200, 2466560, 2476802],
+            "activation_quant": [539520, 543520, 547040],
+            "Q4K_Ncover8192": [665120, 670561, 663040],
+            "Q4K_Ncover4096": [303201, 306240, 307200],
+            "gdn": [2438401, 2441922, 2434883],
+            "Q6K_Ncover2048": [552321, 571840, 557760],
+            "HC_write": [163680, 175681, 165120],
+            "BF16_projection": [3287843, 3282082, 3390240],
+            "route": [894240, 901120, 909600],
+            "moe_gate_up": [4604322, 4726080, 4789604],
+            "moe_down": [2798560, 2873281, 2928480],
+            "Q8_projection": [1784800, 1795841, 1819041],
+            "expert_quant": [226400, 229120, 228640],
+            "HC_write_MoE_combine": [256800, 258560, 260800],
+            "copy_kernel": [120480, 119840, 124000],
+            "PLE": [52640, 54720, 50560],
+            "IQ4XS_Ncover8192": [1331201, 1344162, 1334081],
+            "IQ4XS_Ncover4096": [482720, 480800, 476800],
+            "Q5K_Ncover2048": [1047841, 1065760, 1065922],
+            "Q4K_Ncover2048": [365440, 365120, 372000],
+            "unclassified": [116961, 117120, 116640],
+            "RoPE": [156000, 156960, 156640],
+            "qsa_kv": [89600, 101440, 105440],
+            "QSA_index": [163201, 164960, 164000],
+            "qsa_score": [214560, 215520, 216640],
+            "qsa_select": [575520, 579040, 575680],
+            "KV_stream": [735520, 529920, 489760],
+            "qsa_attention": [1212320, 1225121, 1222720],
+            "QSA_merge": [266400, 267840, 267520],
+            "QSA_epilogue": [41920, 41440, 41760],
+            "Q5K_Ncover8192": [1644160, 1659841, 1664960],
+            "Q5K_Ncover4096": [722400, 728961, 735360],
+            "IQ4XS_Ncover2048": [193760, 203200, 201120],
+            "Q6K_head": [3229601, 3272641, 3277761]
+          },
+          "symbol_shapes": [
+            ["Q6K_head", 28, [256, 1, 1], [7946240, 1, 1], [0, 0, 56, 0, 32], null, 248320, [[1, 3229601], [1, 3272641], [1, 3277761]]],
+            ["HC_down", 19, [512, 1, 1], [16896, 4, 2], [0, 0, 40, 0, 32], 32768, null, [[80, 3111681], [80, 3138400], [80, 3156160]]],
+            ["HC_up", 0, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[80, 2418400], [80, 2433920], [80, 2443842]]],
+            ["Q5K_Ncover8192", 29, [256, 1, 1], [524288, 1, 1], [0, 0, 64, 0, 32], null, 8192, [[17, 1644160], [17, 1659841], [17, 1664960]]],
+            ["HC_norm", 2, [256, 1, 1], [2048, 1, 1], [512, 0, 96, 0, 32], null, null, [[81, 671040], [81, 680320], [81, 684160]]],
+            ["HC_write_MoE_combine", 5, [64, 1, 1], [512, 8, 1], [0, 0, 24, 0, 32], null, null, [[40, 256800], [40, 258560], [40, 260800]]],
+            ["HC_down", 6, [256, 1, 1], [8448, 1, 1], [0, 0, 68, 0, 64], null, null, [[1, 77280], [1, 71840], [1, 74560]]],
+            ["HC_up", 7, [256, 1, 1], [65536, 1, 1], [9216, 0, 80, 0, 96], null, null, [[1, 32800], [1, 32640], [1, 32960]]]
+          ]
+        }
+      },
+      "transitions": {
+        "T1->T2": {
+          "verify_or_self_commit_delta_ns": [363680, 1607041, 1711360],
+          "independent_commit_delta_ns": [374880, 417921, 441760],
+          "verify_plus_commit_kernel_sum_delta_ns": [738560, 2024962, 2153120],
+          "family_delta_ns": {
+            "moe_gate_up": [389920, 566081, 541119],
+            "HC_down": [472320, 447039, 489760],
+            "moe_down": [277440, 332159, 341120],
+            "BF16_projection": [136001, 253121, 263680],
+            "HC_up": [158399, 179521, 194721],
+            "Q6K_head": [107840, 109440, 110080],
+            "Q8_projection": [52160, 130081, 124000],
+            "Q5K_Ncover8192": [47840, 90560, 94720],
+            "copy_kernel": [71840, 75040, 75360],
+            "qsa_attention": [119359, 40480, 46560],
+            "Q5K_Ncover4096": [13920, 42080, 43040],
+            "qsa_score": [19200, 27360, 24640],
+            "Q5K_Ncover2048": [-7520, 22080, 41601],
+            "qsa_select": [3199, 24480, 28160],
+            "PLE": [9280, 15680, 18240],
+            "qsa_kv": [7040, 14560, 14080],
+            "route": [800, 6720, 17119],
+            "QSA_index": [4321, 8320, 10721],
+            "IQ4XS_Ncover2048": [1921, 8320, 7520],
+            "RoPE": [-640, 8479, 8800],
+            "QSA_merge": [-2560, 8800, 9440],
+            "activation_quant": [-12480, 7360, 15040],
+            "HC_write": [-2560, 3680, 3840],
+            "hc": [0, -1120, -800],
+            "QSA_epilogue": [-640, -480, -1120],
+            "embedding": [-480, -2080, -1120],
+            "IQ4XS_Ncover8192": [-6720, -6880, 5600],
+            "HC_write_MoE_combine": [-799, -6720, -1760],
+            "expert_quant": [-3040, -15520, 6881],
+            "IQ4XS_Ncover4096": [-8320, -9760, -3360],
+            "unclassified": [-20320, -15680, -10560],
+            "Q4K_Ncover8192": [-78720, 10880, 13121],
+            "HC_norm": [-52800, -21920, 477],
+            "Q4K_Ncover4096": [-125920, -155360, -156960],
+            "KV_stream": [-517599, 42720, -39520],
+            "Q4K_Ncover2048": [-214081, -198880, -202080],
+            "Q6K_Ncover2048": [-215040, -214560, -218720],
+            "gdn": [-258881, -219040, -202080]
+          },
+          "verify_graph_span_median_delta_ns": 1607061,
+          "separate_commit_span_median_delta_ns": 417921
+        },
+        "T2->T3": {
+          "verify_or_self_commit_delta_ns": [2639522, 3376962, 3209442],
+          "independent_commit_delta_ns": [130400, 209599, 186241],
+          "verify_plus_commit_kernel_sum_delta_ns": [2769922, 3586561, 3395683],
+          "family_delta_ns": {
+            "moe_gate_up": [508000, 425280, 469121],
+            "HC_down": [394559, 497600, 425921],
+            "gdn": [270081, 300961, 290241],
+            "moe_down": [242080, 261121, 272801],
+            "Q8_projection": [192640, 253920, 246561],
+            "IQ4XS_Ncover8192": [191361, 245600, 211680],
+            "HC_up": [176801, 252479, 204799],
+            "Q5K_Ncover8192": [133280, 149920, 146400],
+            "BF16_projection": [12480, 196639, 163360],
+            "Q6K_head": [126081, 132321, 112800],
+            "IQ4XS_Ncover4096": [67201, 91520, 78560],
+            "Q5K_Ncover2048": [66240, 75680, 81599],
+            "Q5K_Ncover4096": [60480, 68640, 67200],
+            "Q4K_Ncover8192": [56160, 70240, 57599],
+            "qsa_attention": [56000, 45281, 51840],
+            "QSA_index": [39359, 39040, 38399],
+            "KV_stream": [-93441, 79361, 128640],
+            "Q4K_Ncover4096": [27200, 32640, 25920],
+            "Q4K_Ncover2048": [31040, 23680, 27040],
+            "route": [21281, 21599, 16640],
+            "qsa_score": [19200, 17440, 17920],
+            "qsa_select": [17440, 17280, 16801],
+            "QSA_merge": [16800, 10080, 16000],
+            "IQ4XS_Ncover2048": [14719, 13760, 12160],
+            "Q6K_Ncover2048": [1440, 20160, 2400],
+            "activation_quant": [5121, 8160, 8160],
+            "expert_quant": [320, 5280, 4960],
+            "HC_write": [1600, 3680, 2720],
+            "copy_kernel": [1120, 3520, 3200],
+            "RoPE": [2240, 2080, 2880],
+            "unclassified": [3040, 800, 1280],
+            "qsa_kv": [3040, 160, 1440],
+            "PLE": [-6240, 6560, 4160],
+            "QSA_epilogue": [-160, 2240, 1120],
+            "embedding": [160, 800, 480],
+            "HC_write_MoE_combine": [-11841, 8000, 5280],
+            "hc": [640, -160, -160],
+            "HC_norm": [-8000, -6400, -8480]
+          },
+          "verify_graph_span_median_delta_ns": 3376962,
+          "separate_commit_span_median_delta_ns": 209599
+        },
+        "T3->T4": {
+          "verify_or_self_commit_delta_ns": [3715521, 3927680, 3832482],
+          "independent_commit_delta_ns": [42401, -55520, -58720],
+          "verify_plus_commit_kernel_sum_delta_ns": [3757922, 3872160, 3773762],
+          "family_delta_ns": {
+            "Q6K_head": [672639, 678559, 653440],
+            "BF16_projection": [617599, 459840, 428641],
+            "moe_gate_up": [412801, 589440, 478881],
+            "moe_down": [296643, 418560, 290560],
+            "gdn": [278559, 271519, 285119],
+            "HC_down": [266080, 222401, 281919],
+            "Q5K_Ncover8192": [223520, 211680, 211360],
+            "HC_up": [207519, 192481, 219200],
+            "Q5K_Ncover2048": [104320, 107040, 113760],
+            "Q8_projection": [104481, 78239, 91039],
+            "Q4K_Ncover8192": [86080, 89120, 87680],
+            "Q5K_Ncover4096": [88160, 86240, 83840],
+            "Q6K_Ncover2048": [86400, 81920, 84801],
+            "qsa_attention": [79840, 80959, 70881],
+            "Q4K_Ncover2048": [69760, 71360, 70400],
+            "IQ4XS_Ncover8192": [74240, 29280, 94080],
+            "Q4K_Ncover4096": [35360, 35840, 37280],
+            "route": [5281, 18882, 60002],
+            "IQ4XS_Ncover4096": [27199, 7200, 32000],
+            "QSA_merge": [19520, 27361, 16800],
+            "IQ4XS_Ncover2048": [18880, 17920, 19680],
+            "qsa_select": [16480, 14720, 14079],
+            "qsa_score": [12640, 13760, 13600],
+            "PLE": [3360, 14560, 7360],
+            "QSA_index": [8160, 9440, 7200],
+            "activation_quant": [10239, 6240, 8320],
+            "HC_norm": [4000, 8160, 10881],
+            "HC_write": [7201, 5440, 8160],
+            "HC_write_MoE_combine": [9280, 3520, 5920],
+            "qsa_kv": [6720, 6720, 480],
+            "RoPE": [2400, 9600, 960],
+            "unclassified": [2080, 4160, 3200],
+            "copy_kernel": [4160, 1280, 2400],
+            "expert_quant": [6080, 960, 639],
+            "QSA_epilogue": [1760, 160, 1280],
+            "embedding": [640, 160, 320],
+            "hc": [0, -160, 160],
+            "KV_stream": [-154560, 53119, 36160]
+          },
+          "verify_graph_span_median_delta_ns": 3795041,
+          "separate_commit_span_median_delta_ns": -58239
+        },
+        "T4->T5": {
+          "verify_or_self_commit_delta_ns": [2640161, 1873281, 2830241],
+          "independent_commit_delta_ns": [108960, 67360, 206559],
+          "verify_plus_commit_kernel_sum_delta_ns": [2749121, 1940641, 3036800],
+          "verify_graph_span_median_delta_ns": 2596145,
+          "separate_commit_span_median_delta_ns": 87360
+        },
+        "T5->T6": {
+          "verify_or_self_commit_delta_ns": [4369121, 4650242, 4171682],
+          "independent_commit_delta_ns": [58240, 43680, -72960],
+          "verify_plus_commit_kernel_sum_delta_ns": [4427361, 4693922, 4098722],
+          "verify_graph_span_median_delta_ns": 4171698,
+          "separate_commit_span_median_delta_ns": 46239
+        },
+        "T6->T7": {
+          "verify_or_self_commit_delta_ns": [3699362, 3955202, 3568480],
+          "independent_commit_delta_ns": [-26400, 49440, 82560],
+          "verify_plus_commit_kernel_sum_delta_ns": [3672962, 4004642, 3651040],
+          "verify_graph_span_median_delta_ns": 3843521,
+          "separate_commit_span_median_delta_ns": 29600
+        },
+        "T7->T8": {
+          "verify_or_self_commit_delta_ns": [3216161, 3551361, 4051363],
+          "independent_commit_delta_ns": [82079, 55520, 16480],
+          "verify_plus_commit_kernel_sum_delta_ns": [3298240, 3606881, 4067843],
+          "verify_graph_span_median_delta_ns": 3551268,
+          "separate_commit_span_median_delta_ns": 55520
+        }
+      },
+      "symbol_shape_columns": [
+        "module",
+        "symbol",
+        "workgroup",
+        "grid_threads",
+        "trace_resources",
+        "source_launch_dynamic_lds_bytes",
+        "aligned_row_coverage",
+        "replay_dispatches_sum_ns"
+      ],
+      "symbol_table": {
+        "0": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_up_fast_kernel<8, true>(strata::kernels::(anonymous namespace)::GrMulti, HIP_vector_type<float, 4u> const*)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_117gr_up_fast_kernelILi8ELb1EEEvNS1_7GrMultiEPK15HIP_vector_typeIfLj4EE",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 9216,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 79,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "1": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_down_split_kernel<1, false>(strata::kernels::(anonymous namespace)::GrMulti, float*)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_120gr_down_split_kernelILi1ELb0EEEvNS1_7GrMultiEPf",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 18,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 37,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "2": {
+          "symbol": "strata::kernels::(anonymous namespace)::gr_norm_fast_kernel(strata::kernels::(anonymous namespace)::GrMulti)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_119gr_norm_fast_kernelENS1_7GrMultiE",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 144,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 28,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 94,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "3": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi1ELi1ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 16,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 28,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "4": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi1ELi1ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 17,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 32,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "5": {
+          "symbol": "void strata::kernels::(anonymous namespace)::combine_vec4<true>(HIP_vector_type<float, 4u> const*, float const*, HIP_vector_type<float, 4u> const*, HIP_vector_type<float, 4u>*, long, float const*, float const*)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_112combine_vec4ILb1EEEvPK15HIP_vector_typeIfLj4EEPKfS6_PS4_lS8_S8_",
+            "code_object": "strata.12.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 28,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 22,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "6": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_down_multi_kernel<2048, 8, false>(strata::kernels::(anonymous namespace)::GrMulti)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_120gr_down_multi_kernelILi2048ELi8ELb0EEEvNS1_7GrMultiE",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 52,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 65,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "7": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_up_fast_kernel<8, false>(strata::kernels::(anonymous namespace)::GrMulti, HIP_vector_type<float, 4u> const*)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_117gr_up_fast_kernelILi8ELb0EEEvNS1_7GrMultiEPK15HIP_vector_typeIfLj4EE",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 9216,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 17,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 79,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "8": {
+          "symbol": "strata::kernels::(anonymous namespace)::gdn_step_commit_layers_kernel(float*, long long, float const*, long long, int, float const*, float const*, long long, int, int, int const*)"
+        },
+        "9": {
+          "symbol": "strata::kernels::(anonymous namespace)::gdn_conv_commit_layers_kernel(float*, long long, float const*, long long, int, int const*)"
+        },
+        "10": {
+          "symbol": "void strata::kernels::(anonymous namespace)::append_layers<false>(float const*, long long, int const*, int, int, int, float, strata::kernels::QsaIndexerLayers, int, float, float, float, float, float, float, int const*, strata::kernels::RopeTab)"
+        },
+        "11": {
+          "symbol": "strata::kernels::(anonymous namespace)::copy_indexed_kernel(float*, float const*, long, int const*, long)"
+        },
+        "12": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_down_split_kernel<2, false>(strata::kernels::(anonymous namespace)::GrMulti, float*)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_120gr_down_split_kernelILi2ELb0EEEvNS1_7GrMultiEPf",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 75,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "13": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi2ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 17,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 36,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "14": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi2ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 19,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 48,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "15": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 2, 1, true>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi2ELi1ELb1EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 20,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 27,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "16": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_down_split_kernel<3, false>(strata::kernels::(anonymous namespace)::GrMulti, float*)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_120gr_down_split_kernelILi3ELb0EEEvNS1_7GrMultiEPf",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 107,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "17": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi3ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 20,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 48,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "18": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi3ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 22,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 62,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "19": {
+          "symbol": "void strata::kernels::(anonymous namespace)::gr_down_split_kernel<4, true>(strata::kernels::(anonymous namespace)::GrMulti, float*)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_120gr_down_split_kernelILi4ELb1EEEvNS1_7GrMultiEPf",
+            "code_object": "strata.23.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 26,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 39,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "20": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi4ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 22,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 45,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "21": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi4ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 82,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "22": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 5, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi5ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 22,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 64,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "23": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 5, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi5ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 82,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "24": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 6, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi6ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 22,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 51,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "25": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 6, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi6ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 24,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 76,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "26": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 7, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi7ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 22,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 53,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "27": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 7, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi7ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 30,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 84,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "28": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 8, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q6KTraitsELi8ELi2ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 22,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 55,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        },
+        "29": {
+          "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 8, 1, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+          "exact_linked_kernel": {
+            "mangled": "_ZN6strata7kernels12_GLOBAL__N_123native_mmvq_wave_kernelINS1_9Q5KTraitsELi8ELi1ELb0EEEvPKNT_5BlockEPKNS1_8Q81BlockEPfii",
+            "code_object": "strata.9.hipv4-amdgcn-amd-amdhsa--gfx906",
+            "group_segment_fixed_size": 0,
+            "private_segment_fixed_size": 0,
+            "sgpr_count": 30,
+            "sgpr_spill_count": 0,
+            "vgpr_count": 64,
+            "vgpr_spill_count": 0,
+            "wavefront_size": 64
+          }
+        }
+      },
+      "symbol_shape_trace_resource_columns": [
+        "LDS_Block_Size",
+        "Scratch_Size",
+        "VGPR_Count",
+        "Accum_VGPR_Count",
+        "SGPR_Count"
+      ]
+    }
+  },
+  "comparison_by_width": {
+    "1": {
+      "verify_or_self_commit_delta_B_minus_A": {
+        "dispatch_count": -40,
+        "kernel_sum_mean_ns": -919138.333333334,
+        "graph_span_median_ns": -892812,
+        "largest_family_kernel_sum_mean_ns": {
+          "HC_down": -716798.3333333334,
+          "shared_gate": -142453.33333333334,
+          "Q6K_head": -138773.33333333326,
+          "HC_norm": 33708.0,
+          "Q4K_Ncover4096": -28799.99999999997,
+          "Q5K_Ncover8192": -26933.333333333314,
+          "Q8_projection": 22666.666666666744,
+          "route": 22347.333333333372
+        }
+      },
+      "separate_commit_delta_B_minus_A": null,
+      "fixed_host_mean_delta_ms": -0.4153
+    },
+    "2": {
+      "verify_or_self_commit_delta_B_minus_A": {
+        "dispatch_count": -40,
+        "kernel_sum_mean_ns": -1072311.333333332,
+        "graph_span_median_ns": -991831,
+        "largest_family_kernel_sum_mean_ns": {
+          "HC_down": -857225.6666666667,
+          "shared_gate": -142720,
+          "Q6K_head": -112906.0,
+          "IQ4XS_Ncover8192": -40640,
+          "moe_gate_up": 39948.0,
+          "Q5K_Ncover8192": -38666.66666666663,
+          "moe_down": 27733.333333333256,
+          "HC_norm": 21920.0
+        }
+      },
+      "separate_commit_delta_B_minus_A": 2507.0,
+      "fixed_host_mean_delta_ms": -1.2468
+    },
+    "3": {
+      "verify_or_self_commit_delta_B_minus_A": {
+        "dispatch_count": -40,
+        "kernel_sum_mean_ns": -1289428.333333332,
+        "graph_span_median_ns": -1346068,
+        "largest_family_kernel_sum_mean_ns": {
+          "HC_down": -873652.6666666667,
+          "Q6K_head": -364479.3333333334,
+          "shared_gate": -145546.66666666666,
+          "Q6K_Ncover2048": -47413.33333333334,
+          "moe_gate_up": 45601.33333333302,
+          "IQ4XS_Ncover8192": -34719.666666666744,
+          "gdn": 33601.0,
+          "route": 27520.333333333372
+        }
+      },
+      "separate_commit_delta_B_minus_A": 82293.66666666663,
+      "fixed_host_mean_delta_ms": -1.4584
+    },
+    "4": {
+      "verify_or_self_commit_delta_B_minus_A": {
+        "dispatch_count": -40,
+        "kernel_sum_mean_ns": -1099187.0,
+        "graph_span_median_ns": -1194227,
+        "largest_family_kernel_sum_mean_ns": {
+          "HC_down": -1207785.666666667,
+          "shared_gate": -150186.66666666666,
+          "Q6K_head": -144320,
+          "moe_gate_up": 93708.33333333349,
+          "BF16_projection": 84374.0,
+          "moe_down": 53762,
+          "route": 39042.0,
+          "Q6K_Ncover2048": -38506.333333333314
+        }
+      },
+      "separate_commit_delta_B_minus_A": 1974.0,
+      "fixed_host_mean_delta_ms": -1.3377
+    },
+    "5": {
+      "verify_or_self_commit_delta_B_minus_A": {
+        "dispatch_count": -40,
+        "kernel_sum_mean_ns": -2172891.333333332,
+        "graph_span_median_ns": -2064671,
+        "largest_family_kernel_sum_mean_ns": {
+          "HC_down": -1722452.3333333335,
+          "Q6K_head": -450825.3333333335,
+          "shared_gate": -147520,
+          "Q6K_Ncover2048": -87093.33333333337,
+          "BF16_projection": 77494.0,
+          "moe_gate_up": 58189.33333333302,
+          "Q5K_Ncover8192": -53011.666666666744,
+          "moe_down": 49654.333333333256
+        }
+      },
+      "separate_commit_delta_B_minus_A": 39040.333333333256,
+      "fixed_host_mean_delta_ms": -1.7021
+    },
+    "6": {
+      "verify_or_self_commit_delta_B_minus_A": {
+        "dispatch_count": -40,
+        "kernel_sum_mean_ns": -1993316.333333332,
+        "graph_span_median_ns": -1906955,
+        "largest_family_kernel_sum_mean_ns": {
+          "HC_down": -2109545.3333333335,
+          "Q6K_head": -222185.6666666665,
+          "shared_gate": -147626.66666666666,
+          "moe_gate_up": 100375.33333333302,
+          "BF16_projection": 95895.33333333349,
+          "gdn": 59093.666666666744,
+          "moe_down": 53227.66666666698,
+          "Q5K_Ncover8192": -50292.66666666651
+        }
+      },
+      "separate_commit_delta_B_minus_A": 48480.33333333337,
+      "fixed_host_mean_delta_ms": -1.3935
+    },
+    "7": {
+      "verify_or_self_commit_delta_B_minus_A": {
+        "dispatch_count": -40,
+        "kernel_sum_mean_ns": -2096193.6666666642,
+        "graph_span_median_ns": -2032141,
+        "largest_family_kernel_sum_mean_ns": {
+          "HC_down": -2168692.0000000005,
+          "Q6K_head": -207945.0,
+          "shared_gate": -148160,
+          "BF16_projection": 102616.66666666651,
+          "moe_gate_up": 89923.0,
+          "Q5K_Ncover8192": -61226.333333333256,
+          "Q5K_Ncover2048": -58932.66666666663,
+          "gdn": 49121
+        }
+      },
+      "separate_commit_delta_B_minus_A": -8212.333333333372,
+      "fixed_host_mean_delta_ms": -2.1119
+    },
+    "8": {
+      "verify_or_self_commit_delta_B_minus_A": {
+        "dispatch_count": -40,
+        "kernel_sum_mean_ns": -2454058.666666664,
+        "graph_span_median_ns": -2453672,
+        "largest_family_kernel_sum_mean_ns": {
+          "HC_down": -2418505.3333333335,
+          "Q6K_head": -208905.3333333335,
+          "moe_gate_up": 171416.66666666698,
+          "shared_gate": -150506.66666666666,
+          "Q5K_Ncover8192": -114613.0,
+          "Q5K_Ncover2048": -113971.66666666674,
+          "gdn": 102135.33333333349,
+          "Q6K_Ncover2048": -94186.33333333326
+        }
+      },
+      "separate_commit_delta_B_minus_A": 320.0,
+      "fixed_host_mean_delta_ms": -2.5719
+    }
+  },
+  "mmvq_isa": {
+    "A": {
+      "Q6K_T1": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 28,
+        "private_bytes": 0,
+        "static_dot4": 2,
+        "static_ops": 183,
+        "static_waitcnt": 15,
+        "static_global_loads": 9
+      },
+      "Q6K_T2": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 41,
+        "private_bytes": 0,
+        "static_dot4": 8,
+        "static_ops": 351,
+        "static_waitcnt": 34,
+        "static_global_loads": 18
+      },
+      "Q6K_T3": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 44,
+        "private_bytes": 0,
+        "static_dot4": 12,
+        "static_ops": 428,
+        "static_waitcnt": 49,
+        "static_global_loads": 22
+      },
+      "Q6K_T4": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 46,
+        "private_bytes": 0,
+        "static_dot4": 16,
+        "static_ops": 509,
+        "static_waitcnt": 64,
+        "static_global_loads": 26
+      },
+      "Q6K_T5": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 5, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 58,
+        "private_bytes": 0,
+        "static_dot4": 20,
+        "static_ops": 588,
+        "static_waitcnt": 78,
+        "static_global_loads": 30
+      },
+      "Q6K_T6": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 6, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 52,
+        "private_bytes": 0,
+        "static_dot4": 24,
+        "static_ops": 669,
+        "static_waitcnt": 94,
+        "static_global_loads": 34
+      },
+      "Q6K_T7": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 7, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 54,
+        "private_bytes": 0,
+        "static_dot4": 28,
+        "static_ops": 750,
+        "static_waitcnt": 110,
+        "static_global_loads": 38
+      },
+      "Q6K_T8": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 8, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 56,
+        "private_bytes": 0,
+        "static_dot4": 32,
+        "static_ops": 830,
+        "static_waitcnt": 125,
+        "static_global_loads": 42
+      },
+      "Q5K_T1": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 36,
+        "private_bytes": 0,
+        "static_dot4": 8,
+        "static_ops": 214,
+        "static_waitcnt": 20,
+        "static_global_loads": 14
+      },
+      "Q5K_T2": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 62,
+        "private_bytes": 0,
+        "static_dot4": 24,
+        "static_ops": 432,
+        "static_waitcnt": 46,
+        "static_global_loads": 28
+      },
+      "Q5K_T3": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 64,
+        "private_bytes": 0,
+        "static_dot4": 36,
+        "static_ops": 536,
+        "static_waitcnt": 55,
+        "static_global_loads": 34
+      },
+      "Q5K_T4": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 82,
+        "private_bytes": 0,
+        "static_dot4": 48,
+        "static_ops": 646,
+        "static_waitcnt": 73,
+        "static_global_loads": 40
+      }
+    },
+    "B": {
+      "Q6K_T1": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 28,
+        "private_bytes": 0,
+        "static_dot4": 2,
+        "static_ops": 162,
+        "static_waitcnt": 15,
+        "static_global_loads": 9
+      },
+      "Q6K_T2": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 36,
+        "private_bytes": 0,
+        "static_dot4": 8,
+        "static_ops": 309,
+        "static_waitcnt": 38,
+        "static_global_loads": 18
+      },
+      "Q6K_T3": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 48,
+        "private_bytes": 0,
+        "static_dot4": 12,
+        "static_ops": 389,
+        "static_waitcnt": 47,
+        "static_global_loads": 22
+      },
+      "Q6K_T4": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 45,
+        "private_bytes": 0,
+        "static_dot4": 16,
+        "static_ops": 470,
+        "static_waitcnt": 64,
+        "static_global_loads": 26
+      },
+      "Q6K_T5": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 5, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 64,
+        "private_bytes": 0,
+        "static_dot4": 20,
+        "static_ops": 547,
+        "static_waitcnt": 76,
+        "static_global_loads": 30
+      },
+      "Q6K_T6": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 6, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 51,
+        "private_bytes": 0,
+        "static_dot4": 24,
+        "static_ops": 630,
+        "static_waitcnt": 94,
+        "static_global_loads": 34
+      },
+      "Q6K_T7": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 7, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 53,
+        "private_bytes": 0,
+        "static_dot4": 28,
+        "static_ops": 711,
+        "static_waitcnt": 110,
+        "static_global_loads": 38
+      },
+      "Q6K_T8": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q6KTraits, 8, 2, false>(strata::kernels::(anonymous namespace)::Q6KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 55,
+        "private_bytes": 0,
+        "static_dot4": 32,
+        "static_ops": 792,
+        "static_waitcnt": 125,
+        "static_global_loads": 42
+      },
+      "Q5K_T1": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 1, 1, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 32,
+        "private_bytes": 0,
+        "static_dot4": 8,
+        "static_ops": 204,
+        "static_waitcnt": 20,
+        "static_global_loads": 14
+      },
+      "Q5K_T2": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 2, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 48,
+        "private_bytes": 0,
+        "static_dot4": 24,
+        "static_ops": 409,
+        "static_waitcnt": 39,
+        "static_global_loads": 28
+      },
+      "Q5K_T3": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 3, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 62,
+        "private_bytes": 0,
+        "static_dot4": 36,
+        "static_ops": 515,
+        "static_waitcnt": 52,
+        "static_global_loads": 34
+      },
+      "Q5K_T4": {
+        "symbol": "void strata::kernels::(anonymous namespace)::native_mmvq_wave_kernel<strata::kernels::(anonymous namespace)::Q5KTraits, 4, 2, false>(strata::kernels::(anonymous namespace)::Q5KTraits::Block const*, strata::kernels::(anonymous namespace)::Q81Block const*, float*, int, int)",
+        "vgpr": 82,
+        "private_bytes": 0,
+        "static_dot4": 48,
+        "static_ops": 623,
+        "static_waitcnt": 65,
+        "static_global_loads": 40
+      }
+    }
+  },
+  "decision": {
+    "HC": "Keep the current FP32 K-split. The actual target contains 80 split Down dispatches and one legacy Down (final head mix). The shape/resource boundary at T3\u21924 reduces the incremental Down cost despite the larger LDS tile. Existing weight-Q8 linked variants use scratch; earlier conversion/Q8_1 fusion lost on the operator. No new HC Q8 candidate justified.",
+    "Q5K": "Do not implement the 8-byte exact activation-sum sidecar now. It would replace only the all-ones DOT4s (8 of 24 in T2/R2, already shared by both output rows), adds activation traffic, and the current N=8192 family is only about 0.48 ms at T2 plus 0.14/0.22 ms T2\u21923/T3\u21924. The half ds.y header cannot legally replace per-fragment integer sums.",
+    "Q6K": "Inspect the already-paired Q6 head T4 and T6 scheduling first if another CPU-only search is useful. The same head N/K and geometry show a repeatable T3\u21924 step in this narrow trace and nonmonotonic T4\u21925. Static DOT4/load counts increase monotonically; allocation or instruction count alone does not explain time. Do not assume the cause or spend a general GPU matrix without a concrete CPU ISA change."
+  }
+}
