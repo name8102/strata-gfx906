@@ -439,6 +439,16 @@
   "interpretation": {
     "result": "The v2 prepacked phase and inclusive path are each about 4% shorter than v1 in these runs, but v2 loses all four same-process FP32 pairs and misses the 18.2 ms inclusive gate. Removing all activation pack time would still leave the prepacked diagnostic slower than every FP32 batch.",
     "mechanism": "The phase comparison supports a change in the packed DOT4/epilogue body rather than a packing-only effect. It does not separate the wide LDS reads, buffer schedule, nibble reuse and tile change; no hardware counters or occupancy measurements validate any one explanation. The rebuilt kernel uses more LDS and VGPR with larger CTAs, so a lower CUs resident wave count remains possible.",
-    "decision": "Do not integrate v2 and do not expand the GPU matrix. If native grouped DOT4 remains a later research direction, require a materially different schedule with a credible path to at least the remaining time reduction and preserved full expert residency before requesting another one-shape replay."
+    "original_sol_recommendation": "Do not integrate v2 and do not expand the GPU matrix. If native grouped DOT4 remains a later research direction, require a materially different schedule with a credible path to at least the remaining time reduction and preserved full expert residency before requesting another one-shape replay."
+  },
+  "disposition": {
+    "agy_decision": "Defer native grouped Q4_K DOT4; do not close the direction. Reject v2 for integration and leave FP32 accumulation as the current projection path.",
+    "why_skip_counters_now": "The proposed mechanism is a hypothesis: the 512-thread v2 CTA and its register/LDS use can reduce resident waves, while a larger per-lane output tile could reuse LDS operand loads better. No counters establish either the bottleneck or the achievable gain. Profiling this rejected tile is not expected to change the decision: it still needs about 31% lower inclusive time to reach 18.2 ms, and packing is not the lever. Defer counters until a new design or a close result poses a specific question they can answer.",
+    "restart_gate": {
+      "candidate": "Screen a 256-thread native tile with an 8x4 or 8x8 per-thread output microtile on CPU first. Select at most one for a GPU replay. The larger microtile must show useful operand reuse without using spill or forfeiting the expected residency gain; the compiled register/LDS budget and loads per output are evidence for the choice, not measured occupancy or bandwidth.",
+      "before_gpu": "Require gfx906 DOT4 ISA, zero private spill, and a credible resource and instruction budget for an inclusive result at or below 18.2 ms. Preserve the group-32 affine correction, direct half output, and a path to full expert residency.",
+      "gpu_gate": "Reuse the exact saved 8192x8192x2048 operands. Run one locked 125 W replay process with alternating FP32-accumulation/half-output control and native trials including activation packing and the fused output store. Require a paired native median at or below 18.2 ms and at least 20% lower time than the paired control, with the sampled arithmetic check passing. No shape or tile sweep.",
+      "before_model_integration": "A timing pass is not a precision or residency result. Verify the borrowable scratch budget with all experts resident and independently test model quality before proposing a scoped substitution."
+    }
   }
 }
