@@ -509,7 +509,9 @@ InferenceEngine::GenerationWork InferenceEngine::generate_steps(std::span<const 
             const auto end = boundaries[boundary];
             for (auto first = sequence_->committed(); first < end; first = sequence_->committed()) {
                 auto& target = generation_window();
-                const auto rows = prompt.subspan(first, std::min<int64_t>(budget(), end-first));
+                // Pack whole short Prefill windows. Slicing each prompt by the number
+                // of live requests repeats the sequence-local attention for tiny pieces.
+                const auto rows = prompt.subspan(first, std::min<int64_t>(max_window, end-first));
                 co_await GenerationWork::Window{{&target, rows, nullptr, {}, 0, true, active_positions_}, {}};
                 if (draft) draft->context(generation_taps(), rows.size(), first);
                 if (progress(sequence_->committed())) co_return cancel_prefill();
@@ -712,8 +714,10 @@ struct GenerationQueue::Impl {
         auto ready = std::move(r.events.prefill_yield);
         r.events.prefill_yield = [this, ready = std::move(ready)] { return size() > 1 || (ready && ready()); };
         r.events.window_budget = [this] {
-            return std::min<size_t>(InferenceEngine::max_window,
-                executor::WindowExecutor::max_batch_rows / std::max<size_t>(1, size()));
+            // Do not trade most of the speculative depth for a wider request count.
+            // The packer already splits ready Windows at the physical row budget.
+            return std::clamp<size_t>(executor::WindowExecutor::max_batch_rows / std::max<size_t>(1, size()),
+                                      InferenceEngine::max_window / 2, InferenceEngine::max_window);
         };
         r.events.prefill_budget = [this] {
             const bool writers = primary.decoding || std::any_of(secondary.begin(), secondary.end(),
