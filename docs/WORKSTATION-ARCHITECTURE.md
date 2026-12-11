@@ -174,6 +174,8 @@ Full expert residency is a Workstation requirement during execution, not an adap
 - ConversationStore：复用当前 prefix、RAM/SSD snapshot、恢复、回收策略。
 - Application：CLI、HTTP、请求与响应转换，调用同一 InferenceEngine；不直接操作 GPU 槽、Graph、PLE 或算子。
 
+[Concurrent validation](workstation-results/concurrent-execution.json) separates admission and stream latency from aggregate throughput. The short paired workload retained identical output tokens, but the eight-request case was slower than serial. Packed bulk Prefill used less wall time in its pair. The packed shape can change low-precision dispatch and logits, so equal-length generations are not a bitwise numerical check. Mixed execution reduces repeated prefix transfers when the device slots can retain the prefix, but still pays for the expert loan at each yield.
+
 DeviceCapabilities、ComputePolicy 和具体执行绑定在初始化形成；配置只解析一次，保留当前实际使用的开关和有意义的诊断控制。不要复制各型号历史 defaults 或增加通用策略语言。运行时仅根据真实动态条件选择必要变体（T、上下文长度、专家密度、实际驻留情况等）；Graph replay 不重复 host dispatch。
 
 ## 8. 真实 dispatch 取证

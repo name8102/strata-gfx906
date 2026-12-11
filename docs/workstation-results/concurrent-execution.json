@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "status": "Functional acceptance passed. This build does not improve all concurrent workloads.",
+  "conditions": {"gpu": "MI50 gfx906 16 GiB", "rocm": "7.14", "power_cap_uw": 125000000, "numa_node": 0, "resident_experts": 10240, "kv": "INT8", "production_after": "inactive", "deployed": false},
+  "sources": {
+    "serial_baseline": {"commit": "2305d9250c2d77e3773a0e3f8963a0ad244cf625", "engine_source_equivalent_commit": "8584e182c5a893c823777681f2a15d485125a6e9", "executable_sha256": "9971d47f9742e9caa29b3c03c6b1695196c15a92af54ce23c757105433545e33"},
+    "single_request_capacity_run": {"commit": "b3f1a193dad12d2aab9f0d7a454bc6436e27f494", "executable_sha256": "e7d0b688c20f92bcd54955a6dc5994c0761b3a6427b84988d5fa18b5bd60a545"},
+    "concurrent_and_regression_runs": {"commit": "5b44efadd4a58bf3e38b50de5d579d6d8abf4901", "executable_sha256": "f09ab027f54c0d222e5844f99e5a5b326882e37cfba15afe2b54018ac755dbf5"},
+    "capacity_run_scope": "The final scheduling change only changes width selection with multiple live requests. The lone request keeps the same kernels and width; the capacity runs were not repeated."
+  },
+  "raw": {
+    "collection": "/data/llm-reference/strata-schedule-budget.tpzaJfP2/collected-workstation-scheduler.json",
+    "collection_sha256": "12ba4a2c4f700025a2fd8af596c2e5b8ef62ed92e4010fa792d03e30dc73391c",
+    "concurrency_archive": "/data/llm-reference/strata-schedule-budget.tpzaJfP2",
+    "capacity_and_fp32_archive": "/data/llm-reference/strata-schedule.MSEZGjsw/final",
+    "single_request_dflash2": "dflash2-device-verify.json"
+  },
+  "paired_workloads": {
+    "notes": "Each pair has the same inputs and generated lengths. TTFT is measured at the raw engine pipe from dispatch for each request; the serial dispatcher sends the next request only after DONE. TPOT is the mean inter-token interval. The file linked under raw has timing receipts, outputs, and widths for each round.",
+    "columns": ["requests", "build", "seconds", "generated_tokens", "tokens_per_second", "sampled_peak_vram_bytes", "prefill_kv_h2d_bytes", "prefill_kv_d2h_bytes"],
+    "rows": [
+      ["one", "serial", 0.60994, 24, 39.348, 16321732608, 0, 0],
+      ["one", "scheduled", 0.62412, 24, 38.454, 16321736704, 0, 0],
+      ["two", "serial", 0.95240, 27, 28.349, 16380784640, 0, 0],
+      ["two", "scheduled", 0.97712, 27, 27.632, 16509157376, 0, 0],
+      ["four", "serial", 1.97765, 80, 40.452, 16380764160, 0, 0],
+      ["four", "scheduled", 2.09600, 80, 38.168, 16718897152, 0, 0],
+      ["eight", "serial", 4.43659, 211, 47.559, 16380776448, 0, 0],
+      ["eight", "scheduled", 7.13464, 211, 29.574, 17138442240, 0, 0],
+      ["bulk-prefill", "serial", 1.52233, 48, 31.531, 16489615360, 0, 6420480],
+      ["bulk-prefill", "scheduled", 1.32669, 48, 36.180, 16561246208, 655360, 3252480],
+      ["decode-prefill", "serial", 27.12041, 152, 5.605, 16649818112, 519045120, 347635200],
+      ["decode-prefill", "scheduled", 35.70614, 152, 4.257, 16969261056, 519374080, 347635200]
+    ],
+    "scheduled_per_request_ms_columns": ["ttft", "tpot", "max_generated_gap"],
+    "scheduled_per_request_ms": {
+      "one": [[323.43, 13.04, 31.13]],
+      "two": [[573.31, 17.54, 103.97], [575.74, 13.42, 26.81]],
+      "four": [[1120.76, 42.39, 196.94], [1123.08, 37.01, 73.98], [1123.54, 34.82, 139.25], [1124.10, 18.45, 196.57]],
+      "eight": [[2235.77, 182.72, 2683.61], [2238.04, 85.99, 171.95], [2238.54, 59.39, 237.53], [2239.12, 90.62, 2704.20], [4945.95, 41.13, 215.86], [4948.73, 74.72, 149.41], [4949.36, 51.90, 207.58], [4950.35, 22.35, 265.13]],
+      "bulk-prefill": [[1050.32, 12.00, 105.61], [1055.50, 7.34, 89.33]],
+      "decode-prefill": [[444.61, 123.34, 480.34], [34783.90, 11.43, 27.31]]
+    },
+    "max_measured_window_requests": 8,
+    "max_measured_window_rows": 16,
+    "packed_prefill_requests_and_rows": [2, 603],
+    "short_tokens_between_long_prefill_progress_frames": 122,
+    "short_tokens_total_in_mixed_case": 128,
+    "previous_mixed_prefill_h2d_before_retaining_the_prefix_bytes": 21629583360,
+    "exact_greedy_outputs": ["one", "two", "four", "eight"],
+    "nonidentical_greedy_outputs_at_equal_lengths": ["bulk-prefill", "decode-prefill"],
+    "packed_prefill_first_prediction_kld_vs_serial": [0.00004616828559088179, 0.00004041300472256659],
+    "packed_prefill_first_prediction_top1_equal": [true, true]
+  },
+  "four_request_hip_api_counts": {
+    "notes": "Includes dispatch, admission, and snapshot work. Kernel nodes plus direct launches are not a hardware trace. Mapped host traffic is not counted. Use uninstrumented timing for throughput.",
+    "serial": {"graph_launches": 141, "graph_kernel_nodes": 84394, "direct_kernel_launches": 505, "stream_sync": 343, "device_sync": 6, "h2d_bytes": 2283936, "d2h_bytes": 204513476},
+    "scheduled": {"graph_launches": 64, "graph_kernel_nodes": 69942, "direct_kernel_launches": 791, "stream_sync": 519, "device_sync": 6, "h2d_bytes": 33275352, "d2h_bytes": 237690404}
+  },
+  "long_context": {
+    "columns": ["prefill_tokens", "prefill_seconds", "prefill_tokens_per_second", "decode_tokens", "decode_tokens_per_second", "sampled_peak_vram_bytes"],
+    "generation": [
+      [32768, 22.3878, 1463.654, 128, 87.6742, 16582909952],
+      [131072, 94.7337, 1383.584, 128, 84.2323, 16529801216],
+      [261888, 193.679, 1352.176, 128, 59.3963, 16582909952]
+    ],
+    "full_capacity": {"input": "Repeated archived token input; capacity and restore check, not retrieval quality.", "prefill_tokens": 524160, "prefill_seconds": 422.99, "forced_window_tokens": 128, "forced_window_seconds": 0.874422, "saved_bytes": 6276845888, "restored_tokens": 524288, "reread_tokens": 0, "save_seconds": 26.3375, "restore_seconds": 32.4308, "target_state_fingerprint_before_and_after": "4985208a8e94113e"}
+  },
+  "independent_fp32": {
+    "columns": ["fixture", "scored_rows", "mean_kld", "top1_agreement", "delta_nll"],
+    "rows": [
+      ["calibration", 256, 0.06590540548210856, 0.69140625, -0.12372532332664044],
+      ["heldout-code-math", 128, 0.01106505102624214, 0.984375, -0.016457851367374543],
+      ["heldout-prose", 128, 0.01880312474294547, 0.8984375, 0.003790313679075563]
+    ]
+  },
+  "regressions": {
+    "passed": ["operator and state CTest selection", "tagged request output and cancellation isolation", "auxiliary lane exact restore with no reread", "132K history branch differential restore and RAM hot reload", "idle GPU unload", "loopback HTTP chat streaming, tool continuation and cancellation", "vision cache and exact first logits after SSD restore"],
+    "auxiliary_lane_reused_tokens": 89,
+    "branch_differential_reread_tokens": [22, 5, 14],
+    "http_idle_parked_vram_bytes": 480137216,
+    "vision_ssd_restore_reused_tokens": 107
+  }
+}
