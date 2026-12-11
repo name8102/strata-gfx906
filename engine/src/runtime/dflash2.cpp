@@ -135,6 +135,19 @@ void Dflash2Decoder::load_context(std::span<const uint8_t> image, int64_t end) {
     context_end_ = end;
 }
 
+void Dflash2Decoder::save_lane_context(int64_t end, LaneContext& image) {
+    if (!has_context(end)) { image.clear(); return; }
+    std::string err;
+    if (!draft_.save_lane_context(image, context_first_, end, err)) throw std::runtime_error(err);
+}
+
+void Dflash2Decoder::load_lane_context(const LaneContext& image, int64_t end) {
+    if (image.empty()) { clear_context(); return; }
+    std::string err;
+    if (!draft_.restore_lane_context(image, end, context_first_, err)) throw std::runtime_error(err);
+    context_end_ = end;
+}
+
 void Dflash2Decoder::context(const float* taps, int64_t rows, int64_t first) {
     std::string err;
     if (!draft_.context(taps, rows, first, err)) throw std::runtime_error(err);

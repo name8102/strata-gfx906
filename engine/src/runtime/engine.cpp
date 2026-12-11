@@ -323,9 +323,8 @@ struct InferenceEngine::GenerationWork {
             try {
                 const model::qwen4::RotaryBinding binding(item.rotary_positions);
                 if (item.prompt) {
-                    const auto picks = item.executor->pick(item.tokens, item.tokens.size() == 1);
-                    if (item.tokens.size() > 1) item.executor->commit(item.tokens.size());
-                    item.result = {static_cast<int32_t>(item.tokens.size()), picks.back()};
+                    item.executor->append_known(item.tokens);
+                    item.result = {static_cast<int32_t>(item.tokens.size()), -1};
                 } else {
                     item.result = item.executor->verify_and_commit(item.tokens, item.sampling, item.history, item.stop_rows);
                 }
@@ -633,7 +632,7 @@ struct GenerationQueue::Impl {
         std::unique_ptr<model::qwen4::ImagePositions> image_positions;
         const int32_t* rotary = nullptr;
         std::unique_ptr<ConversationStore> conversations;
-        std::vector<uint8_t> draft_image;
+        Dflash2Decoder::LaneContext draft_image;
         int64_t draft_end = 0;
         std::unique_ptr<GenerationRequest> request;
         std::optional<Work> work;
@@ -666,9 +665,9 @@ struct GenerationQueue::Impl {
         if (!draft || draft_owner == &lane) return;
         if (draft_owner) {
             draft_owner->draft_end = draft->context_end();
-            draft->save_context(draft_owner->draft_end, draft_owner->draft_image);
+            draft->save_lane_context(draft_owner->draft_end, draft_owner->draft_image);
         }
-        draft->load_context(lane.draft_image, lane.draft_end);
+        draft->load_lane_context(lane.draft_image, lane.draft_end);
         lane.draft_image.clear();
         draft_owner = &lane;
     }
@@ -715,14 +714,19 @@ struct GenerationQueue::Impl {
         r.events.prefill_yield = [this, ready = std::move(ready)] { return size() > 1 || (ready && ready()); };
         r.events.window_budget = [this] {
             // Do not trade most of the speculative depth for a wider request count.
-            // The packer already splits ready Windows at the physical row budget.
-            return std::clamp<size_t>(executor::WindowExecutor::max_batch_rows / std::max<size_t>(1, size()),
+            // A suspended bulk Prefill has no Window rows to reserve. The
+            // packer still checks the actual widths against the physical limit.
+            const auto blocked = static_cast<size_t>(primary.blocked_prefill) +
+                std::count_if(secondary.begin(), secondary.end(), [](const auto& lane) { return lane->blocked_prefill; });
+            return std::clamp<size_t>(executor::WindowExecutor::max_batch_rows / std::max<size_t>(1, size() - blocked),
                                       InferenceEngine::max_window / 2, InferenceEngine::max_window);
         };
         r.events.prefill_budget = [this] {
-            const bool writers = primary.decoding || std::any_of(secondary.begin(), secondary.end(),
-                [](const auto& lane) { return lane->decoding; });
-            return (writers ? 512 : 1024) / std::max<size_t>(1, size());
+            const auto writers = (primary.work && primary.decoding ? size_t{1} : size_t{0}) +
+                std::count_if(secondary.begin(), secondary.end(), [](const auto& lane) { return lane->work && lane->decoding; });
+            // Preserve the aggregate slice budget; a running Decode does not
+            // consume any prompt rows and must not shrink each prompt slice.
+            return (writers ? 512 : 1024) / std::max<size_t>(1, size() - writers);
         };
         lane->work.emplace(engine.generate_steps(r.prompt, r.max_new, r.max_width, r.draft_confidence, true, r.events,
                            r.sampling ? &*r.sampling : nullptr, r.turn_prefix, r.images, r.shared_prefix));

@@ -108,15 +108,18 @@ struct WindowExecutor::Impl {
     const uint8_t* expert_base;
     std::vector<float> embedding, logits;
     std::vector<int32_t> q_positions, k_positions, index_positions, staged_history;
+    std::array<int32_t, T> staged_commit_positions;
+    int32_t staged_keep = 0, staged_ple_keep = 0;
     std::array<int32_t, T+1> tokens;
     std::array<int32_t, T*kStepCount> steps;
     // Rotary kernels capture either a null pointer (text) or the fixed
     // image-position table. Commit does not depend on the selection width tier.
     const bool graph, greedy;
     const TargetTaps taps;
-    std::array<int32_t, T> picks;
     std::array<WindowGraph, 2 * select_tiers> self_graphs;
     std::array<std::array<WindowGraph, T>, 2 * select_tiers> verify_graphs;
+    std::array<std::array<WindowGraph, T>, 2 * select_tiers> prompt_graphs;
+    std::array<std::array<bool, T>, 2 * select_tiers> eager_prompt{};
     std::array<std::array<WindowGraph, T>, 2> commit_graphs;
     std::array<std::array<WindowGraph, T>, 2> prefix_commit_graphs;
     struct FreePinned { void operator()(VerifiedPrefix* ptr) const { (void) hipHostFree(ptr); } };
@@ -263,7 +266,7 @@ struct WindowExecutor::Impl {
         window_moe(w, g, weights, {blobs, starts, row.plan, dst, src, entries, entries}, row, stream);
     }
 
-    void record(bool self_commit, int64_t score_rows) const {
+    void record(bool self_commit, int64_t score_rows, bool predict = true) const {
         diagnostics::TraceOperators trace(model.trace_operators, graph ? "window-capture" : "window-eager");
         auto row = b.row;
         row.width = width;
@@ -274,6 +277,7 @@ struct WindowExecutor::Impl {
             record_experts(row, layer);
             taps.capture(layer, false, row.residual, g.n_embd, g.hc, width, stream);
         }
+        if (!predict) return;
         trace.layer(-1);
         window_logits(model, row, {b.logits, width, g.n_vocab, g.n_vocab}, stream);
         if (greedy) {
@@ -311,6 +315,16 @@ struct WindowExecutor::Impl {
         size_t tier;
         SamplerParams sampler;
     };
+
+    void stage_commit(int accepted) {
+        staged_keep = accepted;
+        staged_ple_keep = accepted - 1;
+        for (int t = 0; t < width; ++t)
+            staged_commit_positions[t] = t < accepted ? sequence.committed() + t : -1;
+        upload(b.row.keep, &staged_keep, sizeof(staged_keep));
+        upload(b.ple_keep, &staged_ple_keep, sizeof(staged_ple_keep));
+        upload(b.commit_positions, staged_commit_positions.data(), width*sizeof(int32_t));
+    }
 
     Stage stage(std::span<const int32_t> input, bool self_commit, const Round* round) {
         if (pending) throw std::logic_error("commit the pending Window first");
@@ -391,9 +405,6 @@ struct WindowExecutor::Impl {
                     check(hipMemcpyAsync(host_verified.get(), b.verified, sizeof(VerifiedPrefix), hipMemcpyDeviceToHost, stream),
                           "read verified prefix");
                 }
-            } else if (greedy) {
-                check(hipMemcpyAsync(picks.data(), b.picks, width*sizeof(int32_t), hipMemcpyDeviceToHost, stream),
-                      "read Window picks");
             } else {
                 check(hipMemcpyAsync(logits.data(), b.logits, width*g.n_vocab*sizeof(float), hipMemcpyDeviceToHost, stream),
                       "read Window logits");
@@ -410,6 +421,34 @@ struct WindowExecutor::Impl {
             sequence.publish(input.first(round->result.kept));
         } else if (self_commit) sequence.publish(input);
         else pending = true;
+    }
+
+    void append_known(std::span<const int32_t> input) {
+        const bool self_commit = input.size() == 1;
+        try {
+            const auto staged = stage(input, self_commit, nullptr);
+            if (!self_commit) stage_commit(width);
+            const auto compute = [&] {
+                record(self_commit, staged.score_rows, false);
+                if (!self_commit) record_commit();
+            };
+            if (graph) {
+                const auto variant = select_tiers * (mrope_table() != nullptr) + staged.tier;
+                auto& executable = prompt_graphs[variant][width - 1];
+                auto& eager = eager_prompt[variant][width - 1];
+                if (!eager) {
+                    try { executable.capture(stream, compute); }
+                    catch (const WindowCaptureOutOfMemory&) { eager = true; }
+                }
+                if (eager) compute();
+                else executable.replay(stream, compute);
+            } else compute();
+            check(hipStreamSynchronize(stream), "commit known prompt Window");
+        } catch (...) {
+            (void) hipStreamSynchronize(stream);
+            throw;
+        }
+        sequence.publish(input);
     }
 
     std::span<const float> logit_view() const {
@@ -438,10 +477,8 @@ std::span<const float> WindowExecutor::verify(std::span<const int32_t> tokens) {
     return impl_->logit_view();
 }
 
-std::span<const int32_t> WindowExecutor::pick(std::span<const int32_t> tokens, bool self_commit) {
-    if (!impl_->greedy) throw std::logic_error("Window was not bound for greedy generation");
-    impl_->run(tokens, self_commit);
-    return {impl_->picks.data(), tokens.size()};
+void WindowExecutor::append_known(std::span<const int32_t> tokens) {
+    impl_->append_known(tokens);
 }
 
 VerifiedPrefix WindowExecutor::verify_and_commit(std::span<const int32_t> tokens, const SamplerParams* sampling,
@@ -460,7 +497,11 @@ struct WindowExecutor::BatchWorkspace::Impl {
         const int32_t* rotary = nullptr;
         bool operator==(const Lane&) const = default;
     };
-    using Key = std::array<Lane, T>;
+    struct Key {
+        std::array<Lane, T> lanes{};
+        bool predict = false;
+        bool operator==(const Key&) const = default;
+    };
     struct Entry {
         Key key;
         WindowGraph graph;
@@ -496,7 +537,7 @@ WindowExecutor::BatchWorkspace::BatchWorkspace(bool graphs) : impl_(std::make_un
 WindowExecutor::BatchWorkspace::~BatchWorkspace() = default;
 void WindowExecutor::BatchWorkspace::forget(const WindowExecutor& executor) {
     impl_->entries.remove_if([&](const Impl::Entry& entry) {
-        return std::any_of(entry.key.begin(), entry.key.end(), [&](const Impl::Lane& lane) {
+        return std::any_of(entry.key.lanes.begin(), entry.key.lanes.end(), [&](const Impl::Lane& lane) {
             return lane.binding == executor.impl_->binding;
         });
     });
@@ -508,10 +549,15 @@ void WindowExecutor::BatchWorkspace::clear() {
 
 void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace& workspace) {
     if (items.empty() || items.size() > T) throw std::invalid_argument("invalid Window batch size");
-    if (items.size() == 1 && !items.front().prompt) {
+    if (items.size() == 1) {
         auto& item = items.front();
         const RotaryBinding rotary(item.rotary_positions);
-        item.result = item.executor->verify_and_commit(item.tokens, item.sampling, item.history, item.stop_rows);
+        if (item.prompt) {
+            item.executor->append_known(item.tokens);
+            item.result = {static_cast<int32_t>(item.tokens.size()), -1};
+        } else {
+            item.result = item.executor->verify_and_commit(item.tokens, item.sampling, item.history, item.stop_rows);
+        }
         return;
     }
     auto& shared = *items.front().executor->impl_;
@@ -536,13 +582,15 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
         lanes[i].offset = total;
         total += item.tokens.size();
     }
+    const bool predict = std::any_of(items.begin(), items.end(), [](const BatchItem& item) { return !item.prompt; });
     try {
         for (size_t i = 0; i < items.size(); ++i) {
             auto& item = items[i];
             auto& lane = lanes[i];
             auto& m = *lane.executor;
-            const Impl::Round round{item.sampling, item.history, item.prompt ? kCommitPrompt : item.stop_rows};
-            lane.stage = m.stage(item.tokens, item.tokens.size() == 1, &round);
+            const Impl::Round round{item.sampling, item.history, item.stop_rows};
+            lane.stage = m.stage(item.tokens, item.tokens.size() == 1, item.prompt ? nullptr : &round);
+            if (item.prompt && m.width > 1) m.stage_commit(m.width);
             lane.row = m.b.row;
             lane.row.residual = shared_rows.row.residual + lane.offset*g.hc_dim();
             lane.row.width = m.width;
@@ -566,13 +614,17 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
                     lane.executor->taps.capture(layer, false, lane.row.residual, g.n_embd, g.hc, lane.row.width, shared.stream);
                 }
             }
-            trace.layer(-1);
-            window_logits(shared.model, packed, {shared_rows.logits, total, g.n_vocab, g.n_vocab}, shared.stream);
+            if (predict) {
+                // Keep the prediction geometry unchanged for mixed Windows.
+                trace.layer(-1);
+                window_logits(shared.model, packed, {shared_rows.logits, total, g.n_vocab, g.n_vocab}, shared.stream);
+            }
         };
         if (workspace.impl_->graphs) {
             BatchWorkspace::Impl::Key key{};
+            key.predict = predict;
             for (size_t i = 0; i < items.size(); ++i)
-                key[i] = {lanes[i].executor->binding, lanes[i].row.width, lanes[i].stage.score_rows, items[i].rotary_positions};
+                key.lanes[i] = {lanes[i].executor->binding, lanes[i].row.width, lanes[i].stage.score_rows, items[i].rotary_positions};
             auto& executable = workspace.impl_->get(key);
             if (!executable.eager) {
                 try { executable.graph.capture(shared.stream, compute); }
@@ -585,6 +637,14 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
             auto& lane = lanes[i];
             auto& m = *lane.executor;
             const auto width = lane.row.width;
+            if (items[i].prompt) {
+                if (width > 1) {
+                    const RotaryBinding rotary(items[i].rotary_positions);
+                    m.record_commit();
+                }
+                items[i].result = {width, -1};
+                continue;
+            }
             const auto* logits = shared_rows.logits + lane.offset*g.n_vocab;
             const int h = lane.stage.sampler.penalty_last_n;
             sample_tokens(logits, width, g.n_vocab, h ? m.b.sample_history : nullptr, h,
@@ -607,6 +667,7 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
         throw;
     }
     for (size_t i = 0; i < items.size(); ++i) {
+        if (items[i].prompt) continue;
         auto& m = *lanes[i].executor;
         const auto kept = m.width == 1 ? 1 : m.host_verified->kept;
         if (kept < 1 || kept > m.width || m.host_verified->next < 0 || m.host_verified->next >= g.n_vocab)
@@ -664,13 +725,8 @@ void WindowExecutor::commit(int accepted) {
     if (!m.pending || accepted < 0 || accepted > m.width)
         throw std::logic_error("invalid Window commit");
     if (accepted) {
-        const int32_t keep = accepted, ple_keep = accepted-1;
-        int32_t positions[T];
-        for (int t = 0; t < m.width; ++t) positions[t] = t < accepted ? sequence.committed()+t : -1;
         try {
-            m.upload(m.b.row.keep, &keep, sizeof(keep));
-            m.upload(m.b.ple_keep, &ple_keep, sizeof(ple_keep));
-            m.upload(m.b.commit_positions, positions, m.width*sizeof(int32_t));
+            m.stage_commit(accepted);
             if (m.graph) m.commit_graphs[mrope_table() != nullptr][m.width-1].replay(m.stream, [&] { m.record_commit(); });
             else m.record_commit();
             check(hipStreamSynchronize(m.stream), "commit Window prefix");

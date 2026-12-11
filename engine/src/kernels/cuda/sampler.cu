@@ -1133,7 +1133,7 @@ __global__ void verify_prefix_kernel(const int32_t* tokens, const int32_t* picks
                                      const int32_t* first, VerifiedPrefix* result,
                                      int32_t* keep, int32_t* ple_keep, int32_t* positions) {
     const uint32_t stop_rows = tokens[width];
-    int accepted = (stop_rows & kCommitPrompt) ? width : 1;
+    int accepted = 1;
     int32_t next;
     for (;;) {
         next = picks[accepted - 1];

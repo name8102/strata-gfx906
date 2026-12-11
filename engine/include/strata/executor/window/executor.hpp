@@ -34,8 +34,8 @@ public:
     // Verification leaves a pending window. Only commit publishes the accepted
     // prefix; logits are token-major and remain valid until the next window.
     std::span<const float> verify(std::span<const int32_t> tokens);
-    // In greedy mode only the target picks are copied back.
-    std::span<const int32_t> pick(std::span<const int32_t> tokens, bool self_commit);
+    // All rows are known prompt tokens. Publish state and taps without predicting.
+    void append_known(std::span<const int32_t> tokens);
     // Sample target rows at their absolute positions, then commit the matching prefix on the device.
     // Each draw counts only the history visible at that row. Bit i of stop_rows refers to tokens[i].
     kernels::VerifiedPrefix verify_and_commit(std::span<const int32_t> tokens, const kernels::SamplerParams* sampling,

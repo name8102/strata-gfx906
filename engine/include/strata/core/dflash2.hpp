@@ -153,6 +153,23 @@ public:
     // Only the committed interval is transferred; tags are rebuilt under a new epoch.
     bool save_context_image(std::vector<uint8_t>& image, int64_t first, int64_t end, std::string& err);
     bool restore_context_image(std::span<const uint8_t> image, int64_t end, int64_t& first, std::string& err);
+    // A live scheduler lane owns its transfer buffer. Long-lived session
+    // images keep their existing pageable/serializable storage.
+    class LaneContext {
+    public:
+        void clear() { size_ = 0; fallback_.clear(); }
+        bool empty() const { return size_ == 0 && fallback_.empty(); }
+
+    private:
+        friend class Dflash2Drafter;
+        struct FreePinned { void operator()(uint8_t* ptr) const { (void) cudaFreeHost(ptr); } };
+        std::unique_ptr<uint8_t, FreePinned> pinned_;
+        size_t capacity_ = 0, size_ = 0;
+        bool pin_failed_ = false;
+        std::vector<uint8_t> fallback_;
+    };
+    bool save_lane_context(LaneContext& image, int64_t first, int64_t end, std::string& err);
+    bool restore_lane_context(const LaneContext& image, int64_t end, int64_t& first, std::string& err);
 
     double ms_draft = 0, ms_gpu = 0, ms_ctx = 0, ms_capture = 0;
     int64_t rounds = 0;
@@ -168,6 +185,9 @@ private:
     bool record_block(cudaStream_t cs, std::string& err, bool rope = true);
     bool capture(int n, const float* taps, std::string& err);
     bool alloc(std::string& err);
+    bool read_context_planes(uint8_t* out, int64_t first, int64_t end, bool pinned, std::string& err);
+    bool restore_context_bytes(std::span<const uint8_t> image, int64_t end, int64_t& first,
+                               bool source_pinned, std::string& err);
     struct Prof;
     Prof* prof_ = nullptr;
     void stamp(const char* name);

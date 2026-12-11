@@ -26,6 +26,9 @@ public:
     void load_context(std::span<const uint8_t> image, int64_t end);
     std::vector<uint8_t> save_context(int64_t end);
     void save_context(int64_t end, std::vector<uint8_t>& image);
+    using LaneContext = core::Dflash2Drafter::LaneContext;
+    void save_lane_context(int64_t end, LaneContext& image);
+    void load_lane_context(const LaneContext& image, int64_t end);
     size_t context_image_limit() const { return draft_.context_image_limit(); }
     bool has_context(int64_t end) const { return end > 0 && context_end_ == end; }
     int64_t context_end() const { return context_end_; }

@@ -1132,6 +1132,19 @@ uint8_t* Dflash2Drafter::context_transfer(size_t bytes) {
     return next;
 }
 
+bool Dflash2Drafter::read_context_planes(uint8_t* out, int64_t first, int64_t end, bool pinned, std::string& err) {
+    const bool ok = context_planes(kring_, vring_, L_, NKV_, HD_, first, end, [&](const float* plane, size_t bytes) {
+        const auto status = pinned ? cudaMemcpyAsync(out, plane, bytes, cudaMemcpyDeviceToHost, cs_)
+                                   : cudaMemcpy(out, plane, bytes, cudaMemcpyDeviceToHost);
+        out += bytes;
+        return status == cudaSuccess;
+    });
+    const bool joined = !pinned || cudaStreamSynchronize(cs_) == cudaSuccess;
+    if (ok && joined) return true;
+    err = "dflash2: save context planes failed";
+    return false;
+}
+
 bool Dflash2Drafter::save_context_image(std::vector<uint8_t>& image, int64_t first, int64_t end, std::string& err) {
     const OnDevice on_device(device_);
     if (!context_wait(err)) return false;
@@ -1141,28 +1154,59 @@ bool Dflash2Drafter::save_context_image(std::vector<uint8_t>& image, int64_t fir
         return false;
     }
     const int64_t range[] = {first, end};
-    const size_t stride = size_t(NKV_) * HD_;
-    image.resize(sizeof(range) + (end - first) * stride * sizeof(float) * 2 * L_);
+    const size_t payload = (end - first) * size_t(NKV_) * HD_ * sizeof(float) * 2 * L_;
+    image.resize(sizeof(range) + payload);
     std::memcpy(image.data(), range, sizeof(range));
-    const auto payload = image.size()-sizeof(range);
+    auto* dest = image.data() + sizeof(range);
     auto* pinned = context_transfer(payload);
-    auto* out = pinned ? pinned : image.data()+sizeof(range);
-    const bool ok = context_planes(kring_, vring_, L_, NKV_, HD_, first, end, [&](const float* plane, size_t bytes) {
-        const auto status = pinned ? cudaMemcpyAsync(out, plane, bytes, cudaMemcpyDeviceToHost, cs_)
-                                   : cudaMemcpy(out, plane, bytes, cudaMemcpyDeviceToHost);
-        out += bytes;
-        return status == cudaSuccess;
-    });
-    const bool joined = !pinned || cudaStreamSynchronize(cs_) == cudaSuccess;
-    if (ok && joined) {
-        if (pinned) std::memcpy(image.data()+sizeof(range), pinned, payload);
-        return true;
+    if (!read_context_planes(pinned ? pinned : dest, first, end, pinned != nullptr, err)) return false;
+    if (pinned) std::memcpy(dest, pinned, payload);
+    return true;
+}
+
+bool Dflash2Drafter::save_lane_context(LaneContext& image, int64_t first, int64_t end, std::string& err) {
+    const OnDevice on_device(device_);
+    if (!context_wait(err)) return false;
+    first = std::max(first, end - window_);
+    if (first < 0 || first >= end || end != ring_hi_ || launched_) {
+        err = "dflash2: no committed context interval to save";
+        return false;
     }
-    err = "dflash2: save context planes failed";
-    return false;
+    image.clear();
+    if (image.pin_failed_) return save_context_image(image.fallback_, first, end, err);
+    const int64_t range[] = {first, end};
+    const size_t size = sizeof(range) + (end - first) * size_t(NKV_) * HD_ * sizeof(float) * 2 * L_;
+    if (size > image.capacity_) {
+        const size_t reserve = std::min(context_image_limit(), std::max(size, 2*image.capacity_));
+        image.pinned_.reset();
+        image.capacity_ = 0;
+        uint8_t* next = nullptr;
+        if (cudaHostAlloc(&next, reserve, cudaHostAllocDefault) != cudaSuccess) {
+            (void) cudaGetLastError();
+            // Low host pinning budget must not make a valid request fail.
+            image.pin_failed_ = true;
+            return save_context_image(image.fallback_, first, end, err);
+        }
+        image.pinned_.reset(next);
+        image.capacity_ = reserve;
+    }
+    std::memcpy(image.pinned_.get(), range, sizeof(range));
+    if (!read_context_planes(image.pinned_.get()+sizeof(range), first, end, true, err)) return false;
+    image.size_ = size;
+    return true;
+}
+
+bool Dflash2Drafter::restore_lane_context(const LaneContext& image, int64_t end, int64_t& first, std::string& err) {
+    if (image.size_) return restore_context_bytes({image.pinned_.get(), image.size_}, end, first, true, err);
+    return restore_context_image(image.fallback_, end, first, err);
 }
 
 bool Dflash2Drafter::restore_context_image(std::span<const uint8_t> image, int64_t end, int64_t& first, std::string& err) {
+    return restore_context_bytes(image, end, first, false, err);
+}
+
+bool Dflash2Drafter::restore_context_bytes(std::span<const uint8_t> image, int64_t end, int64_t& first,
+                                         bool source_pinned, std::string& err) {
     const OnDevice on_device(device_);
     int64_t range[2];
     if (image.size() < sizeof(range)) { err = "dflash2: truncated context image"; return false; }
@@ -1177,22 +1221,23 @@ bool Dflash2Drafter::restore_context_image(std::span<const uint8_t> image, int64
     if (!context_wait(err)) return false;
     reset();
     const auto payload = image.size()-sizeof(range);
-    auto* pinned = context_transfer(payload+sizeof(slot_pos_));
+    auto* pinned = context_transfer((source_pinned ? 0 : payload) + sizeof(slot_pos_));
     auto* src = image.data()+sizeof(range);
-    if (pinned) { std::memcpy(pinned, src, payload); src = pinned; }
+    if (!source_pinned && pinned) { std::memcpy(pinned, src, payload); src = pinned; }
     bool ok = context_planes(kring_, vring_, L_, NKV_, HD_, first, end, [&](float* plane, size_t bytes) {
-        const auto status = pinned ? cudaMemcpyAsync(plane, src, bytes, cudaMemcpyHostToDevice, cs_)
-                                   : cudaMemcpy(plane, src, bytes, cudaMemcpyHostToDevice);
+        const auto status = source_pinned || pinned ? cudaMemcpyAsync(plane, src, bytes, cudaMemcpyHostToDevice, cs_)
+                                                   : cudaMemcpy(plane, src, bytes, cudaMemcpyHostToDevice);
         src += bytes;
         return status == cudaSuccess;
     });
     for (auto pos = first; pos < end; ++pos) slot_pos_[pos % kRing] = (int64_t(epoch_) << 32) | pos;
     if (pinned) {
-        auto* tags = pinned+payload;
+        auto* tags = pinned + (source_pinned ? 0 : payload);
         std::memcpy(tags, slot_pos_, sizeof(slot_pos_));
         ok = ok && cudaMemcpyAsync(tag_, tags, sizeof(slot_pos_), cudaMemcpyHostToDevice, cs_) == cudaSuccess;
         ok = (cudaStreamSynchronize(cs_) == cudaSuccess) && ok;
     } else {
+        if (source_pinned) ok = (cudaStreamSynchronize(cs_) == cudaSuccess) && ok;
         ok = ok && cudaMemcpy(tag_, slot_pos_, sizeof(slot_pos_), cudaMemcpyHostToDevice) == cudaSuccess;
     }
     if (!ok) {
