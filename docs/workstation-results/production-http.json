@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "source": "ed8ab639e28c26ef351c65d94e608379b4ccfb11",
+  "system": "/nix/store/rv0s5ramy5q2fgj38ym0fqv1z1r5avc1-nixos-system-workstation-27.05.20261201.c555305",
+  "executable": "/nix/store/vk8p5mllcy0gf2r15gijpmh8j2wljb0w-strata-gfx906-0.1.75.2-ed8ab639-workstation/bin/strata",
+  "model": "qwen4-35b-a3b-abliterated-gsq-rco-iq3_xxs",
+  "started_unix": 1797024726.5210195,
+  "archive": "/data/strata-bench/http-3c152e40.cCbKKRaa",
+  "raw": "Workstation: final.py, client.py, regression.py and ed8ab639/{identity.json,runs.jsonl,telemetry.json,regression.jsonl,smoke.jsonl,after.json}. The raw streams include the request bodies, text chunks, arrival times, usage and server timings. 81654134 and 3c152e40 contain the earlier service runs.",
+  "conditions": {
+    "gpu": "MI50 16 GiB, gfx906",
+    "rocm": "7.14",
+    "power_cap_W": 125,
+    "numa": 0,
+    "context": 262144,
+    "resident": 32768,
+    "kv": "INT8",
+    "session_cache_MiB": 32768,
+    "ple": "BF16",
+    "dflash2_width": 8,
+    "draft_confidence": 0.55,
+    "temperature": 0,
+    "thinking": false,
+    "api": "Streaming /v1/chat/completions, client on Workstation"
+  },
+  "workloads": {
+    "load": "First generation after service restart. Excluded from all other measurements.",
+    "short": "cN: N clients released together, each with a different system tag, 54 prompt and 64 output tokens. Three rounds per concurrency.",
+    "cold": "Three seeded random word lists with a code and 128 generated tokens. long32: one longer list.",
+    "restore": "One unrelated chat after each cold request, then ask for the original code. Three rounds.",
+    "mixed": "Short tutorial (128 output) then a ~4.3K prompt (32 output) after 120 ms, three rounds. late: 700 ms, two rounds. Different tags; not matched token trajectories."
+  },
+  "measurement": "Medians across batches. TTFT and gaps use nonempty SSE content chunks. Wall output rate includes prompt and queue time from first dispatch through last completion. Decode and uncached Prefill come from engine timings. Effective rate counts reused tokens and measures warm prompt acceptance only. No profiling or full-context run.",
+  "hardware": {
+    "period_s": 0.1,
+    "samples": 1642,
+    "peak_vram_bytes": 17144483840,
+    "peak_edge_C": 62.0,
+    "peak_junction_C": 79.0
+  },
+  "checks": {
+    "needle": "Correct in all measured cold, long32, restore, mixed and late requests.",
+    "http": "Authorization, streamed reasoning, tool call and tool-result continuation passed.",
+    "shared_prefix": {
+      "before": "3c152e40: the second request failed in both pairs with invalid live token/image metadata.",
+      "after": "Both requests in both pairs returned their own reference number.",
+      "reused_tokens": [
+        [
+          28,
+          28
+        ],
+        [
+          29,
+          29
+        ]
+      ]
+    },
+    "gpu": "workstation_resources: resident and streamed restore, smaller lane, malformed donor, expert loan. window_gdn_replay_test: 255 partitions."
+  },
+  "medians": {
+    "load": {
+      "wall_s": 20.1896,
+      "wall_output_tok_s": 1.585,
+      "median_ttft_s": 19.9247,
+      "last_ttft_s": 19.9247,
+      "max_gap_s": 0.041
+    },
+    "c1": {
+      "wall_s": 1.0173,
+      "wall_output_tok_s": 62.9091,
+      "median_ttft_s": 0.4708,
+      "last_ttft_s": 0.4708,
+      "max_gap_s": 0.0413,
+      "new_tokens": 54,
+      "reused_tokens": 0,
+      "prompt_ms": 437.7,
+      "decode_tok_s": 111.5,
+      "prefill_tok_s": 123.4
+    },
+    "c2": {
+      "wall_s": 2.1514,
+      "wall_output_tok_s": 59.4967,
+      "median_ttft_s": 0.931,
+      "last_ttft_s": 0.969,
+      "max_gap_s": 0.0969
+    },
+    "c4": {
+      "wall_s": 4.1507,
+      "wall_output_tok_s": 61.6769,
+      "median_ttft_s": 1.6584,
+      "last_ttft_s": 1.6617,
+      "max_gap_s": 0.2003
+    },
+    "c8": {
+      "wall_s": 9.0133,
+      "wall_output_tok_s": 56.8048,
+      "median_ttft_s": 3.4515,
+      "last_ttft_s": 3.4582,
+      "max_gap_s": 0.424
+    },
+    "cold": {
+      "wall_s": 9.1039,
+      "wall_output_tok_s": 14.06,
+      "median_ttft_s": 7.6945,
+      "last_ttft_s": 7.6945,
+      "max_gap_s": 0.0344,
+      "new_tokens": 8635,
+      "reused_tokens": 0,
+      "prompt_ms": 6815.9,
+      "decode_tok_s": 89.0,
+      "prefill_tok_s": 1267.5
+    },
+    "interrupt": {
+      "wall_s": 0.4669,
+      "wall_output_tok_s": 4.2837,
+      "median_ttft_s": 0.4514,
+      "last_ttft_s": 0.4514,
+      "max_gap_s": 0
+    },
+    "restore": {
+      "wall_s": 0.3487,
+      "wall_output_tok_s": 25.8124,
+      "median_ttft_s": 0.3328,
+      "last_ttft_s": 0.3328,
+      "max_gap_s": 0.0001,
+      "new_tokens": 21,
+      "reused_tokens": 8763,
+      "prompt_ms": 272.9,
+      "decode_tok_s": 152.5,
+      "effective_tok_s": 32158.2997
+    },
+    "mixed": {
+      "wall_s": 7.9234,
+      "wall_output_tok_s": 20.1934,
+      "last_ttft_s": 6.557,
+      "max_gap_s": 0.6347,
+      "short_ttft_s": 4.455,
+      "short_max_gap_s": 0.6347,
+      "short_elapsed_s": 7.9234,
+      "long_ttft_s": 6.557,
+      "arrival_s": 0.1201
+    },
+    "long32": {
+      "wall_s": 25.0217,
+      "wall_output_tok_s": 5.1156,
+      "median_ttft_s": 23.4554,
+      "last_ttft_s": 23.4554,
+      "max_gap_s": 0.0413,
+      "new_tokens": 32395,
+      "reused_tokens": 0,
+      "prompt_ms": 23378.4,
+      "decode_tok_s": 80.5,
+      "prefill_tok_s": 1385.7
+    },
+    "late": {
+      "wall_s": 7.9466,
+      "wall_output_tok_s": 20.1482,
+      "last_ttft_s": 6.7306,
+      "max_gap_s": 0.6456,
+      "short_ttft_s": 0.5467,
+      "short_max_gap_s": 0.6456,
+      "short_elapsed_s": 6.9035,
+      "long_ttft_s": 6.7306,
+      "arrival_s": 0.7001
+    }
+  },
+  "request_columns": [
+    "new",
+    "reused",
+    "output",
+    "prompt_ms",
+    "decode_ms",
+    "offered",
+    "accepted",
+    "ttft_ms",
+    "elapsed_ms",
+    "max_gap_ms"
+  ],
+  "batches": [
+    {"case": "load", "trial": 0, "wall_s": 20.1896, "mean_gpu_busy_pct": 7.3, "peak_vram_bytes": 16321777664, "requests": [[52, 0, 32, 440.9, 298.4, 26, 21, 19924.73, 20189.61, 41.04]]},
+    {"case": "c1", "trial": 0, "wall_s": 1.0674, "mean_gpu_busy_pct": 84.8, "peak_vram_bytes": 16380936192, "requests": [[54, 0, 64, 428.2, 611.8, 52, 37, 481.22, 1067.4, 47.86]]},
+    {"case": "c2", "trial": 0, "wall_s": 2.1514, "mean_gpu_busy_pct": 64.8, "peak_vram_bytes": 16515162112, "requests": [[54, 0, 64, 838.1, 1244.3, 50, 38, 888.77, 2090.93, 91.12], [54, 0, 64, 783.1, 1200.3, 53, 39, 966.07, 2151.38, 91.19]]},
+    {"case": "c4", "trial": 0, "wall_s": 4.1507, "mean_gpu_busy_pct": 53.4, "peak_vram_bytes": 16724955136, "requests": [[54, 0, 64, 1447.3, 2421.2, 49, 38, 1645.24, 4014.51, 126.31], [54, 0, 64, 1442.9, 2283.3, 44, 39, 1641.23, 3874.1, 113.26], [54, 0, 64, 1445.1, 2558.2, 50, 35, 1642.32, 4149.02, 126.88], [54, 0, 64, 1498.2, 2527.7, 44, 37, 1639.48, 4058.6, 160.84]]},
+    {"case": "c8", "trial": 0, "wall_s": 8.5658, "mean_gpu_busy_pct": 66.0, "peak_vram_bytes": 17144483840, "requests": [[54, 0, 64, 3022.5, 5079.2, 46, 37, 3413.75, 8332.63, 356.32], [54, 0, 64, 3018.1, 4893.5, 48, 38, 3410.06, 8144.18, 240.12], [54, 0, 64, 3020.3, 4949.5, 50, 38, 3410.44, 8203.21, 369.62], [54, 0, 64, 3024.8, 4652.4, 49, 39, 3414.23, 7907.55, 224.03], [54, 0, 64, 3024.0, 5032.1, 48, 37, 3189.53, 8085.17, 239.46], [54, 0, 64, 3029.3, 5294.0, 48, 36, 3417.69, 8561.7, 298.09], [54, 0, 64, 3027.0, 5238.7, 48, 36, 3417.62, 8496.11, 351.12], [54, 0, 64, 3031.5, 5130.8, 40, 37, 3423.91, 8395.47, 298.19]]},
+    {"case": "cold", "trial": 0, "wall_s": 8.0496, "mean_gpu_busy_pct": 95.9, "peak_vram_bytes": 16610553856, "requests": [[8635, 0, 128, 6633.9, 1389.6, 82, 62, 6679.61, 8049.64, 30.87]]},
+    {"case": "interrupt", "trial": 0, "wall_s": 2.5729, "mean_gpu_busy_pct": 4.2, "peak_vram_bytes": 16396636160, "requests": [[42, 0, 2, 2544.9, 22.4, 2, 1, 2572.0, 2572.85, 0.0]]},
+    {"case": "restore", "trial": 0, "wall_s": 0.3741, "mean_gpu_busy_pct": 67.7, "peak_vram_bytes": 16396640256, "requests": [[21, 8763, 9, 298.4, 59.0, 7, 7, 358.11, 374.08, 0.14]]},
+    {"case": "mixed", "trial": 0, "wall_s": 7.9234, "mean_gpu_busy_pct": 86.0, "peak_vram_bytes": 16700809216, "requests": [[56, 0, 128, 5032.3, 2885.8, 91, 80, 5095.06, 7923.39, 628.5], [4342, 0, 32, 6418.1, 759.1, 15, 14, 6498.42, 7323.94, 81.39]]},
+    {"case": "c1", "trial": 1, "wall_s": 1.0173, "mean_gpu_busy_pct": 77.5, "peak_vram_bytes": 16413388800, "requests": [[54, 0, 64, 437.7, 574.1, 55, 40, 468.87, 1017.34, 40.78]]},
+    {"case": "c2", "trial": 1, "wall_s": 2.1256, "mean_gpu_busy_pct": 63.0, "peak_vram_bytes": 16547602432, "requests": [[54, 0, 64, 784.0, 1139.6, 55, 42, 986.94, 2125.14, 90.38], [54, 0, 64, 864.6, 1179.9, 55, 41, 911.31, 2053.1, 102.18]]},
+    {"case": "c4", "trial": 1, "wall_s": 4.2119, "mean_gpu_busy_pct": 51.3, "peak_vram_bytes": 16757374976, "requests": [[54, 0, 64, 1451.5, 2590.7, 49, 36, 1660.0, 4211.5, 147.85], [54, 0, 64, 1449.3, 2374.1, 44, 37, 1656.78, 3992.85, 109.91], [54, 0, 64, 1453.8, 2441.2, 44, 37, 1661.72, 4063.18, 130.88], [54, 0, 64, 1514.4, 2594.3, 49, 36, 1655.98, 4143.1, 220.56]]},
+    {"case": "c8", "trial": 1, "wall_s": 9.0668, "mean_gpu_busy_pct": 57.9, "peak_vram_bytes": 17134972928, "requests": [[54, 0, 64, 3056.6, 5446.6, 48, 36, 3451.05, 8754.35, 303.49], [54, 0, 64, 3061.1, 5144.1, 49, 37, 3452.01, 8453.31, 232.38], [54, 0, 64, 3063.4, 5578.8, 50, 36, 3455.39, 8891.14, 366.35], [54, 0, 64, 3065.6, 5646.4, 49, 36, 3458.15, 8962.21, 433.65], [54, 0, 64, 3058.9, 5513.9, 48, 36, 3451.97, 8822.5, 370.7], [54, 0, 64, 3054.4, 5759.3, 53, 35, 3446.08, 9063.51, 321.85], [54, 0, 64, 3052.2, 5381.9, 50, 36, 3446.03, 8683.15, 362.63], [54, 0, 64, 3073.2, 5141.1, 47, 37, 3231.94, 8245.07, 232.17]]},
+    {"case": "cold", "trial": 1, "wall_s": 9.1039, "mean_gpu_busy_pct": 88.4, "peak_vram_bytes": 16585592832, "requests": [[8639, 0, 128, 6815.9, 2261.8, 72, 58, 7694.52, 9103.85, 35.19]]},
+    {"case": "interrupt", "trial": 1, "wall_s": 0.4669, "mean_gpu_busy_pct": 54.0, "peak_vram_bytes": 16371634176, "requests": [[42, 0, 2, 417.8, 43.5, 4, 0, 451.37, 466.88, 0.0]]},
+    {"case": "restore", "trial": 1, "wall_s": 0.3418, "mean_gpu_busy_pct": 61.3, "peak_vram_bytes": 16371634176, "requests": [[21, 8767, 9, 267.0, 59.1, 7, 7, 325.96, 341.77, 0.14]]},
+    {"case": "mixed", "trial": 1, "wall_s": 7.8553, "mean_gpu_busy_pct": 89.7, "peak_vram_bytes": 16675713024, "requests": [[56, 0, 128, 4377.6, 3472.4, 92, 83, 4424.72, 7855.32, 634.7], [4344, 0, 32, 6469.3, 794.9, 19, 14, 6557.04, 7413.52, 77.25]]},
+    {"case": "c1", "trial": 2, "wall_s": 1.0005, "mean_gpu_busy_pct": 80.1, "peak_vram_bytes": 16388345856, "requests": [[54, 0, 64, 439.7, 555.0, 45, 39, 470.78, 1000.54, 41.29]]},
+    {"case": "c2", "trial": 2, "wall_s": 2.1672, "mean_gpu_busy_pct": 77.7, "peak_vram_bytes": 16522559488, "requests": [[54, 0, 64, 846.8, 1173.5, 48, 40, 893.04, 2028.9, 88.75], [54, 0, 64, 779.1, 1202.5, 52, 38, 968.97, 2167.21, 96.94]]},
+    {"case": "c4", "trial": 2, "wall_s": 4.0581, "mean_gpu_busy_pct": 75.8, "peak_vram_bytes": 16732332032, "requests": [[54, 0, 64, 1458.5, 2280.9, 50, 38, 1680.8, 3910.1, 130.42], [54, 0, 64, 1460.6, 2427.0, 40, 35, 1682.2, 4056.75, 200.27], [54, 0, 64, 1521.0, 2211.3, 43, 38, 1675.93, 3765.78, 112.2], [54, 0, 64, 1456.2, 2209.8, 44, 38, 1679.03, 3840.15, 112.13]]},
+    {"case": "c8", "trial": 2, "wall_s": 9.0133, "mean_gpu_busy_pct": 71.2, "peak_vram_bytes": 17130815488, "requests": [[54, 0, 64, 3073.2, 5247.8, 50, 37, 3473.06, 8563.54, 237.05], [54, 0, 64, 3068.7, 5582.4, 51, 36, 3467.63, 8890.07, 334.9], [54, 0, 64, 3075.5, 5685.2, 52, 36, 3472.96, 9010.42, 370.05], [54, 0, 64, 3071.0, 5647.3, 44, 36, 3468.59, 8930.74, 423.99], [54, 0, 64, 3066.8, 5653.9, 47, 35, 3235.63, 8751.12, 398.56], [54, 0, 64, 3080.0, 5313.3, 47, 37, 3479.37, 8635.46, 237.94], [54, 0, 64, 3077.7, 5009.1, 52, 38, 3474.39, 8324.73, 315.75], [54, 0, 64, 3066.5, 5513.8, 47, 36, 3466.7, 8824.1, 264.37]]},
+    {"case": "cold", "trial": 2, "wall_s": 9.274, "mean_gpu_busy_pct": 86.0, "peak_vram_bytes": 16581476352, "requests": [[8627, 0, 128, 7810.3, 1437.5, 75, 58, 7856.46, 9273.98, 34.42]]},
+    {"case": "interrupt", "trial": 2, "wall_s": 0.4419, "mean_gpu_busy_pct": 40.0, "peak_vram_bytes": 16367517696, "requests": [[42, 0, 2, 405.2, 30.9, 0, 0, 426.57, 441.86, 0.0]]},
+    {"case": "restore", "trial": 2, "wall_s": 0.3487, "mean_gpu_busy_pct": 30.8, "peak_vram_bytes": 16367517696, "requests": [[21, 8755, 9, 272.9, 59.0, 7, 7, 332.79, 348.67, 0.16]]},
+    {"case": "mixed", "trial": 2, "wall_s": 7.9781, "mean_gpu_busy_pct": 87.4, "peak_vram_bytes": 16671584256, "requests": [[56, 0, 128, 4409.6, 3563.0, 85, 75, 4455.03, 7978.11, 639.28], [4344, 0, 32, 6506.5, 804.5, 14, 13, 6593.12, 7444.61, 61.52]]},
+    {"case": "long32", "trial": 0, "wall_s": 25.0217, "mean_gpu_busy_pct": 96.7, "peak_vram_bytes": 16612986880, "requests": [[32395, 0, 128, 23378.4, 1590.3, 72, 51, 23455.42, 25021.66, 41.3]]},
+    {"case": "late", "trial": 0, "wall_s": 8.1544, "mean_gpu_busy_pct": 91.7, "peak_vram_bytes": 16688513024, "requests": [[56, 0, 128, 576.3, 7122.2, 94, 77, 608.46, 7704.99, 643.98], [4381, 0, 32, 6809.0, 498.4, 17, 11, 6867.77, 7454.31, 48.91]]},
+    {"case": "late", "trial": 1, "wall_s": 7.7388, "mean_gpu_busy_pct": 92.8, "peak_vram_bytes": 16705298432, "requests": [[56, 0, 128, 441.8, 5643.3, 101, 83, 484.76, 6102.04, 647.14], [4328, 0, 32, 6530.0, 350.9, 20, 15, 6593.31, 7038.7, 38.82]]}
+  ],
+  "interpretation": [
+    "Prioritize time to first output when long Prefill competes with short prompt Windows. The short request waited much longer with a 120 ms arrival offset than with 700 ms. The latter still had visible mid-stream stalls. Test a bounded first-token priority and a time budget for Prefill slices.",
+    "Eight clients did not increase total short-request throughput. Compare graph capture, host synchronization and draft state copies by batch width before allocating larger GDN replay buffers. Peak sampled VRAM was within 18 MiB of board capacity (17163091968 bytes).",
+    "The first unrelated chat after cold Prefill waited over two seconds with low sampled GPU activity. Later interruptions were faster. Measure snapshot allocation and host-side waits separately; the samples do not identify the cause."
+  ]
+}
