@@ -5,12 +5,15 @@
 #include "strata/model/qwen4/input.hpp"
 
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
+namespace strata::core { class DeviceArena; }
 namespace strata::state { class ResidentSequence; class ResidentSequenceLayout; }
 namespace strata::executor { class WindowExecutor; }
 
@@ -67,6 +70,10 @@ struct GenerationEvents {
     std::function<void(int64_t)> prompt_progress;
     std::function<void(int32_t)> token;
     std::function<void(std::span<const float>)> first_logits;
+    // True when another request can use the device at the next Prefill boundary.
+    std::function<bool()> prefill_yield;
+    std::function<int()> window_budget;
+    std::function<int()> prefill_budget;
 };
 
 struct Generation {
@@ -116,6 +123,12 @@ public:
 private:
     int verify_width_cap_ = max_window;
     friend class ModelResidency;
+    friend class GenerationQueue;
+    struct GenerationWork;
+    GenerationWork generate_steps(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
+                                   bool reuse_prefix, const GenerationEvents& events,
+                                   const kernels::SamplerParams* sampling, int64_t turn_prefix,
+                                   std::span<const model::qwen4::ImageInput> images, int64_t shared_prefix);
     struct HostModel;
     InferenceEngine();
     executor::WindowExecutor& window();
@@ -141,12 +154,43 @@ private:
     std::unique_ptr<Dflash2Decoder> drafter_;
     std::unique_ptr<model::qwen4::ImagePositions> image_positions_;
     const int32_t* active_positions_ = nullptr;
+    std::unique_ptr<core::DeviceArena> generation_taps_;
+    bool auxiliary_generation_ = false;
+    float* generation_taps();
     std::unique_ptr<executor::WindowExecutor> window_;
     std::unique_ptr<executor::WindowExecutor> greedy_window_;
     ConversationStore* conversations_ = nullptr;
     LoadInfo info_;
     bool graph_ = true;
     DiagnosticsConfig diagnostics_;
+};
+
+struct GenerationRequest {
+    std::vector<int32_t> prompt;
+    std::vector<model::qwen4::ImageInput> images;
+    std::optional<kernels::SamplerParams> sampling;
+    int max_new = 0;
+    int max_width = InferenceEngine::max_window;
+    double draft_confidence = 0;
+    int64_t turn_prefix = 0, shared_prefix = 0;
+    GenerationEvents events;
+    std::function<void(Generation)> done;
+    std::function<void(std::exception_ptr)> failed;
+};
+
+// One device owner. Poll between complete GPU work units; no caller accesses an
+// engine directly while its queue has requests. A false admission leaves the input intact.
+class GenerationQueue {
+public:
+    explicit GenerationQueue(InferenceEngine& engine);
+    ~GenerationQueue();
+    bool admit(GenerationRequest& request);
+    bool active() const;
+    void step();
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };
 
 // Single owner of device residency. The caller serializes all transitions and inference.

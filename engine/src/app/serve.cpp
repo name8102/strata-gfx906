@@ -23,6 +23,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <thread>
+#include <unordered_map>
 #include <type_traits>
 
 namespace strata::app {
@@ -34,13 +35,20 @@ using runtime::Generation;
 // GEN as well as a running one. STOP after DONE cannot reach the next GEN.
 struct Line {
     std::string text;
+    std::string tag;
     std::shared_ptr<std::atomic<bool>> cancel;
 };
+
+bool is_generation(std::string_view line) {
+    return line.starts_with("GEN ") || line.starts_with("GENI ") ||
+           line.starts_with("QGEN ") || line.starts_with("QGENI ");
+}
 
 struct Input {
     std::mutex mutex;
     std::condition_variable ready;
     std::deque<Line> lines;
+    std::unordered_map<std::string, std::shared_ptr<std::atomic<bool>>> tagged;
     bool eof = false;
 
     void read() {
@@ -65,11 +73,27 @@ struct Input {
                     continue;
                 }
                 if (text.empty()) continue;
-                if (text.starts_with("GEN ") || text.starts_with("GENI ")) cancel = std::make_shared<std::atomic<bool>>(false);
                 const bool quit = text == "QUIT";
                 {
                     std::lock_guard lock(mutex);
-                    lines.push_back({std::move(text), cancel});
+                    if (text.starts_with("QSTOP ")) {
+                        if (const auto it = tagged.find(text.substr(6)); it != tagged.end()) it->second->store(true);
+                        continue;
+                    }
+                    std::string tag;
+                    std::shared_ptr<std::atomic<bool>> flag;
+                    if (text.starts_with("QGEN ") || text.starts_with("QGENI ")) {
+                        const auto start = text.find(' ')+1;
+                        tag = text.substr(start, text.find(' ', start)-start);
+                        if (!tag.empty() && tag.size() <= 20 && tag.find_first_not_of("0123456789") == std::string::npos && !tagged.contains(tag)) {
+                            flag = std::make_shared<std::atomic<bool>>(false);
+                            tagged.emplace(tag, flag);
+                        } else tag.clear();
+                    } else if (is_generation(text)) {
+                        cancel = flag = std::make_shared<std::atomic<bool>>(false);
+                    }
+                    lines.push_back({std::move(text), std::move(tag), std::move(flag)});
+                    if (quit) eof = true;
                 }
                 ready.notify_one();
                 if (quit) return;
@@ -84,13 +108,24 @@ struct Input {
         ready.notify_one();
     }
 
-    bool next(Line& out) {
+    bool next(Line& out, bool wait) {
         std::unique_lock lock(mutex);
-        ready.wait(lock, [&] { return eof || !lines.empty(); });
+        if (wait) ready.wait(lock, [&] { return eof || !lines.empty(); });
         if (lines.empty()) return false;
         out = std::move(lines.front());
         lines.pop_front();
         return true;
+    }
+
+    bool ready_generation() {
+        std::lock_guard lock(mutex);
+        return !lines.empty() && is_generation(lines.front().text);
+    }
+
+    void finish(const std::string& tag) {
+        if (tag.empty()) return;
+        std::lock_guard lock(mutex);
+        tagged.erase(tag);
     }
 };
 
@@ -195,43 +230,86 @@ int serve(const runtime::EngineConfig& config, int width, double draft_confidenc
     };
     auto input = std::make_shared<Input>();
     std::thread reader([input] { input->read(); });
-    std::cout << "INFO engine=workstation kv=int8 images=1\nREADY " << config.context_cells << " stop residency\n" << std::flush;
+    std::cout << "INFO engine=workstation kv=int8 images=1 tagged_queue=1\nREADY " << config.context_cells << " stop residency\n" << std::flush;
     size_t dump_index = 0;
+    std::unique_ptr<runtime::GenerationQueue> queue;
+    std::optional<runtime::GenerationRequest> waiting;
     Line line;
-    while (input->next(line) && line.text != "QUIT") {
+    bool have_line = false;
+    for (;;) {
+        if (waiting) {
+            try {
+                if (waiting->events.cancelled()) {
+                    Generation cancelled;
+                    cancelled.finish = Generation::Finish::cancelled;
+                    waiting->done(std::move(cancelled));
+                } else if (!queue->admit(*waiting)) {
+                    queue->step();
+                    continue;
+                }
+            } catch (...) { if (waiting->failed) waiting->failed(std::current_exception()); }
+            waiting.reset();
+        }
+        const bool active = queue && queue->active();
+        if (!have_line && !input->next(line, !active)) {
+            if (!active) break;
+            queue->step();
+            continue;
+        }
+        have_line = true;
+        if (active && line.tag.empty()) {
+            queue->step();
+            continue;
+        }
+        have_line = false;
+        if (line.text == "QUIT") break;
         auto rest = std::string_view(line.text);
         const auto command = take(rest, ' ');
+        const std::string prefix = line.tag.empty() ? "" : "Q " + line.tag + " ";
         try {
             if (command == "LOAD" && rest.empty()) {
                 load();
                 std::cout << "LOADED\n" << std::flush;
             } else if (command == "PARK" && rest.empty()) {
+                queue.reset();
                 residency.suspend();
                 std::cout << "INFO expert_slots=0\nPARKED\n" << std::flush;
-            } else if ((command == "GEN" || command == "GENI") && line.cancel) {
-                const bool vision = command == "GENI";
-                const auto request = parse(rest, config.context_cells, vision);
+            } else if (is_generation(line.text) && line.cancel) {
+                const bool vision = command == "GENI" || command == "QGENI";
+                if (!line.tag.empty()) take(rest, ' ');
+                auto request = parse(rest, config.context_cells, vision);
                 if (line.cancel->load()) {
-                    std::cout << "DONE 0 " << request.ids.size() << " 0 0 cancel 0 0 0 0 0 0 0 0 0 0\n" << std::flush;
+                    std::cout << prefix << "DONE 0 " << request.ids.size() << " 0 0 cancel 0 0 0 0 0 0 0 0 0 0\n" << std::flush;
+                    input->finish(line.tag);
                     continue;
                 }
                 auto& resident = load();
-                const auto images = vision ? read_vision_input(request.embeddings, request.ids, resident.load_info().embedding_width, request.image_keys)
-                                           : std::vector<model::qwen4::ImageInput>{};
+                if (!queue) queue = std::make_unique<runtime::GenerationQueue>(resident);
+                auto images = vision ? read_vision_input(request.embeddings, request.ids, resident.load_info().embedding_width, request.image_keys)
+                                     : std::vector<model::qwen4::ImageInput>{};
                 using std::cout;
-                const auto start = Clock::now();
-                auto last = start;
-                int64_t resumed = 0;
+                struct Progress {
+                    Clock::time_point start = Clock::now(), last = start;
+                    int64_t resumed = 0;
+                };
+                const auto progress = std::make_shared<Progress>();
+                const auto length = request.ids.size();
                 runtime::GenerationEvents events{
-                    .cancelled = [&] { return line.cancel->load(); },
-                    .resumed = [&](int64_t n) { resumed = n; last = Clock::now(); cout << "RESUME " << n << '\n' << std::flush; },
-                    .prompt_progress = [&](int64_t n) {
-                        cout << "PP " << n << ' ' << request.ids.size() << ' ' << ms(last) << ' '
-                             << 1000.0*(n-resumed)/std::max(1.0, ms(start)) << '\n' << std::flush;
-                        last = Clock::now();
+                    .cancelled = [cancel = line.cancel] { return cancel->load(); },
+                    .resumed = [prefix, progress](int64_t n) {
+                        progress->resumed = n; progress->last = Clock::now();
+                        cout << prefix << "RESUME " << n << '\n' << std::flush;
                     },
-                    .token = [&](int32_t id) { cout << "T " << id << '\n' << std::flush; },
+                    .prompt_progress = [prefix, progress, length](int64_t n) {
+                        cout << prefix << "PP " << n << ' ' << length << ' ' << ms(progress->last) << ' '
+                             << 1000.0*(n-progress->resumed)/std::max(1.0, ms(progress->start)) << '\n' << std::flush;
+                        progress->last = Clock::now();
+                    },
+                    .token = [prefix](int32_t id) { cout << prefix << "T " << id << '\n' << std::flush; },
                     .first_logits = {},
+                    .prefill_yield = [input] { return input->ready_generation(); },
+                    .window_budget = {},
+                    .prefill_budget = {},
                 };
                 if (!dump_logits.empty()) events.first_logits = [&](std::span<const float> logits) {
                     std::ofstream file(dump_logits + "." + std::to_string(dump_index++), std::ios::binary);
@@ -254,14 +332,25 @@ int serve(const runtime::EngineConfig& config, int width, double draft_confidenc
                                                   user_header.begin(), user_header.end());
                     if (user-request.ids.begin() < turn_prefix) shared_prefix = user-request.ids.begin();
                 }
-                const auto result = resident.generate(request.ids, request.max_new, width, draft_confidence, true, events,
-                                                    s.temperature > 0 || s.penalty_last_n > 0 ? &s : nullptr,
-                                                    turn_prefix, images, shared_prefix);
-                const char* finish = result.finish == Generation::Finish::stop ? "stop" :
-                                     result.finish == Generation::Finish::cancelled ? "cancel" : "length";
-                cout << "DONE " << result.tokens.size() << ' ' << request.ids.size() << ' ' << result.prefill_seconds*1000
-                     << ' ' << result.decode_seconds*1000 << ' ' << finish << ' ' << result.accepted << ' ' << result.proposed
-                     << ' ' << result.reused << " 0 0 0 0 0 " << result.prompt_read << " 0\n" << std::flush;
+                waiting = runtime::GenerationRequest{
+                    .prompt = std::move(request.ids), .images = std::move(images),
+                    .sampling = s.temperature > 0 || s.penalty_last_n > 0 ? std::optional(s) : std::nullopt,
+                    .max_new = request.max_new, .max_width = width, .draft_confidence = draft_confidence,
+                    .turn_prefix = turn_prefix, .shared_prefix = shared_prefix, .events = std::move(events),
+                    .done = [input, tag = line.tag, prefix, length](Generation result) {
+                        const char* finish = result.finish == Generation::Finish::stop ? "stop" :
+                                             result.finish == Generation::Finish::cancelled ? "cancel" : "length";
+                        cout << prefix << "DONE " << result.tokens.size() << ' ' << length << ' ' << result.prefill_seconds*1000
+                             << ' ' << result.decode_seconds*1000 << ' ' << finish << ' ' << result.accepted << ' ' << result.proposed
+                             << ' ' << result.reused << " 0 0 0 0 0 " << result.prompt_read << " 0\n" << std::flush;
+                        input->finish(tag);
+                    },
+                    .failed = [input, tag = line.tag, prefix](std::exception_ptr cause) {
+                        try { std::rethrow_exception(cause); }
+                        catch (const std::exception& error) { cout << prefix << "ERR " << protocol_error(error) << '\n' << std::flush; }
+                        input->finish(tag);
+                    },
+                };
             } else if ((command == "SAVE" || command == "RESTORE") && !rest.empty()) {
                 const auto start = Clock::now();
                 try {
@@ -277,7 +366,8 @@ int serve(const runtime::EngineConfig& config, int width, double draft_confidenc
                 std::cout << "ERR unsupported Workstation engine command\n" << std::flush;
             }
         } catch (const std::exception& error) {
-            std::cout << "ERR " << protocol_error(error) << '\n' << std::flush;
+            std::cout << prefix << "ERR " << protocol_error(error) << '\n' << std::flush;
+            input->finish(line.tag);
         }
     }
     reader.join();

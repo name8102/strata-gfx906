@@ -28,6 +28,8 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <coroutine>
+#include <utility>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
@@ -181,7 +183,7 @@ std::vector<model::qwen4::ImageGrid> InferenceEngine::validate_images(std::span<
 void InferenceEngine::bind_image_positions() {
     active_positions_ = nullptr;
     if (conversations_->images.empty()) return;
-    if (!image_positions_) image_positions_ = std::make_unique<model::qwen4::ImagePositions>(info_.context_cells);
+    if (!image_positions_) image_positions_ = std::make_unique<model::qwen4::ImagePositions>(sequence_->capacity());
     active_positions_ = image_positions_->upload(conversations_->images, execution_->stream);
 }
 
@@ -304,8 +306,89 @@ void InferenceEngine::prepare_generation(int max_width) {
     if (max_width > 1 && drafter_) drafter_->prepare(max_width);
 }
 
+struct InferenceEngine::GenerationWork {
+    using Item = executor::WindowExecutor::BatchItem;
+    struct promise_type;
+    struct Window {
+        Item item;
+        std::exception_ptr failure;
+        bool decode = false;
+        bool await_ready() const noexcept { return false; }
+        void await_suspend(std::coroutine_handle<promise_type>);
+        kernels::VerifiedPrefix await_resume() const {
+            if (failure) std::rethrow_exception(failure);
+            return item.result;
+        }
+        void run() {
+            try {
+                const model::qwen4::RotaryBinding binding(item.rotary_positions);
+                if (item.prompt) {
+                    const auto picks = item.executor->pick(item.tokens, item.tokens.size() == 1);
+                    if (item.tokens.size() > 1) item.executor->commit(item.tokens.size());
+                    item.result = {static_cast<int32_t>(item.tokens.size()), picks.back()};
+                } else {
+                    item.result = item.executor->verify_and_commit(item.tokens, item.sampling, item.history, item.stop_rows);
+                }
+            } catch (...) { failure = std::current_exception(); }
+        }
+    };
+    struct Prefill {
+        executor::PrefillItem item;
+        std::exception_ptr failure;
+        bool await_ready() const noexcept { return false; }
+        void await_suspend(std::coroutine_handle<promise_type>);
+        void await_resume() const { if (failure) std::rethrow_exception(failure); }
+    };
+    struct promise_type {
+        Window* window = nullptr;
+        Prefill* prefill = nullptr;
+        Generation result;
+        std::exception_ptr failure;
+        GenerationWork get_return_object() { return GenerationWork(std::coroutine_handle<promise_type>::from_promise(*this)); }
+        std::suspend_always initial_suspend() noexcept { return {}; }
+        std::suspend_always final_suspend() noexcept { return {}; }
+        void return_value(Generation value) { result = std::move(value); }
+        void unhandled_exception() { failure = std::current_exception(); }
+    };
+    explicit GenerationWork(std::coroutine_handle<promise_type> handle) : handle(handle) {}
+    GenerationWork(GenerationWork&& other) noexcept : handle(std::exchange(other.handle, {})) {}
+    ~GenerationWork() { if (handle) handle.destroy(); }
+    bool done() const { return handle.done(); }
+    void resume() { handle.promise().window = nullptr; handle.promise().prefill = nullptr; handle.resume(); }
+    promise_type& state() const { return handle.promise(); }
+    std::coroutine_handle<promise_type> handle;
+};
+
+void InferenceEngine::GenerationWork::Window::await_suspend(std::coroutine_handle<promise_type> handle) {
+    handle.promise().window = this;
+}
+
+void InferenceEngine::GenerationWork::Prefill::await_suspend(std::coroutine_handle<promise_type> handle) {
+    handle.promise().prefill = this;
+}
+
 Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
                                      bool reuse_prefix, const GenerationEvents& events,
+                                     const kernels::SamplerParams* sampling, int64_t turn_prefix,
+                                     std::span<const model::qwen4::ImageInput> images, int64_t shared_prefix) {
+    auto work = generate_steps(prompt, max_new, max_width, draft_confidence, reuse_prefix, events, sampling,
+                               turn_prefix, images, shared_prefix);
+    while (!work.done()) {
+        work.resume();
+        if (auto* window = work.state().window) window->run();
+        if (auto* prefill = work.state().prefill) {
+            try {
+                executor::run_prefill_batch(std::span(&prefill->item, 1), model_->view(), experts_->source, experts_->cache,
+                                            execution_->stream, execution_->gemm, diagnostics_.kv_stats);
+            } catch (...) { prefill->failure = std::current_exception(); }
+        }
+    }
+    if (work.state().failure) std::rethrow_exception(work.state().failure);
+    return std::move(work.state().result);
+}
+
+InferenceEngine::GenerationWork InferenceEngine::generate_steps(std::span<const int32_t> prompt, int max_new, int max_width,
+                                     double draft_confidence, bool reuse_prefix, const GenerationEvents& events,
                                      const kernels::SamplerParams* sampling, int64_t turn_prefix,
                                      std::span<const model::qwen4::ImageInput> images, int64_t shared_prefix) {
     if (max_new < 1 || max_width < 1 || max_width > max_window || !std::isfinite(draft_confidence) ||
@@ -317,6 +400,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
     result.tokens.reserve(max_new);
     auto* draft = max_width > 1 ? drafter_.get() : nullptr;
     const auto cancelled = [&] { return events.cancelled && events.cancelled(); };
+    const auto budget = [&] { return events.window_budget ? std::clamp(events.window_budget(), 1, max_window) : max_window; };
     validate_prompt(prompt);
     auto grids = validate_images(prompt, images);
     require_committed_window();
@@ -336,7 +420,6 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         }
         conversations_->images = std::move(grids);
         bind_image_positions();
-        const model::qwen4::RotaryBinding positions(active_positions_);
         if (events.resumed) events.resumed(result.reused);
         auto progress = [&](int64_t position) {
             result.prompt_read = position - result.reused;
@@ -349,7 +432,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             if (sequence_->committed() > result.reused) prediction.clear();
             return result;
         };
-        if (cancelled()) return cancel_prefill();
+        if (cancelled()) co_return cancel_prefill();
         if (draft) {
             if (!draft->has_context(result.reused)) draft->clear_context();
             draft->prepare(max_width);
@@ -377,50 +460,62 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         if (bulk_end - result.reused > 64 || has_image_rows) {
             const auto count = draft ? std::min<int64_t>(bulk_end - result.reused, Dflash2Decoder::prefill_rows) : 0;
             const auto first = bulk_end-count;
-            std::unique_ptr<core::DeviceArena> taps;
-            auto prefill_taps = model::qwen4::TargetTaps{};
-            if (count) {
-                const auto taps_per_row = draft->window_taps().layers.size()*view.geometry.n_embd;
-                taps = std::make_unique<core::DeviceArena>(count*taps_per_row*sizeof(float));
-                prefill_taps = draft->taps(static_cast<float*>(taps->base()));
+            for (auto pos = sequence_->committed(); pos < bulk_end; pos = sequence_->committed()) {
+                if (cancelled()) co_return cancel_prefill();
+                const auto competing = [&] { return events.prefill_yield && events.prefill_yield(); };
+                // Bound new work while other requests are runnable. If one arrives mid-run,
+                // unwind at an existing chunk boundary after publishing KV and returning the loan.
+                const bool scheduled = competing();
+                const auto token_budget = events.prefill_budget ? std::clamp(events.prefill_budget(), 1, 8192) : 512;
+                auto end = scheduled ? std::min(bulk_end, pos + token_budget) : bulk_end;
+                if (scheduled && shared_prefix > pos) end = std::min(end, shared_prefix);
+                {
+                    const auto tap_pos = std::max(pos, first);
+                    std::unique_ptr<core::DeviceArena> taps;
+                    auto prefill_taps = model::qwen4::TargetTaps{};
+                    if (tap_pos < end) {
+                        const auto taps_per_row = draft->window_taps().layers.size()*view.geometry.n_embd;
+                        taps = std::make_unique<core::DeviceArena>((end-tap_pos)*taps_per_row*sizeof(float));
+                        prefill_taps = draft->taps(static_cast<float*>(taps->base()));
+                    }
+                    const auto chunk_progress = [&](int64_t position) {
+                        if (progress(position)) return true;
+                        constexpr int64_t checkpoint_interval = 32 * 1024;
+                        if (position == shared_prefix || (reuse_prefix &&
+                            position - conversations_->last_checkpoint() >= checkpoint_interval && !inside_image(position)))
+                            conversations_->checkpoint(*sequence_, model_->geometry);
+                        return position < end && competing();
+                    };
+                    if (scheduled) {
+                        co_await GenerationWork::Prefill{{prompt.subspan(pos, end-pos), sequence_.get(), prefill_taps,
+                                                          tap_pos, images, active_positions_}, {}};
+                        chunk_progress(sequence_->committed());
+                    } else {
+                        const model::qwen4::RotaryBinding positions(active_positions_);
+                        executor::run_chunk_major(prompt.subspan(pos, end-pos), view, *sequence_, experts_->source,
+                                                  experts_->cache, stream, execution_->gemm, diagnostics_.kv_stats,
+                                                  prefill_taps, tap_pos, false, chunk_progress, images, shared_prefix);
+                    }
+                    if (cancelled()) co_return cancel_prefill();
+                    if (sequence_->committed() > tap_pos)
+                        draft->context(prefill_taps.rows, sequence_->committed()-tap_pos, tap_pos);
+                }
+                if (!scheduled && sequence_->committed() < bulk_end && competing()) co_await std::suspend_always{};
             }
-            const auto chunk_progress = [&](int64_t position) {
-                if (progress(position)) return true;
-                // Use existing chunk boundaries so checkpointing does not split
-                // a Prefill GEMM or return and reborrow the expert workspace.
-                constexpr int64_t checkpoint_interval = 32 * 1024;
-                if (position == shared_prefix || (reuse_prefix &&
-                    position - conversations_->last_checkpoint() >= checkpoint_interval && !inside_image(position)))
-                    conversations_->checkpoint(*sequence_, model_->geometry);
-                return false;
-            };
-            executor::run_chunk_major(prompt.subspan(result.reused, bulk_end - result.reused), view,
-                                      *sequence_, experts_->source, experts_->cache, stream, execution_->gemm, diagnostics_.kv_stats,
-                                      prefill_taps, first, false, chunk_progress, images, shared_prefix);
-            if (sequence_->committed() != bulk_end || cancelled()) return cancel_prefill();
-            if (count) draft->context(prefill_taps.rows, count, first);
         }
-        const auto prompt_tail = [&](int64_t end) {
-            for (auto first = sequence_->committed(); first < end;) {
+        const int64_t boundaries[] = {shared_prefix && sequence_->committed() < shared_prefix ? shared_prefix : 0,
+                                      checkpoint ? turn_prefix : 0, last};
+        for (int boundary = 0; boundary < 3; ++boundary) {
+            const auto end = boundaries[boundary];
+            for (auto first = sequence_->committed(); first < end; first = sequence_->committed()) {
                 auto& target = generation_window();
-                const auto rows = prompt.subspan(first, std::min<int64_t>(max_window, end-first));
-                target.pick(rows, rows.size() == 1);
-                if (rows.size() > 1) target.commit(rows.size());
-                if (draft) draft->context(draft->window_taps().rows, rows.size(), first);
-                first += rows.size();
-                if (progress(first)) return false;
+                const auto rows = prompt.subspan(first, std::min<int64_t>(budget(), end-first));
+                co_await GenerationWork::Window{{&target, rows, nullptr, {}, 0, true, active_positions_}, {}};
+                if (draft) draft->context(generation_taps(), rows.size(), first);
+                if (progress(sequence_->committed())) co_return cancel_prefill();
             }
-            return true;
-        };
-        if (shared_prefix && sequence_->committed() < shared_prefix) {
-            if (!prompt_tail(shared_prefix)) return cancel_prefill();
-            conversations_->checkpoint(*sequence_, model_->geometry);
+            if (boundary < 2 && end) conversations_->checkpoint(*sequence_, model_->geometry);
         }
-        if (checkpoint) {
-            if (!prompt_tail(turn_prefix)) return cancel_prefill();
-            conversations_->checkpoint(*sequence_, model_->geometry);
-        }
-        if (!prompt_tail(last)) return cancel_prefill();
         const auto penalty_from = kernels::penalty_window_from(last, false);
         auto& target = generation_window();
         const auto sample = [&](int row, int64_t position, std::span<const int32_t> history,
@@ -435,7 +530,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         if (exact) anchor = sample(0, last, sequence_->tokens().subspan(penalty_from), prediction);
         else {
             keep = 1;
-            anchor = target.verify_and_commit(prompt.last(1), sampling, {}, 0).next;
+            anchor = (co_await GenerationWork::Window{{&target, prompt.last(1), sampling, {}, 0, false, active_positions_}, {}}).next;
             progress(sequence_->committed());
         }
         if (events.first_logits) {
@@ -455,12 +550,12 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
                 break;
             }
             rows[0] = anchor;
-            const auto cap = std::min({max_width, verify_width_cap_, max_new-static_cast<int>(result.tokens.size())});
+            const auto cap = std::min({max_width, verify_width_cap_, budget(), max_new-static_cast<int>(result.tokens.size())});
             int width = 1;
             const auto draft_start = timing ? Clock::now() : Clock::time_point{};
             if (draft && keep) {
-                if (cap > 1 && !stop(anchor)) width = draft->propose(rows.data(), cap, keep, first, draft_confidence);
-                else draft->context(draft->window_taps().rows, keep, first);
+                if (cap > 1 && !stop(anchor)) width = draft->propose(rows.data(), cap, keep, first, draft_confidence, generation_taps());
+                else draft->context(generation_taps(), keep, first);
             }
             const auto verify_start = timing ? Clock::now() : Clock::time_point{};
             first = sequence_->committed();
@@ -469,8 +564,8 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
                 uint32_t stop_rows = 0;
                 for (int t = 0; t < width; ++t) if (stop(rows[t])) stop_rows |= 1u << t;
                 try {
-                    verified = target.verify_and_commit(std::span(rows).first(width), sampling,
-                                                        sequence_->tokens().subspan(penalty_from), stop_rows);
+                    verified = co_await GenerationWork::Window{{&target, std::span(rows).first(width), sampling,
+                        sequence_->tokens().subspan(penalty_from), stop_rows, false, active_positions_}, {}, true};
                     break;
                 } catch (const executor::WindowCaptureOutOfMemory& error) {
                     if (!draft || width == 1) throw;
@@ -498,23 +593,247 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             anchor = verified.next;
         }
         if (keep) {
-            if (draft) draft->context(draft->window_taps().rows, keep, first);
+            if (draft) draft->context(generation_taps(), keep, first);
             prediction = target.read_logits(keep-1);
         }
         result.decode_seconds = seconds(decode_start);
-        return result;
+        co_return result;
     } catch (...) {
         discard_sequence();
         throw;
     }
 }
 
+float* InferenceEngine::generation_taps() {
+    if (!drafter_) return nullptr;
+    if (auxiliary_generation_ && !generation_taps_)
+        generation_taps_ = std::make_unique<core::DeviceArena>(max_window*drafter_->window_taps().layers.size()*
+                                                             model_->geometry.n_embd*sizeof(float));
+    return generation_taps_ ? static_cast<float*>(generation_taps_->base()) : drafter_->window_taps().rows;
+}
+
 executor::WindowExecutor& InferenceEngine::generation_window() {
     if (!greedy_window_)
         greedy_window_ = std::make_unique<executor::WindowExecutor>(model_->view(), *sequence_, experts_->cache,
-                            execution_->stream, graph_, true, drafter_ ? drafter_->window_taps() : model::qwen4::TargetTaps{},
-                            diagnostics_.kv_stats);
+                            execution_->stream, graph_ && !auxiliary_generation_, true,
+                            drafter_ ? drafter_->taps(generation_taps()) : model::qwen4::TargetTaps{}, diagnostics_.kv_stats);
     return *greedy_window_;
+}
+
+struct GenerationQueue::Impl {
+    explicit Impl(InferenceEngine& engine) : engine(engine), draft_owner(&primary), workspace(engine.graph_) {}
+    using Work = InferenceEngine::GenerationWork;
+    struct Lane {
+        std::unique_ptr<state::ResidentSequenceLayout> layout;
+        std::unique_ptr<state::ResidentSequence> sequence;
+        std::unique_ptr<core::DeviceArena> taps;
+        std::unique_ptr<executor::WindowExecutor> window;
+        std::unique_ptr<model::qwen4::ImagePositions> image_positions;
+        const int32_t* rotary = nullptr;
+        std::unique_ptr<ConversationStore> conversations;
+        std::vector<uint8_t> draft_image;
+        int64_t draft_end = 0;
+        std::unique_ptr<GenerationRequest> request;
+        std::optional<Work> work;
+        bool decoding = false;
+        bool blocked_prefill = false;
+    };
+    InferenceEngine& engine;
+    Lane primary;
+    std::vector<std::unique_ptr<Lane>> secondary;
+    Lane* draft_owner;
+    executor::WindowExecutor::BatchWorkspace workspace;
+    int decode_since_prefill = 0;
+
+    size_t size() const { return (primary.work ? 1 : 0) + secondary.size(); }
+
+    void swap_binding(Lane& lane) {
+        using std::swap;
+        swap(engine.sequence_layout_, lane.layout);
+        swap(engine.sequence_, lane.sequence);
+        swap(engine.generation_taps_, lane.taps);
+        swap(engine.greedy_window_, lane.window);
+        swap(engine.image_positions_, lane.image_positions);
+        swap(engine.active_positions_, lane.rotary);
+        engine.auxiliary_generation_ = !engine.auxiliary_generation_;
+        engine.conversations_ = engine.auxiliary_generation_ ? lane.conversations.get() : engine.host_->conversations.get();
+    }
+
+    void bind_draft(Lane& lane) {
+        auto* draft = engine.drafter_.get();
+        if (!draft || draft_owner == &lane) return;
+        if (draft_owner) {
+            draft_owner->draft_end = draft->context_end();
+            draft->save_context(draft_owner->draft_end, draft_owner->draft_image);
+        }
+        draft->load_context(lane.draft_image, lane.draft_end);
+        lane.draft_image.clear();
+        draft_owner = &lane;
+    }
+
+    bool admit(GenerationRequest& input) {
+        if (size() >= InferenceEngine::max_window) return false;
+        const bool main = !primary.work;
+        Lane* lane = &primary;
+        if (!main) {
+            const auto& g = engine.model_->geometry;
+            const auto s = core::qsa_shapes(g);
+            const auto limit = engine.info_.context_cells;
+            if (input.max_new <= 0 || input.prompt.size() + input.max_new > size_t(limit))
+                throw std::invalid_argument("generation request exceeds the context limit");
+            const auto requested = int64_t(input.prompt.size() + input.max_new);
+            const auto capacity = std::min(limit, (requested + s.page_size-1)/s.page_size*s.page_size);
+            const auto selection = kernels::qsa_selection_width(capacity, s);
+            const auto resident = std::min(capacity, InferenceEngine::max_window*(selection/s.page_size + 2)*s.page_size);
+            state::ResidentSequenceLayout layout(g, capacity, resident == capacity ? 0 : resident);
+            size_t free, total;
+            check(hipMemGetInfo(&free, &total), "read batch memory budget");
+            // Keep space for a Prefill tap chunk and the sampler's split workspace.
+            constexpr size_t headroom = 48ull << 20;
+            const auto required = layout.bytes() + executor::WindowExecutor::workspace_bytes(g, capacity, engine.experts_->cache.slots());
+            if (required + headroom > free) return false;
+            auto candidate = std::make_unique<Lane>();
+            candidate->layout = std::make_unique<state::ResidentSequenceLayout>(layout);
+            candidate->conversations = engine.host_->conversations->make_lane();
+            swap_binding(*candidate);
+            try {
+                engine.bind_sequence();
+                engine.generation_window();
+            } catch (...) {
+                swap_binding(*candidate);
+                throw;
+            }
+            swap_binding(*candidate);
+            lane = candidate.get();
+            secondary.push_back(std::move(candidate));
+        }
+        lane->request = std::make_unique<GenerationRequest>(std::move(input));
+        auto& r = *lane->request;
+        auto ready = std::move(r.events.prefill_yield);
+        r.events.prefill_yield = [this, ready = std::move(ready)] { return size() > 1 || (ready && ready()); };
+        r.events.window_budget = [this] {
+            return std::min<size_t>(InferenceEngine::max_window,
+                executor::WindowExecutor::max_batch_rows / std::max<size_t>(1, size()));
+        };
+        r.events.prefill_budget = [this] {
+            const bool writers = primary.decoding || std::any_of(secondary.begin(), secondary.end(),
+                [](const auto& lane) { return lane->decoding; });
+            return (writers ? 512 : 1024) / std::max<size_t>(1, size());
+        };
+        lane->work.emplace(engine.generate_steps(r.prompt, r.max_new, r.max_width, r.draft_confidence, true, r.events,
+                           r.sampling ? &*r.sampling : nullptr, r.turn_prefix, r.images, r.shared_prefix));
+        return true;
+    }
+
+    void resume(Lane& lane) {
+        if (!lane.work || lane.blocked_prefill) return;
+        auto& work = *lane.work;
+        const bool main = &lane == &primary;
+        bind_draft(lane);
+        if (!main) swap_binding(lane);
+        work.resume();
+        lane.decoding = !work.done() && work.state().window && work.state().window->decode;
+        lane.blocked_prefill = !work.done() && work.state().prefill;
+        if (!main) {
+            if (work.done() && !work.state().failure && engine.sequence_) {
+                try {
+                    engine.conversations_->park_lane(*engine.sequence_, engine.model_->geometry);
+                } catch (const std::exception& error) {
+                    std::fprintf(stderr, "strata: cannot retain finished batch lane: %s\n", error.what());
+                }
+            }
+            swap_binding(lane);
+        }
+        if (!work.done()) return;
+        if (work.state().failure) {
+            workspace.clear();
+            if (lane.request->failed) lane.request->failed(work.state().failure);
+        } else if (lane.request->done) lane.request->done(std::move(work.state().result));
+        lane.work.reset();
+        lane.request.reset();
+    }
+
+    void step() {
+        // The primary's pre-captured Window writes directly to the drafter's
+        // landing. Consume those taps before an auxiliary proposal reuses it.
+        resume(primary);
+        for (auto& lane : secondary) resume(*lane);
+        std::erase_if(secondary, [&](const auto& lane) {
+            if (lane->work) return false;
+            if (lane->window) workspace.forget(*lane->window);
+            if (draft_owner == lane.get()) draft_owner = nullptr;
+            return true;
+        });
+        if (secondary.empty()) workspace.clear();
+        std::array<Work::Window*, InferenceEngine::max_window> pending{};
+        size_t count = 0;
+        const auto gather = [&](Lane& lane) {
+            if (lane.work && lane.work->state().window) pending[count++] = lane.work->state().window;
+        };
+        gather(primary);
+        for (auto& lane : secondary) gather(*lane);
+        for (size_t first = 0; first < count;) {
+            int rows = pending[first]->item.tokens.size();
+            size_t end = first + 1;
+            for (; end < count && rows + pending[end]->item.tokens.size() <= executor::WindowExecutor::max_batch_rows; ++end)
+                rows += pending[end]->item.tokens.size();
+            if (end == first + 1) pending[first]->run();
+            else {
+                std::array<Work::Item, InferenceEngine::max_window> batch;
+                for (size_t i = first; i < end; ++i) batch[i-first] = pending[i]->item;
+                try {
+                    executor::WindowExecutor::batch_and_commit(std::span(batch).first(end-first), workspace);
+                    for (size_t i = first; i < end; ++i) pending[i]->item.result = batch[i-first].result;
+                    if (engine.diagnostics_.decode_timing)
+                        std::fprintf(stderr, "Window batch: requests=%zu rows=%d\n", end-first, rows);
+                } catch (...) {
+                    for (size_t i = first; i < end; ++i) pending[i]->failure = std::current_exception();
+                }
+            }
+            first = end;
+        }
+        const bool decoding = std::any_of(pending.begin(), pending.begin()+count,
+                                          [](const auto* window) { return window->decode; });
+        std::array<Lane*, InferenceEngine::max_window> waiting{};
+        std::array<executor::PrefillItem, InferenceEngine::max_window> chunks;
+        size_t n = 0;
+        int64_t chunk_rows = 0;
+        const auto gather_prefill = [&](Lane& lane) {
+            if (auto* ready = lane.work ? lane.work->state().prefill : nullptr) {
+                waiting[n] = &lane;
+                chunks[n++] = ready->item;
+                chunk_rows += ready->item.tokens.size();
+            }
+        };
+        gather_prefill(primary);
+        for (auto& lane : secondary) gather_prefill(*lane);
+        if (n) {
+            // Several Decode rounds can reuse the resident weights before the
+            // next loan. Bound the burst so a steady stream of short jobs cannot
+            // starve a prompt that already holds a place in the queue.
+            constexpr int decode_burst = 4;
+            if (decoding && ++decode_since_prefill < decode_burst) return;
+            decode_since_prefill = 0;
+            try {
+                executor::run_prefill_batch(std::span(chunks).first(n), engine.model_->view(), engine.experts_->source,
+                    engine.experts_->cache, engine.execution_->stream, engine.execution_->gemm, engine.diagnostics_.kv_stats);
+                if (engine.diagnostics_.decode_timing)
+                    std::fprintf(stderr, "Prefill batch: requests=%zu rows=%lld\n", n, (long long)chunk_rows);
+            } catch (...) {
+                for (size_t i = 0; i < n; ++i) waiting[i]->work->state().prefill->failure = std::current_exception();
+            }
+            for (size_t i = 0; i < n; ++i) waiting[i]->blocked_prefill = false;
+        } else decode_since_prefill = 0;
+    }
+};
+
+GenerationQueue::GenerationQueue(InferenceEngine& engine) : impl_(std::make_unique<Impl>(engine)) {}
+GenerationQueue::~GenerationQueue() = default;
+bool GenerationQueue::admit(GenerationRequest& request) { return impl_->admit(request); }
+bool GenerationQueue::active() const { return impl_->size() != 0; }
+void GenerationQueue::step() {
+    impl_->step();
+    if (!active()) impl_->bind_draft(impl_->primary);
 }
 
 executor::WindowExecutor& InferenceEngine::window() {

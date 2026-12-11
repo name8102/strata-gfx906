@@ -19,6 +19,7 @@
 #include "strata/kernels/qsa_select.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 
+#include <algorithm>
 #include <array>
 #include <stdexcept>
 
@@ -47,6 +48,21 @@ void quantize(const float* input, uint8_t* output, int64_t columns, int width, v
 }
 
 void read_hc(const LayerWeights& weights, const core::ModelGeometry& g, int half, WindowRows& x, void* stream) {
+    if (x.width > kWindowWidth) {
+        // Keep the existing HC kernels and pack their outputs for the common projection.
+        for (int first = 0; first < x.width; first += kWindowWidth) {
+            auto slice = x;
+            slice.width = std::min(kWindowWidth, x.width-first);
+            slice.residual += first*g.hc_dim();
+            slice.low += first*g.hc_lr;
+            slice.scales += first*g.hc;
+            slice.inject += first*g.hc;
+            slice.mixed += first*g.n_embd;
+            slice.activation += first*ops::activation_row_bytes(ops::ActivationFormat::q8_1, g.n_embd);
+            read_hc(weights, g, half, slice, stream);
+        }
+        return;
+    }
     const auto role = [half](Role r) { return hc_role(half, r); };
     std::array<FusedGrArgs, kWindowWidth> args;
     for (int t = 0; t < x.width; ++t) {

@@ -19,7 +19,7 @@
 | 入口 | CLI 固定 token 测试及生成；现有实际使用的 OpenAI 兼容 API（认证、流式输出、工具调用、聊天模板、多轮会话） |
 | 开发 | 独立 FP32 参考、局部 FP64 回放、真实 dispatch trace、性能基准；不另建高精度生产引擎 |
 
-暂缓迁移：Layer-major Prefill 和跨请求聚合专家调度、MTP 与其他草稿策略、多 GPU/远程专家/张量并行、CPU 专家计算、CUDA（SM60/75 等）、RDNA、SYCL、Metal、其他模型家族、独立 q4lite/Q4Engine、旧非 native 单 token 执行器、历史调优规则和非必要兼容入口。只有首批功能真实依赖的最小组件才随之迁移；例如 CPU 读取与搬运专家权重不等于 CPU 专家计算，多个会话交错不等于跨请求 GPU 合批。多模态如需保留现有图片能力，复用已有外部 vision 工具接口，独立视觉编码器及生成模型不纳入重构。
+暂缓迁移：整段 Layer-major Prefill、MTP 与其他草稿策略、多 GPU/远程专家/张量并行、CPU 专家计算、CUDA（SM60/75 等）、RDNA、SYCL、Metal、其他模型家族、独立 q4lite/Q4Engine、旧非 native 单 token 执行器、历史调优规则和非必要兼容入口。只有首批功能真实依赖的最小组件才随之迁移；例如 CPU 读取与搬运专家权重不等于 CPU 专家计算，多个会话交错不等于跨请求 GPU 合批。多模态如需保留现有图片能力，复用已有外部 vision 工具接口，独立视觉编码器及生成模型不纳入重构。
 
 上述暂缓项由 Git 历史保留，不在新主引擎中维护未迁移的备用路径、空后端或占位抽象。后续出现实际需求时再接入。设计不以旧功能数量或完整兼容为验收指标。
 
@@ -168,7 +168,8 @@ Full expert residency is a Workstation requirement during execution, not an adap
 - ModelResidency: Keep the host model and sessions across device bindings. The request FIFO is the only owner of load and park commands. Do not capture a graph until the new device addresses are bound.
 - MemoryPlanner：当前单卡容量、expert residency、KV 和 Prefill loan 规划；复用现有 plan 成本计算的相关部分。
 - InferenceEngine：建立/绑定序列、prefill、窗口生成、commit、会话生命周期。
-- Scheduler: Serialize requests on the shared device binding. To yield from Prefill to Decode, first return the expert loan and complete the transfers that publish committed state. A Prefill progress callback is not a safe yield point while its workspace still owns expert slots.
+- Scheduler: Keep one owner of the GPU. Admit another sequence only if its current extent and running state fit. The Window batch width counts rows, not requests: pack compatible rows for the Router, MoE, and output head. Only the request that owns a row can advance its PLE, GDN, QSA, or sampler state. Cache a batch graph against the bindings and shapes it captured, not against request IDs or token positions.
+- Prefill scheduling: Return the expert loan and finish the transfers that publish state before Decode can run. Do not yield from a progress callback with experts still on loan. Compatible prompt chunks share a loan and a packed MoE pass. When Decode is ready, interleave short prompt units with bounded Decode bursts. A streamed prompt that still fits the existing device slots can also retain its prefix in those slots between units. Keep the host KV image current: a later attention selection or a session restore must not require the transient Prefill placement.
 - SpeculativeDecoder: DFlash2 proposes deterministic tokens. Match each proposal against the target draw at that absolute position. A draw after a rejected row has no effect on the request or its future draws. This keeps the same target distribution as ordinary Decode, without requiring draft probabilities for rejection sampling. Capture Verify and its prefix-commit graph before running either. A narrower retry is safe after a capture allocation failure, not after a launch or execution failure. [Single-request measurements](workstation-results/dflash2-device-verify.json) show fewer host waits for Verify, but no clear throughput gain on the short paired workload.
 - ConversationStore：复用当前 prefix、RAM/SSD snapshot、恢复、回收策略。
 - Application：CLI、HTTP、请求与响应转换，调用同一 InferenceEngine；不直接操作 GPU 槽、Graph、PLE 或算子。

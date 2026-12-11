@@ -851,7 +851,7 @@ class StrataEngine:
 
     @property
     def last(self):
-        if self.batch:
+        if self.batch or getattr(self, "tagged_queue", False):
             tl = self.__dict__.setdefault("_tl", threading.local())
             if not hasattr(tl, "last"):
                 tl.last = {}
@@ -861,7 +861,7 @@ class StrataEngine:
     @last.setter
     def last(self, value):
         self.__dict__["_last"] = value
-        if self.batch:
+        if self.batch or getattr(self, "tagged_queue", False):
             tl = self.__dict__.setdefault("_tl", threading.local())
             tl.last = value
 
@@ -1092,6 +1092,9 @@ class StrataEngine:
         self.gen = self.__dict__.get("gen", 0) + 1      # which engine process this is (a request notes its own); first, so
         #                                                 a request that sees the new number sees the new queues (#4451)
         self.lines: queue.Queue = queue.Queue()
+        self.tagged_queue = self.info.get("tagged_queue") == 1
+        self.tagged_lock = threading.Lock()
+        self.tagged_inbox: dict[str, queue.Queue] = {}
         # --batch: concurrent requests in the engine's batch slots (see generate_batched).  The engine says how many
         # it runs (INFO batch_slots=N: it may have fewer than asked, or none, when they do not fit)
         asked = next((int(args[args.index(k) + 1]) for k in ("--batch", "--slots", "--parallel") if k in args), 0)
@@ -1160,6 +1163,8 @@ class StrataEngine:
     def _pump(self):
         proc, lines = self.proc, self.lines             # this process's: a restart replaces both (#344)
         slot_q = self.slot_q
+        tagged = getattr(self, "tagged_inbox", {})
+        tagged_lock = getattr(self, "tagged_lock", None)
         slot_busy = self.slot_busy                      # this process's (a restart makes new ones)
         log = getattr(self, "log", None)                # retain this process's log across a restart
         line = None
@@ -1210,6 +1215,14 @@ class StrataEngine:
                     continue
                 except (IndexError, ValueError):
                     pass
+            if line.startswith("Q ") and tagged_lock is not None:
+                tag, space, payload = line[2:].partition(" ")
+                if space:
+                    with tagged_lock:
+                        inbox = tagged.get(tag)
+                        if inbox is not None:
+                            inbox.put(payload)
+                continue
             lines.put(line)
         if self.proc is proc:                           # a killed engine's pump must not mark its successor dead
             self.ended = True                           # its output closed: it is gone, even before the OS says so
@@ -1221,6 +1234,10 @@ class StrataEngine:
         lines.put(None)
         for q in slot_q:
             q.put(None)
+        if tagged_lock is not None:
+            with tagged_lock:
+                for q in tagged.values():
+                    q.put(None)
 
     def death_note(self) -> str:
         """Why the engine most likely ended, from the end of its log: its own watchdog (issue #29), else RAM."""
@@ -2865,6 +2882,85 @@ class StrataEngine:
                          "tok_s": round(r["generated"] / max(1e-6, now - ft), 1) if ft else None})
         return view
 
+    def _generate_tagged(self, ids, max_new, sampling, cancel, embeddings):
+        proc, born = self.proc, self.gen
+        tag = str(uuid.uuid4().int >> 64)
+        inbox: queue.Queue = queue.Queue()
+        lock, tagged = self.tagged_lock, self.tagged_inbox
+        keys = self.sampling_keys(sampling or {})
+        if embeddings:
+            head = f"QGENI {tag} {int(max_new)}{keys} {embeddings}"
+        else:
+            head = f"QGEN {tag} {int(max_new)}{keys}"
+        command = f"{head} {','.join(str(int(t)) for t in ids)}"
+        with lock:
+            tagged[tag] = inbox
+        sent = done = admitted = False
+        heard = beat = time.monotonic()
+        deadline = getattr(cancel, "_strata_queue_deadline", None)
+        try:
+            self._send_for(born, command)
+            sent = True
+            while not cancel.is_set():
+                try:
+                    line = inbox.get(timeout=0.25)
+                except queue.Empty:
+                    now = time.monotonic()
+                    if not admitted and deadline is not None and now >= deadline:
+                        raise QueueWaitExpired("the inference queue wait deadline expired; retry later")
+                    if admitted and self.silence_s and now - heard >= self.silence_s:
+                        done = True
+                        raise self._silent(f"the engine did not report progress for {now-heard:.0f} s")
+                    if now - beat >= 10:
+                        beat = now
+                        yield None
+                    continue
+                heard = beat = time.monotonic()
+                if line is None:
+                    done = True
+                    raise self._engine_died(proc)
+                if line.startswith("DONE "):
+                    self._parse_done(line)
+                    done = True
+                    self._raise_if_closed_under(self.last.get("finish"), cancel)
+                    return
+                if line.startswith("ERR "):
+                    done = True
+                    self._raise_if_fatal_gpu(line)
+                    raise ValueError(line[4:].strip())
+                if line.startswith("RESUME "):
+                    admitted = True
+                    callback = getattr(cancel, "_strata_queue_started", None)
+                    if callback:
+                        callback()
+                elif line.startswith("T "):
+                    if not cancel.is_set():
+                        yield int(line[2:])
+                elif line.startswith("PP ") and not cancel.is_set():
+                    yield None
+        finally:
+            try:
+                if sent and not done and self.proc is proc:
+                    try:
+                        self._send_for(born, f"QSTOP {tag}")
+                    except EngineDied:
+                        pass
+                    else:
+                        end = time.monotonic() + self.DRAIN_TIMEOUT_S
+                        while self.proc is proc:
+                            try:
+                                line = inbox.get(timeout=max(0.0, end-time.monotonic()))
+                            except queue.Empty:
+                                raise self._silent("the engine did not finish a stopped tagged request") from None
+                            if line is None or line.startswith("ERR "):
+                                break
+                            if line.startswith("DONE "):
+                                self._parse_done(line)
+                                break
+            finally:
+                with lock:
+                    tagged.pop(tag, None)
+
     def generate(self, ids, max_new, sampling, cancel, embeddings=None, prefill_only=False):
         """Yields token ids, and None as a heartbeat every 10 s while the engine is quiet (reading a long prompt):
         the HTTP layer turns it into an SSE comment, which keeps clients' watchdogs calm and notices a client that
@@ -2873,6 +2969,9 @@ class StrataEngine:
             raise EngineDied("the engine is unavailable; this request was not sent")
         bias_api.validate_request(sampling or {}, self, None)
         refuse_for_split(self, sampling or {})
+        if getattr(self, "tagged_queue", False) and not prefill_only:
+            yield from self._generate_tagged(ids, max_new, sampling, cancel, embeddings)
+            return
         if getattr(self, "batch", 0):
             yield from self.generate_batched(ids, max_new, sampling, cancel, embeddings)
             return
@@ -3234,8 +3333,15 @@ class StrataEngine:
                     # engine reads stdin on its own thread; QUIT behind a long answer would sit in its queue).
                     # #6055: marked first, so that request fails (EngineClosing) instead of ending as a reply
                     self.closing = True
-                    self.proc.stdin.write("STOP\nQUIT\n")
-                    self.proc.stdin.flush()
+                    if getattr(self, "tagged_queue", False):
+                        with self.tagged_lock:
+                            stops = "".join(f"QSTOP {tag}\n" for tag in self.tagged_inbox)
+                        with self.wlock:
+                            self.proc.stdin.write(stops + "STOP\nQUIT\n")
+                            self.proc.stdin.flush()
+                    else:
+                        self.proc.stdin.write("STOP\nQUIT\n")
+                        self.proc.stdin.flush()
                     self.proc.stdin.close()  # Windows' detached stdin reader must see EOF before shutdown
                     self.proc.wait(timeout=ENGINE_QUIT_WAIT_S)
                 except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -5778,7 +5884,7 @@ class Service:
                 "tok_s_window_s": RATE_WINDOW_S if state == "generating" else None}
         if state == "reading" and progress:
             live["prompt_read"], live["prompt_total"] = progress
-        par = int(getattr(self.engine, "batch", 0) or 0)
+        par = int(getattr(self.engine, "batch", 0) or (8 if getattr(self.engine, "tagged_queue", False) else 0))
         if par:                                         # #465: the requests running together, slot by slot
             with self.status_lock:
                 running = len(self.live_reqs)
@@ -6572,7 +6678,7 @@ class Service:
         first_engine_token_s = None  # this request, from entering the engine queue; includes queue/prefill
         # #465: with "parallel" (the engine's batch slots) requests run at once: each keeps its own status and rate
         # window (self.status says busy while any runs); one at a time they are self.status / self.rate, as before
-        par = bool(getattr(self.engine, "batch", 0))
+        par = bool(getattr(self.engine, "batch", 0) or getattr(self.engine, "tagged_queue", False))
         st = {} if par else self.status
         rate = collections.deque(maxlen=32) if par else self.rate
         request_id = uuid.uuid4().hex[:12]

@@ -4,6 +4,7 @@
 #include "strata/kernels/fused_gr.hpp"
 #include "strata/kernels/gr.hpp"
 
+#include <algorithm>
 #include <array>
 #include <stdexcept>
 
@@ -34,6 +35,13 @@ void prefill_head_mix(const HeadWeights& w, const core::ModelGeometry& g, const 
 
 void window_head_mix(const HeadWeights& w, const core::ModelGeometry& g, const float* residual,
                      float* scratch, float* low, float* scales, float* mixed, int width, void* stream) {
+    if (width > kernels::kFusedGrMaxT) {
+        for (int first = 0; first < width; first += kernels::kFusedGrMaxT)
+            window_head_mix(w, g, residual+first*g.hc_dim(), scratch, low+first*g.hc_lr,
+                            scales+first*g.hc, mixed+first*g.n_embd,
+                            std::min(kernels::kFusedGrMaxT, width-first), stream);
+        return;
+    }
     std::array<kernels::FusedGrArgs, kernels::kFusedGrMaxT> args;
     for (int t = 0; t < width; ++t) {
         auto& head = args[t];

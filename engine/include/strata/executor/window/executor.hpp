@@ -40,6 +40,32 @@ public:
     // Each draw counts only the history visible at that row. Bit i of stop_rows refers to tokens[i].
     kernels::VerifiedPrefix verify_and_commit(std::span<const int32_t> tokens, const kernels::SamplerParams* sampling,
                                              std::span<const int32_t> history, uint32_t stop_rows);
+    struct BatchItem {
+        WindowExecutor* executor;
+        std::span<const int32_t> tokens;
+        const kernels::SamplerParams* sampling = nullptr;
+        std::span<const int32_t> history = {};
+        uint32_t stop_rows = 0;
+        bool prompt = false;
+        const int32_t* rotary_positions = nullptr;
+        kernels::VerifiedPrefix result{};
+    };
+    static constexpr int max_batch_rows = 16;
+    class BatchWorkspace {
+    public:
+        explicit BatchWorkspace(bool graphs);
+        ~BatchWorkspace();
+        void forget(const WindowExecutor& executor);
+        void clear();
+
+    private:
+        friend class WindowExecutor;
+        struct Impl;
+        std::unique_ptr<Impl> impl_;
+    };
+    // Pack independent sequences into one target Window. Attention and commit are per sequence;
+    // the resident Router, MoE and head run on the packed rows. All items use one model and stream.
+    static void batch_and_commit(std::span<BatchItem> items, BatchWorkspace& workspace);
     // Access a row from the last compute Window, or sample a saved prediction.
     std::vector<float> read_logits(int row);
     int32_t sample(int row, kernels::SamplerParams params, std::span<const int32_t> history,

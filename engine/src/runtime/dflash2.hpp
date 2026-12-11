@@ -25,12 +25,14 @@ public:
     void clear_context();
     void load_context(std::span<const uint8_t> image, int64_t end);
     std::vector<uint8_t> save_context(int64_t end);
+    void save_context(int64_t end, std::vector<uint8_t>& image);
     size_t context_image_limit() const { return draft_.context_image_limit(); }
     bool has_context(int64_t end) const { return end > 0 && context_end_ == end; }
+    int64_t context_end() const { return context_end_; }
     model::qwen4::TargetTaps taps(float* buffer) const { return {layers_, buffer, block_input_}; }
     model::qwen4::TargetTaps window_taps() const { return taps(draft_.landing()); }
     void context(const float* taps, int64_t rows, int64_t first);
-    int propose(int32_t* rows, int cap, int count, int64_t first, double confidence);
+    int propose(int32_t* rows, int cap, int count, int64_t first, double confidence, const float* taps);
     // Leave room for the most recent prompt token, which is run as a Window.
     static constexpr int prefill_rows = core::Dflash2Drafter::kRing2048 - 1;
 

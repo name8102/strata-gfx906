@@ -51,6 +51,8 @@ struct VerifiedPrefix {
 };
 
 // Device pointers. The first input is already accepted. tokens[width] is a bit mask of stop tokens.
+// In a prompt Window, kCommitPrompt marks all rows as accepted.
+inline constexpr uint32_t kCommitPrompt = 1u << 31;
 // If a consulted pick is invalid, report it and use a zero keep for the recurrent replay.
 void verify_prefix(const int32_t* tokens, const int32_t* picks, int width, int n_vocab,
                    const int32_t* first, VerifiedPrefix* result,

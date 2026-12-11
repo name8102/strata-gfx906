@@ -24,4 +24,19 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
                                     const std::function<bool(int64_t)>& stop_after_chunk = {},
                                     std::span<const model::qwen4::ImageInput> images = {}, int64_t split_at = 0);
 
+struct PrefillItem {
+    std::span<const int32_t> tokens;
+    state::ResidentSequence* sequence;
+    model::qwen4::TargetTaps taps;
+    int64_t first_tap;
+    std::span<const model::qwen4::ImageInput> images;
+    const int32_t* rotary_positions;
+};
+
+// A single loan and packed expert pass for the ready chunks. Each item keeps
+// its own attention, recurrent state, image positions, and commit boundary.
+void run_prefill_batch(std::span<const PrefillItem> items, const model::qwen4::ModelView& model,
+                       core::ArenaExpertSource& source, core::ExpertCache& cache, void* stream,
+                       backend::hip::GemmBinding* gemm, bool kv_timing);
+
 }  // namespace strata::executor

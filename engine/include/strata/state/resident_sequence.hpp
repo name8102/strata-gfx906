@@ -83,6 +83,7 @@ public:
 
     bool streamed() const { return layout_.streamed(); }
     int64_t capacity() const { return layout_.capacity(); }
+    int64_t resident_cells() const { return layout_.resident_cells(); }
     int64_t committed() const { return tokens_.size(); }
     std::span<const int32_t> tokens() const { return tokens_; }
     uint64_t bytes() const { return layout_.bytes(); }
@@ -96,6 +97,10 @@ public:
     void restore_tokens(std::span<const int32_t> tokens);
     // The executor calls this only when the writes for these rows are complete.
     void publish(std::span<const int32_t> tokens);
+    // Cooperative Prefill can continue in the existing device slots as long
+    // as the whole visible prefix fits. The host image remains authoritative.
+    uint64_t prepare_resident_prefill(const kernels::QsaShapes& shapes, void* stream);
+    void publish_resident_prefill(std::span<const int32_t> tokens);
 
 private:
     ResidentSequenceLayout layout_;
@@ -104,6 +109,7 @@ private:
     uint8_t* host_device_ = nullptr;
     std::vector<int32_t> tokens_;
     int32_t ple_previous_[2] = {-1, -1};
+    int64_t resident_prefill_end_ = -1;
 };
 
 }  // namespace strata::state

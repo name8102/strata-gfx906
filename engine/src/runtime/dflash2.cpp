@@ -118,9 +118,14 @@ void Dflash2Decoder::note_context(int64_t first, int64_t rows) {
 
 std::vector<uint8_t> Dflash2Decoder::save_context(int64_t end) {
     std::vector<uint8_t> image;
-    std::string err;
-    if (has_context(end) && !draft_.save_context_image(image, context_first_, end, err)) throw std::runtime_error(err);
+    save_context(end, image);
     return image;
+}
+
+void Dflash2Decoder::save_context(int64_t end, std::vector<uint8_t>& image) {
+    if (!has_context(end)) { image.clear(); return; }
+    std::string err;
+    if (!draft_.save_context_image(image, context_first_, end, err)) throw std::runtime_error(err);
 }
 
 void Dflash2Decoder::load_context(std::span<const uint8_t> image, int64_t end) {
@@ -136,9 +141,12 @@ void Dflash2Decoder::context(const float* taps, int64_t rows, int64_t first) {
     note_context(first, rows);
 }
 
-int Dflash2Decoder::propose(int32_t* rows, int cap, int count, int64_t first, double confidence) {
+int Dflash2Decoder::propose(int32_t* rows, int cap, int count, int64_t first, double confidence, const float* taps) {
     std::string err;
     if (cap <= 1) return 1;
+    if (taps != draft_.landing())
+        check(cudaMemcpy(draft_.landing(), taps, count*layers_.size()*draft_.n_embd()*sizeof(float), cudaMemcpyDeviceToDevice),
+              "stage draft input for active request");
     std::array<float, core::Dflash2Drafter::kDrafts> probabilities;
     std::array<int32_t, core::Dflash2Drafter::kDrafts> drafts;
     if (!draft_.draft(draft_.landing(), count, first, rows[0], drafts.data(), probabilities.data(), err))

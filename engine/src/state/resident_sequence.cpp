@@ -193,7 +193,41 @@ void ResidentSequence::clear(void* stream) {
     restore_tokens({});
 }
 
+uint64_t ResidentSequence::prepare_resident_prefill(const kernels::QsaShapes& shapes, void* stream) {
+    if (!streamed() || committed() > resident_cells()) throw std::logic_error("Prefill prefix does not fit the device slots");
+    if (resident_prefill_end_ == committed()) return 0;
+    const auto st = static_cast<hipStream_t>(stream);
+    const auto pages = (committed()+shapes.page_size-1)/shapes.page_size;
+    std::vector<int32_t> identity(layout_.slots_);
+    std::iota(identity.begin(), identity.end(), 0);
+    try {
+        for (int64_t layer = 0; layer < layout_.qsa_layers_; ++layer) {
+            const auto resident = qsa(layer);
+            kernels::kv_stream_reset(resident.map, stream);
+            const auto bytes = identity.size()*sizeof(int32_t);
+            check(hipMemcpyAsync(resident.map.page_table, identity.data(), bytes, hipMemcpyHostToDevice, st),
+                  "map Prefill resident pages");
+            check(hipMemcpyAsync(resident.map.slot_block, identity.data(), bytes, hipMemcpyHostToDevice, st),
+                  "bind Prefill resident slots");
+            kernels::kv_stage_from_host(resident.pools(), resident.host_cpu, kernels::kKvInt8, pages, shapes, stream);
+        }
+        check(hipStreamSynchronize(st), "prepare resident Prefill prefix");
+    } catch (...) {
+        (void) hipStreamSynchronize(st);
+        throw;
+    }
+    resident_prefill_end_ = committed();
+    return pages*layout_.qsa_layers_*kernels::kv_block_bytes(shapes, kernels::kKvInt8) +
+           2*identity.size()*sizeof(int32_t)*layout_.qsa_layers_;
+}
+
+void ResidentSequence::publish_resident_prefill(std::span<const int32_t> tokens) {
+    publish(tokens);
+    resident_prefill_end_ = committed();
+}
+
 void ResidentSequence::restore_tokens(std::span<const int32_t> tokens) {
+    resident_prefill_end_ = -1;
     if (tokens.size() > static_cast<uint64_t>(capacity())) throw std::out_of_range("restored tokens exceed sequence capacity");
     tokens_.clear();
     ple_previous_[0] = ple_previous_[1] = -1;

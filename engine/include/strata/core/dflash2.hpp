@@ -260,6 +260,9 @@ private:
     void invalidate_ring();                    ///< a new epoch: every slot is stale, the shadow forgets them
     bool record_kv(int n, cudaStream_t cs, const uint8_t* xq, const float* xd, const int32_t* pos, std::string& err);
     int64_t ring_hi_ = 0;           ///< one past the highest position written in this epoch
+    uint8_t* context_transfer_ = nullptr;
+    size_t context_transfer_bytes_ = 0;
+    uint8_t* context_transfer(size_t bytes);
     bool ctx_pending_ = false;      ///< context_async() queued rows nobody has waited for yet
     int32_t epoch_ = 0;             ///< stamped into the ring tags: a new epoch makes every older slot invalid
     int64_t* tag_ = nullptr;        ///< per ring slot: (epoch << 32 | position) of the row it holds, -1 none

@@ -69,7 +69,7 @@ std::vector<ImageGrid> validate_image(const SavedConversation& image, const Mode
 
 ConversationStore::ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs,
                                      const kernels::RopeScaling& rope, std::string draft_vocab, bool kv_stats)
-    : cache_(budget, 16), inputs_(std::move(inputs)), draft_vocab_(std::move(draft_vocab)), kv_stats_(kv_stats) {
+    : cache_(std::make_shared<core::ConversationCache>(budget, 16)), inputs_(std::move(inputs)), draft_vocab_(std::move(draft_vocab)), kv_stats_(kv_stats) {
     core::SessionConfig config;
     config.engine_version = "workstation-runtime-state-1";
     config.backend = "hip";
@@ -77,6 +77,21 @@ ConversationStore::ConversationStore(uint64_t budget, std::vector<core::SessionM
     config.rope = {static_cast<int64_t>(rope.type), rope.freq_base, rope.factor, rope.freq_scale(), rope.orig_ctx,
                    rope.ext_factor, rope.attn_factor, rope.beta_fast, rope.beta_slow};
     config_key_ = core::session_config_fingerprint(config);
+}
+
+ConversationStore::ConversationStore(const ConversationStore& source)
+    : cache_(source.cache_), inputs_(source.inputs_), draft_vocab_(source.draft_vocab_), identity_(source.identity_),
+      full_draft_head_model_key_(source.full_draft_head_model_key_), config_key_(source.config_key_), draft_(source.draft_),
+      kv_stats_(source.kv_stats_) {}
+
+std::unique_ptr<ConversationStore> ConversationStore::make_lane() const {
+    return std::unique_ptr<ConversationStore>(new ConversationStore(*this));
+}
+
+void ConversationStore::park_lane(state::ResidentSequence& seq, const core::ModelGeometry& g) {
+    if (!seq.committed() || !cache_->enabled()) return;
+    suspend(seq, g);
+    cache_->put_sequence(std::move(suspended_), {});
 }
 
 const core::SessionFileIdentity& ConversationStore::identity() {
@@ -124,19 +139,19 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
                               (!require_prediction || common < static_cast<int64_t>(prompt.size()) || !next_logits.empty());
     const auto local = extends_live ? common : conversation_checkpoint_prefix(checkpoints_, common, prompt.size(), require_prediction);
     if (extends_live && common == static_cast<int64_t>(prompt.size())) return true;
-    const auto best = cache_.best_sequence(prompt, request_keys, require_prediction);
+    const auto best = cache_->best_sequence(prompt, request_keys, require_prediction);
     const bool rewind = !extends_live && local > 0 && local >= best.tokens;
     if (extends_live && local >= best.tokens) return true;
 
     std::string err;
     const bool borrow = !rewind && best.tokens && !best.live;
-    auto incoming = !rewind && best.live ? cache_.take(best.index) : SavedConversation{};
+    auto incoming = !rewind && best.live ? cache_->take(best.index) : SavedConversation{};
     const std::vector<int32_t> live_ids(live.begin(), live.end());
-    auto reuse = cache_.take_reuse_for(live_ids);
-    const auto* donor = borrow ? cache_.find(best.serial) : best.live && !rewind ? &incoming : nullptr;
+    auto reuse = cache_->take_reuse_for(live_ids);
+    const auto* donor = borrow ? cache_->find(best.serial) : best.live && !rewind ? &incoming : nullptr;
     const auto shared_kv = donor ? conversation_snapshot_shared_kv(*donor, reuse, seq, g, best.tokens) : ConversationKvPrefix{};
     auto park = [&] {
-        if (!cache_.enabled() || live.empty()) return;
+        if (!cache_->enabled() || live.empty()) return;
         const ConversationView view{live_ids, live_keys, checkpoints_};
         SavedConversation outgoing;
         // Provenance has served its purpose. Only retained KV capacity can
@@ -150,7 +165,7 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
         estimate += next_logits.capacity() * sizeof(float) + grids.capacity() * sizeof(int32_t);
         const auto additional = estimate - std::min(estimate, reuse.bytes());
         if (!conversation_memory_admit(available_host_bytes(), additional, ram_floor) ||
-            !cache_.make_sequence_room(additional, reuse, incoming)) return;
+            !cache_->make_sequence_room(additional, reuse, incoming)) return;
         const auto start = std::chrono::steady_clock::now();
         size_t kept = 0;
         const std::vector<ConversationCheckpoint> empty;
@@ -162,19 +177,19 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
         outgoing.next_logits = std::move(next_logits);
         outgoing.image_grid = std::move(grids);
         auto shared = rewind ? conversation_snapshot_borrow_kv(outgoing, seq, g, local) : ConversationKvReuse{};
-        if (cache_.put_sequence(std::move(outgoing), incoming)) {
-            if (rewind) cache_.retain_sequence(std::move(shared));
+        if (cache_->put_sequence(std::move(outgoing), incoming)) {
+            if (rewind) cache_->retain_sequence(std::move(shared));
             if (kv_stats_) {
                 const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
                 std::fprintf(stderr, "RAM park: %.6f s; %zu retained KV bytes; %zu cache bytes\n",
-                             seconds, kept, cache_.sequence_bytes());
+                             seconds, kept, cache_->sequence_bytes());
             }
         }
     };
-    if (borrow) cache_.guard(best.serial);
+    if (borrow) cache_->guard(best.serial);
     try { park(); }
-    catch (...) { cache_.unguard(); throw; }
-    cache_.unguard();
+    catch (...) { cache_->unguard(); throw; }
+    cache_->unguard();
     next_logits.clear();
     const auto resume_start = std::chrono::steady_clock::now();
     ConversationRestoreTiming restore_timing;
@@ -184,7 +199,7 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
         if (kv_stats_) {
             const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - resume_start).count();
             std::fprintf(stderr, "RAM resume: %s, %lld tokens in %.6f s; %zu cache bytes\n",
-                         source, static_cast<long long>(seq.committed()), elapsed, cache_.sequence_bytes());
+                         source, static_cast<long long>(seq.committed()), elapsed, cache_->sequence_bytes());
             if (!rewind)
                 std::fprintf(stderr, "RAM transfer: %zu shared KV bytes; %zu host KV bytes; %zu device KV bytes; KV %.6f s; running %.6f s; draft %.6f s\n",
                              timing->shared, timing->host, timing->device, timing->kv_seconds, timing->running_seconds, draft_seconds);
@@ -195,13 +210,13 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
     if (rewind) {
         while (last_checkpoint() > local) checkpoints_.pop_back();
         if (!conversation_checkpoint_restore(checkpoints_.back(), seq, g, err)) throw std::runtime_error(err);
-        cache_.limit_reuse(local);
+        cache_->limit_reuse(local);
         if (draft_) draft_->clear_context();
         return resumed("active checkpoint");
     }
     checkpoints_.clear();
     if (borrow) {
-        const auto* donor = cache_.find(best.serial);
+        const auto* donor = cache_->find(best.serial);
         if (!donor) return false;
         const auto end = std::upper_bound(donor->checkpoints.begin(), donor->checkpoints.end(), best.tokens,
             [](int64_t n, const ConversationCheckpoint& c) { return n < static_cast<int64_t>(c.ids.size()); });
@@ -211,8 +226,8 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
             throw std::runtime_error(err);
         if (draft_) draft_->clear_context();
         checkpoints_.assign(donor->checkpoints.begin(), end);
-        cache_.retain_sequence(conversation_snapshot_borrow_kv(*donor, seq, g, best.tokens));
-        cache_.count_borrow();
+        cache_->retain_sequence(conversation_snapshot_borrow_kv(*donor, seq, g, best.tokens));
+        cache_->count_borrow();
         return resumed("parked checkpoint");
     }
     if (!best.live) return false;
@@ -225,7 +240,7 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
     }
     next_logits = std::move(incoming.next_logits);
     checkpoints_ = std::move(incoming.checkpoints);
-    cache_.retain_sequence({std::move(incoming.kv), seq.committed(), seq.committed(), {}, std::move(incoming.live.ids)});
+    cache_->retain_sequence({std::move(incoming.kv), seq.committed(), seq.committed(), {}, std::move(incoming.live.ids)});
     return resumed("parked live");
 }
 
@@ -236,7 +251,7 @@ void ConversationStore::suspend(state::ResidentSequence& seq, const core::ModelG
     const auto live_keys = keys(images, seq.committed());
     const std::vector<core::ConversationCheckpoint> empty;
     const core::ConversationView view{ids, live_keys, empty};
-    auto reuse = cache_.take_reuse_for(ids);
+    auto reuse = cache_->take_reuse_for(ids);
     std::string err;
     size_t estimate;
     if (!conversation_snapshot_capture_bytes(reuse, view, seq, g, estimate, err)) throw std::runtime_error(err);
@@ -263,7 +278,7 @@ void ConversationStore::resume(state::ResidentSequence& seq, const core::ModelGe
     next_logits = std::move(suspended_.next_logits);
     checkpoints_ = std::move(suspended_.checkpoints);
     images = std::move(grids);
-    cache_.retain_sequence({std::move(suspended_.kv), seq.committed(), seq.committed(), {}, std::move(suspended_.live.ids)});
+    cache_->retain_sequence({std::move(suspended_.kv), seq.committed(), seq.committed(), {}, std::move(suspended_.live.ids)});
     suspended_ = {};
 }
 
@@ -340,7 +355,7 @@ size_t ConversationStore::restore(const std::string& path, state::ResidentSequen
     next_logits = std::move(image.next_logits);
     checkpoints_ = std::move(image.checkpoints);
     images = std::move(grids);
-    cache_.retain_sequence({std::move(image.kv), seq.committed(), seq.committed(), {}, std::move(image.live.ids)});
+    cache_->retain_sequence({std::move(image.kv), seq.committed(), seq.committed(), {}, std::move(image.live.ids)});
     return bytes;
 }
 

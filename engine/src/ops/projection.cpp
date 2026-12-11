@@ -4,8 +4,10 @@
 #include "strata/diagnostics/operator_trace.hpp"
 #include "strata/kernels/bf16_gemv.hpp"
 #include "strata/kernels/native_mmvq.hpp"
+#include "strata/kernels/window_limits.hpp"
 #include "strata/quant/types.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 namespace strata::ops {
@@ -48,14 +50,21 @@ void project(F32Rows x, BF16Rows w, F32Output y, void* stream) {
     assert(x.stride >= x.columns);
     diagnostics::operator_dispatch("projection implementation=bf16-mmvf T=%lld N=%lld K=%lld x=f32 weight=bf16 acc=f32 y=f32 ldx=%lld ldw=%lld ldy=%lld",
         (long long) x.rows, (long long) w.rows, (long long) w.columns, (long long) x.stride, (long long) w.stride, (long long) y.stride);
-    kernels::bf16_gemv_fp32_mmvf_multi(x.data, x.stride, w.data, y.data, y.stride,
-                                      w.columns, w.rows, x.rows, stream);
+    // Larger packed Windows share the expert pass but may exceed a projection's
+    // compiled row tile. Preserve the existing per-row weight reduction.
+    constexpr int64_t tile = kernels::kWindowMaxT;
+    for (int64_t first = 0; first < x.rows; first += tile)
+        kernels::bf16_gemv_fp32_mmvf_multi(x.data+first*x.stride, x.stride, w.data, y.data+first*y.stride,
+                                          y.stride, w.columns, w.rows, std::min(tile, x.rows-first), stream);
 }
 
 void quantize_for_projection(F32Rows x, Q8Output y, void* stream) {
     assert(x.data && y.data && x.rows == y.rows && x.columns == y.columns && x.stride == x.columns);
     assert(y.row_bytes == activation_row_bytes(ActivationFormat::q8_1, y.columns));
-    kernels::native_quantize_q8_1(x.data, y.data, x.columns, x.rows, stream);
+    constexpr int64_t tile = kernels::kWindowMaxT;
+    for (int64_t first = 0; first < x.rows; first += tile)
+        kernels::native_quantize_q8_1(x.data+first*x.columns, y.data+first*y.row_bytes,
+                                      x.columns, std::min(tile, x.rows-first), stream);
 }
 
 void Projection::project(F16Rows x, QuantWeightRows w, F16Output y) {

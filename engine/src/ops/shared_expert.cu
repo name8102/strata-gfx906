@@ -1,8 +1,10 @@
 #include "strata/ops/moe.hpp"
 #include "strata/ops/projection.hpp"
 #include "strata/kernels/native_mmvq.hpp"
+#include "strata/kernels/window_limits.hpp"
 
 #include <hip/hip_runtime.h>
+#include <algorithm>
 #include <cassert>
 #include <stdexcept>
 
@@ -52,7 +54,11 @@ void project_shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWe
     assert(s.hidden.row_bytes == activation_row_bytes(ActivationFormat::q8_1, s.hidden.columns));
     project(quantized, w.gate, s.gate, stream);
     project(quantized, w.up, s.up, stream);
-    kernels::native_swiglu_quantize_q8_1(s.gate.data, s.up.data, s.hidden.data, s.hidden.columns, s.hidden.rows, stream);
+    constexpr int64_t tile = kernels::kWindowMaxT;
+    for (int64_t first = 0; first < s.hidden.rows; first += tile)
+        kernels::native_swiglu_quantize_q8_1(s.gate.data+first*s.gate.stride, s.up.data+first*s.up.stride,
+                                           s.hidden.data+first*s.hidden.row_bytes, s.hidden.columns,
+                                           std::min(tile, s.hidden.rows-first), stream);
     project(Q8Rows{s.hidden.data, s.hidden.rows, s.hidden.columns, s.hidden.row_bytes}, w.down, output, stream);
     project(input, w.scale, s.scale, stream);
 }

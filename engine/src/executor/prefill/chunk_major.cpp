@@ -140,24 +140,47 @@ uint64_t max_chunk_loan_bytes(const core::ModelGeometry& g, int64_t capacity, bo
            KvStaging::storage_bytes(state::Int8KvLayout(s, pages), pages);
 }
 
-std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model::qwen4::ModelView& m,
+static std::vector<float> execute_prefill(std::span<const int32_t> tokens, const model::qwen4::ModelView& m,
                                     state::ResidentSequence& sequence, core::ArenaExpertSource& source,
                                     core::ExpertCache& cache, void* compute, backend::hip::GemmBinding* gemm_binding, bool kv_timing,
                                     model::qwen4::TargetTaps taps, int64_t first_tap, bool return_logits,
                                     const std::function<bool(int64_t)>& stop_after_chunk,
-                                    std::span<const model::qwen4::ImageInput> images, int64_t split_at) {
+                                    std::span<const model::qwen4::ImageInput> images, int64_t split_at,
+                                    std::span<const PrefillItem> items) {
     using namespace model::qwen4;
     const auto& g = m.geometry;
-    const auto capacity = sequence.capacity();
+    auto capacity = sequence.capacity();
     const auto stream = static_cast<hipStream_t>(compute);
     const auto shapes = core::qsa_shapes(g);
-    const int64_t total = tokens.size();
+    int64_t total = tokens.size();
     const int64_t start = sequence.committed();
-    if (!total || total > capacity - start) throw std::invalid_argument("Prefill rows do not fit the sequence");
-    const auto stage_pages = sequence.streamed() ? (start + total + shapes.page_size - 1) / shapes.page_size : 0;
+    auto prompt_end = start + total;
+    const auto pages = [&](int64_t end) { return (end + shapes.page_size - 1) / shapes.page_size; };
+    const auto resident = [](const PrefillItem& item) {
+        const auto& seq = *item.sequence;
+        return seq.streamed() && seq.committed()+static_cast<int64_t>(item.tokens.size()) <= seq.resident_cells();
+    };
+    int64_t stage_pages = sequence.streamed() ? pages(prompt_end) : 0;
+    if (items.empty()) {
+        if (!total || prompt_end > capacity) throw std::invalid_argument("Prefill rows do not fit the sequence");
+    } else {
+        stage_pages = 0;
+        for (const auto& item : items) {
+            const auto end = item.sequence->committed() + static_cast<int64_t>(item.tokens.size());
+            if (item.tokens.empty() || end > item.sequence->capacity())
+                throw std::invalid_argument("Prefill rows do not fit the batch sequence");
+            total += item.tokens.size();
+            capacity = std::max(capacity, item.sequence->capacity());
+            prompt_end = std::max(prompt_end, end);
+            if (item.sequence->streamed() && !resident(item)) stage_pages = std::max(stage_pages, pages(end));
+        }
+        if (total > 8192) throw std::invalid_argument("Prefill batch exceeds chunk width");
+        capacity = std::max(capacity, total);
+        prompt_end = std::max(prompt_end, total);
+    }
     const int64_t num_chunks = (total + 8191) / 8192;
     const int64_t chunk_rows = (total + num_chunks - 1) / num_chunks;
-    executor::ChunkWorkspace workspace(g, chunk_rows, capacity, start + total);
+    executor::ChunkWorkspace workspace(g, chunk_rows, capacity, prompt_end);
     const auto& expert_layout = kernels::cpu::expert_layout();
     std::vector<executor::ExpertSlotBacking> backing(cache.slots());
     for (int64_t layer = 0; layer < g.n_layers; ++layer)
@@ -170,7 +193,9 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     // staging after the loan so its copies drain before the slots are refilled.
     const auto stage_bytes = KvStaging::storage_bytes(state::Int8KvLayout(shapes, stage_pages), stage_pages);
     executor::ExpertSlotLoan loan(cache, backing, workspace.bytes() + stage_bytes, stream);
-    KvStaging stage(shapes, stage_pages, g.n_qsa_layers(), kv_timing);
+    const auto streamed = items.empty() ? int64_t(sequence.streamed()) :
+        std::count_if(items.begin(), items.end(), [&](const auto& item) { return item.sequence->streamed() && !resident(item); });
+    KvStaging stage(shapes, stage_pages, g.n_qsa_layers()*streamed, kv_timing);
     stage.bind(static_cast<uint8_t*>(loan.base()) + workspace.bytes(), stream);
     diagnostics::TraceOperators trace(m.trace_operators, "prefill");
     ops::Projection gemm(gemm_binding);
@@ -189,6 +214,114 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
         ~Drain() { (void) hipStreamSynchronize(stream); }
     } drain{stream};
 
+    if (!items.empty()) {
+        diagnostics::operator_dispatch("prefill batch requests=%zu rows=%lld", items.size(), (long long) total);
+        const auto n = g.n_embd, d = g.hc_dim();
+        int64_t off = 0;
+        uint64_t resident_h2d = 0, resident_d2h = 0;
+        for (const auto& item : items) {
+            if (resident(item)) resident_h2d += item.sequence->prepare_resident_prefill(shapes, stream);
+            const auto pos = item.sequence->committed();
+            check(hipMemcpyAsync(device_tokens+off, item.tokens.data(), item.tokens.size_bytes(), hipMemcpyHostToDevice, stream),
+                  "upload packed Prefill tokens");
+            int32_t prev[2] = {item.sequence->ple_previous()[0], item.sequence->ple_previous()[1]};
+            for (int64_t t = 0; t < static_cast<int64_t>(item.tokens.size()); ++t) {
+                kernels::qsa_step_fill(steps.data() + (off+t)*kernels::kStepCount, pos+t, shapes);
+                kernels::ngram_rows(item.tokens.data()+t, prev, 1, m.ple_constants, ple_rows.data()+(off+t)*kernels::PLE_N_HEADS);
+                prev[0] = prev[1];
+                prev[1] = item.tokens[t];
+            }
+            off += item.tokens.size();
+        }
+        m.embed.gather_dev(device_tokens, total, embedding, stream);
+        off = 0;
+        for (const auto& item : items) {
+            overlay_embeddings(embedding+off*n, item.sequence->committed(), item.tokens.size(), n, item.images, stream);
+            off += item.tokens.size();
+        }
+        prefill::gr_broadcast(embedding, chunk.residual, total, stream);
+        check(hipMemcpyAsync(qsa.steps, steps.data(), steps.size()*sizeof(int32_t), hipMemcpyHostToDevice, stream),
+              "upload packed Prefill positions");
+        std::string error;
+        if (!m.ple.gather_batch(ple_rows.data(), total, ple_host.data(), error)) throw std::runtime_error(error);
+        check(hipMemcpyAsync(embedding, ple_host.data(), ple_host.size()*sizeof(float), hipMemcpyHostToDevice, stream),
+              "upload packed Prefill PLE rows");
+        int64_t staged = 0;
+        for (int64_t layer = 0; layer < g.n_layers; ++layer) {
+            trace.layer(layer);
+            if (gemm_binding) gemm.trace_layer(layer);
+            const auto& weights = *m.weights.qwen4_layer(layer);
+            const auto ordinal = layer/g.qsa_interval;
+            bool norm_ready = true;
+            off = 0;
+            for (const auto& item : items) {
+                auto& seq = *item.sequence;
+                const auto pos = seq.committed();
+                const int64_t rows = item.tokens.size();
+                const RotaryBinding rotary(item.rotary_positions);
+                auto local = chunk;  // All lanes share transient attention scratch except the packed outputs.
+                local.residual += off*d;
+                local.row_scale += off*g.hc;
+                local.normalized += off*d;
+                if (layer == 1) ple_chunk(m.ple_weights, g, rows, embedding+off*n, seq.ple_history(), local, gemm);
+                if (core::is_qsa_layer(g, layer)) {
+                    const auto state = seq.qsa(ordinal);
+                    const kernels::QsaAttnPools* input = nullptr;
+                    if (seq.streamed() && !resident(item)) {
+                        stage.load(staged, state.host_cpu, pos);
+                        input = &stage.consume(staged);
+                    }
+                    auto local_qsa = qsa;
+                    local_qsa.steps += off*kernels::kStepCount;
+                    qsa_attention_half(weights, g, pos, rows, seq.capacity(), state, m.rope, local, local_qsa, gemm, input, {}, true);
+                    if (input) stage.save(staged++, state.host_cpu, pos, rows);
+                    else if (resident(item)) {
+                        const auto first = pos/shapes.page_size, end = pages(pos+rows);
+                        kernels::kv_unstage_to_host(state.pools(), state.host_cpu, kernels::kKvInt8, first, end, shapes, stream);
+                        resident_d2h += (end-first)*kernels::kv_block_bytes(shapes, kernels::kKvInt8);
+                    }
+                } else {
+                    const auto recurrent = layer-ordinal;
+                    gdn_attention_half(weights, g, rows, seq.gdn(recurrent), seq.convolution(recurrent), local, gemm, true);
+                }
+                norm_ready &= local.moe_norm_ready;
+                const auto skip = std::max<int64_t>(0, item.first_tap-pos);
+                if (item.taps.rows && skip < rows) {
+                    auto taps = item.taps;
+                    taps.rows += (pos+skip-item.first_tap)*taps.layers.size()*n;
+                    taps.capture(layer, true, local.mixed+skip*n, n, 1, rows-skip, stream);
+                }
+                off += rows;
+            }
+            chunk.moe_norm_ready = norm_ready;
+            grouped.run(layer, weights, m.experts[layer], total, chunk, moe, gemm, {});
+            off = 0;
+            for (const auto& item : items) {
+                const auto pos = item.sequence->committed();
+                const int64_t rows = item.tokens.size();
+                const auto skip = std::max<int64_t>(0, item.first_tap-pos);
+                if (item.taps.rows && skip < rows) {
+                    auto taps = item.taps;
+                    taps.rows += (pos+skip-item.first_tap)*taps.layers.size()*n;
+                    taps.capture(layer, false, chunk.residual+(off+skip)*d, n, g.hc, rows-skip, stream);
+                }
+                off += rows;
+            }
+        }
+        stage.join();
+        check(hipStreamSynchronize(stream), "finish packed Prefill");
+        stage.sample_waits();
+        stage.report();
+        if (kv_timing && (resident_h2d || resident_d2h))
+            std::fprintf(stderr, "Prefill KV: H2D %llu bytes, D2H %llu bytes, layer input wait 0.000 ms (resident prefix)\n",
+                         (unsigned long long)resident_h2d, (unsigned long long)resident_d2h);
+        loan.return_slots();
+        for (const auto& item : items) {
+            if (resident(item)) item.sequence->publish_resident_prefill(item.tokens);
+            else item.sequence->publish(item.tokens);
+        }
+        return {};
+    }
     const float* final_residual = nullptr;
     for (int64_t offset = 0; offset < total;) {
         const auto pos = start + offset;
@@ -287,6 +420,24 @@ std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model:
     check(hipStreamSynchronize(stream), "complete prompt output projection");
     loan.return_slots();
     return result;
+}
+
+std::vector<float> run_chunk_major(std::span<const int32_t> tokens, const model::qwen4::ModelView& model,
+                                   state::ResidentSequence& sequence, core::ArenaExpertSource& source,
+                                   core::ExpertCache& cache, void* stream, backend::hip::GemmBinding* gemm,
+                                   bool kv_timing, model::qwen4::TargetTaps taps, int64_t first_tap, bool return_logits,
+                                   const std::function<bool(int64_t)>& progress,
+                                   std::span<const model::qwen4::ImageInput> images, int64_t split_at) {
+    return execute_prefill(tokens, model, sequence, source, cache, stream, gemm, kv_timing,
+                           taps, first_tap, return_logits, progress, images, split_at, {});
+}
+
+void run_prefill_batch(std::span<const PrefillItem> items, const model::qwen4::ModelView& model,
+                       core::ArenaExpertSource& source, core::ExpertCache& cache, void* stream,
+                       backend::hip::GemmBinding* gemm, bool kv_timing) {
+    if (items.empty()) return;
+    execute_prefill({}, model, *items.front().sequence, source, cache, stream, gemm, kv_timing,
+                    {}, 0, false, {}, {}, 0, items);
 }
 
 }  // namespace strata::executor

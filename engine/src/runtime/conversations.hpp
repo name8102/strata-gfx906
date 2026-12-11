@@ -3,6 +3,7 @@
 #include "strata/core/conversation_file.hpp"
 #include "strata/model/qwen4/input.hpp"
 
+#include <memory>
 #include <span>
 
 namespace strata::core { struct ModelGeometry; }
@@ -18,6 +19,8 @@ public:
     ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs, const kernels::RopeScaling& rope,
                       std::string draft_vocab, bool kv_stats);
     void set_draft(Dflash2Decoder* draft) { draft_ = draft; }
+    std::unique_ptr<ConversationStore> make_lane() const;
+    void park_lane(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     void suspend(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     void resume(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     bool suspended() const { return !suspended_.live.ids.empty(); }
@@ -31,13 +34,14 @@ public:
     size_t restore(const std::string& path, state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     void checkpoint(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
     int64_t last_checkpoint() const { return checkpoints_.empty() ? 0 : checkpoints_.back().ids.size(); }
-    void invalidate_live_reuse() { cache_.limit_reuse(0); next_logits.clear(); checkpoints_.clear(); images.clear(); }
+    void invalidate_live_reuse() { cache_->limit_reuse(0); next_logits.clear(); checkpoints_.clear(); images.clear(); }
     std::vector<float> next_logits;
     std::vector<model::qwen4::ImageGrid> images;
 
 private:
+    ConversationStore(const ConversationStore& source);
     const core::SessionFileIdentity& identity();
-    core::ConversationCache cache_;
+    std::shared_ptr<core::ConversationCache> cache_;
     // The active sequence is not an evictable branch, including while the GPU is absent.
     core::SavedConversation suspended_;
     // Running-state boundaries; every checkpoint uses the live sequence's KV.
