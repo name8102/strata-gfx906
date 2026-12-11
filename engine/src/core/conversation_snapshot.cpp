@@ -127,14 +127,19 @@ void metadata(ConversationKv& image, const ModelGeometry& g, int64_t upto) {
     image.pooled_rows = upto ? upto / s.idx_block + 1 : 0;
     image.idx_dim = g.idx_key_dim;
 }
-}  // namespace
 
-std::array<uint64_t, 5> kv_part_sizes(const state::ResidentSequence& seq, const ModelGeometry& g, int64_t upto) {
-    if (upto < 0 || upto > seq.capacity()) throw std::out_of_range("snapshot KV extent");
+std::array<uint64_t, 5> image_sizes(const ModelGeometry& g, int64_t upto) {
     const auto s = qsa_shapes(g);
     const state::Int8KvLayout layout(s, (upto + s.page_size - 1) / s.page_size);
     const uint64_t pooled = upto ? (upto / s.idx_block + 1) * s.idx_dim * sizeof(float) : 0;
     return {layout.code_bytes(), layout.code_bytes(), layout.scale_bytes(), layout.scale_bytes(), pooled};
+}
+
+}  // namespace
+
+std::array<uint64_t, 5> kv_part_sizes(const state::ResidentSequence& seq, const ModelGeometry& g, int64_t upto) {
+    if (upto < 0 || upto > seq.capacity()) throw std::out_of_range("snapshot KV extent");
+    return image_sizes(g, upto);
 }
 
 ConversationKv kv_borrow(const ConversationKv& donor, const state::ResidentSequence& seq,
@@ -171,8 +176,7 @@ bool kv_capture_bytes(const ConversationKv& image, const state::ResidentSequence
     return true;
 }
 
-bool kv_validate(const ConversationKv& image, const state::ResidentSequence& seq, const ModelGeometry& g,
-                 int64_t upto, std::string& error) {
+bool kv_validate(const ConversationKv& image, const ModelGeometry& g, int64_t upto, std::string& error) {
     ConversationKv expected;
     metadata(expected, g, upto);
     if (image.format != expected.format || image.cells != expected.cells || image.heads != expected.heads ||
@@ -181,7 +185,7 @@ bool kv_validate(const ConversationKv& image, const state::ResidentSequence& seq
         error = "conversation snapshot: incompatible INT8 KV geometry";
         return false;
     }
-    const auto sizes = kv_part_sizes(seq, g, upto);
+    const auto sizes = image_sizes(g, upto);
     const auto parts = buffers(image);
     for (size_t i = 0; i < parts.size(); ++i) if (parts[i]->size() != sizes[i]) {
         error = "conversation snapshot: invalid KV payload size";

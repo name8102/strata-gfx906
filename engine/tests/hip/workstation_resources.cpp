@@ -132,6 +132,22 @@ void sequence(bool streamed) {
     require(seq.committed() == count - 7, "prefix checkpoint did not publish tokens");
     core::SavedConversation short_image;
     require(core::conversation_snapshot_save(short_image, {prefix.ids, images, checkpoints}, seq, g, error), error);
+    if (!streamed) {
+        // An auxiliary request may fit the shared checkpoint but not the donor's later turns.
+        state::ResidentSequence lane(state::ResidentSequenceLayout(g, prefix.ids.size(), 0), nullptr);
+        require(core::conversation_snapshot_restore(original, lane, g, error) == core::ConversationRestore::invalid,
+                "oversized full restore accepted");
+        require(core::conversation_snapshot_restore_at(malformed, malformed.checkpoints.front(), lane, g, error) ==
+                core::ConversationRestore::invalid, "malformed donor accepted for prefix restore");
+        require(lane.committed() == 0, "invalid restore published tokens");
+        require(core::conversation_snapshot_restore_at(original, original.checkpoints.front(), lane, g, error) ==
+                core::ConversationRestore::restored, error);
+        core::SavedConversation lane_image;
+        lineage.unchanged_tokens = prefix.ids.size();
+        require(core::conversation_snapshot_save(lane_image, {prefix.ids, images, checkpoints}, lane, g, error,
+                                                 std::move(lineage)), error);
+        same(short_image, lane_image);
+    }
     require(short_image.live.gdn() == prefix.gdn() && short_image.live.ple == prefix.ple &&
             short_image.live.tails == prefix.tails && short_image.live.dead == prefix.dead &&
             short_image.live.block_pos == prefix.block_pos, "prefix running state not recovered");
