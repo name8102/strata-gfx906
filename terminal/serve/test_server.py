@@ -17,6 +17,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -4661,6 +4662,33 @@ class SharingTheGpu(unittest.TestCase):
             time.sleep(0.1)
         self.assertFalse(self.engine.alive())
         self.assertEqual(self.chat()[0], 200)
+
+    def test_workstation_idle_parks_without_restarting_the_process(self):
+        self.engine.model_residency = True
+        self.engine.gpu_resident = False
+        transitions = []
+
+        def transition(resident):
+            transitions.append(resident)
+            self.engine.gpu_resident = resident
+
+        self.engine.set_gpu_resident = transition
+        self.assertEqual(self.req("/v1/models")[1]["data"][0]["status"]["value"], "unloaded")
+        with ThreadPoolExecutor(max_workers=2) as jobs:
+            self.assertEqual(list(jobs.map(lambda _: self.req("/load", {})[0], range(2))), [200, 200])
+        self.assertEqual(transitions, [True])
+        self.svc.last_request_at = time.time() - 2
+        self.assertEqual(self.svc.unload(idle_for=1), "unloaded")
+        self.assertEqual(self.svc.unload(idle_for=1), "not loaded")
+        self.assertTrue(self.engine.alive())
+        self.assertFalse(self.req("/health")[1]["loaded"])
+        self.assertEqual(self.chat()[0], 200)
+        self.assertEqual(transitions, [True, False, True])
+        self.assertEqual(self.engine.starts, 0)
+        self.svc.last_request_at = time.time() - 2
+        self.assertEqual(self.svc.unload(idle_for=1), "unloaded")
+        self.assertEqual(self.req("/unload", {}), (200, {"status": "unloaded"}))
+        self.assertFalse(self.engine.alive())
 
     def test_min_free_vram_refuses_to_load(self):
         self.svc.min_free_vram_mib = 8000

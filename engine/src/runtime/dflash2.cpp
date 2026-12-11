@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <stdexcept>
 
@@ -35,48 +36,36 @@ void check(cudaError_t status, const char* operation) {
     if (status != cudaSuccess) throw std::runtime_error(std::string(operation) + ": " + cudaGetErrorString(status));
 }
 
-std::unique_ptr<core::DeviceArena> subset_q4_head(const core::NativeHead& head, int64_t cols,
-                                                  const std::vector<int32_t>& vocab) {
+std::vector<uint8_t> subset_q4_head(const core::NativeHead::Prepared& head, const std::vector<int32_t>& vocab) {
     constexpr auto q4 = static_cast<int>(quant::Type::Q4_0);
-    const auto src_stride = head.row_bytes(), dst_stride = quant::row_bytes(q4, cols);
+    const auto src_stride = head.rows.size() / head.n_out;
+    const auto dst_stride = quant::row_bytes(q4, head.n_in);
     if (!dst_stride || !src_stride) throw std::runtime_error("invalid DFlash2 head layout");
-    auto result = std::make_unique<core::DeviceArena>(vocab.size()*dst_stride);
-    constexpr size_t batch = 4096;
-    core::DeviceArena ids(batch*sizeof(int32_t));
-    core::DeviceArena rows(batch*src_stride);
-    std::vector<uint8_t> src(batch*src_stride), dst(batch*dst_stride);
-    std::vector<float> row(cols);
-    const auto type = static_cast<quant::Type>(head.type());
-    for (size_t begin = 0; begin < vocab.size(); begin += batch) {
-        const auto count = std::min(batch, vocab.size()-begin);
-        check(cudaMemcpy(ids.base(), vocab.data()+begin, count*sizeof(int32_t), cudaMemcpyHostToDevice), "upload DFlash2 vocabulary");
-        auto* out = static_cast<uint8_t*>(result->base()) + begin*dst_stride;
-        if (head.type() == q4) {
-            kernels::gather_rows(static_cast<const uint8_t*>(head.weights()), src_stride,
-                                 static_cast<const int32_t*>(ids.base()), count, out, nullptr);
-            check(cudaDeviceSynchronize(), "gather DFlash2 head");
-            continue;
-        }
-        kernels::gather_rows(static_cast<const uint8_t*>(head.weights()), src_stride,
-                             static_cast<const int32_t*>(ids.base()), count, static_cast<uint8_t*>(rows.base()), nullptr);
-        check(cudaMemcpy(src.data(), rows.base(), count*src_stride, cudaMemcpyDeviceToHost), "read DFlash2 head rows");
-        for (size_t i = 0; i < count; ++i) {
-            if (!quant::dequant_row(type, src.data()+i*src_stride, row.data(), cols))
+    std::vector<uint8_t> result(vocab.size() * dst_stride);
+    std::vector<float> row(head.n_in);
+    const auto type = static_cast<quant::Type>(head.type);
+    for (size_t i = 0; i < vocab.size(); ++i) {
+        const auto* src = head.rows.data() + vocab[i] * src_stride;
+        auto* dst = result.data() + i * dst_stride;
+        if (head.type == q4) {
+            std::memcpy(dst, src, dst_stride);
+        } else {
+            if (!quant::dequant_row(type, src, row.data(), head.n_in))
                 throw std::runtime_error("unsupported target head format for the DFlash2 Q4_0 head");
-            quant::quantize_q4_0_ref(row.data(), dst.data()+i*dst_stride, cols);
+            quant::quantize_q4_0_ref(row.data(), dst, head.n_in);
         }
-        check(cudaMemcpy(out, dst.data(), count*dst_stride, cudaMemcpyHostToDevice), "upload DFlash2 Q4_0 head");
     }
     return result;
 }
 }  // namespace
 
 Dflash2Decoder::Dflash2Decoder(const std::string& pack, const std::string& vocab_path,
-                               const model::qwen4::ModelView& model, bool block_input)
+                               const model::qwen4::ModelView& model, bool block_input,
+                               const core::NativeHead::Prepared& target_head, Prepared& prepared)
     : block_input_(block_input) {
     std::string err;
     draft_.disable_recovery_log();
-    if (!draft_.load(pack, 0, err)) throw std::runtime_error(err);
+    if (!draft_.load(pack, 0, err, &prepared.draft)) throw std::runtime_error(err);
     const auto& g = model.geometry;
     const auto style = block_input ? core::tap_plan::Style::BlockInput : core::tap_plan::Style::Output;
     const auto& requested = draft_.tap_layers();
@@ -84,9 +73,15 @@ Dflash2Decoder::Dflash2Decoder(const std::string& pack, const std::string& vocab
     if (layers_.empty() || layers_.size() != requested.size() || draft_.n_embd() != g.n_embd)
         throw std::runtime_error("DFlash2 target taps do not match the loaded model");
     const auto* embed = &model.embed;
-    const auto vocab = vocab_path.empty() ? std::vector<int32_t>{} : read_vocab(vocab_path, g.n_vocab);
+    if (!vocab_path.empty() && prepared.subset_head.empty()) {
+        prepared.vocab = read_vocab(vocab_path, g.n_vocab);
+        prepared.subset_head = subset_q4_head(target_head, prepared.vocab);
+    }
+    const auto& vocab = prepared.vocab;
     if (!vocab.empty()) {
-        subset_head_ = subset_q4_head(model.head, g.n_embd, vocab);
+        subset_head_ = std::make_unique<core::DeviceArena>(prepared.subset_head.size());
+        check(cudaMemcpy(subset_head_->base(), prepared.subset_head.data(), prepared.subset_head.size(), cudaMemcpyHostToDevice),
+              "upload DFlash2 Q4_0 head");
         std::fprintf(stderr, "DFlash2: %zu-token Q4_0 draft head\n", vocab.size());
     }
     diagnostics::TraceOperators trace(model.trace_operators, "draft-bind");

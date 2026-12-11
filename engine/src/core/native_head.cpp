@@ -16,9 +16,11 @@ NativeHead::~NativeHead() { unload(); }
 void NativeHead::unload() {
     if (scratch_) (void) hipFree(scratch_);
     if (weights_) {
-        kernels::native_q8_0_sm60_release(weights_);
+        kernels::native_q8_0_packed_unregister(weights_);
+        if (split_) (void) hipFree(split_);
         (void) hipFree(weights_);
     }
+    split_ = nullptr;
     split_copy_ = nullptr;
     scratch_ = weights_ = nullptr;
     bytes_ = 0;
@@ -26,8 +28,7 @@ void NativeHead::unload() {
     type_ = -1;
 }
 
-bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int64_t n_out, std::string& err) {
-    if (loaded()) { err = "native head is already loaded"; return false; }
+bool NativeHead::prepare(const std::vector<std::string>& shards, int64_t n_in, int64_t n_out, Prepared& out, std::string& err) {
     if (n_in <= 0 || n_out <= 0 || n_in > INT_MAX || n_out > INT_MAX || n_in % 256) {
         err = "native head requires positive int32 dimensions and whole 256-value rows";
         return false;
@@ -50,32 +51,52 @@ bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int6
         }
         const auto* raw = model.shard(at).tensor_data(*tensor);
         platform::advise_willneed(raw, bytes);
-        void* weights = nullptr;
-        void* scratch = nullptr;
-        auto status = hipMalloc(&weights, bytes);
-        if (status == hipSuccess) status = hipMalloc(&scratch, kernels::native_q8_1_bytes(n_in, 1));
-        if (status == hipSuccess) status = hipMemcpy(weights, raw, bytes, hipMemcpyHostToDevice);
-        if (status != hipSuccess) {
-            if (scratch) (void) hipFree(scratch);
-            if (weights) (void) hipFree(weights);
-            err = std::string("native head upload: ") + hipGetErrorString(status);
-            return false;
+        Prepared result{std::vector<uint8_t>(raw, raw + bytes), {}, static_cast<int>(n_in),
+                        static_cast<int>(n_out), static_cast<int>(tensor->type)};
+        if (result.type == 8 && kernels::native_q8_0_packed_eligible(n_in, n_out)) {
+            result.split.resize(bytes);
+            kernels::native_q8_0_pack_host(raw, result.split.data(), n_in, n_out);
         }
-        weights_ = weights;
-        scratch_ = scratch;
-        bytes_ = bytes;
-        n_in_ = n_in;
-        n_out_ = n_out;
-        type_ = tensor->type;
-        // gfx906 also uses this lossless split-Q8 layout. Its historical sm60
-        // name does not make it a CUDA-only representation.
-        if (type_ == 8 && kernels::native_q8_0_sm60_pack(weights_, n_in_, n_out_, "output head"))
-            kernels::native_q8_0_packed_lookup(weights_, &split_copy_, nullptr, nullptr, nullptr);
+        out = std::move(result);
         return true;
     } catch (const std::exception& error) {
         err = std::string("native head: ") + error.what();
         return false;
     }
+}
+
+bool NativeHead::upload(const Prepared& image, std::string& err) {
+    if (loaded()) { err = "native head is already loaded"; return false; }
+    auto status = hipMalloc(&weights_, image.rows.size());
+    if (status == hipSuccess) status = hipMalloc(&scratch_, kernels::native_q8_1_bytes(image.n_in, 1));
+    if (status == hipSuccess) status = hipMemcpy(weights_, image.rows.data(), image.rows.size(), hipMemcpyHostToDevice);
+    if (status != hipSuccess) {
+        unload();
+        err = std::string("native head upload: ") + hipGetErrorString(status);
+        return false;
+    }
+    bytes_ = image.rows.size();
+    n_in_ = image.n_in;
+    n_out_ = image.n_out;
+    type_ = image.type;
+    if (!image.split.empty()) {
+        status = hipMalloc(&split_, image.split.size());
+        if (status == hipSuccess) status = hipMemcpy(split_, image.split.data(), image.split.size(), hipMemcpyHostToDevice);
+        if (status == hipSuccess) {
+            kernels::native_q8_0_packed_register(weights_, split_, n_in_, n_out_);
+            split_copy_ = static_cast<const int8_t*>(split_);
+        } else {
+            (void) hipGetLastError();
+            if (split_) (void) hipFree(split_);
+            split_ = nullptr;
+        }
+    }
+    return true;
+}
+
+bool NativeHead::load(const std::vector<std::string>& shards, int64_t n_in, int64_t n_out, std::string& err) {
+    Prepared prepared;
+    return prepare(shards, n_in, n_out, prepared, err) && upload(prepared, err);
 }
 
 bool NativeHead::run(const float* mixed, float* logits, void* stream, std::string& err) const {
@@ -102,10 +123,9 @@ bool NativeHead::run(const float* mixed, float* logits, void* stream, std::strin
     return true;
 }
 
-NativeEmbed::~NativeEmbed() { if (host_) (void) hipHostFree(host_); }
+NativeEmbed::~NativeEmbed() { if (host_) (void) host_->unpin(); }
 
-bool NativeEmbed::load(const std::vector<std::string>& shards, int64_t n_embd, int64_t n_vocab, std::string& err) {
-    if (host_) { err = "native embedding is already loaded"; return false; }
+bool NativeEmbed::prepare(const std::vector<std::string>& shards, int64_t n_embd, int64_t n_vocab, Prepared& out, std::string& err) {
     if (n_embd <= 0 || n_vocab <= 0 || n_embd > INT_MAX || n_vocab > INT_MAX || n_embd % 256) {
         err = "native embedding requires positive int32 dimensions and whole 256-value rows";
         return false;
@@ -129,27 +149,39 @@ bool NativeEmbed::load(const std::vector<std::string>& shards, int64_t n_embd, i
         }
         const auto* raw = model.shard(at).tensor_data(*tensor);
         platform::advise_willneed(raw, bytes);
-        void* host = nullptr;
-        void* device = nullptr;
-        auto status = hipHostMalloc(&host, bytes, hipHostMallocMapped);
-        if (status == hipSuccess) status = hipHostGetDevicePointer(&device, host, 0);
-        if (status != hipSuccess) {
-            if (host) (void) hipHostFree(host);
-            err = std::string("native embedding allocation: ") + hipGetErrorString(status);
-            return false;
-        }
-        std::memcpy(host, raw, bytes);
-        host_ = host;
-        dev_ = device;
-        row_ = row;
-        bytes_ = bytes;
-        n_embd_ = n_embd;
-        type_ = tensor->type;
+        auto storage = std::make_unique<PinnedArena>(bytes, false);
+        if (!storage->valid()) { err = storage->note(); return false; }
+        std::memcpy(storage->data(), raw, bytes);
+        out = {std::move(storage), row, bytes, n_embd, static_cast<int>(tensor->type)};
         return true;
     } catch (const std::exception& error) {
         err = std::string("native embedding: ") + error.what();
         return false;
     }
+}
+
+bool NativeEmbed::bind(Prepared& table, std::string& err) {
+    if (host_ || !table.data) { err = "invalid native embedding binding"; return false; }
+    if (!table.data->pin()) { err = table.data->note(); return false; }
+    void* device = nullptr;
+    const auto status = hipHostGetDevicePointer(&device, table.data->data(), 0);
+    if (status != hipSuccess) {
+        (void) table.data->unpin();
+        err = std::string("native embedding alias: ") + hipGetErrorString(status);
+        return false;
+    }
+    host_ = table.data.get();
+    dev_ = device;
+    row_ = table.row;
+    bytes_ = table.bytes;
+    n_embd_ = table.n_embd;
+    type_ = table.type;
+    return true;
+}
+
+bool NativeEmbed::load(const std::vector<std::string>& shards, int64_t n_embd, int64_t n_vocab, std::string& err) {
+    if (host_) { err = "native embedding is already loaded"; return false; }
+    return prepare(shards, n_embd, n_vocab, owned_, err) && bind(owned_, err);
 }
 
 void NativeEmbed::gather_dev(const int32_t* tokens, int64_t n_tok, float* out, void* stream) const {

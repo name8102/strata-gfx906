@@ -1,3 +1,4 @@
+#include "strata/kernels/dflash2_layout.hpp"
 // src/kernels/cuda/dflash2.cu - the small kernels of the DFlash2 drafter.  See include/strata/kernels/dflash2.hpp.
 #include "strata/kernels/dflash2.hpp"
 
@@ -668,49 +669,10 @@ __global__ void swiglu_quant_kernel(const float* __restrict__ gate, const float*
     quant_block(g / (1.0f + __expf(-g)) * up[i], blk, b, I, xq, xd);
 }
 
-// GGUF Q8_0 blocks (34 bytes: fp16 d, 32 int8) of a [n_out][n_in] matrix -> the tiled qs plane (n_out * n_in bytes) and the tiled d plane; one thread per block
-__global__ void q8_tile_kernel(const uint8_t* __restrict__ blocks, int8_t* __restrict__ qs, __half* __restrict__ dpl, int n_in, int64_t count) {
-    const int64_t b = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
-    if (b >= count) return;
-    const int nb = n_in / 32;
-    const int64_t row = b / nb;
-    const int blk = (int) (b % nb);
-    const int64_t g = row / 8;
-    const int r = (int) (row % 8), st = blk / 16, bi = blk % 16;
-    const uint8_t* src = blocks + b * 34;
-    const uint16_t dh = (uint16_t) src[0] | ((uint16_t) src[1] << 8);
-    dpl[(g * 8 * nb) + (int64_t) st * 128 + r * 16 + bi] = __ushort_as_half(dh);
-    int8_t* o = qs + g * 8 * n_in + (int64_t) st * 4096 + r * 512 + bi * 32;
-    for (int i = 0; i < 32; ++i) o[i] = (int8_t) src[2 + i];
-}
-
-// ggml Q4_0 blocks (18 bytes: fp16 d, 16 bytes with value i in the low nibble of byte i and value i + 16 in the high nibble) of a [n_out][n_in] matrix -> the
-// nibble plane (n_out * n_in / 2 bytes, the layout above) and the tiled d plane; one thread per block
-__global__ void q4_tile_kernel(const uint8_t* __restrict__ blocks, uint8_t* __restrict__ qs, __half* __restrict__ dpl, int n_in, int64_t count) {
-    const int64_t b = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
-    if (b >= count) return;
-    const int nb = n_in / 32;
-    const int64_t row = b / nb;
-    const int blk = (int) (b % nb);
-    const int64_t g = row / 8;
-    const int r = (int) (row % 8), st = blk / 16, bi = blk % 16;
-    const uint8_t* src = blocks + b * 18;
-    const uint16_t dh = (uint16_t) src[0] | ((uint16_t) src[1] << 8);
-    dpl[(g * 8 * nb) + (int64_t) st * 128 + r * 16 + bi] = __ushort_as_half(dh);
-    for (int half = 0; half < 2; ++half) {   // values half * 16 .. +15 of the block
-        uint32_t wd[2];
-        for (int w = 0; w < 2; ++w) {   // word w holds values w * 8 .. w * 8 + 7 of the half: byte p = (value w*8+p, value w*8+4+p) as (low, high) nibble
-            uint32_t v = 0;
-            for (int p = 0; p < 4; ++p) {
-                const uint8_t b_lo = src[2 + w * 8 + p], b_hi = src[2 + w * 8 + 4 + p];
-                const uint32_t q_lo = half == 0 ? (b_lo & 15u) : (b_lo >> 4), q_hi = half == 0 ? (b_hi & 15u) : (b_hi >> 4);
-                v |= (q_lo | (q_hi << 4)) << (p * 8);
-            }
-            wd[w] = v;
-        }
-        uint8_t* o = qs + g * 8 * (n_in / 2) + (int64_t) st * 2048 + r * 256 + (bi * 2 + half) * 8;
-        *reinterpret_cast<uint2*>(o) = make_uint2(wd[0], wd[1]);
-    }
+template<bool Q4>
+__global__ void tile_kernel(const uint8_t* blocks, uint8_t* codes, uint8_t* scales, int n_in, int64_t count) {
+    const int64_t block = static_cast<int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (block < count) df2_tile_block<Q4>(blocks, codes, scales, n_in, block);
 }
 
 // ---- top-16
@@ -1004,8 +966,8 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
 }
 
 void df2_q4_tile(const void* blocks, void* qs, void* dpl, int n_in, int64_t count, void* stream) {
-    q4_tile_kernel<<<(unsigned) ((count + 255) / 256), 256, 0, (cudaStream_t) stream>>>(static_cast<const uint8_t*>(blocks), static_cast<uint8_t*>(qs),
-                                                                                         static_cast<__half*>(dpl), n_in, count);
+    tile_kernel<true><<<static_cast<unsigned>((count + 255) / 256), 256, 0, (cudaStream_t) stream>>>(
+        static_cast<const uint8_t*>(blocks), static_cast<uint8_t*>(qs), static_cast<uint8_t*>(dpl), n_in, count);
     check("q4_tile");
 }
 
@@ -1030,8 +992,8 @@ void df2_swiglu_quant(const float* gate, const float* up, int rows, int I, void*
 }
 
 void df2_q8_tile(const void* blocks, void* qs, void* dpl, int n_in, int64_t count, void* stream) {
-    q8_tile_kernel<<<(unsigned) ((count + 255) / 256), 256, 0, (cudaStream_t) stream>>>(static_cast<const uint8_t*>(blocks), static_cast<int8_t*>(qs),
-                                                                                      static_cast<__half*>(dpl), n_in, count);
+    tile_kernel<false><<<static_cast<unsigned>((count + 255) / 256), 256, 0, (cudaStream_t) stream>>>(
+        static_cast<const uint8_t*>(blocks), static_cast<uint8_t*>(qs), static_cast<uint8_t*>(dpl), n_in, count);
     check("q8_tile");
 }
 

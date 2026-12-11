@@ -63,6 +63,19 @@ public:
         }
         return out;
     }
+    // Compare allocation identity, not contents. Equal tokens alone do not prove equal KV bytes.
+    size_t shared_prefix(const ConversationBuffer& other, size_t limit) const {
+        size_t shared = 0;
+        const auto count = std::min(segments_.size(), other.segments_.size());
+        for (size_t i = 0; i < count && shared < limit; ++i) {
+            const auto& a = segments_[i];
+            const auto& b = other.segments_[i];
+            if (a.storage != b.storage) break;
+            shared += std::min({a.size(), b.size(), limit - shared});
+            if (a.size() != b.size()) break;
+        }
+        return shared;
+    }
     // On capture, discard the shared tail rather than doing copy-on-write on
     // bytes that will be overwritten by the new branch anyway.
     bool shares_suffix(size_t keep) const {

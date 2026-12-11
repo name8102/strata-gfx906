@@ -896,6 +896,8 @@ class StrataEngine:
         self.can_stop = False           # the engine honours a STOP line mid-request (READY <ctx> stop)
         self.can_hold = False            # the engine takes GEN hold=N:ID (READY <ctx> ... hold)
         self.can_hold_batch = False      # ... and its --batch slots end at the hold too, BDONE hold (READY ... holdb)
+        self.model_residency = False
+        self.gpu_resident = True
         self.last = {}
         self.info = {}                   # INFO key=value facts (engine 0.1.8+): kv, expert slots, ... (Monitor tab)
         self.terminal_stages: list[dict] = []  # final layer ranges from this engine start's bounded stderr log
@@ -983,6 +985,8 @@ class StrataEngine:
                 self.can_stop = "stop" in f[2:]
                 self.can_hold = "hold" in f[2:]
                 self.can_hold_batch = "holdb" in f[2:]
+                self.model_residency = "residency" in f[2:]
+                self.gpu_resident = not self.model_residency
                 break
         loading.set()
         if self.max_context <= 0:
@@ -1335,6 +1339,32 @@ class StrataEngine:
         """Release GPU/RAM between requests, retaining the spawn config for automatic reloading."""
         self.close()
         self.unloaded = True
+
+    def set_gpu_resident(self, resident: bool):
+        # The service holds its FIFO. Keep this reply out of interrupted token exchanges.
+        with self.ctl:
+            if not self.alive():
+                raise self._engine_died()
+            if self.gpu_resident == resident:
+                return
+            command, answer = ("LOAD", "LOADED") if resident else ("PARK", "PARKED")
+            deadline = None if ENGINE_READY_S is None else ReadyDeadline(ENGINE_READY_S, self._ready_signs)
+            self._send(command)
+            while True:
+                left = None if deadline is None else deadline.left()
+                if left is not None and left <= 0:
+                    raise self._silent(f"the engine did not answer {command} within the load deadline")
+                try:
+                    line = self.lines.get(timeout=None if left is None else min(left, READY_POLL_S))
+                except queue.Empty:
+                    continue
+                if line is None:
+                    raise self._engine_died()
+                if line.startswith("ERR "):
+                    raise EngineDied(line[4:].strip())
+                if line.strip() == answer:
+                    self.gpu_resident = resident
+                    return
 
     RESTART_RETRY_S = 15.0   # between the tries of restart(): a dying engine's VRAM may take a while to come back
 
@@ -4714,7 +4744,8 @@ class Service:
         return self._force_text(force) if self._force_text is not None else force
 
     def loaded(self) -> bool:
-        return not hasattr(self.engine, "alive") or self.engine.alive()
+        return ((not hasattr(self.engine, "alive") or self.engine.alive()) and
+                getattr(self.engine, "gpu_resident", True))
 
     @property
     def has_mtp(self) -> bool:
@@ -5365,16 +5396,21 @@ class Service:
             vision_started = True
         if self.loaded():
             return
-        if getattr(self.engine, "unloaded", False):
-            print("[strata] loading the model again (it was unloaded) ...", flush=True)
-        else:
-            code = self.engine.exit_code() if hasattr(self.engine, "exit_code") else None
-            self._note_fatal_gpu_exit(code)
-            self._note_crash_loop(code)
-            print(f"[strata] the engine had stopped (exit code {code}); starting it again "
-                  "(a minute or two) ...", flush=True)
+        continuing = getattr(self.engine, "model_residency", False) and self.engine.alive()
+        if not continuing:
+            if getattr(self.engine, "unloaded", False):
+                print("[strata] loading the model again (it was unloaded) ...", flush=True)
+            else:
+                code = self.engine.exit_code() if hasattr(self.engine, "exit_code") else None
+                self._note_fatal_gpu_exit(code)
+                self._note_crash_loop(code)
+                print(f"[strata] the engine had stopped (exit code {code}); starting it again "
+                      "(a minute or two) ...", flush=True)
         try:
-            self.engine.restart()
+            if not continuing:
+                self.engine.restart()
+            if getattr(self.engine, "model_residency", False):
+                self.engine.set_gpu_resident(True)
         except Exception as e:
             if vision_started:
                 self.vision.unload()
@@ -5458,6 +5494,7 @@ class Service:
                         trace["state"] = "loading"
                 try:
                     self.ensure_loaded()
+                    self.last_request_at = time.time()
                 finally:
                     if trace is not None:
                         with self.status_lock:
@@ -5532,6 +5569,12 @@ class Service:
                     return "busy"
             if idle_for is not None and time.time() - (self.last_request_at or self.started_at) < idle_for:
                 return "busy"
+            if idle_for is not None and getattr(self.engine, "model_residency", False):
+                if not self.loaded():
+                    return "not loaded"
+                self.engine.set_gpu_resident(False)
+                print("[strata] GPU model unloaded; model and sessions kept in RAM", flush=True)
+                return "unloaded"
             self.engine.unload()
             if self.vision is not None and hasattr(self.vision, "unload"):
                 self.vision.unload()
@@ -5553,7 +5596,7 @@ class Service:
                 time.sleep(max(1.0, min(30.0, self.idle_unload_s / 4)))
                 try:
                     self.unload(idle_for=self.idle_unload_s)
-                except EngineStuck as e:                # tried again at the next turn; the thread keeps running
+                except (EngineStuck, EngineDied) as e:   # tried again at the next turn; the thread keeps running
                     print(f"[strata] idle unload: {e}", flush=True)
         threading.Thread(target=loop, daemon=True).start()
 
@@ -8271,7 +8314,8 @@ def make_handler(svc: Service):
                              "meta": {"n_ctx": ctx, "llamaswap": {"max_output_tokens": cap}},
                              "architecture": {"input_modalities": ["text", "image"] if svc.has_vision() else ["text"],
                                               "output_modalities": ["text"]}}
-                    if not loaded and (svc.idle_unload_s or getattr(svc.engine, "unloaded", False)):
+                    if not loaded and (svc.idle_unload_s or getattr(svc.engine, "unloaded", False) or
+                                       getattr(svc.engine, "model_residency", False)):
                         model["status"] = {"value": "unloaded"}   # like llama-server's router: listed, loads on use
                         loaded = True
                     if svc.aliases:                       # #297: the aliases, and each one listed under its own id
@@ -8579,7 +8623,8 @@ def make_handler(svc: Service):
             if model not in svc.model_names():
                 self._json(404, {"error": {"message": "model not found"}})
                 return
-            if not svc.loaded() and not getattr(svc.engine, "unloaded", False):
+            parked = getattr(svc.engine, "model_residency", False) and svc.engine.alive()
+            if not svc.loaded() and not getattr(svc.engine, "unloaded", False) and not parked:
                 self._json(503, {"error": {"message": "the engine is not running"}})
                 return
             card_defaults = {} if mtp_greedy_default(svc.model_arch, svc.has_mtp, svc.shared, svc.sampling_defaults) else \
@@ -9916,7 +9961,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
     ap.add_argument("--idle-unload", type=float, default=None, metavar="SECONDS",
                     help="unload the model after this many seconds without requests, so other programs (games, other "
                          "model servers) can use the VRAM; the next request loads it again (also \"idle_unload_s\" "
-                         "in the config; default: never)")
+                         "in the config; default: 900 on Workstation, 0 elsewhere; 0 disables it)")
     ap.add_argument("--min-free-vram-mib", type=int, default=None,
                     help="load an unloaded model only when this much VRAM is free, else answer 503 (also "
                          "\"min_free_vram_mib\" in the config; default: always load)")
@@ -10134,6 +10179,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
                 cfg = text_only_after_reader_failure(cfg, e)
                 vision = None
         print("model unloaded; the first request loads it ..." if lazy else
+              "starting the Workstation engine; model weights load on demand ..." if cfg.get("runtime") == "workstation" else
               "loading the model (the first start takes a minute or two) ...", flush=True)
         from serve import replicas as rp
         try:
@@ -10362,7 +10408,9 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         print(f"[strata] CORS on /v1/* for {', '.join(svc.cors_origins)}"
               + ("" if svc.api_key or "*" not in svc.cors_origins else
                  " - WARNING: any web page may use the model (no API key)"), flush=True)
-    svc.idle_unload_s = a.idle_unload if a.idle_unload is not None else float(cfg.get("idle_unload_s") or 0)
+    default_idle_s = 900 if cfg.get("runtime") == "workstation" else 0
+    idle_s = cfg.get("idle_unload_s")
+    svc.idle_unload_s = a.idle_unload if a.idle_unload is not None else float(default_idle_s if idle_s is None else idle_s)
     svc.min_free_vram_mib = a.min_free_vram_mib if a.min_free_vram_mib is not None else \
         int(cfg.get("min_free_vram_mib") or 0)
     svc.before_load = a.before_load or cfg.get("before_load") or None

@@ -2,6 +2,7 @@
 
 #include "strata/core/device.hpp"
 #include "strata/core/dflash2.hpp"
+#include "strata/core/native_head.hpp"
 
 #include <memory>
 #include "strata/model/qwen4/taps.hpp"
@@ -12,7 +13,13 @@ namespace strata::runtime {
 
 class Dflash2Decoder {
 public:
-    Dflash2Decoder(const std::string& pack, const std::string& vocab_path, const model::qwen4::ModelView& model, bool block_input);
+    struct Prepared {
+        core::Dflash2Drafter::Prepared draft;
+        std::vector<int32_t> vocab;
+        std::vector<uint8_t> subset_head;
+    };
+    Dflash2Decoder(const std::string& pack, const std::string& vocab_path, const model::qwen4::ModelView& model,
+                   bool block_input, const core::NativeHead::Prepared& target_head, Prepared& prepared);
 
     void prepare(int max_width);
     void clear_context();

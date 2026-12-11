@@ -44,8 +44,12 @@ public:
     Dflash2Drafter(const Dflash2Drafter&) = delete;
     Dflash2Drafter& operator=(const Dflash2Drafter&) = delete;
 
-    /// Reads the pack (tools/dflash2_pack.py) to the GPU `device` and allocates the ring and the buffers (about 0.8 GB).
-    bool load(const std::string& pack_path, int device, std::string& err);
+    struct Prepared {
+        std::string index;
+        std::vector<uint8_t> weights;
+    };
+    /// Reuse the tiled pack when a prepared image is supplied; otherwise read and tile it once.
+    bool load(const std::string& pack_path, int device, std::string& err, Prepared* retained = nullptr);
     // A single cold sequence never rewinds the draft ring.
     void disable_recovery_log() { allow_ring_log_ = false; }
     // The runtime owns the embedding and the head rows.

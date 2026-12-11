@@ -20,7 +20,7 @@ struct GemmBinding {
     const GemmDiagnostics* diagnostics;
     int64_t layer = -1;
     rocblas_handle handle = nullptr;
-    strata::prefill::rocblas_tuning::Table table;
+    GemmTuning table;
     struct Pick { bool tuned = false; int solution = 0; int refusals = 0; };
     // Refusals of a sliced/offset output must not blacklist a launch with aligned operands.
     std::map<std::tuple<int, int, int, int, bool, unsigned, unsigned, unsigned>, Pick> cache;
@@ -36,7 +36,7 @@ struct GemmBinding {
     }
 };
 
-GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config) {
+GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config, GemmTuning* retained) {
     if (!config || (config->tuning_table.empty() && !config->diagnostics.trace && config->diagnostics.fixtures.empty()))
         return nullptr;
     auto state = std::make_unique<GemmBinding>();
@@ -45,21 +45,32 @@ GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config) {
     if (rocblas_create_handle(&state->handle) != rocblas_status_success ||
         rocblas_set_stream(state->handle, stream) != rocblas_status_success)
         throw std::runtime_error("cannot bind rocBLAS tuning to the compute stream");
-    char version[128] = {0};
-    if (rocblas_get_version_string(version, sizeof version) != rocblas_status_success)
-        throw std::runtime_error("cannot read rocBLAS version for tuning table");
-    const std::string arch = "gfx906";
-    std::filesystem::path file(config->tuning_table);
-    std::error_code ec;
-    if (std::filesystem::is_directory(file, ec)) {
-        // the table of this card and this rocBLAS build (its version string, trailing dots dropped)
-        std::string tag(version);
-        while (!tag.empty() && tag.back() == '.') tag.pop_back();
-        file /= arch + "-rocblas-" + tag + ".txt";
+    if (retained && *retained) {
+        state->table = *retained;
+    } else {
+        char version[128] = {0};
+        if (rocblas_get_version_string(version, sizeof version) != rocblas_status_success)
+            throw std::runtime_error("cannot read rocBLAS version for tuning table");
+        const std::string arch = "gfx906";
+        std::filesystem::path file(config->tuning_table);
+        std::error_code ec;
+        if (std::filesystem::is_directory(file, ec)) {
+            // the table of this card and this rocBLAS build (its version string, trailing dots dropped)
+            std::string tag(version);
+            while (!tag.empty() && tag.back() == '.') tag.pop_back();
+            file /= arch + "-rocblas-" + tag + ".txt";
+        }
+        std::string error;
+        auto table = std::make_shared<prefill::rocblas_tuning::Table>();
+        if (!table->load(file.string(), arch, version, error))
+            throw std::runtime_error("rocBLAS tuning table " + file.string() + ": " + error);
+        size_t tuned_rows = 0;
+        for (const auto& row : table->rows()) tuned_rows += row.tuned ? 1 : 0;
+        std::fprintf(stderr, "prefill gemm: rocBLAS tuning enabled (%zu rows, %zu with a solution, %s, rocBLAS %s)\n",
+                     table->rows().size(), tuned_rows, arch.c_str(), version);
+        state->table = std::move(table);
+        if (retained) *retained = state->table;
     }
-    std::string error;
-    if (!state->table.load(file.string(), arch, version, error))
-        throw std::runtime_error("rocBLAS tuning table " + file.string() + ": " + error);
     // rocBLAS loads its kernel library on the first product through a handle; a solution-index call before that
     // fails (rocblas_status_internal_error) although the index is valid.  One tiny default product opens it.
     {
@@ -83,10 +94,6 @@ GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config) {
             (void) hipFree(tiny);
         }
     }
-    size_t tuned_rows = 0;
-    for (const auto& row : state->table.rows()) tuned_rows += row.tuned ? 1 : 0;
-    std::fprintf(stderr, "prefill gemm: rocBLAS tuning enabled (%zu rows, %zu with a solution, %s, rocBLAS %s)\n",
-                 state->table.rows().size(), tuned_rows, arch.c_str(), version);
     return state.release();
 }
 
@@ -185,7 +192,7 @@ static bool try_solution(GemmBinding* state, hipStream_t stream, const HalfProje
     auto it = state->cache.find(key);
     if (it == state->cache.end()) {
         GemmBinding::Pick pick;
-        if (const auto* row = state->table.closest((int) N, (int) K, (int) ldc, (int) T, f16_compute); row && row->tuned) {
+        if (const auto* row = state->table->closest((int) N, (int) K, (int) ldc, (int) T, f16_compute); row && row->tuned) {
             pick.tuned = true;
             pick.solution = row->solution;
         }

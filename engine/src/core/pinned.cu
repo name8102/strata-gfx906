@@ -4,7 +4,7 @@
 
 namespace strata::core {
 
-PinnedArena::PinnedArena(uint64_t bytes) {
+PinnedArena::PinnedArena(uint64_t bytes, bool pin_now) {
     constexpr uint64_t huge_page = 2ull << 20;
     if (!bytes || bytes > UINT64_MAX - huge_page) { note_ = "invalid pinned arena extent"; return; }
     capacity_ = (bytes + huge_page - 1) / huge_page * huge_page;
@@ -16,21 +16,35 @@ PinnedArena::PinnedArena(uint64_t bytes) {
         if (memory != MAP_FAILED) (void) madvise(memory, capacity_, MADV_HUGEPAGE);
     }
     if (memory == MAP_FAILED) { note_ = "cannot map expert host backing"; return; }
-    // Registration faults pages before the loader writes them. Do not clear the
-    // mapping: every expert byte is overwritten, and no spare blob is read.
-    const auto status = hipHostRegister(memory, capacity_, hipHostRegisterDefault);
-    if (status != hipSuccess) {
-        note_ = std::string("cannot register expert host backing: ") + hipGetErrorString(status);
-        (void) munmap(memory, capacity_);
-        return;
-    }
     base_ = memory;
-    note_ = huge ? "registered host backing (2 MiB huge pages)" : "registered host backing (THP requested)";
+    if (pin_now && !pin()) {
+        (void) munmap(base_, capacity_);
+        base_ = nullptr;
+    }
+}
+
+bool PinnedArena::pin() {
+    if (!base_ || pinned_) return pinned_;
+    const auto status = hipHostRegister(base_, capacity_, hipHostRegisterMapped);
+    if (status == hipSuccess) return pinned_ = true;
+    note_ = std::string("cannot register host backing: ") + hipGetErrorString(status);
+    return false;
+}
+
+bool PinnedArena::unpin() {
+    if (!pinned_) return true;
+    const auto status = hipHostUnregister(base_);
+    if (status != hipSuccess) {
+        note_ = std::string("cannot unregister host backing: ") + hipGetErrorString(status);
+        return false;
+    }
+    pinned_ = false;
+    return true;
 }
 
 PinnedArena::~PinnedArena() {
     if (!base_) return;
-    (void) hipHostUnregister(base_);
+    if (pinned_) (void) hipHostUnregister(base_);
     (void) munmap(base_, capacity_);
 }
 

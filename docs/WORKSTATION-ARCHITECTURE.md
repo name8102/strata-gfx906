@@ -144,7 +144,7 @@ QSA 的 KV codec、实际 scale、page map、visible prefix、selection tie/mask
 
 The Workstation keeps fast-math RoPE angles. A precomputed angle table changes the last bits and is not a resource option. Do not allocate a table that this policy does not read.
 
-RAM and SSD images use the same INT8 layout as the resident sequence and Prefill staging. The CPU host backing is authoritative when KV is streamed; GPU slots are replaceable. A prefix restore must mount its running-state checkpoint: KV alone cannot restore the GDN recurrence or the moving index row. Only complete unchanged pages and completed index rows can be shared when a branch is parked. A branch that writes a new suffix must not modify the donor's host segments. Charge each shared allocation once, including while another image is being parked or restored.
+RAM and SSD images use the same INT8 layout as the resident sequence and Prefill staging. The CPU host backing is authoritative when KV is streamed; GPU slots are replaceable. A prefix restore must mount its running-state checkpoint: KV alone cannot restore the GDN recurrence or the moving index row. Only complete unchanged pages and completed index rows can be shared when a branch is parked. A branch that writes a new suffix must not modify the donor's host segments. On a switch, skip a KV range only if the destination image shares the same host allocation and the active sequence has not rewritten that range. Equal tokens do not prove equal KV bytes: different Prefill and Window schedules can produce different rounding. An immutable GDN checkpoint can serve several branches. Charge shared allocations once, including while another image is being parked or restored.
 
 Checkpoints retain the first reusable prompt boundary and limit gaps between later boundaries. They carry the recurrent state, which is large even when a turn adds only a few tokens. Use existing chunk boundaries for periodic checkpoints instead of making the Prefill loan and staging plan depend on a separate checkpoint schedule. An exact saved live state may also restore the prediction and DFlash2 ring. A historical checkpoint restores the target but starts the draft ring from new target taps; proposals from the abandoned branch are not reusable.
 
@@ -154,7 +154,7 @@ Snapshot operations finish before returning. Parallel segmented host copies rema
 
 **Memory/Residency**：权重设备存储、ExpertCache、ExpertSource、host staging/DMA、Prefill loan/refill 的所有权及可见性。保留现有有效实现，确保归还借用槽并发布 residency 后进入全驻留 Verify。不要为了组织结构重写内存调度或把全部专家展开。
 
-Full expert residency is a Workstation requirement, not an adaptive cache policy. The host copy remains necessary because Prefill can borrow a large tail of the GPU allocation. Use the native expert layout for both copies and retain its verified split-Q8 representations; the historical `sm60` name of a shared packing helper does not make that layout CUDA-only. Host registration failure must be a load error, not a silent pageable, remote or CPU-compute fallback. Do not clear payloads that the loader or executor must overwrite before they become visible; alignment tails and persistent recurrence/index state still need initialization.
+Full expert residency is a Workstation requirement during execution, not an adaptive cache policy. Prefill can borrow a large tail of the expert arena. Its refill source is the same native host image that restores GPU residency; a separate standby image would duplicate the largest allocation. Keep the prepared host image and session state independent of the GPU binding. Registration and mapped aliases belong to the GPU binding, not to the lifetime of the weights. Registration failure must be a load error, not a pageable or CPU-compute fallback. Do not clear payloads that the loader or executor overwrites before use. Initialize alignment tails and persistent recurrence and index state.
 
 **Async**：反量化双 scratch 槽以 producer-ready / last-reader-release 表达所有权，side-stream 与 compute fallback 必须正确 join。强制复现小 scratch/转换失败/row-slice 路径，修正已识别的跨流依赖缺口。HC scratch 保持 compute-only；PLE host upload 与设备输入发布分别管理；不把 PLE ready 混入 expert-only 信号。正常路径不增加无用同步。
 
@@ -165,7 +165,7 @@ Full expert residency is a Workstation requirement, not an adaptive cache policy
 ## 7. 运行时和分派
 
 以清晰所有者重建 generate.cpp 的有效部分，而不是将原 engine_main 及 lambda 整体迁移：
-- EngineBuilder：配置、geometry、tokenizer、设备、模型权重绑定和资源装配。
+- ModelResidency: Keep the host model and sessions across device bindings. The request FIFO is the only owner of load and park commands. Do not capture a graph until the new device addresses are bound.
 - MemoryPlanner：当前单卡容量、expert residency、KV 和 Prefill loan 规划；复用现有 plan 成本计算的相关部分。
 - InferenceEngine：建立/绑定序列、prefill、窗口生成、commit、会话生命周期。
 - Scheduler：实际需要的请求排队、会话切换和取消；当前不提前实现 layer-major 或跨请求 GPU 合批。

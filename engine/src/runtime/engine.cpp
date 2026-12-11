@@ -4,6 +4,7 @@
 #include "dflash2.hpp"
 
 #include "strata/backend/hip/rocblas_gemm.hpp"
+#include "strata/core/conversation_snapshot.hpp"
 #include "strata/core/device.hpp"
 #include "strata/core/expert_cache.hpp"
 #include "strata/core/expert_source.hpp"
@@ -81,31 +82,48 @@ public:
 
 }  // namespace
 
-struct InferenceEngine::Model {
+struct InferenceEngine::HostModel {
     core::ModelGeometry geometry;
+    kernels::PleTable ple;
+    kernels::PleConsts ple_constants = kernels::ple_artifact_consts();
+    kernels::RopeScaling rope;
+    std::vector<int32_t> stop_ids;
+    std::vector<ops::BoundExpertWeights> expert_weights;
+    std::vector<std::pair<int32_t, int32_t>> ranked;
+    std::unique_ptr<core::PinnedArena> canonical;
+    core::WeightTable weights;
+    core::NativeDense::Prepared dense;
+    core::NativeHead::Prepared head;
+    core::NativeEmbed::Prepared embed;
+    core::ArenaExpertSource experts;
+    Dflash2Decoder::Prepared draft;
+    backend::hip::GemmTuning tuning;
+    std::unique_ptr<ConversationStore> conversations;
+};
+
+struct InferenceEngine::Model {
+    explicit Model(HostModel& source) : host(source), geometry(source.geometry) {}
+    HostModel& host;
+    const core::ModelGeometry& geometry;
     std::unique_ptr<core::DeviceArena> canonical;
     core::WeightTable weights;
     core::NativeDense dense;
     core::NativeEmbed embed;
     core::NativeHead head;
-    kernels::PleTable ple;
-    kernels::PleConsts ple_constants = kernels::ple_artifact_consts();
-    kernels::RopeScaling rope;
     kernels::PleWeights ple_weights;
     model::qwen4::HeadWeights head_weights{};
-    std::vector<int32_t> stop_ids;
-    std::vector<ops::BoundExpertWeights> expert_weights;
     DiagnosticsConfig diagnostics;
 
     model::qwen4::ModelView view() {
-        return {geometry, weights, embed, head, ple, ple_constants, rope, ple_weights, head_weights, expert_weights,
+        return {geometry, weights, embed, head, host.ple, host.ple_constants, host.rope, ple_weights, head_weights, host.expert_weights,
                 diagnostics.trace_operators, diagnostics.qsa_fixture, diagnostics.qsa_fixture_layer,
                 diagnostics.qsa_fixture_last, diagnostics.moe_fixture, diagnostics.moe_fixture_layer};
     }
 };
 
 struct InferenceEngine::ExpertMemory {
-    core::ArenaExpertSource source;
+    explicit ExpertMemory(core::ArenaExpertSource& backing) : source(backing) {}
+    core::ArenaExpertSource& source;
     core::ExpertCache cache;
 
     bool transfer_pending = false;
@@ -114,6 +132,8 @@ struct InferenceEngine::ExpertMemory {
     // live if assembly fails before the startup copy fence.
     ~ExpertMemory() {
         if (transfer_pending) (void) hipStreamSynchronize(nullptr);
+        std::string err;
+        if (!source.unpin(err)) std::fprintf(stderr, "%s\n", err.c_str());
     }
 };
 
@@ -131,7 +151,9 @@ struct InferenceEngine::ExecutionContext {
 };
 
 InferenceEngine::InferenceEngine() = default;
-InferenceEngine::~InferenceEngine() = default;
+InferenceEngine::~InferenceEngine() {
+    if (conversations_) conversations_->set_draft(nullptr);
+}
 const LoadInfo& InferenceEngine::load_info() const { return info_; }
 
 void InferenceEngine::validate_prompt(std::span<const int32_t> tokens) const {
@@ -427,7 +449,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         const bool timing = diagnostics_.decode_timing;
         int64_t first = last;
         std::array<int32_t, max_window> rows;
-        const auto& stop_ids = model_->stop_ids;
+        const auto& stop_ids = host_->stop_ids;
         const auto stop = [&](int32_t id) { return std::find(stop_ids.begin(), stop_ids.end(), id) != stop_ids.end(); };
         while (static_cast<int>(result.tokens.size()) < max_new) {
             if (cancelled()) {
@@ -618,7 +640,18 @@ uint64_t InferenceEngine::state_fingerprint() const {
     return hash;
 }
 
-std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config) {
+ModelResidency::ModelResidency(EngineConfig config) : config_(std::move(config)) {}
+ModelResidency::~ModelResidency() {
+    engine_.reset();
+    core::release_conversation_copy_resources();
+}
+
+InferenceEngine& ModelResidency::load(int generation_width) {
+    if (engine_) return *engine_;
+    const auto& config = config_;
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    const auto elapsed = [](auto from) { return std::chrono::duration<double>(Clock::now() - from).count(); };
     if (config.context_cells < 2 || config.context_cells > 524288)
         throw std::invalid_argument("logical context capacity must be between 2 and 524288 cells");
     if (config.resident_kv_cells < 0 || config.resident_kv_cells > config.context_cells)
@@ -630,99 +663,133 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
     if (arch.substr(0, arch.find(':')) != "gfx906" || device.warpSize != 64)
         throw std::runtime_error("this engine requires a gfx906 GPU with wave64");
 
+    const bool warm = host_ != nullptr;
+    std::string err;
+    if (!host_) {
+        auto prepared = std::make_unique<InferenceEngine::HostModel>();
+        auto& host = *prepared;
+        auto& g = host.geometry;
+        const auto shards = gguf_split_paths(config.model);
+        {
+            const GgufFile meta(shards.front());
+            int64_t top_k;
+            if (!core::geometry_from_gguf(meta, g, top_k, err)) throw std::runtime_error(err);
+            if (!(err = core::compiled_geometry_mismatch(g)).empty()) throw std::runtime_error(err);
+            for (const auto* key : {"tokenizer.ggml.eos_token_id", "tokenizer.ggml.eot_token_id", "tokenizer.ggml.eom_token_id"})
+                if (const auto* v = meta.get(key); v && v->u < static_cast<uint64_t>(g.n_vocab)) host.stop_ids.push_back(v->u);
+            const auto prefix = std::string(model_family_arch(g.family));
+            if (const auto* v = meta.get(prefix + ".rope.freq_base"); v && v->num() > 1) host.rope.freq_base = v->num();
+            if (const auto* v = meta.get(prefix + ".rope.scaling.type"); v && v->s != "none")
+                throw std::runtime_error("the resident Prefill path requires an unscaled RoPE model");
+            const auto array = [&](const char* key) {
+                std::vector<uint64_t> out;
+                if (const auto* v = meta.get(prefix + key); v && v->type == MetaType::ARRAY)
+                    for (const auto& e : v->items) out.push_back(e.u);
+                return out;
+            };
+            const auto mult = array(".ple.layer_multipliers"), vocab = array(".ple.head_vocab_sizes"), offsets = array(".ple.head_offsets");
+            if ((!mult.empty() || !vocab.empty() || !offsets.empty()) &&
+                !kernels::ple_consts_from_arrays(mult, vocab, offsets, 0, host.ple_constants, err)) throw std::runtime_error(err);
+        }
+        const auto fixture_layer = config.diagnostics.qsa_fixture_layer;
+        if (!config.diagnostics.qsa_fixture.empty() &&
+            (fixture_layer < 0 || fixture_layer >= host.geometry.n_layers || !core::is_qsa_layer(host.geometry, fixture_layer)))
+            throw std::invalid_argument("QSA fixture layer is not a QSA layer in this model");
+        if (!config.diagnostics.moe_fixture.empty() &&
+            (config.diagnostics.moe_fixture_layer < 0 || config.diagnostics.moe_fixture_layer >= host.geometry.n_layers))
+            throw std::invalid_argument("MoE fixture layer is out of range");
+        if (!kernels::cpu::expert_layout_load(config.pack, g.n_layers, g.n_expert, err)) throw std::runtime_error(err);
+        const auto& layout = kernels::cpu::expert_layout();
+        if (!layout.native || layout.fmt.size() != static_cast<size_t>(g.n_layers))
+            throw std::runtime_error("a native Qwen4 expert pack is required");
+        host.expert_weights.reserve(g.n_layers);
+        for (const auto& f : layout.fmt) {
+            if (f.n_embd != g.n_embd || f.n_ff != g.n_ff ||
+                !kernels::native_expert_supported(f.gu_type, f.d_type, f.n_embd, f.n_ff))
+                throw std::runtime_error("expert pack contains a format or shape that the GPU cannot run");
+            const auto w = kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
+            if (w.up_off != f.up_off || w.down_off != f.down_off || w.bytes != f.bytes)
+                throw std::runtime_error("native expert kernel layout does not match the pack");
+            host.expert_weights.push_back({w, kernels::native_expert_i8_supported(w)});
+        }
+
+        std::set<std::string> skip;
+        if (!core::NativeDense::served_names(shards, true, skip, err) ||
+            !core::NativeDense::keep_unquantized_ple_key(config.pack, skip, err))
+            throw std::runtime_error(err);
+        skip.insert("output.weight");
+        skip.insert("token_embd.weight");
+        uint64_t canonical_bytes;
+        if (!core::WeightTable::pool_bytes(config.pack, canonical_bytes, err, &skip)) throw std::runtime_error(err);
+        host.canonical = std::make_unique<core::PinnedArena>(canonical_bytes, false);
+        if (!host.canonical->valid()) throw std::runtime_error(host.canonical->note());
+        if (!host.weights.load(config.pack, host.canonical->data(), canonical_bytes, err, &skip, /*host=*/true) ||
+            !core::NativeDense::prepare(shards, host.weights, host.dense, err, true) ||
+            !core::NativeHead::prepare(shards, g.n_embd, g.n_vocab, host.head, err) ||
+            !core::NativeEmbed::prepare(shards, g.n_embd, g.n_vocab, host.embed, err))
+            throw std::runtime_error(err);
+        const auto* output = host.weights.find("output.weight");
+        if (!output || output->ne0 != g.n_embd || output->ne1 != g.n_vocab)
+            throw std::runtime_error("output weight does not match model geometry");
+        kernels::PleIoOptions ple_io;
+        ple_io.mode = kernels::PleIo::Mmap;
+        ple_io.lock = true;
+        if (!host.ple.open(config.ple, err, ple_io)) throw std::runtime_error(err);
+        if (std::string_view(host.ple.format()) != "BF16") throw std::runtime_error("the PLE table must use BF16");
+
+        int64_t profile_slots;
+        if (!core::read_expert_profile(config.expert_profile, g.n_layers, g.n_expert, host.ranked, profile_slots, err))
+            throw std::runtime_error(err);
+        host.experts.set_gguf(config.model);
+        if (!host.experts.open(config.pack, g.n_layers, g.n_expert, 0, err)) throw std::runtime_error(err);
+        core::SessionInputs inputs;
+        inputs.native_shards = shards;
+        inputs.ple = config.ple;
+        inputs.pack = config.pack;
+        inputs.experts = host.experts.model_inputs();
+        auto files = core::session_model_inputs(inputs);
+        files.push_back({"dense manifest", config.pack + "/index.txt"});
+        files.push_back({"dense pack", config.pack + "/dense.bin", true});
+        if (!config.draft_model.empty())
+            files.push_back({config.draft_block_input ? "draft block input" : "draft output", config.draft_model});
+        host.conversations = std::make_unique<ConversationStore>(config.session_cache_bytes, std::move(files), host.rope,
+                                                                  config.draft_vocab, config.diagnostics.kv_stats);
+        host_ = std::move(prepared);
+    }
+    const auto upload_start = Clock::now();
+    auto& host = *host_;
+    const auto& g = host.geometry;
     auto engine = std::unique_ptr<InferenceEngine>(new InferenceEngine);
+    engine->host_ = &host;
     engine->graph_ = config.graph;
     engine->diagnostics_ = config.diagnostics;
     engine->execution_ = std::make_unique<InferenceEngine::ExecutionContext>();
     auto& exec = *engine->execution_;
     exec.gemm_config = config.gemm;
-    exec.gemm = backend::hip::bind_gemm(exec.stream, &exec.gemm_config);
-    auto& model = *(engine->model_ = std::make_unique<InferenceEngine::Model>());
+    exec.gemm = backend::hip::bind_gemm(exec.stream, &exec.gemm_config, &host.tuning);
+    auto& model = *(engine->model_ = std::make_unique<InferenceEngine::Model>(host));
     model.diagnostics = config.diagnostics;
-    const auto fixture_layer = model.diagnostics.qsa_fixture_layer;
-    if (!model.diagnostics.qsa_fixture.empty() &&
-        (fixture_layer < 0 || fixture_layer >= model.geometry.n_layers || !core::is_qsa_layer(model.geometry, fixture_layer)))
-        throw std::invalid_argument("QSA fixture layer is not a QSA layer in this model");
-    if (!model.diagnostics.moe_fixture.empty() &&
-        (model.diagnostics.moe_fixture_layer < 0 || model.diagnostics.moe_fixture_layer >= model.geometry.n_layers))
-        throw std::invalid_argument("MoE fixture layer is out of range");
-    auto& g = model.geometry;
-    const auto shards = gguf_split_paths(config.model);
-    std::string err;
-    {
-        const GgufFile meta(shards.front());
-        int64_t top_k;
-        if (!core::geometry_from_gguf(meta, g, top_k, err)) throw std::runtime_error(err);
-        if (!(err = core::compiled_geometry_mismatch(g)).empty()) throw std::runtime_error(err);
-        for (const auto* key : {"tokenizer.ggml.eos_token_id", "tokenizer.ggml.eot_token_id", "tokenizer.ggml.eom_token_id"})
-            if (const auto* v = meta.get(key); v && v->u < static_cast<uint64_t>(g.n_vocab)) model.stop_ids.push_back(v->u);
-        const auto prefix = std::string(model_family_arch(g.family));
-        if (const auto* v = meta.get(prefix + ".rope.freq_base"); v && v->num() > 1) model.rope.freq_base = v->num();
-        if (const auto* v = meta.get(prefix + ".rope.scaling.type"); v && v->s != "none")
-            throw std::runtime_error("the resident Prefill path requires an unscaled RoPE model");
-        const auto array = [&](const char* key) {
-            std::vector<uint64_t> out;
-            if (const auto* v = meta.get(prefix + key); v && v->type == MetaType::ARRAY)
-                for (const auto& e : v->items) out.push_back(e.u);
-            return out;
-        };
-        const auto mult = array(".ple.layer_multipliers"), vocab = array(".ple.head_vocab_sizes"), offsets = array(".ple.head_offsets");
-        if ((!mult.empty() || !vocab.empty() || !offsets.empty()) &&
-            !kernels::ple_consts_from_arrays(mult, vocab, offsets, 0, model.ple_constants, err)) throw std::runtime_error(err);
-    }
-    if (!kernels::cpu::expert_layout_load(config.pack, g.n_layers, g.n_expert, err)) throw std::runtime_error(err);
-    const auto& layout = kernels::cpu::expert_layout();
-    if (!layout.native || layout.fmt.size() != static_cast<size_t>(g.n_layers))
-        throw std::runtime_error("a native Qwen4 expert pack is required");
-    model.expert_weights.reserve(g.n_layers);
-    for (const auto& f : layout.fmt) {
-        if (f.n_embd != g.n_embd || f.n_ff != g.n_ff ||
-            !kernels::native_expert_supported(f.gu_type, f.d_type, f.n_embd, f.n_ff))
-            throw std::runtime_error("expert pack contains a format or shape that the GPU cannot run");
-        const auto w = kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
-        if (w.up_off != f.up_off || w.down_off != f.down_off || w.bytes != f.bytes)
-            throw std::runtime_error("native expert kernel layout does not match the pack");
-        model.expert_weights.push_back({w, kernels::native_expert_i8_supported(w)});
-    }
-
-    std::set<std::string> skip;
-    if (!core::NativeDense::served_names(shards, true, skip, err) ||
-        !core::NativeDense::keep_unquantized_ple_key(config.pack, skip, err))
-        throw std::runtime_error(err);
-    skip.insert("output.weight");
-    skip.insert("token_embd.weight");
-    uint64_t canonical_bytes;
-    if (!core::WeightTable::pool_bytes(config.pack, canonical_bytes, err, &skip)) throw std::runtime_error(err);
+    const auto canonical_bytes = host.weights.report().arena_bytes;
     model.canonical = std::make_unique<core::DeviceArena>(canonical_bytes);
-    if (!model.weights.load(config.pack, model.canonical->base(), canonical_bytes, err, &skip) ||
-        !model.dense.load(shards, model.weights, err, true) || !model.weights.bind_qwen4(g, err))
+    check(hipMemcpy(model.canonical->base(), host.canonical->data(), canonical_bytes, hipMemcpyHostToDevice), "upload canonical weights");
+    model.weights = host.weights.device_view(host.canonical->data(), model.canonical->base());
+    if (!model.dense.upload(host.dense, model.weights, err) || !model.weights.bind_qwen4(g, err) ||
+        !model.embed.bind(host.embed, err) || !model.head.upload(host.head, err))
         throw std::runtime_error(err);
     model.ple_weights = model::qwen4::bind_ple(model.weights);
     model.head_weights = model::qwen4::bind_head(model.weights);
-    const auto* output = model.weights.find("output.weight");
-    if (!output || output->ne0 != g.n_embd || output->ne1 != g.n_vocab)
-        throw std::runtime_error("output weight does not match model geometry");
-    if (!model.embed.load(shards, g.n_embd, g.n_vocab, err) || !model.head.load(shards, g.n_embd, g.n_vocab, err))
-        throw std::runtime_error(err);
-    kernels::PleIoOptions ple_io;
-    ple_io.mode = kernels::PleIo::Mmap;
-    ple_io.lock = true;
-    if (!model.ple.open(config.ple, err, ple_io)) throw std::runtime_error(err);
-    if (std::string_view(model.ple.format()) != "BF16") throw std::runtime_error("the PLE table must use BF16");
-
     if (!config.draft_model.empty())
-        engine->drafter_ = std::make_unique<Dflash2Decoder>(config.draft_model, config.draft_vocab, model.view(), config.draft_block_input);
+        engine->drafter_ = std::make_unique<Dflash2Decoder>(config.draft_model, config.draft_vocab, model.view(),
+                                                          config.draft_block_input, host.head, host.draft);
 
-    std::vector<std::pair<int32_t, int32_t>> ranked;
-    int64_t profile_slots;
-    if (!core::read_expert_profile(config.expert_profile, g.n_layers, g.n_expert, ranked, profile_slots, err))
+    const auto& ranked = host.ranked;
+    const auto plan = MemoryPlanner::plan(g, config, kernels::cpu::expert_layout(), ranked);
+    auto& experts = *(engine->experts_ = std::make_unique<InferenceEngine::ExpertMemory>(host.experts));
+    const auto expert_pin_start = Clock::now();
+    if (!experts.source.pin(err) || !experts.cache.open_sized(plan.slot_bytes, g.n_layers, g.n_expert, err))
         throw std::runtime_error(err);
-    const auto plan = MemoryPlanner::plan(g, config, layout, ranked);
-    auto& experts = *(engine->experts_ = std::make_unique<InferenceEngine::ExpertMemory>());
-    experts.source.set_gguf(config.model);
-    if (!experts.source.open(config.pack, g.n_layers, g.n_expert, 0, err) ||
-        !experts.cache.open_sized(plan.slot_bytes, g.n_layers, g.n_expert, err))
-        throw std::runtime_error(err);
+    const auto expert_upload_start = Clock::now();
+    uint64_t expert_payload = 0;
     experts.transfer_pending = true;
     for (size_t i = 0; i < ranked.size(); ++i) {
         const auto [layer, expert] = ranked[i];
@@ -730,33 +797,50 @@ std::unique_ptr<InferenceEngine> EngineBuilder::build(const EngineConfig& config
         const auto* blob = experts.source.blob_at(layer, expert);
         if (slot == core::kNotResident || !blob) throw std::runtime_error("cannot bind an expert to its device slot");
         if (!experts.cache.fill_slot_queued(slot, blob, err, plan.slot_bytes[i])) throw std::runtime_error(err);
+        expert_payload += plan.slot_bytes[i];
     }
     if (!experts.cache.sync_queued(err)) throw std::runtime_error(err);
     experts.transfer_pending = false;
+    std::fprintf(stderr, "Model experts: pin and allocate=%.6f s upload=%.6f s payload=%llu bytes\n",
+                 std::chrono::duration<double>(expert_upload_start - expert_pin_start).count(), elapsed(expert_upload_start),
+                 static_cast<unsigned long long>(expert_payload));
     const auto [layer, expert] = ranked.front();
-    if (!experts.cache.verify_slot(experts.cache.slot_of(layer, expert), experts.source.blob_at(layer, expert),
-                                   err, plan.slot_bytes.front()))
+    if (!warm && !experts.cache.verify_slot(experts.cache.slot_of(layer, expert), experts.source.blob_at(layer, expert),
+                                            err, plan.slot_bytes.front()))
         throw std::runtime_error(err);
 
-    core::SessionInputs inputs;
-    inputs.native_shards = shards;
-    inputs.ple = config.ple;
-    inputs.pack = config.pack;
-    inputs.experts = experts.source.model_inputs();
-    auto files = core::session_model_inputs(inputs);
-    files.push_back({"dense manifest", config.pack + "/index.txt"});
-    files.push_back({"dense pack", config.pack + "/dense.bin", true});
-    if (!config.draft_model.empty())
-        files.push_back({config.draft_block_input ? "draft block input" : "draft output", config.draft_model});
-    engine->conversations_ = std::make_unique<ConversationStore>(config.session_cache_bytes, std::move(files), model.rope,
-                                                                 engine->drafter_.get(), config.draft_vocab,
-                                                                 config.diagnostics.kv_stats);
+    engine->conversations_ = host.conversations.get();
+    engine->conversations_->set_draft(engine->drafter_.get());
     engine->sequence_layout_ = std::make_unique<state::ResidentSequenceLayout>(plan.sequence);
     engine->info_ = {device.name, g.n_layers, canonical_bytes + model.dense.allocated_bytes() + model.head.weight_bytes(),
-                     model.ple.rows(), plan.sequence.bytes(), plan.sequence.host_bytes(), config.context_cells,
-                     plan.sequence.resident_cells(), experts.cache.resident(),
-                     g.n_layers * g.n_expert, g.n_embd};
-    return engine;
+                     host.ple.rows(), plan.sequence.bytes(), plan.sequence.host_bytes(), config.context_cells,
+                     plan.sequence.resident_cells(), experts.cache.resident(), g.n_layers * g.n_expert, g.n_embd};
+    const auto graph_start = Clock::now();
+    if (generation_width) engine->prepare_generation(generation_width);
+    const auto restore_start = Clock::now();
+    if (engine->conversations_->suspended()) {
+        engine->bind_sequence();
+        engine->conversations_->resume(*engine->sequence_, g);
+    }
+    std::fprintf(stderr, "Model load: %s host=%.6f s device=%.6f s generation=%.6f s restore=%.6f s\n",
+                 warm ? "RAM" : "cold", std::chrono::duration<double>(upload_start - start).count(),
+                 std::chrono::duration<double>(graph_start - upload_start).count(),
+                 std::chrono::duration<double>(restore_start - graph_start).count(), elapsed(restore_start));
+    engine_ = std::move(engine);
+    return *engine_;
+}
+
+void ModelResidency::suspend() {
+    if (!engine_) return;
+    const auto start = std::chrono::steady_clock::now();
+    engine_->require_committed_window();
+    if (engine_->sequence_) host_->conversations->suspend(*engine_->sequence_, host_->geometry);
+    const auto release = std::chrono::steady_clock::now();
+    engine_.reset();
+    core::release_conversation_copy_resources();
+    std::fprintf(stderr, "Model suspend: session=%.6f s device=%.6f s\n",
+                 std::chrono::duration<double>(release - start).count(),
+                 std::chrono::duration<double>(std::chrono::steady_clock::now() - release).count());
 }
 
 }  // namespace strata::runtime

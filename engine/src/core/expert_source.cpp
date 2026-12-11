@@ -93,7 +93,7 @@ bool ArenaExpertSource::open(const std::string& pack, int64_t layers, int64_t ex
             error = "insufficient host memory for expert backing and 512 MiB headroom";
             return false;
         }
-        auto arena = std::make_unique<PinnedArena>(layout.total);
+        auto arena = std::make_unique<PinnedArena>(layout.total, false);
         if (!arena->valid()) { error = arena->note(); return false; }
         std::atomic<int64_t> next{0};
         std::atomic<bool> bad{false};
@@ -161,6 +161,18 @@ bool ArenaExpertSource::open(const std::string& pack, int64_t layers, int64_t ex
         error = std::string("expert source: ") + e.what();
         return false;
     }
+}
+
+bool ArenaExpertSource::pin(std::string& error) {
+    if (arena_ && arena_->pin()) return true;
+    error = arena_ ? arena_->note() : "expert backing is not loaded";
+    return false;
+}
+
+bool ArenaExpertSource::unpin(std::string& error) {
+    if (!arena_ || arena_->unpin()) return true;
+    error = arena_->note();
+    return false;
 }
 
 const uint8_t* ArenaExpertSource::blob_at(int64_t layer, int64_t expert) const {

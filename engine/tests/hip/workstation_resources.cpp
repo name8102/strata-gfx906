@@ -14,7 +14,7 @@ namespace {
 void require(bool ok, const std::string& why) { if (!ok) throw std::runtime_error(why); }
 void check(hipError_t e) { require(e == hipSuccess, hipGetErrorString(e)); }
 void same(const core::SavedConversation& a, const core::SavedConversation& b) {
-    require(a.live.ids == b.live.ids && a.live.gdn == b.live.gdn && a.live.ple == b.live.ple &&
+    require(a.live.ids == b.live.ids && a.live.gdn() == b.live.gdn() && a.live.ple == b.live.ple &&
             a.live.tails == b.live.tails && a.live.dead == b.live.dead && a.live.block_pos == b.live.block_pos,
             "running state changed across restore");
     for (size_t j = 0; j < a.kv.size(); ++j) {
@@ -97,7 +97,7 @@ void sequence(bool streamed) {
     // A malformed final layer must be rejected before any earlier layer or
     // recurrence write. Poison the saved recurrence to make early writes visible.
     auto malformed = original;
-    malformed.live.gdn[0] ^= 1;
+    malformed.live.edit_gdn()[0] ^= 1;
     require(malformed.kv.front().k.visit(0, 1, [](uint8_t* p, size_t, size_t) { *p ^= 1; return true; }), "alter malformed first layer");
     malformed.kv.back().k.resize(0);
     require(core::conversation_snapshot_restore(malformed, seq, g, error) == core::ConversationRestore::invalid,
@@ -111,14 +111,28 @@ void sequence(bool streamed) {
     require(core::conversation_snapshot_save(restored, view, seq, g, error, std::move(reuse), &kept), error);
     require(kept > 0, "unchanged pages were not retained");
     same(original, restored);
-    // Prefix restore mounts the matching running state, including the moving
-    // index row that the donor has advanced past.
-    require(core::conversation_snapshot_restore_at(original, original.checkpoints.front(), seq, g, error) ==
+    // The resident sequence still holds the shared prefix. Damage the tail
+    // page to make an incorrect skip visible in the saved image below.
+    auto lineage = core::conversation_snapshot_borrow_kv(original, seq, g, count);
+    const int64_t whole_pages = prefix.ids.size() / s.page_size;
+    const auto q = seq.qsa(0);
+    const auto offset = state::Int8KvLayout(s, whole_pages).code_bytes();
+    if (offset < image.code_bytes()) {
+        if (streamed) std::memset(q.host_cpu.k_q + offset, 0xed, 1);
+        else check(hipMemset(q.k + offset, 0xed, 1));
+    }
+    const auto shared = core::conversation_snapshot_shared_kv(original, lineage, seq, g, prefix.ids.size());
+    require(shared.front()[0] == offset && offset > 0, "incorrect shared whole-page extent");
+    const auto unrelated = core::conversation_snapshot_shared_kv(restored, lineage, seq, g, prefix.ids.size());
+    require(unrelated.front()[0] == 0, "equal data without allocation identity must be copied");
+    core::ConversationRestoreTiming transfers;
+    require(core::conversation_snapshot_restore_at(original, original.checkpoints.front(), seq, g, error, shared, &transfers) ==
             core::ConversationRestore::restored, error);
+    require(transfers.shared > 0 && transfers.device > 0, "missing shared or moving index bytes");
     require(seq.committed() == count - 7, "prefix checkpoint did not publish tokens");
     core::SavedConversation short_image;
     require(core::conversation_snapshot_save(short_image, {prefix.ids, images, checkpoints}, seq, g, error), error);
-    require(short_image.live.gdn == prefix.gdn && short_image.live.ple == prefix.ple &&
+    require(short_image.live.gdn() == prefix.gdn() && short_image.live.ple == prefix.ple &&
             short_image.live.tails == prefix.tails && short_image.live.dead == prefix.dead &&
             short_image.live.block_pos == prefix.block_pos, "prefix running state not recovered");
     for (int64_t j = 0; j < g.n_qsa_layers(); ++j) {

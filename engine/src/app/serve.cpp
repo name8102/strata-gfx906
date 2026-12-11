@@ -180,22 +180,43 @@ double ms(Clock::time_point start) {
 }
 }  // namespace
 
-int serve(runtime::InferenceEngine& engine, int width, double draft_confidence, const std::string& dump_logits) {
-    const auto& info = engine.load_info();
+int serve(const runtime::EngineConfig& config, int width, double draft_confidence, const std::string& dump_logits) {
+    if (config.context_cells < 2 || config.context_cells > 524288 || config.resident_kv_cells > config.context_cells)
+        throw std::invalid_argument("invalid context capacity");
+    runtime::ModelResidency residency(config);
+    const auto load = [&]() -> runtime::InferenceEngine& {
+        const bool already_resident = residency.resident();
+        auto& engine = residency.load(width);
+        if (!already_resident) {
+            const auto& info = engine.load_info();
+            std::cout << "INFO expert_slots=" << info.resident_experts << " expert_total=" << info.total_experts << '\n';
+        }
+        return engine;
+    };
     auto input = std::make_shared<Input>();
     std::thread reader([input] { input->read(); });
-    std::cout << "INFO engine=workstation kv=int8 images=1 expert_slots=" << info.resident_experts
-              << " expert_total=" << info.total_experts << "\nREADY " << info.context_cells << " stop\n" << std::flush;
+    std::cout << "INFO engine=workstation kv=int8 images=1\nREADY " << config.context_cells << " stop residency\n" << std::flush;
     size_t dump_index = 0;
     Line line;
     while (input->next(line) && line.text != "QUIT") {
         auto rest = std::string_view(line.text);
         const auto command = take(rest, ' ');
         try {
-            if ((command == "GEN" || command == "GENI") && line.cancel) {
+            if (command == "LOAD" && rest.empty()) {
+                load();
+                std::cout << "LOADED\n" << std::flush;
+            } else if (command == "PARK" && rest.empty()) {
+                residency.suspend();
+                std::cout << "INFO expert_slots=0\nPARKED\n" << std::flush;
+            } else if ((command == "GEN" || command == "GENI") && line.cancel) {
                 const bool vision = command == "GENI";
-                const auto request = parse(rest, info.context_cells, vision);
-                const auto images = vision ? read_vision_input(request.embeddings, request.ids, info.embedding_width, request.image_keys)
+                const auto request = parse(rest, config.context_cells, vision);
+                if (line.cancel->load()) {
+                    std::cout << "DONE 0 " << request.ids.size() << " 0 0 cancel 0 0 0 0 0 0 0 0 0 0\n" << std::flush;
+                    continue;
+                }
+                auto& resident = load();
+                const auto images = vision ? read_vision_input(request.embeddings, request.ids, resident.load_info().embedding_width, request.image_keys)
                                            : std::vector<model::qwen4::ImageInput>{};
                 using std::cout;
                 const auto start = Clock::now();
@@ -233,7 +254,7 @@ int serve(runtime::InferenceEngine& engine, int width, double draft_confidence, 
                                                   user_header.begin(), user_header.end());
                     if (user-request.ids.begin() < turn_prefix) shared_prefix = user-request.ids.begin();
                 }
-                const auto result = engine.generate(request.ids, request.max_new, width, draft_confidence, true, events,
+                const auto result = resident.generate(request.ids, request.max_new, width, draft_confidence, true, events,
                                                     s.temperature > 0 || s.penalty_last_n > 0 ? &s : nullptr,
                                                     turn_prefix, images, shared_prefix);
                 const char* finish = result.finish == Generation::Finish::stop ? "stop" :
@@ -244,8 +265,10 @@ int serve(runtime::InferenceEngine& engine, int width, double draft_confidence, 
             } else if ((command == "SAVE" || command == "RESTORE") && !rest.empty()) {
                 const auto start = Clock::now();
                 try {
-                    const auto size = command == "SAVE" ? engine.save_session(std::string(rest)) : engine.restore_session(std::string(rest));
-                    std::cout << (command == "SAVE" ? "SAVED " : "RESTORED ") << engine.committed() << ' '
+                    if (command == "SAVE" && !residency.resident()) throw std::logic_error("no resident sequence to save");
+                    auto& resident = load();
+                    const auto size = command == "SAVE" ? resident.save_session(std::string(rest)) : resident.restore_session(std::string(rest));
+                    std::cout << (command == "SAVE" ? "SAVED " : "RESTORED ") << resident.committed() << ' '
                               << size << ' ' << ms(start) << '\n' << std::flush;
                 } catch (const std::exception& error) {
                     std::cout << "SERR io 0 " << protocol_error(error) << '\n' << std::flush;

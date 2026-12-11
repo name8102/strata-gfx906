@@ -48,7 +48,19 @@ struct ConversationImageKey {
 struct ConversationCheckpoint {
     std::vector<int32_t> ids;
     std::vector<ConversationImageKey> imgs;
-    std::vector<uint8_t> gdn, ple, tails, dead, block_pos;
+    std::vector<uint8_t> ple, tails, dead, block_pos;
+
+    // A checkpoint's recurrence is immutable after capture. Copies of the
+    // checkpoint share it until a caller explicitly writes a new state.
+    const std::vector<uint8_t>& gdn() const {
+        static const std::vector<uint8_t> empty;
+        return gdn_ ? *gdn_ : empty;
+    }
+    std::vector<uint8_t>& edit_gdn() {
+        if (!gdn_) gdn_ = std::make_shared<std::vector<uint8_t>>();
+        else if (!gdn_.unique()) gdn_ = std::make_shared<std::vector<uint8_t>>(*gdn_);
+        return *gdn_;
+    }
     uint64_t used = 0; // upstream root-pinned/LRU checkpoint retention
     // A shared-prefix pin (the request key pin=N): this checkpoint is the read-only prefix many suffix queries branch
     // from, so retention never evicts it (conv_cache.hpp) and a parked conversation holding it stays parked.  A run-time
@@ -70,11 +82,14 @@ struct ConversationCheckpoint {
 
     size_t bytes() const {
         size_t n = ids.capacity() * sizeof(int32_t) + imgs.capacity() * sizeof(ConversationImageKey) +
-               gdn.capacity() + ple.capacity() + tails.capacity() + dead.capacity() + block_pos.capacity() +
+               gdn().capacity() + ple.capacity() + tails.capacity() + dead.capacity() + block_pos.capacity() +
                stage_parts.capacity() * sizeof(ConversationCheckpoint);
         for (const auto& part : stage_parts) n += part.bytes();
         return n;
     }
+
+private:
+    std::shared_ptr<std::vector<uint8_t>> gdn_;
 };
 
 // Identity-layout K/V pages and completed indexer rows. For streamed layers the
@@ -747,10 +762,21 @@ private:
                         return true;
                     });
         };
-        include(reuse); include(held); include(extra);
+        // Workstation has no stage images. The live checkpoint and all older
+        // boundaries can share recurrence allocations across parked branches.
+        auto include_image = [&](const SavedConversation& image) {
+            include(image);
+            const auto count_gdn = [&](const ConversationCheckpoint& checkpoint) {
+                const auto& gdn = checkpoint.gdn();
+                if (gdn.capacity() && !seen.insert(gdn.data()).second) total -= gdn.capacity();
+            };
+            count_gdn(image.live);
+            for (const auto& checkpoint : image.checkpoints) count_gdn(checkpoint);
+        };
+        include(reuse); include_image(held); include_image(extra);
         if (!guarded_only) include(reuse_);
         for (size_t i = 0; i < entries_.size(); ++i)
-            if (!guarded_only || (guarded_ && serials_[i] == guarded_) || entries_[i].pinned()) include(entries_[i]);
+            if (!guarded_only || (guarded_ && serials_[i] == guarded_) || entries_[i].pinned()) include_image(entries_[i]);
         return total;
     }
 

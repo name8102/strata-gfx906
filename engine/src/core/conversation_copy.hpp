@@ -91,6 +91,21 @@ inline ThreadCopyHandles& thread_copy_handles() {
 /// cudaMemcpyDefault behaviour.
 
 inline constexpr size_t kCopyBounceBytes = 4 << 20;   // pinned staging per thread, sized for one segment visit
+inline thread_local uint8_t* copy_bounce = nullptr;
+
+// Workstation has one device owner. The snapshot has fenced every transfer before parking the GPU.
+inline void release_thread_copy_resources() {
+    auto& handles = thread_copy_handles();
+    for (auto& stream : handles.streams) {
+        if (stream) (void) cudaStreamDestroy(stream);
+        stream = nullptr;
+    }
+    for (auto& event : handles.events) {
+        if (event) (void) cudaEventDestroy(event);
+        event = nullptr;
+    }
+    if (copy_bounce) (void) cudaFreeHost(std::exchange(copy_bounce, nullptr));
+}
 
 /// A device allocation is `device`; `accessible` also covers every host buffer the device can address for the
 /// allocation's lifetime (pinned staging, the registered pack arena, the mapped pool aliases) - a blit may
@@ -214,24 +229,22 @@ inline cudaError_t copy_nonblocking(void* dst, const void* src, size_t bytes, bo
     }
     // One endpoint is plain (not device-accessible) host memory: stage the plain leg through pinned bounce
     // scratch so no blit ever writes or reads pages a free could take away while it runs.
-    struct Bounce { uint8_t* p; };
-    thread_local Bounce* bounce = nullptr;   // never freed: process lifetime, like the streams
-    if (bounce == nullptr) {
+    if (!copy_bounce) {
         void* p = nullptr;
         const cudaError_t e0 = cudaHostAlloc(&p, kCopyBounceBytes, cudaHostAllocDefault);
         if (e0 != cudaSuccess) return e0;
-        bounce = new Bounce{static_cast<uint8_t*>(p)};
+        copy_bounce = static_cast<uint8_t*>(p);
     }
     const bool to_host = src_device;   // device to plain host; the other plain case is plain host to device
     for (size_t off = 0; off < bytes; off += kCopyBounceBytes) {
         const size_t n = std::min(kCopyBounceBytes, bytes - off);
         if (to_host) {
-            e = cudaMemcpyAsync(bounce->p, static_cast<const uint8_t*>(src) + off, n, cudaMemcpyDeviceToHost, s);
+            e = cudaMemcpyAsync(copy_bounce, static_cast<const uint8_t*>(src) + off, n, cudaMemcpyDeviceToHost, s);
             if (e == cudaSuccess) e = cudaStreamSynchronize(s);
-            if (e == cudaSuccess) std::memcpy(static_cast<uint8_t*>(dst) + off, bounce->p, n);
+            if (e == cudaSuccess) std::memcpy(static_cast<uint8_t*>(dst) + off, copy_bounce, n);
         } else {
-            std::memcpy(bounce->p, static_cast<const uint8_t*>(src) + off, n);
-            e = cudaMemcpyAsync(static_cast<uint8_t*>(dst) + off, bounce->p, n, cudaMemcpyHostToDevice, s);
+            std::memcpy(copy_bounce, static_cast<const uint8_t*>(src) + off, n);
+            e = cudaMemcpyAsync(static_cast<uint8_t*>(dst) + off, copy_bounce, n, cudaMemcpyHostToDevice, s);
             if (e == cudaSuccess) e = cudaStreamSynchronize(s);
         }
         if (e != cudaSuccess) return e;
@@ -274,7 +287,7 @@ inline ConversationCheckpoint copy_checkpoint_beating(const ConversationCheckpoi
     ConversationCheckpoint o;
     o.ids = copy_beating(c.ids);
     o.imgs = copy_beating(c.imgs);
-    o.gdn = copy_beating(c.gdn);
+    o.edit_gdn() = copy_beating(c.gdn());
     o.ple = copy_beating(c.ple);
     o.tails = copy_beating(c.tails);
     o.dead = copy_beating(c.dead);
@@ -305,7 +318,7 @@ inline void assign_beating(V& out, const V& src) {
 inline void copy_checkpoint_into(ConversationCheckpoint& o, const ConversationCheckpoint& c) {
     assign_beating(o.ids, c.ids);
     assign_beating(o.imgs, c.imgs);
-    assign_beating(o.gdn, c.gdn);
+    assign_beating(o.edit_gdn(), c.gdn());
     assign_beating(o.ple, c.ple);
     assign_beating(o.tails, c.tails);
     assign_beating(o.dead, c.dead);

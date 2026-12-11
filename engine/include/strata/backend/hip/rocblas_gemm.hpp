@@ -5,6 +5,9 @@
 
 #include <hip/hip_runtime_api.h>
 #include <hipblas/hipblas.h>
+#include <memory>
+
+namespace strata::prefill::rocblas_tuning { class Table; }
 
 namespace strata::backend::hip {
 
@@ -22,7 +25,8 @@ struct Projection {
 using HalfProjection = Projection<ops::F16Output>;
 using FloatProjection = Projection<ops::F32Output>;
 
-GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config);
+using GemmTuning = std::shared_ptr<const prefill::rocblas_tuning::Table>;
+GemmBinding* bind_gemm(hipStream_t stream, const GemmConfig* config, GemmTuning* retained = nullptr);
 void destroy_gemm(GemmBinding* binding);
 void set_gemm_layer(GemmBinding* binding, int64_t layer);
 void launch_half(GemmBinding* binding, hipblasHandle_t handle, hipStream_t stream,

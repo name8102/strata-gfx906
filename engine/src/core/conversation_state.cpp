@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <hip/hip_runtime_api.h>
 
 namespace strata::core {
@@ -57,7 +58,7 @@ bool checkpoint_validate(const ConversationCheckpoint& c, const state::ResidentS
     const auto z = sizes(g);
     const auto layers = g.n_qsa_layers();
     if (c.ids.size() > static_cast<uint64_t>(seq.capacity()) || !c.stage_parts.empty() ||
-        c.gdn.size() != z.gdn || c.ple.size() != z.ple || c.tails.size() != layers * z.tail ||
+        c.gdn().size() != z.gdn || c.ple.size() != z.ple || c.tails.size() != layers * z.tail ||
         c.dead.size() != layers * z.dead || c.block_pos.size() != layers * z.position ||
         !image_keys(c.imgs, c.ids.size()) ||
         std::any_of(c.ids.begin(), c.ids.end(), [&](int32_t id) { return id < 0 || id >= g.n_vocab; }))
@@ -89,7 +90,7 @@ bool metadata_bytes(const ConversationCheckpoint& c, size_t& total) {
     size_t ids = 0, images = 0;
     if (!product(ids, {c.ids.size(), sizeof(int32_t)}) ||
         !product(images, {c.imgs.size(), sizeof(ConversationImageKey)})) return false;
-    for (const auto n : {ids, images, c.gdn.size(), c.ple.size(), c.tails.size(), c.dead.size(), c.block_pos.size()})
+    for (const auto n : {ids, images, c.ple.size(), c.tails.size(), c.dead.size(), c.block_pos.size()})
         if (!add(total, n)) return false;
     return true;
 }
@@ -111,7 +112,7 @@ bool capture_metadata(SavedConversation& image, const ConversationView& view, co
     image.layer_hi = g.n_layers;
     image.live.ids = view.ids;
     image.live.imgs = view.images;
-    image.checkpoints = copy_checkpoints_beating(view.checkpoints);
+    image.checkpoints = view.checkpoints;
     return conversation_checkpoint_save(image.live, seq, g, error);
 }
 // The caller validates all layers before entering this function. Do not publish
@@ -119,7 +120,7 @@ bool capture_metadata(SavedConversation& image, const ConversationView& view, co
 bool checkpoint_restore(const ConversationCheckpoint& c, state::ResidentSequence& seq,
                         const ModelGeometry& g, std::string& error) {
     const auto z = sizes(g);
-    if (!copy(seq.gdn(0), c.gdn.data(), z.gdn, error) ||
+    if (!copy(seq.gdn(0), c.gdn().data(), z.gdn, error) ||
         !copy(seq.ple_history(), c.ple.data(), z.ple, error)) return false;
     for (int64_t j = 0; j < g.n_qsa_layers(); ++j) {
         const auto q = seq.qsa(j);
@@ -142,9 +143,10 @@ bool conversation_checkpoint_save(ConversationCheckpoint& c, const state::Reside
     if (!sync(error)) return false;
     const auto z = sizes(g);
     const auto layers = g.n_qsa_layers();
-    c.gdn.resize(z.gdn); c.ple.resize(z.ple);
+    auto& recurrence = c.edit_gdn();
+    recurrence.resize(z.gdn); c.ple.resize(z.ple);
     c.tails.resize(layers * z.tail); c.dead.resize(layers * z.dead); c.block_pos.resize(layers * z.position);
-    if (!copy(c.gdn.data(), seq.gdn(0), z.gdn, error) ||
+    if (!copy(recurrence.data(), seq.gdn(0), z.gdn, error) ||
         !copy(c.ple.data(), seq.ple_history(), z.ple, error)) return false;
     for (int64_t j = 0; j < layers; ++j) {
         const auto q = seq.qsa(j);
@@ -235,14 +237,37 @@ bool conversation_session_read_limits(SessionReadLimits& limits, const state::Re
     return true;
 }
 
-ConversationRestore conversation_snapshot_restore(const SavedConversation& image, state::ResidentSequence& seq,
-                                                   const ModelGeometry& g, std::string& error) {
-    if (!snapshot_validate(image, seq, g, error)) return ConversationRestore::invalid;
+namespace {
+ConversationRestore restore_parts(const SavedConversation& image, const ConversationCheckpoint& checkpoint,
+                                  state::ResidentSequence& seq, const ModelGeometry& g, std::string& error,
+                                  const ConversationKvPrefix& shared, ConversationRestoreTiming* timing) {
+    if (!shared.empty() && shared.size() != image.kv.size()) {
+        error = "shared KV extent has the wrong layer count";
+        return ConversationRestore::invalid;
+    }
+    using Clock = std::chrono::steady_clock;
+    auto start = timing ? Clock::now() : Clock::time_point{};
+    constexpr std::array<size_t, 5> full{};
     if (!sync(error)) return ConversationRestore::transfer_failed;
     for (size_t j = 0; j < image.kv.size(); ++j)
-        if (!kv_restore(image.kv[j], seq, g, j, image.live.ids.size(), error)) return ConversationRestore::transfer_failed;
-    if (!checkpoint_restore(image.live, seq, g, error)) return ConversationRestore::transfer_failed;
+        if (!kv_restore(image.kv[j], seq, g, j, checkpoint.ids.size(), error, shared.empty() ? full : shared[j], timing))
+            return ConversationRestore::transfer_failed;
+    if (timing) {
+        const auto end = Clock::now();
+        timing->kv_seconds = std::chrono::duration<double>(end - start).count();
+        start = end;
+    }
+    if (!checkpoint_restore(checkpoint, seq, g, error)) return ConversationRestore::transfer_failed;
+    if (timing) timing->running_seconds = std::chrono::duration<double>(Clock::now() - start).count();
     return ConversationRestore::restored;
+}
+}  // namespace
+
+ConversationRestore conversation_snapshot_restore(const SavedConversation& image, state::ResidentSequence& seq,
+                                                   const ModelGeometry& g, std::string& error,
+                                                   const ConversationKvPrefix& shared, ConversationRestoreTiming* timing) {
+    if (!snapshot_validate(image, seq, g, error)) return ConversationRestore::invalid;
+    return restore_parts(image, image.live, seq, g, error, shared, timing);
 }
 
 ConversationKvReuse conversation_snapshot_borrow_kv(const SavedConversation& image, const state::ResidentSequence& seq,
@@ -258,15 +283,15 @@ ConversationKvReuse conversation_snapshot_borrow_kv(const SavedConversation& ima
 
 ConversationRestore conversation_snapshot_restore_at(const SavedConversation& image, const ConversationCheckpoint& checkpoint,
                                                       state::ResidentSequence& seq, const ModelGeometry& g,
-                                                      std::string& error) {
+                                                      std::string& error, const ConversationKvPrefix& shared,
+                                                      ConversationRestoreTiming* timing) {
     if (!snapshot_validate(image, seq, g, error) ||
         std::none_of(image.checkpoints.begin(), image.checkpoints.end(),
                      [&](const auto& c) { return &c == &checkpoint; }))
         return ConversationRestore::invalid;
-    if (!sync(error)) return ConversationRestore::transfer_failed;
-    for (size_t j = 0; j < image.kv.size(); ++j)
-        if (!kv_restore(image.kv[j], seq, g, j, checkpoint.ids.size(), error)) return ConversationRestore::transfer_failed;
-    return checkpoint_restore(checkpoint, seq, g, error) ? ConversationRestore::restored : ConversationRestore::transfer_failed;
+    return restore_parts(image, checkpoint, seq, g, error, shared, timing);
 }
+
+void release_conversation_copy_resources() { conversation_detail::release_thread_copy_resources(); }
 
 }  // namespace strata::core

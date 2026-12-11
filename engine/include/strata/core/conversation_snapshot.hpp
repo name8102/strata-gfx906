@@ -37,13 +37,26 @@ bool conversation_session_read_limits(SessionReadLimits&, const state::ResidentS
 ConversationKvReuse conversation_snapshot_borrow_kv(const SavedConversation&, const state::ResidentSequence&,
                                                     const ModelGeometry&, int64_t upto);
 
+// Extents proven identical by allocation identity and the active sequence's write boundary.
+using ConversationKvPrefix = std::vector<std::array<size_t, 5>>;
+ConversationKvPrefix conversation_snapshot_shared_kv(const SavedConversation&, const ConversationKvReuse& active,
+                                                       const state::ResidentSequence&, const ModelGeometry&, int64_t upto);
+struct ConversationRestoreTiming {
+    size_t shared = 0, host = 0, device = 0;
+    double kv_seconds = 0, running_seconds = 0;
+};
+// Release the synchronous snapshot worker's current-thread transfer scratch.
+void release_conversation_copy_resources();
+
 enum class ConversationRestore { restored, invalid, transfer_failed };
 // Validate the entire image before writing. A transfer failure may leave partial
 // state: the caller must not continue inference. Both restore the running
 // state and publish the tokens for the selected extent.
 ConversationRestore conversation_snapshot_restore(const SavedConversation&, state::ResidentSequence&,
-                                                   const ModelGeometry&, std::string& error);
+                                                   const ModelGeometry&, std::string& error,
+                                                   const ConversationKvPrefix& shared = {}, ConversationRestoreTiming* timing = nullptr);
 ConversationRestore conversation_snapshot_restore_at(const SavedConversation&, const ConversationCheckpoint&,
-                                                      state::ResidentSequence&, const ModelGeometry&, std::string& error);
+                                                      state::ResidentSequence&, const ModelGeometry&, std::string& error,
+                                                      const ConversationKvPrefix& shared = {}, ConversationRestoreTiming* timing = nullptr);
 
 }  // namespace strata::core

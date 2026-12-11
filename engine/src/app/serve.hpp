@@ -2,8 +2,8 @@
 
 #include <string>
 
-namespace strata::runtime { class InferenceEngine; }
+namespace strata::runtime { struct EngineConfig; }
 
 namespace strata::app {
-int serve(runtime::InferenceEngine& engine, int width, double draft_confidence, const std::string& dump_logits);
+int serve(const runtime::EngineConfig& config, int width, double draft_confidence, const std::string& dump_logits);
 }

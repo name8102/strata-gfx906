@@ -22,12 +22,12 @@ static void check(bool ok, const char* label) {
 static ConversationCheckpoint checkpoint(size_t n, bool pinned = false) {
     ConversationCheckpoint c;
     c.ids.assign(n, 42); c.imgs = {{1, 99}};
-    c.gdn.assign(4096, 1); c.ple = {2}; c.tails = {3}; c.dead = {4}; c.block_pos = {5};
+    c.edit_gdn().assign(4096, 1); c.ple = {2}; c.tails = {3}; c.dead = {4}; c.block_pos = {5};
     c.used = n; c.pinned = pinned;
     return c;
 }
 static bool same(const ConversationCheckpoint& a, const ConversationCheckpoint& b) {
-    return a.ids == b.ids && a.imgs == b.imgs && a.gdn == b.gdn && a.ple == b.ple &&
+    return a.ids == b.ids && a.imgs == b.imgs && a.gdn() == b.gdn() && a.ple == b.ple &&
            a.tails == b.tails && a.dead == b.dead && a.block_pos == b.block_pos &&
            a.used == b.used && a.pinned == b.pinned && a.stage_parts.size() == b.stage_parts.size();
 }
@@ -57,7 +57,7 @@ int main() {
         auto freed = session_save_reclaim(chain, cache, live, floor, [] { return std::optional<uint64_t>(0); });
         deny_alloc = false;
         check(chain.size() == 1 && same(chain[0], before), "selected checkpoint unchanged under pressure");
-        check(chain[0].gdn.data() == storage, "checkpoint moved without copying storage");
+        check(chain[0].gdn().data() == storage, "checkpoint moved without copying storage");
         check(freed.checkpoints == 3 && freed.parked == 2 && cache.size() == 1, "pins survive, other entries reclaimed");
         check(cache.evictions() == 2 && cache.retained_bytes() == 0, "cache accounting and retained buffers");
         check(freed.bytes == bytes_before - cache.bytes() + chain_bytes - chain[0].bytes(), "released byte accounting");
@@ -83,7 +83,7 @@ int main() {
     // Admit after any individual step; never clear the whole cache when one release suffices.
     for (int sufficient_after = 1; sufficient_after <= 4; ++sufficient_after) {
         std::vector<ConversationCheckpoint> chain{checkpoint(100), checkpoint(300), checkpoint(300)};
-        auto* selected_storage = chain[1].gdn.data();
+        auto* selected_storage = chain[1].gdn().data();
         ConversationCache cache(1u << 20, 10); park(cache, 10); park(cache, 20);
         std::vector<ConversationKv> kv(1); kv[0].v.resize(100); cache.retain(std::move(kv), 100);
         const auto need = session_save_peak_bytes(session_deepest_checkpoint(chain), live);

@@ -68,9 +68,8 @@ std::vector<ImageGrid> validate_image(const SavedConversation& image, const Mode
 }  // namespace
 
 ConversationStore::ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs,
-                                     const kernels::RopeScaling& rope, Dflash2Decoder* draft,
-                                     std::string draft_vocab, bool kv_stats)
-    : cache_(budget, 16), inputs_(std::move(inputs)), draft_vocab_(std::move(draft_vocab)), draft_(draft), kv_stats_(kv_stats) {
+                                     const kernels::RopeScaling& rope, std::string draft_vocab, bool kv_stats)
+    : cache_(budget, 16), inputs_(std::move(inputs)), draft_vocab_(std::move(draft_vocab)), kv_stats_(kv_stats) {
     core::SessionConfig config;
     config.engine_version = "workstation-runtime-state-1";
     config.backend = "hip";
@@ -132,12 +131,14 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
     std::string err;
     const bool borrow = !rewind && best.tokens && !best.live;
     auto incoming = !rewind && best.live ? cache_.take(best.index) : SavedConversation{};
+    const std::vector<int32_t> live_ids(live.begin(), live.end());
+    auto reuse = cache_.take_reuse_for(live_ids);
+    const auto* donor = borrow ? cache_.find(best.serial) : best.live && !rewind ? &incoming : nullptr;
+    const auto shared_kv = donor ? conversation_snapshot_shared_kv(*donor, reuse, seq, g, best.tokens) : ConversationKvPrefix{};
     auto park = [&] {
         if (!cache_.enabled() || live.empty()) return;
-        std::vector<int32_t> ids(live.begin(), live.end());
-        const ConversationView view{ids, live_keys, checkpoints_};
+        const ConversationView view{live_ids, live_keys, checkpoints_};
         SavedConversation outgoing;
-        auto reuse = cache_.take_reuse_for(ids);
         // Provenance has served its purpose. Only retained KV capacity can
         // offset the physical allocation estimate during this capture.
         std::vector<int32_t>().swap(reuse.ids);
@@ -153,7 +154,7 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
         const auto start = std::chrono::steady_clock::now();
         size_t kept = 0;
         const std::vector<ConversationCheckpoint> empty;
-        if (!conversation_snapshot_save(outgoing, {ids, live_keys, rewind ? checkpoints_ : empty},
+        if (!conversation_snapshot_save(outgoing, {live_ids, live_keys, rewind ? checkpoints_ : empty},
                                         seq, g, err, std::move(reuse), &kept))
             throw std::runtime_error(err);
         if (!rewind) outgoing.checkpoints = std::move(checkpoints_);
@@ -176,11 +177,17 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
     cache_.unguard();
     next_logits.clear();
     const auto resume_start = std::chrono::steady_clock::now();
+    ConversationRestoreTiming restore_timing;
+    auto* timing = kv_stats_ ? &restore_timing : nullptr;
+    double draft_seconds = 0.0;
     const auto resumed = [&](const char* source) {
         if (kv_stats_) {
             const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - resume_start).count();
             std::fprintf(stderr, "RAM resume: %s, %lld tokens in %.6f s; %zu cache bytes\n",
                          source, static_cast<long long>(seq.committed()), elapsed, cache_.sequence_bytes());
+            if (!rewind)
+                std::fprintf(stderr, "RAM transfer: %zu shared KV bytes; %zu host KV bytes; %zu device KV bytes; KV %.6f s; running %.6f s; draft %.6f s\n",
+                             timing->shared, timing->host, timing->device, timing->kv_seconds, timing->running_seconds, draft_seconds);
         }
         return true;
     };
@@ -200,7 +207,7 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
             [](int64_t n, const ConversationCheckpoint& c) { return n < static_cast<int64_t>(c.ids.size()); });
         if (end == donor->checkpoints.begin() || static_cast<int64_t>(std::prev(end)->ids.size()) != best.tokens)
             return false;
-        if (conversation_snapshot_restore_at(*donor, *std::prev(end), seq, g, err) != ConversationRestore::restored)
+        if (conversation_snapshot_restore_at(*donor, *std::prev(end), seq, g, err, shared_kv, timing) != ConversationRestore::restored)
             throw std::runtime_error(err);
         if (draft_) draft_->clear_context();
         checkpoints_.assign(donor->checkpoints.begin(), end);
@@ -209,13 +216,55 @@ bool ConversationStore::select(state::ResidentSequence& seq, const core::ModelGe
         return resumed("parked checkpoint");
     }
     if (!best.live) return false;
-    if (conversation_snapshot_restore(incoming, seq, g, err) != ConversationRestore::restored)
+    if (conversation_snapshot_restore(incoming, seq, g, err, shared_kv, timing) != ConversationRestore::restored)
         throw std::runtime_error(err);
-    if (draft_) draft_->load_context(incoming.draft_context, seq.committed());
+    if (draft_) {
+        const auto start = timing ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+        draft_->load_context(incoming.draft_context, seq.committed());
+        if (timing) draft_seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    }
     next_logits = std::move(incoming.next_logits);
     checkpoints_ = std::move(incoming.checkpoints);
     cache_.retain_sequence({std::move(incoming.kv), seq.committed(), seq.committed(), {}, std::move(incoming.live.ids)});
     return resumed("parked live");
+}
+
+void ConversationStore::suspend(state::ResidentSequence& seq, const core::ModelGeometry& g) {
+    if (!seq.committed()) return;
+    const auto live = seq.tokens();
+    const std::vector<int32_t> ids(live.begin(), live.end());
+    const auto live_keys = keys(images, seq.committed());
+    const std::vector<core::ConversationCheckpoint> empty;
+    const core::ConversationView view{ids, live_keys, empty};
+    auto reuse = cache_.take_reuse_for(ids);
+    std::string err;
+    size_t estimate;
+    if (!conversation_snapshot_capture_bytes(reuse, view, seq, g, estimate, err)) throw std::runtime_error(err);
+    if (draft_ && draft_->has_context(seq.committed())) estimate += draft_->context_image_limit();
+    if (!conversation_memory_admit(available_host_bytes(), estimate - std::min(estimate, reuse.bytes()), ram_floor))
+        throw std::runtime_error("insufficient RAM to keep the active sequence");
+    core::SavedConversation snapshot;
+    if (!conversation_snapshot_save(snapshot, view, seq, g, err, std::move(reuse))) throw std::runtime_error(err);
+    if (draft_) snapshot.draft_context = draft_->save_context(seq.committed());
+    snapshot.image_grid = grid_values(images, seq.committed());
+    snapshot.next_logits = std::move(next_logits);
+    snapshot.checkpoints = std::move(checkpoints_);
+    suspended_ = std::move(snapshot);
+    images.clear();
+}
+
+void ConversationStore::resume(state::ResidentSequence& seq, const core::ModelGeometry& g) {
+    if (!suspended()) return;
+    std::string err;
+    auto grids = validate_image(suspended_, g, seq.capacity());
+    if (conversation_snapshot_restore(suspended_, seq, g, err) != ConversationRestore::restored)
+        throw std::runtime_error(err);
+    if (draft_) draft_->load_context(suspended_.draft_context, seq.committed());
+    next_logits = std::move(suspended_.next_logits);
+    checkpoints_ = std::move(suspended_.checkpoints);
+    images = std::move(grids);
+    cache_.retain_sequence({std::move(suspended_.kv), seq.committed(), seq.committed(), {}, std::move(suspended_.live.ids)});
+    suspended_ = {};
 }
 
 size_t ConversationStore::save(const std::string& path, state::ResidentSequence& seq, const core::ModelGeometry& g) {

@@ -143,6 +143,7 @@ int main(int argc, char** argv) try {
     core::ArenaExpertSource source;
     source.set_gguf(argv[2]);
     require(source.open(argv[1], g.n_layers, g.n_expert, 8, err), err);
+    require(source.pin(err), err);
     core::ExpertCache cache;
     std::vector<int64_t> slot_bytes{static_cast<int64_t>(expert_layout.blob_bytes(0))};
     uint64_t loan_bytes = 0;

@@ -220,17 +220,25 @@ bool kv_save(ConversationKv& image, const state::ResidentSequence& seq, const Mo
 }
 
 bool kv_restore(const ConversationKv& image, const state::ResidentSequence& seq, const ModelGeometry& g, int64_t layer,
-                int64_t upto, std::string& error) {
+                int64_t upto, std::string& error, const std::array<size_t, 5>& skip, ConversationRestoreTiming* timing) {
     const auto sizes = kv_part_sizes(seq, g, upto);
     const auto src = buffers(image);
     const auto dst = pools(seq, layer);
     std::vector<HostCopySpan> spans;
-    for (size_t i = 0; i < src.size(); ++i)
-        if (!src[i]->visit(0, sizes[i], [&](const uint8_t* p, size_t n, size_t at) {
+    for (size_t i = 0; i < src.size(); ++i) {
+        if (skip[i] > sizes[i]) { error = "invalid shared KV extent"; return false; }
+        const auto bytes = sizes[i] - skip[i];
+        const bool host = seq.streamed() && i < 4;
+        if (timing) {
+            timing->shared += skip[i];
+            (host ? timing->host : timing->device) += bytes;
+        }
+        if (!src[i]->visit(skip[i], bytes, [&](const uint8_t* p, size_t n, size_t at) {
             auto* target = static_cast<uint8_t*>(dst[i]) + at;
-            if (seq.streamed() && i < 4) { spans.push_back({target, p, n}); return true; }
+            if (host) { spans.push_back({target, p, n}); return true; }
             return transfer(target, p, n, error);
         })) return false;
+    }
     host_copy(spans);
     if (seq.streamed()) kernels::kv_stream_reset(seq.qsa(layer).map, nullptr);
     return true;
@@ -259,3 +267,23 @@ bool kv_source(SessionKvSource& source, const state::ResidentSequence& seq, cons
 }
 
 }  // namespace strata::core::conversation_detail
+
+namespace strata::core {
+
+ConversationKvPrefix conversation_snapshot_shared_kv(const SavedConversation& image, const ConversationKvReuse& active,
+                                                       const state::ResidentSequence& seq, const ModelGeometry& g, int64_t upto) {
+    const auto unchanged = std::min({active.unchanged_tokens, active.captured_tokens, seq.committed(), upto});
+    if (unchanged <= 0 || active.kv.size() != image.kv.size()) return {};
+    const auto shape = qsa_shapes(g);
+    ConversationKvPrefix shared(image.kv.size());
+    using namespace conversation_detail;
+    for (size_t layer = 0; layer < shared.size(); ++layer) {
+        const auto old = buffers(active.kv[layer]);
+        const auto next = buffers(image.kv[layer]);
+        for (size_t part = 0; part < shared[layer].size(); ++part)
+            shared[layer][part] = old[part]->shared_prefix(*next[part], keep_bytes(shape, part, unchanged));
+    }
+    return shared;
+}
+
+}  // namespace strata::core

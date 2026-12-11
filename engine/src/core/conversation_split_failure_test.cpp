@@ -13,7 +13,7 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p,std::size_t) noexcept { std::free(p); }
 using strata::core::ConversationCheckpoint;
 bool equal(const ConversationCheckpoint& a,const ConversationCheckpoint& b) {
-    if(a.ids!=b.ids || a.imgs!=b.imgs || a.gdn!=b.gdn || a.ple!=b.ple || a.tails!=b.tails || a.dead!=b.dead || a.block_pos!=b.block_pos || a.used!=b.used || a.stage_parts.size()!=b.stage_parts.size()) return false;
+    if(a.ids!=b.ids || a.imgs!=b.imgs || a.gdn()!=b.gdn() || a.ple!=b.ple || a.tails!=b.tails || a.dead!=b.dead || a.block_pos!=b.block_pos || a.used!=b.used || a.stage_parts.size()!=b.stage_parts.size()) return false;
     for(size_t i=0;i<a.stage_parts.size();++i) if(!equal(a.stage_parts[i],b.stage_parts[i])) return false;
     return true;
 }
@@ -26,10 +26,10 @@ int main() {
         for(int n=0;n<256 && !finished;++n) {
             std::vector<ConversationCheckpoint> checks(4);
             for(size_t i=0;i<checks.size();++i) {
-                auto& c=checks[i]; c.ids={1,2,(int)i+3};c.gdn={1,2,3};c.ple={4};c.used=i;
+                auto& c=checks[i]; c.ids={1,2,(int)i+3};c.edit_gdn()={1,2,3};c.ple={4};c.used=i;
                 if(i==2) continue;   // incomplete: no stage parts
                 c.stage_parts.resize(stages);
-                for(size_t k=0;k<stages;++k) { c.stage_parts[k].gdn={5,6,static_cast<uint8_t>(7+k)}; c.stage_parts[k].tails={static_cast<uint8_t>(k)}; }
+                for(size_t k=0;k<stages;++k) { c.stage_parts[k].edit_gdn()={5,6,static_cast<uint8_t>(7+k)}; c.stage_parts[k].tails={static_cast<uint8_t>(k)}; }
             }
             const auto backup=checks;
             fail_after=n;
@@ -43,8 +43,8 @@ int main() {
                 for(size_t i=0;i<checks.size();++i) {
                     const auto& x=checks[i]; const auto& y=backup[i];
                     // (each stage part's identity is its parent's by design, so only the state is compared)
-                    if(x.ids!=y.ids || x.gdn!=y.gdn || x.ple!=y.ple || x.used!=y.used || x.stage_parts.size()!=y.stage_parts.size()) return 7;
-                    for(size_t k=0;k<x.stage_parts.size();++k) if(x.stage_parts[k].gdn!=y.stage_parts[k].gdn || x.stage_parts[k].tails!=y.stage_parts[k].tails) return 8;
+                    if(x.ids!=y.ids || x.gdn()!=y.gdn() || x.ple!=y.ple || x.used!=y.used || x.stage_parts.size()!=y.stage_parts.size()) return 7;
+                    for(size_t k=0;k<x.stage_parts.size();++k) if(x.stage_parts[k].gdn()!=y.stage_parts[k].gdn() || x.stage_parts[k].tails!=y.stage_parts[k].tails) return 8;
                 }
             } catch(const std::bad_alloc&) {
                 fail_after=-1;++faults;

@@ -3,14 +3,15 @@
 
 #include "strata/core/on_device.hpp"
 #include "strata/kernels/dflash2.hpp"
+#include "strata/kernels/dflash2_layout.hpp"
 #include "strata/kernels/elementwise.hpp"
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/kernels/native_qsa.hpp"
 #include "strata/kernels/verify_kernels.hpp"
 
 #include <algorithm>
-#include <cstdlib>
 #include <chrono>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -177,17 +178,27 @@ const Dflash2Drafter::Tensor& Dflash2Drafter::find(const std::string& name) cons
     throw std::runtime_error("dflash2: tensor " + name + " is missing from the pack");
 }
 
-bool Dflash2Drafter::load(const std::string& path, int device, std::string& err) {
+bool Dflash2Drafter::load(const std::string& path, int device, std::string& err, Prepared* retained) {
     device_ = device;
     const OnDevice on_device(device_);
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (f == nullptr) { err = "dflash2: cannot open " + path; return false; }
-    struct Closer { std::FILE* f; ~Closer() { std::fclose(f); } } closer{f};
-    uint32_t hdr[3];
-    if (std::fread(hdr, 4, 3, f) != 3 || std::memcmp(hdr, "DF2P", 4) != 0 || hdr[1] != 1) { err = "dflash2: " + path + " is not a DF2P v1 pack"; return false; }
-    std::string index(hdr[2], ' ');
-    if (std::fread(index.data(), 1, hdr[2], f) != hdr[2]) { err = "dflash2: the pack's index is cut short"; return false; }
-    const long data_off = 12 + (long) hdr[2];
+    const bool warm = retained && !retained->weights.empty();
+    Prepared cold;
+    auto& image = warm ? *retained : cold;
+    const auto close = [](std::FILE* f) { if (f) std::fclose(f); };
+    std::unique_ptr<std::FILE, decltype(close)> file(nullptr, close);
+    if (!warm) {
+        file.reset(std::fopen(path.c_str(), "rb"));
+        if (!file) { err = "dflash2: cannot open " + path; return false; }
+        uint32_t hdr[3];
+        if (std::fread(hdr, 4, 3, file.get()) != 3 || std::memcmp(hdr, "DF2P", 4) != 0 || hdr[1] != 1) {
+            err = "dflash2: " + path + " is not a DF2P v1 pack"; return false;
+        }
+        image.index.resize(hdr[2]);
+        if (std::fread(image.index.data(), 1, image.index.size(), file.get()) != image.index.size()) {
+            err = "dflash2: the pack's index is cut short"; return false;
+        }
+    }
+    const auto& index = image.index;
     uint64_t total = 0;
     for (size_t i = 0; i < index.size();) {
         const size_t j = index.find('\n', i);
@@ -216,6 +227,9 @@ bool Dflash2Drafter::load(const std::string& path, int device, std::string& err)
                 for (const char* q = c; *q;) { taps_.push_back(std::atoi(q)); while (*q && *q != ',') ++q; if (*q == ',') ++q; }
             }
         } else if (std::sscanf(line.c_str(), "t %255s %63s %lld %lld %lld %lld", a, b, &v1, &v2, &v3, &v4) == 6) {
+            if (v1 <= 0 || v2 <= 0 || v3 < 0 || v4 <= 0 || uint64_t(v3) > UINT64_MAX - uint64_t(v4)) {
+                err = "dflash2: invalid tensor extent"; return false;
+            }
             Tensor t;
             t.name = a; t.dtype = b; t.rows = v1; t.cols = v2; t.off = (uint64_t) v3; t.bytes = (uint64_t) v4;
             tensors_.push_back(t);
@@ -231,36 +245,48 @@ bool Dflash2Drafter::load(const std::string& path, int device, std::string& err)
               " HD=" + std::to_string(HD_) + " I=" + std::to_string(I_) + " rank=" + std::to_string(rank_) + " L=" + std::to_string(L_) + ")";
         return false;
     }
+    if (!warm) {
+        image.weights.resize(total);
+        const auto data_off = 12 + index.size();
+        std::vector<uint8_t> stage;
+        for (const auto& t : tensors_) {
+            const bool q4 = t.dtype == "q4_0" && t.name.find("_codebook") == std::string::npos;
+            const bool q8 = t.dtype == "q8_0";
+            auto* dest = image.weights.data() + t.off;
+            auto* input = dest;
+            if (q4 || q8) {
+                stage.resize(t.bytes);
+                input = stage.data();
+            }
+#if defined(_WIN32)
+            const auto seek = _fseeki64(file.get(), data_off + t.off, SEEK_SET);
+#else
+            const auto seek = fseeko(file.get(), data_off + t.off, SEEK_SET);
+#endif
+            if (seek || std::fread(input, 1, t.bytes, file.get()) != t.bytes) {
+                err = "dflash2: the pack is shorter than its index"; return false;
+            }
+            if (!q4 && !q8) continue;
+            const auto block_bytes = q4 ? 18 : 34;
+            if (t.cols > INT_MAX || t.cols % 512 || t.rows % 8 || uint64_t(t.rows) > UINT64_MAX / uint64_t(t.cols) ||
+                uint64_t(t.rows) * t.cols / 32 != t.bytes / block_bytes || t.bytes % block_bytes) {
+                err = "dflash2: invalid tiled tensor " + t.name; return false;
+            }
+            auto* scales = dest + (t.bytes / block_bytes) * (block_bytes - 2);
+            for (uint64_t b = 0; b < t.bytes / block_bytes; ++b) {
+                if (q4) kernels::df2_tile_block<true>(input, dest, scales, t.cols, b);
+                else kernels::df2_tile_block<false>(input, dest, scales, t.cols, b);
+            }
+        }
+    }
+    for (const auto& t : tensors_) q4_ |= t.dtype == "q4_0" && t.name.find("_codebook") == std::string::npos;
+    if (!warm && retained) *retained = std::move(cold);
+    const auto& weights = retained ? retained->weights : cold.weights;
+    if (weights.size() != total) { err = "dflash2: inconsistent prepared pack size"; return false; }
     if (cudaMalloc((void**) &blob_, total) != cudaSuccess) { err = "dflash2: the pack does not fit in VRAM (" + std::to_string(total >> 20) + " MiB)"; return false; }
     vram_ += total;
-    uint64_t max_bytes = 0;
-    for (const Tensor& t : tensors_) max_bytes = std::max(max_bytes, t.bytes);
-    std::vector<uint8_t> stage(max_bytes);
-    uint8_t* tmp = nullptr;
-    if (cudaMalloc((void**) &tmp, max_bytes) != cudaSuccess) { err = "dflash2: upload scratch"; return false; }
-    struct TmpFree { uint8_t* p; ~TmpFree() { cudaFree(p); } } tmp_free{tmp};
-    for (const Tensor& t : tensors_) {
-#if defined(_WIN32)
-        _fseeki64(f, data_off + (long long) t.off, SEEK_SET);
-#else
-        fseeko(f, data_off + (off_t) t.off, SEEK_SET);
-#endif
-        if (std::fread(stage.data(), 1, t.bytes, f) != t.bytes) { err = "dflash2: the pack is shorter than its index"; return false; }
-        if (t.dtype == "q8_0") {   // GGUF blocks -> the tiled qs plane at the tensor's offset, then the d plane (same total bytes)
-            if (cudaMemcpy(tmp, stage.data(), t.bytes, cudaMemcpyHostToDevice) != cudaSuccess) { err = "dflash2: weight upload failed"; return false; }
-            kernels::df2_q8_tile(tmp, blob_ + t.off, blob_ + t.off + (uint64_t) t.rows * (uint64_t) t.cols, (int) t.cols, t.rows * t.cols / 32, nullptr);
-            if (cudaDeviceSynchronize() != cudaSuccess) { err = "dflash2: weight conversion failed"; return false; }
-        } else if (t.dtype == "q4_0" && t.name.find("_codebook") != std::string::npos) {   // the selector's Q4_0 rows stay in block order (read row by row)
-            if (cudaMemcpy(blob_ + t.off, stage.data(), t.bytes, cudaMemcpyHostToDevice) != cudaSuccess) { err = "dflash2: weight upload failed"; return false; }
-        } else if (t.dtype == "q4_0") {   // GGML Q4_0 blocks -> the tiled nibble plane at the tensor's offset, then the d plane (same total bytes)
-            if (cudaMemcpy(tmp, stage.data(), t.bytes, cudaMemcpyHostToDevice) != cudaSuccess) { err = "dflash2: weight upload failed"; return false; }
-            kernels::df2_q4_tile(tmp, blob_ + t.off, blob_ + t.off + (uint64_t) t.rows * (uint64_t) t.cols / 2, (int) t.cols, t.rows * t.cols / 32, nullptr);
-            if (cudaDeviceSynchronize() != cudaSuccess) { err = "dflash2: weight conversion failed"; return false; }
-            q4_ = true;
-        } else if (cudaMemcpy(blob_ + t.off, stage.data(), t.bytes, cudaMemcpyHostToDevice) != cudaSuccess) {
-            err = "dflash2: weight upload failed";
-            return false;
-        }
+    if (cudaMemcpy(blob_, weights.data(), total, cudaMemcpyHostToDevice) != cudaSuccess) {
+        err = "dflash2: weight upload failed"; return false;
     }
     if (!make_streams(err)) return false;
     return alloc(err);

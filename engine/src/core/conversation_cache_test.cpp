@@ -31,7 +31,7 @@ void check(bool value, const char* description) {
 SavedConversation image(std::initializer_list<int32_t> ids, bool cvec = true) {
     SavedConversation s;
     s.live.ids = ids;
-    s.live.gdn.resize(64, 7);
+    s.live.edit_gdn().resize(64, 7);
     s.cvec = cvec;
     return s;
 }
@@ -66,7 +66,7 @@ void pool_reclaim_allocation_failure() {
     ThrowingPool pool;
     ConversationCache cache(budget, 4);
     ConversationCheckpoint checkpoint;
-    checkpoint.ids = {10, 11}; checkpoint.gdn = {1, 2, 3};
+    checkpoint.ids = {10, 11}; checkpoint.edit_gdn() = {1, 2, 3};
     auto old = image({10, 11, 12});
     old.checkpoints.push_back(checkpoint);
     old.kv.emplace_back(); old.kv.back().k.resize(8, 0x35);
@@ -94,12 +94,12 @@ void pool_reclaim_allocation_failure() {
           cache.superseded() == 0 && cache.evictions() == 0 && preserved && preserved->bytes() == old_bytes &&
           preserved->live.ids == std::vector<int32_t>({10, 11, 12}) &&
           preserved->checkpoints.size() == 1 && preserved->checkpoints[0].ids == checkpoint.ids &&
-          preserved->checkpoints[0].gdn == checkpoint.gdn && preserved->kv.size() == 1 &&
+          preserved->checkpoints[0].gdn() == checkpoint.gdn() && preserved->kv.size() == 1 &&
           preserved->kv[0].k.read(&old_k, 0, 1) && old_k == 0x35,
           "pool failure preserves old entries, order, serials, bytes and counters");
     check(replacement.bytes() == replacement_bytes && replacement.live.ids == std::vector<int32_t>({10, 11, 20}) &&
           replacement.checkpoints.size() == 1 && replacement.checkpoints[0].ids == checkpoint.ids &&
-          replacement.checkpoints[0].gdn == checkpoint.gdn && replacement.kv.size() == 1 &&
+          replacement.checkpoints[0].gdn() == checkpoint.gdn() && replacement.kv.size() == 1 &&
           replacement.kv[0].k.read(&new_k, 0, 1) && new_k == 0x5a,
           "pool failure returns the intact replacement for retry");
     check(cache.put_exchanged(std::move(replacement), held), "retry after pool failure succeeds");
@@ -140,7 +140,7 @@ void publication_allocation_failures() {
     for (int failed_queue = 0; failed_queue < 2; ++failed_queue) {
         ConversationCache cache(size_t(64) << 20, seed_count + 2);
         ConversationCheckpoint checkpoint;
-        checkpoint.ids = {10, 11}; checkpoint.gdn = {1, 2, 3};
+        checkpoint.ids = {10, 11}; checkpoint.edit_gdn() = {1, 2, 3};
         SavedConversation old = image({10, 11, 12});
         old.checkpoints.push_back(checkpoint);
         check(cache.put(std::move(old)), "park replaceable old entry");
@@ -169,7 +169,7 @@ void publication_allocation_failures() {
               cache.evictions() == 0 && preserved && preserved->bytes() == old_bytes &&
               preserved->live.ids == std::vector<int32_t>({10, 11, 12}) &&
               preserved->checkpoints.size() == 1 && preserved->checkpoints[0].ids == checkpoint.ids &&
-              preserved->checkpoints[0].gdn == checkpoint.gdn,
+              preserved->checkpoints[0].gdn() == checkpoint.gdn(),
               "failed publication preserves old payload, size and accounting");
         for (size_t i = 0; i < serials.size(); ++i)
             check(serials[i] != 0 && cache.index_of(serials[i]) == i, "failed publication preserves every serial and order");
@@ -188,11 +188,11 @@ void publication_allocation_failures() {
         // Ordinary put keeps the baseline order: drop superseded, then refuse
         // before queue insertion when a pinned entry leaves too little room.
         ConversationCheckpoint checkpoint;
-        checkpoint.ids = {10, 11}; checkpoint.gdn = {1, 2, 3};
+        checkpoint.ids = {10, 11}; checkpoint.edit_gdn() = {1, 2, 3};
         auto old = image({10, 11, 12});
         old.checkpoints.push_back(checkpoint);
         auto fixed = image({30000, 2, 3});
-        fixed.live.gdn.resize(1u << 20, 7);
+        fixed.live.edit_gdn().resize(1u << 20, 7);
         ConversationCheckpoint pin;
         pin.ids = {30000, 2}; pin.pinned = true;
         fixed.checkpoints.push_back(pin);
@@ -201,7 +201,7 @@ void publication_allocation_failures() {
         const size_t budget = old_bytes + fixed_bytes + (seed_count - 2) * other_bytes;
         auto replacement = image({10, 11, 20});
         replacement.checkpoints.push_back(checkpoint);
-        replacement.live.gdn.resize(old_bytes + seed_count * other_bytes + 1024, 7);
+        replacement.live.edit_gdn().resize(old_bytes + seed_count * other_bytes + 1024, 7);
         const size_t replacement_bytes = replacement.bytes();
         check(replacement_bytes <= budget && fixed_bytes + replacement_bytes > budget,
               "ordinary refusal fixture fits alone but not beside the pinned entry");
@@ -529,7 +529,7 @@ int main() {
         pinned.checkpoints.push_back(ConversationCheckpoint{});
         pinned.checkpoints.back().ids = {1, 2};
         pinned.checkpoints.back().pinned = true;
-        pinned.checkpoints.back().gdn.resize(64, 1);
+        pinned.checkpoints.back().edit_gdn().resize(64, 1);
         cache.put(std::move(pinned));
         const size_t pinned_bytes = cache.bytes();
         cache.put(image({9, 8, 7}));
@@ -591,7 +591,7 @@ int main() {
         check(cache.bytes()+held.bytes() <= one*2, "exchange obeys byte budget");
         check(!cache.make_room(one+1, one), "oversized exchange rejected");
         check(cache.size() == 1, "oversized snapshot does not evict useful entries");
-        auto huge = image({1}); huge.live.gdn.resize(one*3);
+        auto huge = image({1}); huge.live.edit_gdn().resize(one*3);
         check(!cache.put(std::move(huge)), "oversized image rejected");
         check(cache.size() == 1, "oversized put leaves cache unchanged");
         check(!cache.make_room(0, one*2+1), "held larger than budget cannot underflow");
@@ -759,7 +759,7 @@ int main() {
               "the live state equal to an entry's deepest checkpoint supersedes it");
         SavedConversation huge = image({1, 2, 3, 4, 60, 80});
         huge.checkpoints = {cp({1, 2, 3, 4}), cp({1, 2, 3, 4, 60})};
-        huge.live.gdn.resize(2 << 20);
+        huge.live.edit_gdn().resize(2 << 20);
         check(!cache.put(std::move(huge)) && cache.size() == 5 && cache.superseded() == 1,
               "an oversized put drops nothing");
     }
@@ -1023,7 +1023,7 @@ int main() {
         pinned.checkpoints.push_back(ConversationCheckpoint{});
         pinned.checkpoints.back().ids = {1,2};
         pinned.checkpoints.back().pinned = true;
-        pinned.checkpoints.back().gdn.resize(64, 1);
+        pinned.checkpoints.back().edit_gdn().resize(64, 1);
         const size_t pinned_bytes = pinned.bytes();
         ConversationCache big(pinned_bytes + one * 2 + 64, 3);
         check(pinned.pinned() && !image({1,2,3}).pinned(), "a conversation is pinned when one of its checkpoints is");
@@ -1037,7 +1037,7 @@ int main() {
         p2.checkpoints.push_back(ConversationCheckpoint{});
         p2.checkpoints.back().ids = {1,2};
         p2.checkpoints.back().pinned = true;
-        p2.checkpoints.back().gdn.resize(64, 1);
+        p2.checkpoints.back().edit_gdn().resize(64, 1);
         check(tiny.put(std::move(p2)), "a pinned one fits an empty cache");
         check(!tiny.put(image({7,8,9})) && tiny.size() == 1, "nothing else fits beside it: parking is refused, the pin stays");
         // #5697: an image that cannot fit beside the pinned entry even with every other entry gone is refused BEFORE
@@ -1046,7 +1046,7 @@ int main() {
         p3.checkpoints.push_back(ConversationCheckpoint{});
         p3.checkpoints.back().ids = {1,2};
         p3.checkpoints.back().pinned = true;
-        p3.checkpoints.back().gdn.resize(64, 1);
+        p3.checkpoints.back().edit_gdn().resize(64, 1);
         ConversationCache keep(pinned_bytes + one * 2, 4);
         check(keep.put(std::move(p3)) && keep.put(image({7,8,9})) && keep.put(image({4,5,6})) && keep.size() == 3,
               "a pinned conversation and two ordinary ones are parked");
@@ -1061,7 +1061,7 @@ int main() {
         p4.checkpoints.push_back(ConversationCheckpoint{});
         p4.checkpoints.back().ids = {1,2};
         p4.checkpoints.back().pinned = true;
-        p4.checkpoints.back().gdn.resize(64, 1);
+        p4.checkpoints.back().edit_gdn().resize(64, 1);
         check(slots.put(std::move(p4)) && !slots.make_room(one) && slots.size() == 1 && slots.evictions() == 0,
               "one slot, held by a pin: refused, nothing evicted");
     }
@@ -1092,7 +1092,7 @@ int main() {
         c.set_evict_sink([&](SavedConversation&& s) { sunk.push_back(std::move(s)); });
         check(c.put(image({1,2,3})) && c.put(image({4,5,6})), "two parked");
         check(c.put(image({7,8,9})) && sunk.size() == 1 && sunk[0].live.ids == std::vector<int32_t>({1,2,3}) &&
-              sunk[0].live.gdn == std::vector<uint8_t>(64, 7), "the budget's eviction hands the oldest over whole");
+              sunk[0].live.gdn() == std::vector<uint8_t>(64, 7), "the budget's eviction hands the oldest over whole");
         check(c.evict_oldest() && sunk.size() == 2 && sunk[1].live.ids == std::vector<int32_t>({4,5,6}),
               "the RAM gate's eviction too");
         check(c.size() == 1 && c.evictions() == 2, "the cache keeps its own count as before");
@@ -1142,7 +1142,7 @@ int main() {
             size_t idle_bytes() const override { return idle; }
             size_t shrink(size_t want) override { ++shrinks; const size_t g = std::min(want, idle); idle -= g; shrunk += g; return g; }
         };
-        auto sized = [](int32_t id, size_t bytes) { SavedConversation s = image({id}); s.live.gdn.resize(bytes, 7); return s; };
+        auto sized = [](int32_t id, size_t bytes) { SavedConversation s = image({id}); s.live.edit_gdn().resize(bytes, 7); return s; };
         {
             FakePool pool;
             ConversationCache cache(10000, 8);
@@ -1207,7 +1207,7 @@ int main() {
             ConversationCheckpoint c;
             c.ids.resize((size_t) n);
             for (int32_t i = 0; i < n; ++i) c.ids[(size_t) i] = 100 + i;
-            c.gdn.assign(3, (uint8_t) n);        // distinguishable, so a copy is recognisable
+            c.edit_gdn().assign(3, (uint8_t) n);        // distinguishable, so a copy is recognisable
             return c;
         };
         std::vector<ConversationCheckpoint> checks{chain(4), chain(8), chain(12)};
@@ -1218,8 +1218,7 @@ int main() {
         check(kept.size() == 3, "#2518: every checkpoint that prefixes the prompt is carried, not only the longest");
         check(kept[0].ids.size() == 4 && kept[1].ids.size() == 8 && kept[2].ids.size() == 12,
               "#2518: the carried checkpoints keep the order and the lengths they had");
-        check(kept[2].gdn == checks[2].gdn && kept[2].gdn.data() != checks[2].gdn.data(),
-              "#2518: a carried checkpoint is a copy of the state, not a reference to it");
+        check(kept[2].gdn() == checks[2].gdn(), "#2518: a carried checkpoint preserves the recurrent state");
 
         std::vector<int32_t> ends_at_eight = chain(8).ids;
         std::vector<ConversationCheckpoint> shorter = conversation_checkpoints_prefixing(checks, ends_at_eight, false);
@@ -1262,6 +1261,15 @@ int main() {
         ConversationCache cache(16 * MiB, 3);
         auto donor = image({1, 2, 3}, false);
         auto branch = image({1, 2, 4}, false);
+        auto& prefix = donor.checkpoints.emplace_back();
+        prefix.ids = {1, 2};
+        prefix.edit_gdn().resize(2 * MiB, 17);
+        branch.checkpoints = donor.checkpoints;
+        auto edited = branch.checkpoints.front();
+        edited.edit_gdn().front() = 23;
+        check(edited.gdn().front() == 23 && donor.checkpoints.front().gdn().front() == 17 &&
+              branch.checkpoints.front().gdn().data() == donor.checkpoints.front().gdn().data(),
+              "checkpoint copies share immutable recurrence but edits detach");
         auto& a = donor.kv.emplace_back().k;
         auto& b = branch.kv.emplace_back().k;
         a.resize(12 * MiB, 7);
@@ -1271,7 +1279,7 @@ int main() {
         check(b.read(&byte, 10 * MiB, 1) && byte == 9 && a.read(&byte, 10 * MiB, 1) && byte == 7,
               "appended branch does not change donor bytes");
         check(cache.put_sequence(std::move(donor), {}) && cache.put_sequence(std::move(branch), {}),
-              "admission counts a shared prefix allocation once");
+              "admission counts shared KV and GDN allocations once");
         check(cache.size() == 2 && cache.sequence_bytes() < 16 * MiB,
               "both branches fit under the physical cache limit");
         check(cache.evict_oldest() && cache.sequence_bytes() >= 12 * MiB,

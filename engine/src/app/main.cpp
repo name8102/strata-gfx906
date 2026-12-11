@@ -254,6 +254,8 @@ int main(int argc, char** argv) {
         return 2;
     }
     try {
+        if (command.serve)
+            return strata::app::serve(command.config, command.width, command.draft_confidence, command.dump_first_logits);
         const auto tokens = command.tokens.empty() ? std::vector<int32_t>{} : read_tokens(command.tokens);
         const auto follow = command.follow.empty() ? std::vector<int32_t>{} : read_tokens(command.follow);
         const auto interleave = command.interleave.empty() ? std::vector<int32_t>{} : read_tokens(command.interleave);
@@ -263,11 +265,8 @@ int main(int argc, char** argv) {
         const auto elapsed = [](auto start) { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
         if (tokens.size() + suffix.size() + follow.size() + command.max_new > static_cast<uint64_t>(command.config.context_cells))
             throw std::runtime_error("prompt and continuation do not fit the selected context");
-        const auto engine = strata::runtime::EngineBuilder::build(command.config);
-        if (command.serve) {
-            engine->prepare_generation(command.width);
-            return strata::app::serve(*engine, command.width, command.draft_confidence, command.dump_first_logits);
-        }
+        strata::runtime::ModelResidency residency(command.config);
+        auto* engine = &residency.load();
         const auto& info = engine->load_info();
         const auto images = command.embeddings.empty() ? std::vector<strata::model::qwen4::ImageInput>{} :
                             strata::app::read_vision_input(command.embeddings, tokens, info.embedding_width);

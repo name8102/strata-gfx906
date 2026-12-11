@@ -16,7 +16,11 @@ class Dflash2Decoder;
 class ConversationStore {
 public:
     ConversationStore(uint64_t budget, std::vector<core::SessionModelFile> inputs, const kernels::RopeScaling& rope,
-                      Dflash2Decoder* draft, std::string draft_vocab, bool kv_stats);
+                      std::string draft_vocab, bool kv_stats);
+    void set_draft(Dflash2Decoder* draft) { draft_ = draft; }
+    void suspend(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
+    void resume(state::ResidentSequence& sequence, const core::ModelGeometry& geometry);
+    bool suspended() const { return !suspended_.live.ids.empty(); }
 
     // Select the deepest complete state that prefixes the requested tokens.
     // Park the current state if another conversation needs the device binding.
@@ -34,6 +38,8 @@ public:
 private:
     const core::SessionFileIdentity& identity();
     core::ConversationCache cache_;
+    // The active sequence is not an evictable branch, including while the GPU is absent.
+    core::SavedConversation suspended_;
     // Running-state boundaries; every checkpoint uses the live sequence's KV.
     std::vector<core::ConversationCheckpoint> checkpoints_;
     std::vector<core::SessionModelFile> inputs_;
@@ -41,7 +47,7 @@ private:
     std::optional<core::SessionFileIdentity> identity_;
     std::optional<uint64_t> full_draft_head_model_key_;
     uint64_t config_key_;
-    Dflash2Decoder* draft_;
+    Dflash2Decoder* draft_ = nullptr;
     const bool kv_stats_;
 };
 

@@ -58,7 +58,7 @@ int main() {
         auto img = [](std::vector<int32_t> ids, uint8_t fill) {
             SavedConversation s;
             s.live.ids = ids;
-            s.live.gdn.assign(1 << 20, fill);
+            s.live.edit_gdn().assign(1 << 20, fill);
             s.cvec = true;
             return s;
         };
@@ -90,7 +90,7 @@ int main() {
             check(m.tokens == 4 && m.live, "restart: found by token prefix");
             SavedConversation back;
             check(s.take_serial(m.serial, A, {}, back, e) && back.live.ids == std::vector<int32_t>({1, 2, 3, 4}) &&
-                  back.live.gdn == std::vector<uint8_t>(1 << 20, 7), "restart: read back byte for byte");
+                  back.live.gdn() == std::vector<uint8_t>(1 << 20, 7), "restart: read back byte for byte");
             check(s.size() == 3 && s.find(m.serial), "a read leaves the entry in place");
             // least recently USED goes at the cap: {10,11} was written after {1,2,3,4} but the read made {1,2,3,4} the freshest
             check(s.put(img({30, 31}, 4), A, e) && s.size() == 3, "LRU: a fourth at the cap");
@@ -241,9 +241,9 @@ int main() {
         auto img = [](std::vector<int32_t> ids, uint8_t fill, std::vector<int32_t> ckpt = {}) {
             SavedConversation s;
             s.live.ids = ids;
-            s.live.gdn.assign(1 << 20, fill);                  // 1 MiB of running state
+            s.live.edit_gdn().assign(1 << 20, fill);                  // 1 MiB of running state
             s.cvec = true;
-            if (!ckpt.empty()) { ConversationCheckpoint c; c.ids = ckpt; c.gdn.assign(4096, (uint8_t) (fill + 1)); s.checkpoints.push_back(c); }
+            if (!ckpt.empty()) { ConversationCheckpoint c; c.ids = ckpt; c.edit_gdn().assign(4096, (uint8_t) (fill + 1)); s.checkpoints.push_back(c); }
             return s;
         };
         const SessionFileIdentity id{11, 22};
@@ -262,7 +262,7 @@ int main() {
         SavedConversation back;
         const fs::path taken = sp.entry(m.index).file;
         check(sp.take(m.index, id, {}, back, err) && back.live.ids == std::vector<int32_t>({5, 6, 7}) &&
-              back.live.gdn == std::vector<uint8_t>(1 << 20, 9), "taken back byte for byte");
+              back.live.gdn() == std::vector<uint8_t>(1 << 20, 9), "taken back byte for byte");
         check(sp.size() == 1 && !fs::exists(taken) && sp.bytes() == sp.entry(0).bytes, "a taken entry leaves the tier");
         // a checkpoint match
         check(sp.put(img({20, 21, 22, 23}, 5, {20, 21}), id, err), "an entry with a checkpoint");
@@ -374,7 +374,7 @@ int main() {
         auto img = [](std::vector<int32_t> ids, uint8_t fill) {
             SavedConversation s;
             s.live.ids = ids;
-            s.live.gdn.assign(1 << 18, fill);
+            s.live.edit_gdn().assign(1 << 18, fill);
             s.cvec = true;
             return s;
         };
@@ -401,7 +401,7 @@ int main() {
             const auto e = sp.find(m.serial);
             check(e && e->live.ids == std::vector<int32_t>({2, 3, 4}), "found by its serial");
             SavedConversation back;
-            check(sp.take_serial(m.serial, id, {}, back, err) && back.live.gdn == std::vector<uint8_t>(1 << 18, 2) &&
+            check(sp.take_serial(m.serial, id, {}, back, err) && back.live.gdn() == std::vector<uint8_t>(1 << 18, 2) &&
                   !sp.find(m.serial) && sp.size() == 5, "taken by its serial, byte for byte; it leaves the list");
             check(!sp.take_serial(m.serial, id, {}, back, err) && !sp.drop_serial(m.serial), "a gone serial: nothing");
             check(sp.drop_serial(done[0].serial) && sp.size() == 4, "dropped by its serial");

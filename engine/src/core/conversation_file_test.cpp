@@ -61,7 +61,7 @@ ConversationCheckpoint checkpoint(size_t tokens, uint8_t seed) {
     ConversationCheckpoint c;
     for (size_t i = 0; i < tokens; ++i) c.ids.push_back(int32_t(1000 + i));
     c.imgs = {{3, 0x1234567890abcdefull ^ seed}};
-    c.gdn = bytes_of(4099, seed);
+    c.edit_gdn() = bytes_of(4099, seed);
     c.ple = bytes_of(77, seed + 1);
     c.tails = bytes_of(301, seed + 2);
     c.dead = bytes_of(64, seed + 3);
@@ -98,7 +98,7 @@ constexpr size_t kGoldenSize = 17878535;
 constexpr uint64_t kGoldenHash = 0x70f812b350360d09ull;
 
 bool same_checkpoint(const ConversationCheckpoint& a, const ConversationCheckpoint& b) {
-    return a.ids == b.ids && a.imgs == b.imgs && a.gdn == b.gdn && a.ple == b.ple && a.tails == b.tails &&
+    return a.ids == b.ids && a.imgs == b.imgs && a.gdn() == b.gdn() && a.ple == b.ple && a.tails == b.tails &&
            a.dead == b.dead && a.block_pos == b.block_pos && a.used == b.used && b.stage_parts.empty();
 }
 
@@ -744,7 +744,7 @@ int main() {
         std::vector<ConversationCheckpoint> chain;
         chain.push_back(checkpoint(10, 2));
         chain.push_back(checkpoint(700, 3));
-        chain.back().gdn.assign(8u << 20, 0x11);   // the deepest: an 8 MiB running state
+        chain.back().edit_gdn().assign(8u << 20, 0x11);   // the deepest: an 8 MiB running state
         const auto before = chain;
         SessionSaveLive live;
         live.state_bytes = 5000; live.tokens = 1000; live.images = 1; live.kv_layers = 13;
@@ -782,7 +782,7 @@ int main() {
         // and the same limit with an admitting preflight does fail at the copy (the test can see the difference)
         std::vector<ConversationCheckpoint> fat(1);
         fat[0].ids = {1, 2, 3};
-        fat[0].gdn.assign(256u << 20, 0x22);
+        fat[0].ple.assign(256u << 20, 0x22);  // PLE history is copied, unlike the shared GDN allocation.
         const fs::path old_file = dir / "old-session.bin";
         spit(old_file, std::vector<char>(9, 'o'));
         std::fflush(nullptr);
@@ -806,7 +806,7 @@ int main() {
         check(pid > 0 && ::waitpid(pid, &status, 0) == pid, "save: low-memory child ran");
         check(WIFEXITED(status) && WEXITSTATUS(status) == 0,
               "save: under a low address-space limit the preflight refuses before the copy (an admitted copy fails)");
-        check(fat[0].gdn.size() == (256u << 20) && fat[0].gdn[12345] == 0x22 &&
+        check(fat[0].ple.size() == (256u << 20) && fat[0].ple[12345] == 0x22 &&
               slurp(old_file) == std::vector<char>(9, 'o'), "save: live state and the old file intact");
 #endif
     }

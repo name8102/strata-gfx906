@@ -18,6 +18,8 @@ public:
     ArenaExpertSource(const ArenaExpertSource&) = delete;
     ArenaExpertSource& operator=(const ArenaExpertSource&) = delete;
     bool open(const std::string& pack_dir, int64_t n_layers, int64_t n_expert, int threads, std::string& error);
+    bool pin(std::string& error);
+    bool unpin(std::string& error);
     void set_gguf(const std::string& path) { gguf_ = path; }
     const uint8_t* blob_at(int64_t layer, int64_t expert) const;
     const std::vector<std::pair<std::string, std::string>>& model_inputs() const { return inputs_; }

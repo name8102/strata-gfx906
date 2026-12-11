@@ -14,7 +14,7 @@ bool kv_validate(const ConversationKv&, const state::ResidentSequence&, const Mo
 bool kv_save(ConversationKv&, const state::ResidentSequence&, const ModelGeometry&, int64_t layer,
              int64_t upto, int64_t unchanged, size_t* reused, std::string& error);
 bool kv_restore(const ConversationKv&, const state::ResidentSequence&, const ModelGeometry&, int64_t layer,
-                int64_t upto, std::string& error);
+                int64_t upto, std::string& error, const std::array<size_t, 5>& skip, ConversationRestoreTiming* timing);
 bool kv_source(SessionKvSource&, const state::ResidentSequence&, const ModelGeometry&, int64_t layer,
                int64_t upto, std::string& error);
 

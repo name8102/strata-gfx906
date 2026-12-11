@@ -16,6 +16,18 @@ public:
     ~NativeDense();
     NativeDense(const NativeDense&) = delete;
     NativeDense& operator=(const NativeDense&) = delete;
+    struct Prepared {
+        struct Matrix {
+            std::string name;
+            int type;
+            bool inplace_packed;
+            std::vector<uint8_t> data, packed;
+        };
+        std::vector<Matrix> matrices;
+    };
+    static bool prepare(const std::vector<std::string>& shards, const WeightTable& table, Prepared& prepared,
+                        std::string& error, bool include_ple_key = false);
+    bool upload(const Prepared& prepared, WeightTable& table, std::string& error);
     bool load(const std::vector<std::string>& shards, WeightTable& table, std::string& error,
               bool include_ple_key = false);
     void release();

@@ -35,7 +35,7 @@ size_t rss_bytes() {
 SavedConversation conversation(int32_t id, uint8_t fill) {
     SavedConversation s;
     s.live.ids = {id, id + 1, id + 2};
-    s.live.gdn.resize(64, fill);
+    s.live.edit_gdn().resize(64, fill);
     s.kv.resize(layers);
     for (auto& layer : s.kv) {
         layer.k.resize(part, fill);                        // written: the pages are resident, as a parked image's are

@@ -114,7 +114,8 @@ public:
     static constexpr int max_window = 8;
 
 private:
-    friend class EngineBuilder;
+    friend class ModelResidency;
+    struct HostModel;
     InferenceEngine();
     executor::WindowExecutor& window();
     executor::WindowExecutor& generation_window();
@@ -130,6 +131,7 @@ private:
     struct Model;
     struct ExpertMemory;
     struct ExecutionContext;
+    HostModel* host_ = nullptr;
     std::unique_ptr<Model> model_;
     std::unique_ptr<ExpertMemory> experts_;
     std::unique_ptr<state::ResidentSequenceLayout> sequence_layout_;
@@ -140,15 +142,25 @@ private:
     const int32_t* active_positions_ = nullptr;
     std::unique_ptr<executor::WindowExecutor> window_;
     std::unique_ptr<executor::WindowExecutor> greedy_window_;
-    std::unique_ptr<ConversationStore> conversations_;
+    ConversationStore* conversations_ = nullptr;
     LoadInfo info_;
     bool graph_ = true;
     DiagnosticsConfig diagnostics_;
 };
 
-class EngineBuilder {
+// Single owner of device residency. The caller serializes all transitions and inference.
+class ModelResidency {
 public:
-    static std::unique_ptr<InferenceEngine> build(const EngineConfig& config);
+    explicit ModelResidency(EngineConfig config);
+    ~ModelResidency();
+    InferenceEngine& load(int generation_width = 0);
+    void suspend();
+    bool resident() const { return engine_ != nullptr; }
+
+private:
+    EngineConfig config_;
+    std::unique_ptr<InferenceEngine::HostModel> host_;
+    std::unique_ptr<InferenceEngine> engine_;
 };
 
 }  // namespace strata::runtime

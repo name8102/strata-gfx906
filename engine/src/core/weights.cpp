@@ -2,6 +2,7 @@
 #include "strata/core/weights.hpp"
 #include <vector>
 #include <cmath>
+#include <memory>
 
 #include "strata/kernels/f16_bits.hpp"
 #include "strata/platform/memory.hpp"
@@ -211,7 +212,7 @@ bool WeightTable::index_code_bits(const std::string& pack_dir, const std::string
 }
 
 bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t arena_bytes, std::string& err,
-                       const std::set<std::string>* skip) {
+                       const std::set<std::string>* skip, bool host) {
     const std::string path = pack_dir + "/index.txt";
     std::FILE* idx = std::fopen(path.c_str(), "rb");
     if (!idx) { err = "cannot open " + path + " (run tools/pack_index.py)"; return false; }
@@ -288,8 +289,11 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
         uint64_t at = 0;
         for (size_t i = 0; i < rows.size(); ++i) {
             if (skip->count(rows[i].name)) { skipped[i] = true; continue; }
+            if (rows[i].dst_bytes > UINT64_MAX - (a - 1)) { err = "weight row size overflow"; return false; }
+            const auto aligned = (rows[i].dst_bytes + a - 1) / a * a;
+            if (aligned > UINT64_MAX - at) { err = "weight arena size overflow"; return false; }
             rows[i].dst_off = at;
-            at += (rows[i].dst_bytes + a - 1) / a * a;
+            at += aligned;
         }
         pool = at;
     }
@@ -298,31 +302,22 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
         return false;
     }
 
-    // Two pinned staging buffers, both reused.  Pinned because a 5 GB pageable upload spends its time in the
-    // driver copying through a bounce buffer, and bounded by CHUNK rather than by the largest tensor.
-    //
-    // STAGE_OUT IS NOT OPTIONAL.  The first version of this loop converted the values straight into the
-    // destination pointer - which is DEVICE memory - from host code.  A host write to a device address is
-    // undefined behaviour, and on this driver it does not fault: it corrupts whatever the address maps to in
-    // the host's own space, which is nothing at all, so the tensor would have loaded as the UNCONVERTED pack
-    // bytes and every BF16 weight would have been read as 32-bit garbage.  Converted data goes to a host
-    // buffer and crosses the bus once.
-    //
-    // STAGE_OUT IS TWICE STAGE_IN because a conversion can now GROW: widening an fp16 scale plane to f32
-    // doubles it.  Sized at CHUNK it would have written 8 MiB past the end of a pinned allocation for every
-    // one of the 90 widened tensors - a heap corruption that would have been blamed on whatever ran next.
-    void* stage_in = nullptr;
-    void* stage_out = nullptr;
-    if (cudaHostAlloc(&stage_in, CHUNK, cudaHostAllocDefault) != cudaSuccess ||
-        cudaHostAlloc(&stage_out, CHUNK * 2, cudaHostAllocDefault) != cudaSuccess) {
-        err = "cudaHostAlloc for the staging buffers failed";
-        if (stage_in) cudaFreeHost(stage_in);
-        if (stage_out) cudaFreeHost(stage_out);
-        return false;
-    }
-
-    uint8_t* dst_base = (uint8_t*) arena_base;
-    std::FILE* cur = nullptr;
+    auto free_stage = [host](void* ptr) {
+        if (host) std::free(ptr);
+        else if (ptr) cudaFreeHost(ptr);
+    };
+    auto stage = [&](size_t size) {
+        void* ptr = nullptr;
+        if (host) ptr = std::malloc(size);
+        else if (cudaHostAlloc(&ptr, size, cudaHostAllocDefault) != cudaSuccess) ptr = nullptr;
+        return std::unique_ptr<void, decltype(free_stage)>(ptr, free_stage);
+    };
+    const auto input = stage(CHUNK);
+    const auto converted = stage(host ? 0 : CHUNK * 2);
+    if (!input || (!host && !converted)) { err = "cannot allocate weight staging buffers"; return false; }
+    auto* dst_base = static_cast<uint8_t*>(arena_base);
+    const auto close = [](std::FILE* f) { if (f) std::fclose(f); };
+    std::unique_ptr<std::FILE, decltype(close)> cur(nullptr, close);
     int cur_file = -1;
     qwen4_.clear();
     table_.clear();
@@ -359,24 +354,26 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
             ++report_.tensors;
             continue;
         }
+        if (r.dst_off > arena_bytes || r.dst_bytes > arena_bytes - r.dst_off) {
+            err = r.name + ": weight row exceeds the arena";
+            return false;
+        }
         if (r.code_bits != 0 && r.dst_bytes == 0) {
             // plan v0.3 P6: a native pack's row that carries a shape only - the GGUF form must serve it
             err = r.name + ": this pack holds the tensor only in its GGUF form (run with --native SHARD1)";
-            cudaFreeHost(stage_in); cudaFreeHost(stage_out);
             return false;
         }
         if (r.file != cur_file) {
-            if (cur) std::fclose(cur);
             const char* fn = file_name(r.file);
             const std::string p = pack_dir + "/" + (fn ? fn : "?");
-            cur = std::fopen(p.c_str(), "rb");
-            if (!cur) { err = "cannot open " + p; cudaFreeHost(stage_in); cudaFreeHost(stage_out); return false; }
+            cur.reset(std::fopen(p.c_str(), "rb"));
+            if (!cur) { err = "cannot open " + p; return false; }
             cur_file = r.file;
 #if !defined(_WIN32)
             // ask for this file's remaining rows up front so their reads overlap
             for (size_t j = row_i; j < rows.size(); ++j)
                 if (rows[j].file == r.file && !skipped[j])
-                    strata::platform::advise_willneed(fileno(cur), rows[j].src_off, rows[j].src_bytes);
+                    strata::platform::advise_willneed(fileno(cur.get()), rows[j].src_off, rows[j].src_bytes);
 #endif
         }
 
@@ -427,7 +424,18 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
             }
             segs[n_segs++] = Seg{0, r.src_bytes, 0, r.dst_bytes, c};
         }
-        for (int i = 0; i < n_segs; ++i) { sum_src += segs[i].src_bytes; sum_dst += segs[i].dst_bytes; }
+        for (int i = 0; i < n_segs; ++i) {
+            const auto& seg = segs[i];
+            if (seg.src_off != sum_src || seg.dst_off != sum_dst ||
+                seg.src_bytes > r.src_bytes - sum_src || seg.dst_bytes > r.dst_bytes - sum_dst ||
+                (seg.conv == Conv::Copy && seg.src_bytes != seg.dst_bytes)) {
+                err = r.name + ": weight segment exceeds its row";
+                bad = true;
+                break;
+            }
+            sum_src += seg.src_bytes;
+            sum_dst += seg.dst_bytes;
+        }
         // The segment list is this loop's own idea of the layout, and it is the ONLY thing standing between a
         // mis-sized plane and a wrong byte offset.  It is checked against both recorded totals, not trusted.
         if (!bad && (sum_src != r.src_bytes || sum_dst != r.dst_bytes)) {
@@ -440,15 +448,14 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
             err = buf;
             bad = true;
         }
-        if (bad) { cudaFreeHost(stage_in); cudaFreeHost(stage_out); return false; }
+        if (bad) return false;
 
         for (int si = 0; si < n_segs; ++si) {
             const Seg& s = segs[si];
             const bool widening = (s.conv == Conv::WidenF16);
             if (widening && (s.src_bytes & 1ull)) {
                 err = r.name + ": an fp16 plane with an odd source byte count";
-                cudaFreeHost(stage_in); cudaFreeHost(stage_out);
-                return false;
+                    return false;
             }
             uint64_t done = 0;
             while (done < s.src_bytes) {
@@ -456,14 +463,18 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
                 // WIDENING NEVER SPLITS AN ELEMENT.  CHUNK is even, so a full chunk cannot, but the tail of a
                 // plane whose length is odd would - and half an fp16 is a plausible-looking scale.
                 if (widening && (n & 1ull)) {
-                    if (n == 1) { err = r.name + ": an fp16 plane ending on a half element"; cudaFreeHost(stage_in); cudaFreeHost(stage_out); return false; }
+                    if (n == 1) { err = r.name + ": an fp16 plane ending on a half element"; return false; }
                     n -= 1;
                 }
-                if (!read_at(cur, r.src_off + s.src_off + done, stage_in, (size_t) n, err, r.name.c_str())) {
-                    cudaFreeHost(stage_in); cudaFreeHost(stage_out);
-                    return false;
+                auto* dest = dst_base + r.dst_off;
+                if (host && s.conv == Conv::Copy) {
+                    if (!read_at(cur.get(), r.src_off + s.src_off + done, dest + s.dst_off + done, n, err, r.name.c_str()))
+                        return false;
+                    done += n;
+                    continue;
                 }
-                const uint8_t* src = (const uint8_t*) stage_in;
+                if (!read_at(cur.get(), r.src_off + s.src_off + done, input.get(), n, err, r.name.c_str())) return false;
+                const auto* src = static_cast<const uint8_t*>(input.get());
                 const void* host_src = src;
                 uint64_t out_bytes = n;
                 uint64_t out_at = s.dst_off + done;
@@ -477,29 +488,29 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
                         // this is a copy with a stride.
                         const uint64_t elems = n / 4;
                         out_bytes = elems * 2;
-                        uint8_t* o = (uint8_t*) stage_out;
+                        out_at = s.dst_off + done / 2;
+                        auto* o = host ? dest + out_at : static_cast<uint8_t*>(converted.get());
                         for (uint64_t i = 0; i < elems; ++i) {
                             uint32_t v;
                             std::memcpy(&v, src + i * 4, 4);
                             const uint16_t h = (uint16_t) (v >> 16);
                             std::memcpy(o + i * 2, &h, 2);
                         }
-                        host_src = stage_out;
-                        out_at = s.dst_off + done / 2;
+                        host_src = o;
                         break;
                     }
                     case Conv::ToF16: {
                         const uint64_t elems = n / 4;
                         out_bytes = elems * 2;
-                        uint8_t* o = (uint8_t*) stage_out;
+                        out_at = s.dst_off + done / 2;
+                        auto* o = host ? dest + out_at : static_cast<uint8_t*>(converted.get());
                         for (uint64_t i = 0; i < elems; ++i) {
                             float v;
                             std::memcpy(&v, src + i * 4, 4);
                             const uint16_t h = strata::kernels::f16_from_f32(v);
                             std::memcpy(o + i * 2, &h, 2);
                         }
-                        host_src = stage_out;
-                        out_at = s.dst_off + done / 2;
+                        host_src = o;
                         break;
                     }
                     case Conv::WidenF16: {
@@ -508,23 +519,24 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
                         // it at all, and why doing it costs 10.88 MiB rather than a second kernel family.
                         const uint64_t elems = n / 2;
                         out_bytes = elems * 4;
-                        float* o = (float*) stage_out;
+                        out_at = s.dst_off + done * 2;
+                        auto* o = host ? dest + out_at : static_cast<uint8_t*>(converted.get());
                         for (uint64_t i = 0; i < elems; ++i) {
                             uint16_t h;
                             std::memcpy(&h, src + i * 2, 2);
-                            o[i] = strata::kernels::f32_from_f16(h);
+                            const float v = strata::kernels::f32_from_f16(h);
+                            std::memcpy(o + i * sizeof(v), &v, sizeof(v));
                         }
-                        host_src = stage_out;
-                        out_at = s.dst_off + done * 2;
+                        host_src = o;
                         break;
                     }
                 }
 
+                if (host) { done += n; continue; }
                 const double u0 = now_ms();
                 if (cudaMemcpy(dst_base + r.dst_off + out_at, host_src, out_bytes, cudaMemcpyHostToDevice) !=
                     cudaSuccess) {
                     err = "cudaMemcpy failed for " + r.name;
-                    cudaFreeHost(stage_in); cudaFreeHost(stage_out);
                     return false;
                 }
                 upload_ms += now_ms() - u0;
@@ -561,15 +573,23 @@ bool WeightTable::load(const std::string& pack_dir, void* arena_base, uint64_t a
             report_.bytes_saved += r.src_bytes - r.dst_bytes;
         }
     }
-    if (cur) std::fclose(cur);
-    cudaFreeHost(stage_in);
-    cudaFreeHost(stage_out);
 
     report_.arena_bytes = pool;
     report_.read_ms = now_ms() - t_read0 - upload_ms;
     report_.upload_ms = upload_ms;
-    if (cudaDeviceSynchronize() != cudaSuccess) { err = "cudaDeviceSynchronize after the load failed"; return false; }
+    if (!host && cudaDeviceSynchronize() != cudaSuccess) { err = "cudaDeviceSynchronize after the load failed"; return false; }
     return true;
+}
+
+WeightTable WeightTable::device_view(const void* host_base, const void* device_base) const {
+    WeightTable bound;
+    bound.table_ = table_;
+    bound.report_ = report_;
+    for (auto& [name, ref] : bound.table_) {
+        if (ref.data) ref.data = static_cast<const uint8_t*>(device_base) +
+                                (static_cast<const uint8_t*>(ref.data) - static_cast<const uint8_t*>(host_base));
+    }
+    return bound;
 }
 
 const WeightRef* WeightTable::find(const std::string& name) const {
