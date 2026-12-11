@@ -4,7 +4,7 @@
 
 ## Workstation branch
 
-Use `origin/workstation-refactor` in `name8102/strata-gfx906` for the Workstation migration. Do not push to `community`. Use `043f05566` with the FP32 Prefill Router as the control. See [the validation inputs](docs/WORKSTATION-NUMERICS.md) and the Workstation access instructions in the NixOS repository. Run MI50 tests at 125 W with a separate development binary. Do not deploy it or start the production service. The T5810 workflow below applies to the community fork only.
+Use `origin/workstation-refactor` in `name8102/strata-gfx906` for the Workstation migration. Do not push to `community`. Use `043f05566` with the FP32 Prefill Router as the control. See [the validation inputs](docs/WORKSTATION-NUMERICS.md) and the Workstation access instructions in the NixOS repository. Run MI50 tests at 125 W with a separate development binary. Do not deploy the development binary to production. The T5810 workflow below applies to the community fork only.
 
 ## Workstation validation
 
