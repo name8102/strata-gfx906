@@ -1,0 +1,700 @@
+{
+  "schema_version": 1,
+  "source": "e46c5f1c5494af2f435f3ad5cbc57c3c8aa6fa24",
+  "control": "81b230efb74fba8c57a8182c1f1ebd973abe9900 (engine as deployed at ed8ab639e)",
+  "archive": "/data/llm-reference/single-window.4cxEKsw0",
+  "conditions": {
+    "host": "Workstation, single gfx906 (driver name AMD Radeon Pro VII), 16 GiB, ROCm 7.14, 125 W, CPU and memory on NUMA node 0",
+    "model": "qwen4-35b-a3b-abliterated-gsq-rco-iq3_xxs",
+    "settings": "config.json; BF16 PLE, 262144 context, 32768 resident cells, DFlash2 width 8, confidence 0.55. One greedy request at a time. Fixed cycles omit the draft. No changes to Router, H15 or sampling.",
+    "inputs": "bench.py and pbench.py use prompt-261888.tokens and short-cold.ids; exact token IDs, returned tokens, DONE fields and monotonic arrival times in <executable>-<case>.json. Samples: monotonic ns, GPU busy %, VRAM bytes, power cap and input in uW, junction mC and clock Hz.",
+    "build": "build.sh + toolchain.txt. Executables control, cut0, cut256, wave, replay-wide, pipeline. wave.patch and iq.py retain the rejected experiments. Numerical checks compare to the current production code, not an independent model oracle."
+  },
+  "short_prompt": {
+    "input_tokens": [
+      16,
+      32,
+      48,
+      64,
+      80,
+      96,
+      128,
+      192,
+      256
+    ],
+    "method": "Forced bulk (cut0) vs Window (cut256) for all but the last token. Three distinct prompts per length after warm-up, one generated token, ckpt=0, no reused rows. Includes parking the previous request.",
+    "decision": "Keep the 64-row threshold. The crossover is between the 64- and 80-token samples. No numerical equivalence is assumed between Prefill and Window.",
+    "cut0": {
+      "median_ms": [
+        331.963,
+        349.196,
+        374.599,
+        387.49,
+        390.919,
+        401.08,
+        422.327,
+        455.872,
+        499.709
+      ],
+      "prompt_ms": [
+        [
+          331.963,
+          323.99,
+          332.032
+        ],
+        [
+          346.92,
+          349.196,
+          355.727
+        ],
+        [
+          356.261,
+          374.599,
+          381.96
+        ],
+        [
+          392.55,
+          385.827,
+          387.49
+        ],
+        [
+          413.951,
+          389.301,
+          390.919
+        ],
+        [
+          413.371,
+          401.08,
+          400.982
+        ],
+        [
+          422.052,
+          422.327,
+          423.891
+        ],
+        [
+          455.872,
+          454.339,
+          472.991
+        ],
+        [
+          492.891,
+          499.709,
+          501.988
+        ]
+      ]
+    },
+    "cut256": {
+      "median_ms": [
+        138.688,
+        203.64,
+        272.262,
+        338.321,
+        406.885,
+        474.445,
+        613.52,
+        885.462,
+        1161.08
+      ],
+      "prompt_ms": [
+        [
+          145.605,
+          137.032,
+          138.688
+        ],
+        [
+          201.068,
+          203.64,
+          204.531
+        ],
+        [
+          268.24,
+          272.262,
+          272.628
+        ],
+        [
+          338.106,
+          338.321,
+          340.644
+        ],
+        [
+          405.755,
+          406.885,
+          407.927
+        ],
+        [
+          474.283,
+          474.445,
+          476.31
+        ],
+        [
+          613.294,
+          613.52,
+          613.762
+        ],
+        [
+          891.016,
+          885.462,
+          884.908
+        ],
+        [
+          1161.08,
+          1160.17,
+          1161.69
+        ]
+      ]
+    }
+  },
+  "verify": {
+    "method": "wave.patch specializes T=1,2 HC Up. A physical wave reduces four streams in order for two columns. fixed.py: calibration.tokens + 32 cycles of widths 1..8, 31 steady rounds per width with full commit and host logits. One run each, wave first.",
+    "mean_ms_T1_to_T8": {
+      "control": [
+        15.2485,
+        17.459,
+        21.1594,
+        25.1427,
+        28.5097,
+        33.0676,
+        37.0777,
+        40.9346
+      ],
+      "wave": [
+        15.5496,
+        17.412,
+        21.1478,
+        25.1593,
+        28.7033,
+        33.1426,
+        36.9932,
+        40.9384
+      ]
+    },
+    "parity": "Byte-equal fixed logits files including all 1152 follow rows; final effective state ab611681299918de. Also byte-equal first logits and identical greedy tokens on 54, 512, 8192 input rows (28, 128, 32 outputs). The two temporary full logit dumps were compared with cmp before removal.",
+    "decision": "Reject. T1 was slower and the small T2 change did not translate into a clear generation gain."
+  },
+  "iq3s_down": {
+    "method": "replay-wide: 44 groups, 2933 entries, 2048 x 512, H15 from /data/strata-stage-ii-b2planar/down-replay/inputs. Compare 32 lanes x 4 output rows x 8 entries against 64 lanes x 2 rows x 16 interleaved entries. HIP events include tile planning. 30 warm-ups then six ABBA blocks of 40 calls per arm visit.",
+    "control_ms": [
+      0.912275,
+      0.934836,
+      0.935924,
+      0.937776,
+      0.937408,
+      0.937676,
+      0.935752,
+      0.937832,
+      0.938324,
+      0.939352,
+      0.93892,
+      0.940984
+    ],
+    "wide_ms": [
+      0.87576,
+      0.889207,
+      0.9679,
+      0.96674,
+      0.96716,
+      0.968016,
+      0.969924,
+      0.96744,
+      0.967696,
+      0.969112,
+      0.970232,
+      0.96804
+    ],
+    "medians_ms": [
+      0.9377,
+      0.9678
+    ],
+    "output_f32": "2933 x 2048 values byte-identical",
+    "decision": "Reject. Wide wave reuse cost more on this replay; these are not model rates."
+  },
+  "draft_screen": {
+    "method": "control-costa.log. Charge each recorded round its draft time plus fixed C(width); an oracle could truncate to C(committed) before running Verify. Same rounds and commits, no wider windows or draft skips. Fixed C includes logits readback and comes from one context. This is an optimistic proxy for trimming only, not measured speedup.",
+    "results": [
+      {
+        "input": 54,
+        "output": 28,
+        "rounds": 14,
+        "width_counts_T1_to_T8": [
+          5,
+          5,
+          2,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "modeled_ms": 286.136,
+        "avoidable_ms": 2.21,
+        "avoidable_percent": 0.77
+      },
+      {
+        "input": 512,
+        "output": 128,
+        "rounds": 69,
+        "width_counts_T1_to_T8": [
+          10,
+          26,
+          5,
+          28,
+          0,
+          0,
+          0,
+          0
+        ],
+        "modeled_ms": 1582.183,
+        "avoidable_ms": 233.646,
+        "avoidable_percent": 14.77
+      },
+      {
+        "input": 8192,
+        "output": 128,
+        "rounds": 69,
+        "width_counts_T1_to_T8": [
+          20,
+          26,
+          12,
+          7,
+          3,
+          0,
+          1,
+          0
+        ],
+        "modeled_ms": 1486.659,
+        "avoidable_ms": 95.331,
+        "avoidable_percent": 6.41
+      }
+    ],
+    "decision": "Reject a global width change on this evidence. The 512-token input produced only two distinct token IDs; each of its 28 T=4 rounds kept two. The less repetitive histories leave a much smaller modeled margin. Prioritize the cost of accepted T=1/2 rows.",
+    "historical_source": "stage-iii-first-gate.json: non-warmup 0.55 arms, zero-based index. Use archived per-round draft times from measurement/run/engine.log and the same current fixed C for all contexts. Historical trajectories are not new production timings.",
+    "historical_replay": [
+      {
+        "input": "8k-history",
+        "index": 1,
+        "rounds": 71,
+        "modeled_ms": 1486.492,
+        "avoidable_ms": 74.667,
+        "avoidable_percent": 5.02
+      },
+      {
+        "input": "8k-code-math",
+        "index": 7,
+        "rounds": 48,
+        "modeled_ms": 1183.879,
+        "avoidable_ms": 80.758,
+        "avoidable_percent": 6.82
+      },
+      {
+        "input": "40k-prefix",
+        "index": 10,
+        "rounds": 67,
+        "modeled_ms": 1384.057,
+        "avoidable_ms": 25.941,
+        "avoidable_percent": 1.87
+      },
+      {
+        "input": "36k-slice",
+        "index": 16,
+        "rounds": 127,
+        "modeled_ms": 2338.032,
+        "avoidable_ms": 88.42,
+        "avoidable_percent": 3.78
+      }
+    ]
+  },
+  "checkpoint": {
+    "method": "pbench.py: one warm-up, eight 54-token template prompts with different leading IDs and zero reuse, a 400-token request and its 418-token branch, 8192 cold tokens, then a parked short branch. First pair with --kv-stats, reverse pair without instrumentation. Times include normal checkpoint creation and session parking.",
+    "parity": "Both pairs matched every output ID, termination, draft counts and reuse lengths. gpu-check.log: conversation_copy_test and workstation_resources passed, including per-layer byte patterns, resident and streamed state, whole-image validation and short-lane restores.",
+    "decision": "Deploy overlapping pinned transfers and CPU appends. This reduces checkpoint latency, not model computation or Decode cost.",
+    "parka": {
+      "control": {
+        "prompt_ms": [
+          445.072,
+          423.721,
+          415.094,
+          415.107,
+          416.552,
+          420.263,
+          425.816,
+          420.441
+        ],
+        "median_prompt_ms": 420.352,
+        "ttft_ms": [
+          476.9035,
+          449.7292,
+          452.5502,
+          441.1042,
+          442.5476,
+          446.2983,
+          447.8718,
+          462.1752
+        ],
+        "median_ttft_ms": 448.8005,
+        "last_four_reuse": [
+          0,
+          403,
+          0,
+          49
+        ],
+        "8k_prompt_decode_ms": [
+          5761.76,
+          1466.1
+        ],
+        "park_ms": [
+          62.983,
+          59.219,
+          55.013,
+          55.103,
+          55.651,
+          55.114,
+          58.69,
+          56.538
+        ]
+      },
+      "pipeline": {
+        "prompt_ms": [
+          419.803,
+          382.995,
+          388.166,
+          384.736,
+          380.054,
+          387.996,
+          387.401,
+          380.963
+        ],
+        "median_prompt_ms": 386.0685,
+        "ttft_ms": [
+          451.7144,
+          408.9989,
+          426.252,
+          410.8123,
+          406.1807,
+          414.0072,
+          409.4869,
+          422.4626
+        ],
+        "median_ttft_ms": 412.4098,
+        "last_four_reuse": [
+          0,
+          403,
+          0,
+          49
+        ],
+        "8k_prompt_decode_ms": [
+          5733.79,
+          1469.12
+        ],
+        "park_ms": [
+          64.081,
+          45.914,
+          47.812,
+          43.379,
+          43.711,
+          44.702,
+          44.354,
+          44.269
+        ]
+      }
+    },
+    "steadyb": {
+      "control": {
+        "prompt_ms": [
+          453.185,
+          430.627,
+          425.367,
+          425.511,
+          425.276,
+          430.372,
+          431.375,
+          425.934
+        ],
+        "median_prompt_ms": 428.153,
+        "ttft_ms": [
+          485.2589,
+          456.7443,
+          463.0619,
+          451.5742,
+          451.3257,
+          456.4626,
+          453.3896,
+          468.1849
+        ],
+        "median_ttft_ms": 456.6035,
+        "last_four_reuse": [
+          0,
+          403,
+          0,
+          49
+        ],
+        "8k_prompt_decode_ms": [
+          5761.66,
+          1472.71
+        ]
+      },
+      "pipeline": {
+        "prompt_ms": [
+          406.608,
+          381.744,
+          395.883,
+          408.654,
+          413.083,
+          392.902,
+          383.395,
+          385.418
+        ],
+        "median_prompt_ms": 394.3925,
+        "ttft_ms": [
+          438.5949,
+          407.7351,
+          434.5146,
+          434.619,
+          438.9211,
+          419.0795,
+          405.6398,
+          426.8561
+        ],
+        "median_ttft_ms": 430.6853,
+        "last_four_reuse": [
+          0,
+          403,
+          0,
+          49
+        ],
+        "8k_prompt_decode_ms": [
+          5732.0,
+          1469.36
+        ]
+      }
+    },
+    "timing_scope": "Both runs used an exclusive GPU. CPU builds ran on the host during part of the comparison. Treat the small 8K and Decode differences as noise."
+  },
+  "hardware": {
+    "control-costa": {
+      "samples": 634,
+      "peak_vram_bytes": 16567373824,
+      "peak_junction_mC": 63000,
+      "peak_power_uW": 200000000
+    },
+    "control-numa": {
+      "samples": 622,
+      "peak_vram_bytes": 16567357440,
+      "peak_junction_mC": 63000,
+      "peak_power_uW": 193000000
+    },
+    "control-parka": {
+      "samples": 694,
+      "peak_vram_bytes": 16625004544,
+      "peak_junction_mC": 65000,
+      "peak_power_uW": 196000000
+    },
+    "control-steadyb": {
+      "samples": 723,
+      "peak_vram_bytes": 16624996352,
+      "peak_junction_mC": 65000,
+      "peak_power_uW": 195000000
+    },
+    "cut0-cuta": {
+      "samples": 679,
+      "peak_vram_bytes": 16468152320,
+      "peak_junction_mC": 56000,
+      "peak_power_uW": 173000000
+    },
+    "cut256-cuta": {
+      "samples": 716,
+      "peak_vram_bytes": 16321765376,
+      "peak_junction_mC": 63000,
+      "peak_power_uW": 192000000
+    },
+    "pipeline-parka": {
+      "samples": 690,
+      "peak_vram_bytes": 16625008640,
+      "peak_junction_mC": 62000,
+      "peak_power_uW": 178000000
+    },
+    "pipeline-steadyb": {
+      "samples": 692,
+      "peak_vram_bytes": 16625008640,
+      "peak_junction_mC": 63000,
+      "peak_power_uW": 177000000
+    },
+    "wave-numa": {
+      "samples": 612,
+      "peak_vram_bytes": 16567365632,
+      "peak_junction_mC": 63000,
+      "peak_power_uW": 223000000
+    },
+    "wave.sensors": {
+      "samples": 668,
+      "peak_vram_bytes": 15955562496,
+      "peak_junction_mC": 65000,
+      "peak_power_uW": 205000000
+    },
+    "control.sensors": {
+      "samples": 671,
+      "peak_vram_bytes": 15955562496,
+      "peak_junction_mC": 65000,
+      "peak_power_uW": 194000000
+    },
+    "replay-samples": {
+      "samples": 120,
+      "peak_vram_bytes": 257032192,
+      "peak_junction_mC": 62000,
+      "peak_power_uW": 197000000
+    }
+  },
+  "deployment": {
+    "nixos_revision": "b4d5c1e",
+    "system": "/nix/store/dhla8q7hyqvf7kcnhbj0217c5lj023k4-nixos-system-workstation-27.05.20261201.c555305",
+    "executable": "/nix/store/m1a2z64qhjw88s1c1ap4hgsrdmgh2s93-strata-gfx906-0.1.75.2-e46c5f1c-workstation/bin/strata",
+    "started_unix": 1797026185.6898637,
+    "raw": "deployed.py, e46c5f1c/{identity.json,runs.jsonl,telemetry.json,after.json}, regression.jsonl. HTTP streams with request bodies and per-chunk arrival times.",
+    "method": "Workstation HTTP streaming, temperature 0, thinking off, one request at a time. Load and interruption requests excluded from medians. Prompt and Decode are server phase rates, not wall throughput. TTFT is client time to first nonempty content. Only zero-cache prompt rates represent cold Prefill. Restore effective rate counts all prompt tokens including reuse.",
+    "cases": {
+      "short": [
+        {
+          "prompt": 54,
+          "cached": 0,
+          "output": 64,
+          "ttft_ms": 425.06,
+          "prompt_ms": 393.1,
+          "decode_ms": 608.5,
+          "decode_tok_s": 105.2,
+          "prefill_tok_s": 137.4
+        },
+        {
+          "prompt": 54,
+          "cached": 0,
+          "output": 64,
+          "ttft_ms": 419.19,
+          "prompt_ms": 387.8,
+          "decode_ms": 574.9,
+          "decode_tok_s": 111.3,
+          "prefill_tok_s": 139.2
+        },
+        {
+          "prompt": 54,
+          "cached": 0,
+          "output": 64,
+          "ttft_ms": 426.09,
+          "prompt_ms": 395.0,
+          "decode_ms": 550.5,
+          "decode_tok_s": 116.3,
+          "prefill_tok_s": 136.7
+        }
+      ],
+      "cold": [
+        {
+          "prompt": 8635,
+          "cached": 0,
+          "output": 128,
+          "ttft_ms": 6650.76,
+          "prompt_ms": 6604.9,
+          "decode_ms": 1387.7,
+          "decode_tok_s": 92.2,
+          "prefill_tok_s": 1307.4
+        },
+        {
+          "prompt": 8639,
+          "cached": 0,
+          "output": 128,
+          "ttft_ms": 6612.62,
+          "prompt_ms": 6567.9,
+          "decode_ms": 1421.2,
+          "decode_tok_s": 90.1,
+          "prefill_tok_s": 1315.3
+        },
+        {
+          "prompt": 8627,
+          "cached": 0,
+          "output": 128,
+          "ttft_ms": 8817.94,
+          "prompt_ms": 8772.8,
+          "decode_ms": 1432.3,
+          "decode_tok_s": 89.4,
+          "prefill_tok_s": 983.4
+        }
+      ],
+      "restore": [
+        {
+          "prompt": 8784,
+          "cached": 8763,
+          "output": 9,
+          "ttft_ms": 315.41,
+          "prompt_ms": 256.0,
+          "decode_ms": 59.5,
+          "decode_tok_s": 151.2,
+          "effective_prompt_tok_s": 34312.5,
+          "returned": "Kestrel-7351"
+        },
+        {
+          "prompt": 8788,
+          "cached": 8767,
+          "output": 9,
+          "ttft_ms": 297.69,
+          "prompt_ms": 238.7,
+          "decode_ms": 59.1,
+          "decode_tok_s": 152.2,
+          "effective_prompt_tok_s": 36816.1,
+          "returned": "Kestrel-7352"
+        },
+        {
+          "prompt": 8776,
+          "cached": 8755,
+          "output": 9,
+          "ttft_ms": 304.64,
+          "prompt_ms": 246.0,
+          "decode_ms": 59.1,
+          "decode_tok_s": 152.4,
+          "effective_prompt_tok_s": 35674.8,
+          "returned": "Kestrel-7353"
+        }
+      ],
+      "long32": [
+        {
+          "prompt": 32395,
+          "cached": 0,
+          "output": 128,
+          "ttft_ms": 23010.46,
+          "prompt_ms": 22935.5,
+          "decode_ms": 1575.4,
+          "decode_tok_s": 81.2,
+          "prefill_tok_s": 1412.4
+        }
+      ]
+    },
+    "short_median": {
+      "ttft_ms": 425.06,
+      "prompt_ms": 393.1,
+      "decode_ms": 574.9,
+      "decode_tok_s": 111.3,
+      "prefill_tok_s": 137.4
+    },
+    "cold_median": {
+      "ttft_ms": 6650.76,
+      "prompt_ms": 6604.9,
+      "decode_ms": 1421.2,
+      "decode_tok_s": 90.1,
+      "prefill_tok_s": 1307.4
+    },
+    "restore_median": {
+      "ttft_ms": 304.64,
+      "prompt_ms": 246.0,
+      "decode_ms": 59.1,
+      "decode_tok_s": 152.2,
+      "effective_prompt_tok_s": 35674.8
+    },
+    "long32_median": {
+      "ttft_ms": 23010.46,
+      "prompt_ms": 22935.5,
+      "decode_ms": 1575.4,
+      "decode_tok_s": 81.2,
+      "prefill_tok_s": 1412.4
+    },
+    "peak_vram_bytes": 16633102336,
+    "peak_junction_mC": 71000,
+    "restore_checks": "All three interrupted requests recalled their distinct codes. Both 128-token donor requests and all four shorter concurrent branches returned their own tags.",
+    "output_check": "Identical request bodies and concatenated response text against ed8ab639/runs.jsonl in the production-http.json archive for all ten matched short, cold, restore and long32 requests. Request order and preceding cache contents differ. The 8.8 s cold TTFT is included in the three-run summary."
+  }
+}

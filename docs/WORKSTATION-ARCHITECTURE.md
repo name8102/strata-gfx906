@@ -148,7 +148,7 @@ RAM and SSD images use the same INT8 layout as the resident sequence and Prefill
 
 Checkpoints retain the first reusable prompt boundary and limit gaps between later boundaries. They carry the recurrent state, which is large even when a turn adds only a few tokens. Use existing chunk boundaries for periodic checkpoints instead of making the Prefill loan and staging plan depend on a separate checkpoint schedule. An exact saved live state may also restore the prediction and DFlash2 ring. A historical checkpoint restores the target but starts the draft ring from new target taps; proposals from the abandoned branch are not reusable.
 
-Snapshot operations finish before returning. Parallel segmented host copies remain useful, but a second GPU parking image and background checkpoint staging add ownership and memory costs without serving this runtime. Keep the disk wire format and model identity checks; reject non-Workstation state rather than adapting it.
+Snapshot operations finish before returning. For short prompts, saving recurrence at multiple boundaries can account for a substantial part of the time to first token. [Single-request measurements](workstation-results/single-request.json) support overlapping each device transfer with the preceding host copy inside the capture. This keeps one pinned buffer per copy thread and requires no background owner or second GPU image. Keep the disk wire format and model identity checks; reject non-Workstation state rather than adapting it.
 
 **ExecutionContext**：活跃 residual/activation、临时缓冲、arena slices、stream/event、expert staging、graph bindings。由执行器/设备持有或按活跃请求租借，避免每会话重复持有旧 executor scratch。计划大小、实际 carve 和重绑定采用同一 layout 描述；不增加逐 token 分配。
 
