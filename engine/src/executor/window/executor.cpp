@@ -205,15 +205,21 @@ struct WindowExecutor::Impl {
         prefill::gr_broadcast(b.embedding, row.residual, row.width, stream);
     }
 
-    void record_attention(WindowRows& row, int64_t layer, bool self_commit, int64_t score_rows) const {
-        if (layer == 1) {
-            auto* history = sequence.ple_history();
-            if (!self_commit) {
-                copy(b.ple_work, history, ple_size*sizeof(float));
-                history = b.ple_work;
-            }
-            window_ple(model.ple_weights, g, b.ple, history, self_commit ? nullptr : b.ple_snapshots, row, stream);
+    void record_ple(WindowRows& row, bool self_commit) const {
+        auto* history = sequence.ple_history();
+        if (!self_commit) {
+            copy(b.ple_work, history, ple_size*sizeof(float));
+            history = b.ple_work;
         }
+        window_ple(model.ple_weights, g, b.ple, history, self_commit ? nullptr : b.ple_snapshots, row, stream);
+    }
+
+    WindowGdnLane gdn_lane(const WindowRows& row, int64_t ordinal, bool self_commit) const {
+        return {sequence.gdn(ordinal), sequence.convolution(ordinal), self_commit ? row.keep : nullptr, row.width};
+    }
+
+    void record_attention(WindowRows& row, int64_t layer, bool self_commit, int64_t score_rows) const {
+        if (layer == 1) record_ple(row, self_commit);
         const auto& w = *model.weights.qwen4_layer(layer);
         const auto qsa = layer / g.qsa_interval;
         if (core::is_qsa_layer(g, layer)) {
@@ -234,7 +240,8 @@ struct WindowExecutor::Impl {
         } else {
             const auto gdn = layer - qsa;
             auto x = self_commit ? row : replay().gdn_rows(row, gdn, g);
-            window_gdn(w, g, sequence.gdn(gdn), sequence.convolution(gdn), x, self_commit, stream);
+            const auto lane = gdn_lane(row, gdn, self_commit);
+            window_gdn(w, g, x, {&lane, 1}, stream);
         }
         taps.capture(layer, true, row.mixed, g.n_embd, 1, row.width, stream);
     }
@@ -261,7 +268,8 @@ struct WindowExecutor::Impl {
         const auto* src = dst + entries;
         const auto ptr_off = (5 + 3 * entries + 1) & ~1ll;
         const auto* blobs = reinterpret_cast<const unsigned long long*>(row.plan + ptr_off);
-        diagnostics::operator_dispatch("window route=resident-fused experts=%lld top_k=%lld entries=%lld plan=groups/starts/dst/src/blobs",
+        diagnostics::operator_dispatch("window route=%s rows=%d experts=%lld top_k=%lld entries=%lld plan=groups/starts/dst/src/blobs",
+                                       row.width <= T ? "resident-fused" : "topk+resident-plan", row.width,
                                        (long long) g.n_expert, (long long) g.n_expert_used, (long long) entries);
         window_moe(w, g, weights, {blobs, starts, row.plan, dst, src, entries, entries}, row, stream);
     }
@@ -288,7 +296,9 @@ struct WindowExecutor::Impl {
         }
     }
 
-    void record_commit(bool verify = false) const {
+    void record_commit(bool verify = false) const { record_commit(verify, replay()); }
+
+    void record_commit(bool verify, const WindowReplay& inputs) const {
         if (verify) {
             verify_prefix(b.tokens, b.picks, width, g.n_vocab, b.row.steps + kStepPos,
                           b.verified, b.row.keep, b.ple_keep, b.commit_positions, stream);
@@ -296,7 +306,7 @@ struct WindowExecutor::Impl {
         }
         auto row = b.row;
         row.width = width;
-        window_commit(model, sequence, replay(), row, stream);
+        window_commit(model, sequence, inputs, row, stream);
     }
 
     void stage_history(int h, std::span<const int32_t> history, std::span<const int32_t> input) {
@@ -566,6 +576,7 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
     struct Lane {
         Impl* executor;
         WindowRows row;
+        WindowReplay replay;
         Impl::Stage stage;
         int offset;
     };
@@ -583,6 +594,11 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
         total += item.tokens.size();
     }
     const bool predict = std::any_of(items.begin(), items.end(), [](const BatchItem& item) { return !item.prompt; });
+    // The first executor already has T replay rows per GDN layer. Its bank
+    // stays live through every lane's commit on this stream. Bind it by
+    // offset instead of scattering the four replay tensors at every layer.
+    const bool pack_gdn = total <= T;
+    const auto bank = shared.replay();
     try {
         for (size_t i = 0; i < items.size(); ++i) {
             auto& item = items[i];
@@ -594,6 +610,8 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
             lane.row = m.b.row;
             lane.row.residual = shared_rows.row.residual + lane.offset*g.hc_dim();
             lane.row.width = m.width;
+            lane.replay = m.replay();
+            if (pack_gdn) lane.replay.bind_gdn_slice(bank, lane.offset, m.width, g);
         }
         const auto compute = [&] {
             auto packed = shared_rows.row;
@@ -603,10 +621,29 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
             for (size_t i = 0; i < items.size(); ++i) lanes[i].executor->record_input(lanes[i].row);
             for (int64_t layer = 0; layer < g.n_layers; ++layer) {
                 trace.layer(layer);
-                for (size_t i = 0; i < items.size(); ++i) {
-                    auto& lane = lanes[i];
-                    const RotaryBinding rotary(items[i].rotary_positions);
-                    lane.executor->record_attention(lane.row, layer, lane.row.width == 1, lane.stage.score_rows);
+                if (pack_gdn && !core::is_qsa_layer(g, layer)) {
+                    const auto ordinal = layer - layer/g.qsa_interval;
+                    std::array<WindowGdnLane, T> states;
+                    for (size_t i = 0; i < items.size(); ++i) {
+                        auto& lane = lanes[i];
+                        const bool self = lane.row.width == 1;
+                        if (layer == 1) lane.executor->record_ple(lane.row, self);
+                        states[i] = lane.executor->gdn_lane(lane.row, ordinal, self);
+                    }
+                    // Rebind a copy. MoE must not overwrite the replay bank.
+                    auto rows = bank.gdn_rows(packed, ordinal, g);
+                    window_gdn(*shared.model.weights.qwen4_layer(layer), g, rows, {states.data(), items.size()}, shared.stream);
+                    for (size_t i = 0; i < items.size(); ++i) {
+                        const auto& lane = lanes[i];
+                        lane.executor->taps.capture(layer, true, rows.mixed + lane.offset*g.n_embd,
+                                                    g.n_embd, 1, lane.row.width, shared.stream);
+                    }
+                } else {
+                    for (size_t i = 0; i < items.size(); ++i) {
+                        auto& lane = lanes[i];
+                        const RotaryBinding rotary(items[i].rotary_positions);
+                        lane.executor->record_attention(lane.row, layer, lane.row.width == 1, lane.stage.score_rows);
+                    }
                 }
                 shared.record_experts(packed, layer);
                 for (size_t i = 0; i < items.size(); ++i) {
@@ -640,7 +677,7 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
             if (items[i].prompt) {
                 if (width > 1) {
                     const RotaryBinding rotary(items[i].rotary_positions);
-                    m.record_commit();
+                    m.record_commit(false, lane.replay);
                 }
                 items[i].result = {width, -1};
                 continue;
@@ -655,7 +692,7 @@ void WindowExecutor::batch_and_commit(std::span<BatchItem> items, BatchWorkspace
                       "read batch Decode pick");
             } else {
                 const RotaryBinding rotary(items[i].rotary_positions);
-                m.record_commit(true);
+                m.record_commit(true, lane.replay);
                 copy_indexed(m.b.logits, logits, g.n_vocab, m.b.ple_keep, g.n_vocab, m.stream);
                 check(hipMemcpyAsync(m.host_verified.get(), m.b.verified, sizeof(VerifiedPrefix), hipMemcpyDeviceToHost, m.stream),
                       "read batch verified prefix");

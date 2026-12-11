@@ -123,11 +123,19 @@ void window_logits(const ModelView& model, WindowRows& row, ops::F32Output logit
     }
 }
 
-void window_gdn(const LayerWeights& w, const core::ModelGeometry& g, float* recurrence, float* convolution,
-                WindowRows& x, bool self_commit, void* stream) {
+void window_gdn(const LayerWeights& w, const core::ModelGeometry& g, WindowRows& x,
+                std::span<const WindowGdnLane> lanes, void* stream) {
     using namespace kernels;
-    diagnostics::operator_dispatch("gdn rows=%d impl=small-window-recurrence qkv=f32 pitch=%lld state=f32 conv=f32 gate/beta=f32 accum=f32 commit=%s",
-                                   x.width, (long long)g.ssm_conv_channels, self_commit ? "self" : "deferred");
+    int rows = 0;
+    for (const auto& lane : lanes) {
+        if (lane.width < 1 || lane.width > kWindowWidth - rows || (lane.keep && lane.width != 1))
+            throw std::invalid_argument("invalid Window GDN lane");
+        rows += lane.width;
+    }
+    if (!rows || rows != x.width) throw std::invalid_argument("Window GDN rows do not cover the projection");
+    diagnostics::operator_dispatch("gdn rows=%d impl=small-window-recurrence qkv=f32 pitch=%lld state=f32 conv=f32 gate/beta=f32 accum=f32 commit=%s lanes=%zu",
+                                   x.width, (long long)g.ssm_conv_channels,
+                                   lanes.size() > 1 ? "per-lane" : lanes.front().keep ? "self" : "deferred", lanes.size());
     read_hc(w, g, 0, x, stream);
     project(get(w, Role::GdnQkv), x.activation, x.wide_a, x.width, stream);
     project(get(w, Role::GdnGate), x.activation, x.value_a, x.width, stream);
@@ -136,18 +144,30 @@ void window_gdn(const LayerWeights& w, const core::ModelGeometry& g, float* recu
     const auto* beta = data<uint16_t>(w, Role::GdnBeta);
     const auto* dt = data<float>(w, Role::GdnDt);
     const auto* a = data<float>(w, Role::GdnA);
-    if (x.width == 1) {
-        gdn_conv_l2_multi(convolution, x.wide_a, conv, x.wide_b, g.ssm_conv_channels, 2 * g.ssm_k_heads,
-                          g.rms_eps, 1, stream, 0, self_commit);
-        gdn_ab_multi(x.mixed, alpha, beta, dt, a, x.gate, x.beta, g.n_embd, g.ssm_v_heads, 1, stream);
-    } else {
-        gdn_conv_ab_multi(convolution, x.wide_a, conv, x.wide_b, g.ssm_conv_channels, 2 * g.ssm_k_heads,
-                          g.rms_eps, x.width, 0, self_commit, x.mixed, alpha, beta, dt, a, x.gate, x.beta,
-                          g.n_embd, g.ssm_v_heads, stream);
+    const auto* norm = data<float>(w, Role::GdnNorm);
+    int first = 0;
+    for (const auto& lane : lanes) {
+        // Convolution time always starts at zero in this lane, even when
+        // the corresponding projection starts in the middle of the pack.
+        auto* qkv = x.wide_a + first*g.ssm_conv_channels;
+        auto* h = x.wide_b + first*g.ssm_conv_channels;
+        auto* mixed = x.mixed + first*g.n_embd;
+        auto* gate = x.gate + first*g.ssm_v_heads;
+        auto* b = x.beta + first*g.ssm_v_heads;
+        if (lane.width == 1) {
+            gdn_conv_l2_multi(lane.convolution, qkv, conv, h, g.ssm_conv_channels, 2 * g.ssm_k_heads,
+                              g.rms_eps, 1, stream, 0, lane.keep != nullptr);
+            gdn_ab_multi(mixed, alpha, beta, dt, a, gate, b, g.n_embd, g.ssm_v_heads, 1, stream);
+        } else {
+            gdn_conv_ab_multi(lane.convolution, qkv, conv, h, g.ssm_conv_channels, 2 * g.ssm_k_heads,
+                              g.rms_eps, lane.width, 0, false, mixed, alpha, beta, dt, a, gate, b,
+                              g.n_embd, g.ssm_v_heads, stream);
+        }
+        gdn_step_norm_multi(lane.recurrence, h, g.ssm_conv_channels, gate, b, x.value_a + first*g.ssm_value_dim,
+                            norm, g.rms_eps, x.value_b + first*g.ssm_value_dim, g.ssm_k_heads, g.ssm_v_heads,
+                            lane.width, lane.keep, stream);
+        first += lane.width;
     }
-    gdn_step_norm_multi(recurrence, x.wide_b, g.ssm_conv_channels, x.gate, x.beta, x.value_a,
-                        data<float>(w, Role::GdnNorm), g.rms_eps, x.value_b, g.ssm_k_heads, g.ssm_v_heads,
-                        x.width, self_commit ? x.keep : nullptr, stream);
     quantize(x.value_b, x.activation, g.ssm_value_dim, x.width, stream);
     project(get(w, Role::GdnOutput), x.activation, x.output, x.width, stream);
     write_hc(g, x, stream);
@@ -167,6 +187,15 @@ WindowRows WindowReplay::gdn_rows(WindowRows rows, int64_t layer, const core::Mo
     rows.gate = gate + layer*kWindowWidth*g.ssm_v_heads;
     rows.beta = beta + layer*kWindowWidth*g.ssm_v_heads;
     return rows;
+}
+
+void WindowReplay::bind_gdn_slice(const WindowReplay& packed, int first, int count, const core::ModelGeometry& g) {
+    if (first < 0 || count < 1 || count > kWindowWidth - first)
+        throw std::invalid_argument("Window GDN replay slice exceeds the per-layer stride");
+    qkv = packed.qkv + first*g.ssm_conv_channels;
+    convolved = packed.convolved + first*g.ssm_conv_channels;
+    gate = packed.gate + first*g.ssm_v_heads;
+    beta = packed.beta + first*g.ssm_v_heads;
 }
 
 void window_commit(const ModelView& model, state::ResidentSequence& sequence,

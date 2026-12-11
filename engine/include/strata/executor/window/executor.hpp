@@ -63,8 +63,8 @@ public:
         struct Impl;
         std::unique_ptr<Impl> impl_;
     };
-    // Pack independent sequences into one target Window. Attention and commit are per sequence;
-    // the resident Router, MoE and head run on the packed rows. All items use one model and stream.
+    // One model and stream. Share the Router, MoE and head, plus GDN projections
+    // when the rows fit one replay bank. State and commit stay per sequence.
     static void batch_and_commit(std::span<BatchItem> items, BatchWorkspace& workspace);
     // Access a row from the last compute Window, or sample a saved prediction.
     std::vector<float> read_logits(int row);

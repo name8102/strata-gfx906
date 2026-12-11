@@ -6,6 +6,8 @@
 #include "strata/ops/moe.hpp"
 #include "strata/state/resident_sequence.hpp"
 
+#include <span>
+
 namespace strata::model::qwen4 {
 
 inline constexpr int kWindowWidth = 8;
@@ -39,6 +41,9 @@ struct WindowReplay {
     int32_t *positions, *ple_keep;
 
     WindowRows gdn_rows(WindowRows rows, int64_t layer, const core::ModelGeometry& geometry) const;
+    // Only the four layer-strided GDN inputs are packed. Keep this lane's
+    // raw index keys, PLE snapshots and accepted-prefix controls.
+    void bind_gdn_slice(const WindowReplay& packed, int first, int count, const core::ModelGeometry& geometry);
 };
 
 void window_logits(const ModelView& model, WindowRows& rows, ops::F32Output logits, void* stream);
@@ -46,8 +51,15 @@ void window_logits(const ModelView& model, WindowRows& rows, ops::F32Output logi
 void window_commit(const ModelView& model, state::ResidentSequence& sequence,
                    const WindowReplay& replay, WindowRows rows, void* stream);
 
-void window_gdn(const LayerWeights& weights, const core::ModelGeometry& geometry, float* recurrence, float* convolution,
-                WindowRows& rows, bool self_commit, void* stream);
+// Consecutive row ranges in the packed projections. Only self-committing
+// singletons pass a device keep pointer; verification never updates state.
+struct WindowGdnLane {
+    float *recurrence, *convolution;
+    const int32_t* keep;
+    int width;
+};
+void window_gdn(const LayerWeights& weights, const core::ModelGeometry& geometry, WindowRows& rows,
+                std::span<const WindowGdnLane> lanes, void* stream);
 void window_gdn_commit(const LayerWeights& weights, const core::ModelGeometry& geometry, float* recurrence,
                        float* convolution, WindowRows& rows, void* stream);
 void window_qsa(const LayerWeights& weights, const core::ModelGeometry& geometry, int64_t context,
