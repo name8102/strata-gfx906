@@ -4,6 +4,7 @@
 #include "strata/state/resident_sequence.hpp"
 #include "strata/kernels/kv_q8.hpp"
 #include <hip/hip_runtime_api.h>
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <iostream>
@@ -41,7 +42,7 @@ void sequence(bool streamed) {
     const auto s = core::qsa_shapes(g);
     const state::Int8KvLayout image(s, (count + s.page_size - 1) / s.page_size);
     const auto recurrence = (g.ssm_state_size * g.ssm_state_size * g.ssm_v_heads + g.ssm_conv_channels * (g.ssm_d_conv - 1)) * sizeof(float);
-    for (int64_t j = 0; j < g.n_gdn_layers(); ++j) check(hipMemset(seq.gdn(j), 0x3c, recurrence));
+    for (int64_t j = 0; j < g.n_gdn_layers(); ++j) check(hipMemset(seq.gdn(j), 0x3c + j, recurrence));
     for (int64_t j = 0; j < g.n_qsa_layers(); ++j) {
         const auto q = seq.qsa(j);
         const std::array<void*, 4> pools = streamed ? std::array<void*, 4>{q.host_cpu.k_q, q.host_cpu.v_q, q.host_cpu.k_scale, q.host_cpu.v_scale}
@@ -66,6 +67,11 @@ void sequence(bool streamed) {
         check(hipMemcpy(seq.qsa(j).index_position, &position, sizeof position, hipMemcpyHostToDevice));
     }
     require(core::conversation_checkpoint_save(prefix, seq, g, error), error);
+    for (int64_t j = 0; j < g.n_gdn_layers(); ++j) {
+        const auto first = prefix.gdn().begin() + j * recurrence;
+        require(std::all_of(first, first + recurrence, [j](uint8_t v) { return v == 0x3c + j; }),
+                "captured recurrence slices are out of order or incomplete");
+    }
     seq.publish(std::span(ids).last(7));
     for (int64_t j = 0; j < g.n_qsa_layers(); ++j) {
         const auto q = seq.qsa(j);

@@ -93,6 +93,14 @@ inline ThreadCopyHandles& thread_copy_handles() {
 inline constexpr size_t kCopyBounceBytes = 4 << 20;   // pinned staging per thread, sized for one segment visit
 inline thread_local uint8_t* copy_bounce = nullptr;
 
+inline cudaError_t ensure_copy_bounce() {
+    if (copy_bounce) return cudaSuccess;
+    void* p = nullptr;
+    const auto status = cudaHostAlloc(&p, kCopyBounceBytes, cudaHostAllocDefault);
+    if (status == cudaSuccess) copy_bounce = static_cast<uint8_t*>(p);
+    return status;
+}
+
 // Workstation has one device owner. The snapshot has fenced every transfer before parking the GPU.
 inline void release_thread_copy_resources() {
     auto& handles = thread_copy_handles();
@@ -229,12 +237,7 @@ inline cudaError_t copy_nonblocking(void* dst, const void* src, size_t bytes, bo
     }
     // One endpoint is plain (not device-accessible) host memory: stage the plain leg through pinned bounce
     // scratch so no blit ever writes or reads pages a free could take away while it runs.
-    if (!copy_bounce) {
-        void* p = nullptr;
-        const cudaError_t e0 = cudaHostAlloc(&p, kCopyBounceBytes, cudaHostAllocDefault);
-        if (e0 != cudaSuccess) return e0;
-        copy_bounce = static_cast<uint8_t*>(p);
-    }
+    if (const auto status = ensure_copy_bounce(); status != cudaSuccess) return status;
     const bool to_host = src_device;   // device to plain host; the other plain case is plain host to device
     for (size_t off = 0; off < bytes; off += kCopyBounceBytes) {
         const size_t n = std::min(kCopyBounceBytes, bytes - off);

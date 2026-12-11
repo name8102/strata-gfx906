@@ -36,6 +36,33 @@ bool copy(void* dst, const void* src, size_t bytes, std::string& error) {
     error = std::string("conversation running-state copy: ") + cudaGetErrorString(status);
     return false;
 }
+// Fill the pageable snapshot once. While the CPU appends a completed slice,
+// the device can fill the other half of the thread's pinned copy buffer.
+bool capture_recurrence(std::vector<uint8_t>& dst, const void* src, size_t bytes, std::string& error) {
+    dst.clear();
+    dst.reserve(bytes);
+    constexpr size_t slice = kCopyBounceBytes / 2;
+    cudaStream_t stream = nullptr;
+    auto status = private_stream(stream);
+    if (status == cudaSuccess) status = ensure_copy_bounce();
+    const auto* input = static_cast<const uint8_t*>(src);
+    for (size_t offset = 0; offset < bytes && status == cudaSuccess; offset += slice) {
+        const auto n = std::min(slice, bytes - offset);
+        auto* next = copy_bounce + offset % kCopyBounceBytes;
+        status = cudaMemcpyAsync(next, input + offset, n, cudaMemcpyDeviceToHost, stream);
+        if (status != cudaSuccess) break;
+        if (offset) {
+            const auto* ready = copy_bounce + (offset - slice) % kCopyBounceBytes;
+            dst.insert(dst.end(), ready, ready + slice);
+        }
+        status = cudaStreamSynchronize(stream);
+        if (status == cudaSuccess && offset + n == bytes) dst.insert(dst.end(), next, next + n);
+        progress_beat();
+    }
+    if (status == cudaSuccess) return true;
+    error = std::string("conversation recurrence capture: ") + cudaGetErrorString(status);
+    return false;
+}
 struct StateSizes { size_t gdn, ple, tail, dead, position; };
 StateSizes sizes(const ModelGeometry& g) {
     const auto s = qsa_shapes(g);
@@ -144,10 +171,9 @@ bool conversation_checkpoint_save(ConversationCheckpoint& c, const state::Reside
     if (!sync(error)) return false;
     const auto z = sizes(g);
     const auto layers = g.n_qsa_layers();
-    auto& recurrence = c.edit_gdn();
-    recurrence.resize(z.gdn); c.ple.resize(z.ple);
+    c.ple.resize(z.ple);
     c.tails.resize(layers * z.tail); c.dead.resize(layers * z.dead); c.block_pos.resize(layers * z.position);
-    if (!copy(recurrence.data(), seq.gdn(0), z.gdn, error) ||
+    if (!capture_recurrence(c.edit_gdn(), seq.gdn(0), z.gdn, error) ||
         !copy(c.ple.data(), seq.ple_history(), z.ple, error)) return false;
     for (int64_t j = 0; j < layers; ++j) {
         const auto q = seq.qsa(j);
