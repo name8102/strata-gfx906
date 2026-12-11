@@ -168,7 +168,7 @@ Full expert residency is a Workstation requirement during execution, not an adap
 - ModelResidency: Keep the host model and sessions across device bindings. The request FIFO is the only owner of load and park commands. Do not capture a graph until the new device addresses are bound.
 - MemoryPlanner：当前单卡容量、expert residency、KV 和 Prefill loan 规划；复用现有 plan 成本计算的相关部分。
 - InferenceEngine：建立/绑定序列、prefill、窗口生成、commit、会话生命周期。
-- Scheduler：实际需要的请求排队、会话切换和取消；当前不提前实现 layer-major 或跨请求 GPU 合批。
+- Scheduler: Serialize requests on the shared device binding. To yield from Prefill to Decode, first return the expert loan and complete the transfers that publish committed state. A Prefill progress callback is not a safe yield point while its workspace still owns expert slots.
 - SpeculativeDecoder：DFlash2 proposal、接受判定、target tap 与 commit 协作。保留现有 drafter 内核及接受语义。
 - ConversationStore：复用当前 prefix、RAM/SSD snapshot、恢复、回收策略。
 - Application：CLI、HTTP、请求与响应转换，调用同一 InferenceEngine；不直接操作 GPU 槽、Graph、PLE 或算子。
