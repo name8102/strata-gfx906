@@ -169,7 +169,7 @@ Full expert residency is a Workstation requirement during execution, not an adap
 - MemoryPlanner：当前单卡容量、expert residency、KV 和 Prefill loan 规划；复用现有 plan 成本计算的相关部分。
 - InferenceEngine：建立/绑定序列、prefill、窗口生成、commit、会话生命周期。
 - Scheduler: Serialize requests on the shared device binding. To yield from Prefill to Decode, first return the expert loan and complete the transfers that publish committed state. A Prefill progress callback is not a safe yield point while its workspace still owns expert slots.
-- SpeculativeDecoder：DFlash2 proposal、接受判定、target tap 与 commit 协作。保留现有 drafter 内核及接受语义。
+- SpeculativeDecoder: DFlash2 proposes deterministic tokens. Match each proposal against the target draw at that absolute position. A draw after a rejected row has no effect on the request or its future draws. This keeps the same target distribution as ordinary Decode, without requiring draft probabilities for rejection sampling. Capture Verify and its prefix-commit graph before running either. A narrower retry is safe after a capture allocation failure, not after a launch or execution failure. [Single-request measurements](workstation-results/dflash2-device-verify.json) show fewer host waits for Verify, but no clear throughput gain on the short paired workload.
 - ConversationStore：复用当前 prefix、RAM/SSD snapshot、恢复、回收策略。
 - Application：CLI、HTTP、请求与响应转换，调用同一 InferenceEngine；不直接操作 GPU 槽、Graph、PLE 或算子。
 

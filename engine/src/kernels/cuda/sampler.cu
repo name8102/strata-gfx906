@@ -117,12 +117,12 @@ __device__ __forceinline__ float apply_penalties(float logit, int count, const S
 /// strided subset and the reduction resolves two candidates by taking the larger value and, on equality, the
 /// SMALLER index - the same total order, so `sampler_parity` and C1 see no change.
 __global__ void sampler_greedy_kernel(const float* __restrict__ logits, int n_vocab,
-                                      const int* __restrict__ history, int history_len, const SamplerParams p,
-                                      int pmin, int plen, int* __restrict__ out) {
+                                      const int* __restrict__ history, int history_len, int history_stride,
+                                      const SamplerParams p, int* __restrict__ out) {
     const int t = blockIdx.x;
     const float* l = logits + (size_t) t * n_vocab;
-    (void) pmin;
-    const int* hrow = history ? history + (size_t) t * history_len : nullptr;
+    const int plen = p.penalty_last_n;
+    const int* hrow = history ? history + (size_t) t * history_stride : nullptr;
     int hlen = 0;
     if (hrow) {
         hlen = plen < history_len ? plen : history_len;
@@ -401,12 +401,12 @@ __device__ void sampled_tail_warp(const int* sel_ids, const float* sel_logit, in
 /// 0 runs the tail.  `STRATA_SAMPLER_ONE_BLOCK=1`, and the fallback when the split path cannot run.
 __global__ void __launch_bounds__(1024)
 sampler_one_block_kernel(const float* __restrict__ logits, int n_vocab, const int* __restrict__ history,
-                         int history_len, const SamplerParams p, int* __restrict__ out) {
+                         int history_len, int history_stride, const SamplerParams p, int* __restrict__ out) {
     const int t = blockIdx.x;
     const float* l = logits + (size_t) t * n_vocab;
 
     // the penalty window and its membership bitmap, exactly as in `sampler_kernel`
-    const int* hrow = history ? history + (size_t) t * history_len : nullptr;
+    const int* hrow = history ? history + (size_t) t * history_stride : nullptr;
     int hlen = 0;
     if (hrow) {
         hlen = p.penalty_last_n < history_len ? p.penalty_last_n : history_len;
@@ -536,13 +536,14 @@ __device__ __forceinline__ void warp_merge_lists(const int2* lists, int nl, int 
 /// (row-major: row t, block b, entry i at `(t * n_blocks + b) * k + i`, as (id, value bits)).
 __global__ void __launch_bounds__(kSplitWarps * 32)
 sampler_split_part_kernel(const float* __restrict__ logits, int n_vocab, const int* __restrict__ history,
-                          int history_len, const SamplerParams p, int k, int n_blocks, int2* __restrict__ cand) {
+                          int history_len, int history_stride, const SamplerParams p, int k, int n_blocks,
+                          int2* __restrict__ cand) {
     const int t = blockIdx.y;
     const float* l = logits + (size_t) t * n_vocab;
     const int warp = (int) (threadIdx.x >> 5), lane = (int) (threadIdx.x & 31);
     const int blo = (int) blockIdx.x * kSplitBlockSpan;
 
-    const int* hrow = history ? history + (size_t) t * history_len : nullptr;
+    const int* hrow = history ? history + (size_t) t * history_stride : nullptr;
     int hlen = 0;
     if (hrow) {
         hlen = p.penalty_last_n < history_len ? p.penalty_last_n : history_len;
@@ -1077,9 +1078,8 @@ bool sample_greedy_cluster(const float* logits, int n_tokens, int n_vocab, int* 
 }
 
 void sample_tokens(const float* logits, int n_tokens, int n_vocab, const int* history, int history_len,
-                   const SamplerParams& p_in, int* out, void* stream) {
-    SamplerParams p = p_in;
-    p.gumbel = p_in.gumbel;            // the target's pick; greedy rows never read it
+                   const SamplerParams& p, int* out, void* stream, int history_stride) {
+    if (history_stride < 0) history_stride = history_len;
     if (n_tokens <= 0 || n_vocab <= 0) return;
     if (p.penalty_last_n > 0 && (history == nullptr || history_len <= 0)) {
         std::fprintf(stderr, "sample_tokens: penalty_last_n %d needs a history (got %p, len %d)\n",
@@ -1096,7 +1096,7 @@ void sample_tokens(const float* logits, int n_tokens, int n_vocab, const int* hi
         const int gthreads = 1024;
         if (!(shmem == 0 && !p.logit_bias && sample_greedy_cluster(logits, n_tokens, n_vocab, out, stream)))
             sampler_greedy_kernel<<<(unsigned) n_tokens, gthreads, shmem, (cudaStream_t) stream>>>(
-                logits, n_vocab, history, history_len, p, p.penalty_last_n, p.penalty_last_n, out);
+                logits, n_vocab, history, history_len, history_stride, p, out);
     } else {
         // The split top_k by default: stage 1 over (61 blocks x rows) for 248,320 logits, stage 2 one warp per
         // row.  The one-block kernel when asked for, or when the split cannot run: a wider vocabulary than the merge
@@ -1111,13 +1111,13 @@ void sample_tokens(const float* logits, int n_tokens, int n_vocab, const int* hi
             scratch = split_scratch(stream, (size_t) (n_tokens > 16 ? n_tokens : 16) * n_blocks * kSelMax);
         if (scratch != nullptr) {
             sampler_split_part_kernel<<<dim3((unsigned) n_blocks, (unsigned) n_tokens), kSplitWarps * 32, 0,
-                                        (cudaStream_t) stream>>>(logits, n_vocab, history, history_len, p, k,
-                                                                 n_blocks, scratch);
+                                        (cudaStream_t) stream>>>(logits, n_vocab, history, history_len, history_stride, p,
+                                                                 k, n_blocks, scratch);
             sampler_split_merge_kernel<<<(unsigned) n_tokens, 32, 0, (cudaStream_t) stream>>>(
                 scratch, n_blocks, n_vocab, p, k, out);
         } else {
             sampler_one_block_kernel<<<(unsigned) n_tokens, 1024, shmem, (cudaStream_t) stream>>>(
-                logits, n_vocab, history, history_len, p, out);
+                logits, n_vocab, history, history_len, history_stride, p, out);
         }
     }
     const cudaError_t e = cudaGetLastError();
@@ -1126,6 +1126,34 @@ void sample_tokens(const float* logits, int n_tokens, int n_vocab, const int* hi
         std::exit(1);
     }
     if (stream == nullptr) cudaDeviceSynchronize();
+}
+
+namespace {
+__global__ void verify_prefix_kernel(const int32_t* tokens, const int32_t* picks, int width, int n_vocab,
+                                     const int32_t* first, VerifiedPrefix* result,
+                                     int32_t* keep, int32_t* ple_keep, int32_t* positions) {
+    const uint32_t stop_rows = tokens[width];
+    int accepted = 1;
+    int32_t next;
+    for (;;) {
+        next = picks[accepted - 1];
+        if (next < 0 || next >= n_vocab) { accepted = 0; break; }
+        if (accepted == width || (stop_rows & (1u << (accepted - 1))) || next != tokens[accepted]) break;
+        ++accepted;
+    }
+    *result = {accepted, next};
+    *keep = accepted;
+    *ple_keep = accepted - 1;
+    const auto pos = *first;
+    for (int t = 0; t < width; ++t) positions[t] = t < accepted ? pos + t : -1;
+}
+}  // namespace
+
+void verify_prefix(const int32_t* tokens, const int32_t* picks, int width, int n_vocab,
+                   const int32_t* first, VerifiedPrefix* result,
+                   int32_t* keep, int32_t* ple_keep, int32_t* positions, void* stream) {
+    verify_prefix_kernel<<<1, 1, 0, (cudaStream_t) stream>>>(tokens, picks, width, n_vocab, first,
+                                                            result, keep, ple_keep, positions);
 }
 
 namespace {
@@ -1167,7 +1195,7 @@ void coupled_draft_sample(float* logits, int nv, const int32_t* sub_to_id, const
     // the selection of the split sampler, unchanged: every 4,096-logit block's first `kpart` (the widest list,
     // since the request's top_k is only known on the device), penalties already applied above
     sampler_split_part_kernel<<<dim3((unsigned) n_blocks, 1u), kSplitWarps * 32, 0, s>>>(
-        logits, nv, nullptr, 0, SamplerParams{}, kpart, n_blocks, (int2*) scratch);
+        logits, nv, nullptr, 0, 0, SamplerParams{}, kpart, n_blocks, (int2*) scratch);
     coupled_check("coupled_draft split part");
     coupled_merge_kernel<<<1, 32, 0, s>>>((const int2*) scratch, n_blocks, nv, kpart, params, step_rec, sub_to_id, ring,
                                           cap, j, out_id, out_prob);
@@ -1193,7 +1221,7 @@ static bool sample_tokens_spec_impl(const float* logits, int n_tokens, int n_voc
     int2* scratch = split_scratch(stream, (size_t) (n_tokens > 16 ? n_tokens : 16) * n_blocks * kSelMax);
     if (scratch == nullptr) return false;
     sampler_split_part_kernel<<<dim3((unsigned) n_blocks, (unsigned) n_tokens), kSplitWarps * 32, 0,
-                                (cudaStream_t) stream>>>(logits, n_vocab, history, history_len, p, k, n_blocks, scratch);
+                                (cudaStream_t) stream>>>(logits, n_vocab, history, history_len, history_len, p, k, n_blocks, scratch);
     spec_verify_merge_kernel<Augmented><<<(unsigned) n_tokens, 32, 0, (cudaStream_t) stream>>>(scratch, n_blocks, n_vocab, p, k,
                                                                                     n_tokens, dtok, qbuf, n_q, out);
     const cudaError_t e = cudaGetLastError();
@@ -1234,7 +1262,7 @@ void spec_draft_sample(float* logits, int nv, const int32_t* sub_to_id, const in
                                                                                            id_vocab, params, ring, cap, j);
     coupled_check("spec_penalize");
     sampler_split_part_kernel<<<dim3((unsigned) n_blocks, 1u), kSplitWarps * 32, 0, s>>>(
-        logits, nv, nullptr, 0, SamplerParams{}, kpart, n_blocks, (int2*) scratch);
+        logits, nv, nullptr, 0, 0, SamplerParams{}, kpart, n_blocks, (int2*) scratch);
     coupled_check("spec_draft split part");
     spec_draft_merge_kernel<<<1, 32, 0, s>>>((const int2*) scratch, n_blocks, nv, kpart, params, step_rec, sub_to_id,
                                              ring, cap, j, out_id, out_prob,

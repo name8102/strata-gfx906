@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "scope": "Single-request DFlash2 Verify, device prefix selection, and replay. Not a concurrency or full-context acceptance run.",
+  "archive": "/data/llm-reference/strata-device-verify.HW2s85TZ",
+  "baseline_commit": "2305d9250c2d77e3773a0e3f8963a0ad244cf625",
+  "control_binary": {
+    "path": "/data/llm-reference/strata-residency.sfu0UQLa/build/strata",
+    "source_commit": "8584e182c5a893c823777681f2a15d485125a6e9",
+    "baseline_source_equivalence": "Only documentation and validation records changed from 8584e182c to 2305d9250.",
+    "sha256": "9971d47f9742e9caa29b3c03c6b1695196c15a92af54ce23c757105433545e33"
+  },
+  "candidate_binary": {
+    "path": "build/strata",
+    "sha256": "767ca4da34d49221cf099fa82b6b1620efae065ffeb2402018e75975c68cb556",
+    "patch": "final-source.patch",
+    "patch_sha256": "e11e78edce6697722573e1b24efcf02409bc2936d69e08e919039b266d9d2f48"
+  },
+  "conditions": {
+    "gpu": "MI50 gfx906 16 GiB",
+    "rocm": "7.14",
+    "power_cap_uw": 125000000,
+    "numa_node": 0,
+    "production_service": "inactive",
+    "model": "Abliterated GSQ-RCO IQ3_XXS with BF16 PLE",
+    "window_width_cap": 8,
+    "draft_confidence": 0.55,
+    "kv": "INT8",
+    "logical_context_cells": 262144,
+    "resident_kv_cells": 32768,
+    "timing_boundary": "Unprofiled engine wall time includes draft, target Verify and accepted-prefix commit. TTFT ends at the first token on the raw serve pipe, not at the HTTP client."
+  },
+  "input_sha256": {
+    "/data/llm-reference/strata-branches.EKZtAytD/short-cold.ids": "2b8b460f46adf2471e840dcb37f5d027e4b07f453b6c62a49e41e98ade3ce972",
+    "/data/llm-reference/strata-http.AM67IYet/paired/history-8192.tokens": "cc3ff902e93f3cc0b2d85147222006fee51606764e5bd69bcb11ab777ad303da"
+  },
+  "raw_sha256": {
+    "check-v3.json": "bc156584631de08cf03cd1559f9c29db1337af8716f97dde0d13939ed792dc3e",
+    "counts.json": "eee6c5bbf7bec484b9ff3350d0c167cc74e68f89214dda0a351b958c6f8f7df5",
+    "oom.json": "468e0aa04c47691b6a33f59f66cc6abd64cb1302956d168947f4762d8258019d",
+    "rollback.json": "d95fc7080bfad2fe31f98679e0963823ba3cdf47d3c23cf22ca9f64fddf9052f",
+    "sampler-v3.log": "fd673466970a0303ed40eafb025a44145f290765df9850aef868e26fdc825182"
+  },
+  "correctness": {
+    "sampler_parity_failures": 0,
+    "sliding_history_and_device_prefix_mismatches": 0,
+    "same_tokens_finish_and_acceptance": ["stop", "greedy", "sampled", "restored_exact", "stop_after_restore"],
+    "cancel_finished_as_cancel": true,
+    "exact_restore_reused_tokens": 8216,
+    "verify_graph_instantiation_oom_injection": {
+      "fault": "hipErrorOutOfMemory at the prefix-commit graph instantiation before either graph runs",
+      "original_width": 8,
+      "new_width_cap": 7,
+      "generated_tokens_equal_to_control": 24
+    }
+  },
+  "unprofiled_pairs": [
+    {
+      "request": "cold greedy",
+      "prompt_tokens": 8192,
+      "emitted_tokens": 24,
+      "accepted": 13,
+      "proposed": 15,
+      "control": {"decode_ms": 266.011, "ttft_ms": 6196.779190, "sampled_vram_bytes": 16351105024, "width_2_median_round_ms": 19.75565},
+      "candidate": {"decode_ms": 265.276, "ttft_ms": 6204.330807, "sampled_vram_bytes": 16351109120, "width_2_median_round_ms": 19.84335}
+    },
+    {
+      "request": "seeded sampling with repeat, frequency and presence penalties",
+      "prompt_tokens": 8192,
+      "reused_tokens": 8187,
+      "emitted_tokens": 24,
+      "accepted": 8,
+      "proposed": 8,
+      "control": {"decode_ms": 300.043, "ttft_ms": 243.908587, "sampled_vram_bytes": 16351105024, "width_2_median_round_ms": 19.98320},
+      "candidate": {"decode_ms": 298.322, "ttft_ms": 249.506844, "sampled_vram_bytes": 16351109120, "width_2_median_round_ms": 19.97040}
+    }
+  ],
+  "wide_sampled_rollback_pair": {
+    "fixture": "/data/llm-reference/strata-vertical-runtime.FbaDo1VZ/heldout-prose.tokens",
+    "fixture_sha256": "bd9ce585addfdef27d8a2fa27037d6a43deaae74272b1247efabfcc8b2006cc7",
+    "prompt_suffix_tokens": 1024,
+    "draft_confidence": 0,
+    "temperature": 1.1,
+    "seed": 18042026,
+    "emitted_tokens": 48,
+    "all_tokens_and_commit_lengths_equal": true,
+    "accepted": 24,
+    "proposed": 154,
+    "control": {"decode_ms": 1004.58, "width_8_median_round_ms": 42.80960},
+    "candidate": {"decode_ms": 1005.52, "width_8_median_round_ms": 42.42305}
+  },
+  "hip_counters": {
+    "method": "Use an API interposer for graph nodes, graph launches, direct kernel launch calls, explicit stream synchronization calls and copy sizes. Count draft and target work from the previous round receipt to the current one. Exclude the first round in each request because it also includes prompt work. No HIP device-wide synchronization was seen in the listed rounds. Copy sizes are HIP requests; they exclude mapped memory traffic and do not measure PCIe bytes. Kernel node counts are not hardware dispatch traces. ROCProfiler kernel tracing stalled, so it supplied no measurements.",
+    "columns": ["request", "width", "rounds", "build", "stream_syncs", "graph_launches", "graph_kernel_nodes", "direct_kernel_calls", "h2d_bytes", "d2h_bytes"],
+    "rows": [
+      ["greedy", 1, 4, "control", 8, 8, 5440, 0, 33216, 16],
+      ["greedy", 1, 4, "candidate", 8, 8, 5440, 0, 33216, 16],
+      ["greedy", 2, 4, "control", 12, 12, 5336, 0, 66464, 32],
+      ["greedy", 2, 4, "candidate", 8, 12, 5340, 0, 66416, 32],
+      ["greedy", 3, 2, "control", 6, 6, 2668, 0, 49840, 24],
+      ["greedy", 3, 2, "candidate", 4, 6, 2670, 0, 49808, 16],
+      ["sampled", 1, 8, "control", 24, 16, 10880, 16, 66700, 64],
+      ["sampled", 1, 8, "candidate", 16, 16, 10880, 16, 66700, 32],
+      ["sampled", 2, 7, "control", 35, 21, 9338, 28, 116776, 112],
+      ["sampled", 2, 7, "candidate", 14, 21, 9345, 14, 116492, 56]
+    ]
+  }
+}

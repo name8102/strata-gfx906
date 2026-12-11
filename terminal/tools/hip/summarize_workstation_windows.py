@@ -11,10 +11,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from run_workstation_perf import REF, sha256
-from summarize_workstation_perf import cli, duration, merged
-
-DRAFT_ROWS = re.compile(r"Decode window: pos=(\d+) width=(\d+) proposed=(\d+) accepted=(\d+) committed=(\d+) "
-                        r"draft_ms=([\d.]+) verify_ms=([\d.]+) commit_ms=([\d.]+)")
+from summarize_workstation_perf import cli, draft_rows as iter_draft_rows, duration, merged
 
 
 def stats(xs):
@@ -22,8 +19,7 @@ def stats(xs):
 
 
 def draft_rows(log):
-    fields = ("pos", "width", "proposed", "accepted", "committed", "draft_ms", "verify_ms", "commit_ms")
-    return [dict(zip(fields, [int(x) for x in m[:5]] + [float(x) for x in m[5:]], strict=True)) for m in DRAFT_ROWS.findall(log)]
+    return list(iter_draft_rows(log))
 
 
 def csv_rows(root, suffix):
@@ -216,9 +212,9 @@ def summarize_run(root):
             raise ValueError("DFlash2 timing rows and CLI totals differ")
         out["windows"] = rows
         out["generated_tokens"] = tokens
-        out["draft_host_by_width"] = {str(w): {k: stats([r[k] for r in rows if r["width"] == w])
-                                               for k in ("draft_ms", "verify_ms", "commit_ms", "committed",
-                                                         "proposed", "accepted")}
+        out["draft_host_by_width"] = {str(w): {k: stats([r[k] for r in rows if r["width"] == w and k in r])
+                                               for k in ("draft_ms", "verify_ms", "commit_ms", "verify_commit_ms",
+                                                         "committed", "proposed", "accepted") if any(k in r for r in rows)}
                                       for w in sorted({r["width"] for r in rows})}
         if case.endswith("trace"):
             out["graph_dispatch"] = build_graphs(root / "trace", [r["width"] for r in rows], draft=True)

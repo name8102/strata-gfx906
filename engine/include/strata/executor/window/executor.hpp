@@ -6,11 +6,19 @@
 
 #include <memory>
 #include <span>
+#include <stdexcept>
 
 namespace strata::core { class ExpertCache; }
 namespace strata::model::qwen4 { struct ModelView; }
 
 namespace strata::executor {
+
+// The graph was not launched. verify_and_commit captures both graphs before launching either,
+// so this error allows a narrower retry without rolling back state.
+class WindowCaptureOutOfMemory : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 class WindowExecutor {
 public:
@@ -28,6 +36,10 @@ public:
     std::span<const float> verify(std::span<const int32_t> tokens);
     // In greedy mode only the target picks are copied back.
     std::span<const int32_t> pick(std::span<const int32_t> tokens, bool self_commit);
+    // Sample target rows at their absolute positions, then commit the matching prefix on the device.
+    // Each draw counts only the history visible at that row. Bit i of stop_rows refers to tokens[i].
+    kernels::VerifiedPrefix verify_and_commit(std::span<const int32_t> tokens, const kernels::SamplerParams* sampling,
+                                             std::span<const int32_t> history, uint32_t stop_rows);
     // Access a row from the last compute Window, or sample a saved prediction.
     std::vector<float> read_logits(int row);
     int32_t sample(int row, kernels::SamplerParams params, std::span<const int32_t> history,

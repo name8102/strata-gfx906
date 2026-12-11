@@ -1,5 +1,7 @@
 #pragma once
 
+#include "strata/executor/window/executor.hpp"
+
 #include <hip/hip_runtime_api.h>
 
 #include <stdexcept>
@@ -19,11 +21,11 @@ public:
     template<class Record>
     void capture(hipStream_t stream, Record record) {
         if (!exec_) {
-            ensure(hipStreamBeginCapture(stream, hipStreamCaptureModeThreadLocal), "begin Window graph");
+            ensure_capture(hipStreamBeginCapture(stream, hipStreamCaptureModeThreadLocal), "begin Window graph");
             hipGraph_t graph = nullptr;
             try {
                 record();
-                ensure(hipGetLastError(), "record Window graph");
+                ensure_capture(hipGetLastError(), "record Window graph");
             } catch (...) {
                 (void) hipStreamEndCapture(stream, &graph);
                 if (graph) (void) hipGraphDestroy(graph);
@@ -32,11 +34,14 @@ public:
             const auto end = hipStreamEndCapture(stream, &graph);
             if (end != hipSuccess) {
                 if (graph) (void) hipGraphDestroy(graph);
-                ensure(end, "end Window graph");
+                ensure_capture(end, "end Window graph");
             }
-            const auto status = hipGraphInstantiate(&exec_, graph, nullptr, nullptr, 0);
+            hipGraphExec_t exec = nullptr;
+            const auto status = hipGraphInstantiate(&exec, graph, nullptr, nullptr, 0);
             (void) hipGraphDestroy(graph);
-            ensure(status, "instantiate Window graph");
+            if (status != hipSuccess && exec) (void) hipGraphExecDestroy(exec);
+            ensure_capture(status, "instantiate Window graph");
+            exec_ = exec;
         }
     }
 
@@ -49,6 +54,13 @@ public:
 private:
     static void ensure(hipError_t status, const char* op) {
         if (status != hipSuccess) throw std::runtime_error(std::string(op) + ": " + hipGetErrorString(status));
+    }
+    static void ensure_capture(hipError_t status, const char* op) {
+        if (status == hipErrorOutOfMemory) {
+            (void) hipGetLastError();
+            throw WindowCaptureOutOfMemory(std::string(op) + ": " + hipGetErrorString(status));
+        }
+        ensure(status, op);
     }
     hipGraphExec_t exec_ = nullptr;
 };

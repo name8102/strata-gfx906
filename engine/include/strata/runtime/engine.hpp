@@ -114,6 +114,7 @@ public:
     static constexpr int max_window = 8;
 
 private:
+    int verify_width_cap_ = max_window;
     friend class ModelResidency;
     struct HostModel;
     InferenceEngine();

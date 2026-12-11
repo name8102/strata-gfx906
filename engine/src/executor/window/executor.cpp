@@ -52,6 +52,7 @@ struct Buffers {
     int32_t *index_position, *tokens, *commit_positions, *ple_keep, *residency;
     unsigned long long* offsets;
     int32_t *picks, *sample_history;
+    VerifiedPrefix* verified;
     uint64_t bytes;
 };
 
@@ -82,8 +83,9 @@ Buffers bind(const core::ModelGeometry& g, int64_t capacity, int64_t slots, void
     const auto gc = T * g.n_gdn_layers() * g.ssm_conv_channels;
     const auto gh = T * g.n_gdn_layers() * g.ssm_v_heads;
     return {row, f(T*n), f(T*n), f(T*g.n_vocab), f(gc), f(gc), f(gh), f(gh), f(T*g.n_qsa_layers()*s.idx_dim),
-            f((s.idx_block-1)*s.idx_dim), f(s.idx_dim), f(ple_size), f(T*ple_size), i(1), i(T), i(T), i(1),
-            i(g.n_layers*g.n_expert), take.operator()<unsigned long long>(slots), i(T), i(capacity), used};
+            f((s.idx_block-1)*s.idx_dim), f(s.idx_dim), f(ple_size), f(T*ple_size), i(1), i(T+1), i(T), i(1),
+            i(g.n_layers*g.n_expert), take.operator()<unsigned long long>(slots), i(T), i(capacity + T - 1),
+            take.operator()<VerifiedPrefix>(1), used};
 }
 
 }  // namespace
@@ -97,8 +99,8 @@ struct WindowExecutor::Impl {
     Buffers b;
     const uint8_t* expert_base;
     std::vector<float> embedding, logits;
-    std::vector<int32_t> q_positions, k_positions, index_positions;
-    std::array<int32_t, T> tokens;
+    std::vector<int32_t> q_positions, k_positions, index_positions, staged_history;
+    std::array<int32_t, T+1> tokens;
     // Rotary kernels capture either a null pointer (text) or the fixed
     // image-position table. Commit does not depend on the selection width tier.
     const bool graph, greedy;
@@ -107,8 +109,18 @@ struct WindowExecutor::Impl {
     std::array<WindowGraph, 2 * select_tiers> self_graphs;
     std::array<std::array<WindowGraph, T>, 2 * select_tiers> verify_graphs;
     std::array<std::array<WindowGraph, T>, 2> commit_graphs;
+    std::array<std::array<WindowGraph, T>, 2> prefix_commit_graphs;
+    struct FreePinned { void operator()(VerifiedPrefix* ptr) const { (void) hipHostFree(ptr); } };
+    std::unique_ptr<VerifiedPrefix, FreePinned> host_verified;
     bool pending = false;
     int width = 0;
+
+    struct Round {
+        const SamplerParams* sampling;
+        std::span<const int32_t> history;
+        uint32_t stop_rows;
+        VerifiedPrefix result{};
+    };
 
     Impl(const ModelView& view, state::ResidentSequence& seq, core::ExpertCache& cache, void* compute, bool use_graph, bool use_greedy, TargetTaps target_taps, bool timing)
         : model(view), sequence(seq), g(view.geometry), stream(static_cast<hipStream_t>(compute)),
@@ -131,6 +143,11 @@ struct WindowExecutor::Impl {
               "bind resident Window plan");
         check(hipMemcpy(b.offsets, offsets.data(), offsets.size() * sizeof(unsigned long long), hipMemcpyHostToDevice),
               "bind expert slot offsets");
+        if (greedy) {
+            void* host;
+            check(hipHostMalloc(&host, sizeof(VerifiedPrefix)), "allocate pinned Verify result");
+            host_verified.reset(std::construct_at(static_cast<VerifiedPrefix*>(host)));
+        }
         if (graph && seq.streamed()) {
             timespec start{}, end{};
             if (timing) clock_gettime(CLOCK_MONOTONIC, &start);
@@ -140,13 +157,18 @@ struct WindowExecutor::Impl {
             width = 1;
             const auto score_rows = seq.qsa(0).index_rows;
             self_graphs[full_select].capture(stream, [&] { record(true, score_rows); });
-            for (width = 1; width <= T; ++width)
-                verify_graphs[full_select][width - 1].capture(stream, [&] { record(false, score_rows); });
+            try {
+                for (width = 1; width <= T; ++width)
+                    verify_graphs[full_select][width - 1].capture(stream, [&] { record(false, score_rows); });
+            } catch (const WindowCaptureOutOfMemory& error) {
+                std::fprintf(stderr, "Long Window pre-capture stopped at width %d: %s\n", width, error.what());
+            }
+            const int captured = width;
             width = 0;
             if (timing) {
                 clock_gettime(CLOCK_MONOTONIC, &end);
                 const auto ms = (end.tv_sec - start.tv_sec) * 1000.0 + (end.tv_nsec - start.tv_nsec) / 1e6;
-                std::fprintf(stderr, "Long Window capture: %d graphs in %.3f ms\n", T + 1, ms);
+                std::fprintf(stderr, "Long Window capture: %d graphs in %.3f ms\n", captured, ms);
             }
         }
     }
@@ -234,13 +256,29 @@ struct WindowExecutor::Impl {
         }
     }
 
-    void record_commit() const {
+    void record_commit(bool verify = false) const {
+        if (verify) {
+            verify_prefix(b.tokens, b.picks, width, g.n_vocab, b.row.steps + kStepPos,
+                          b.verified, b.row.keep, b.ple_keep, b.commit_positions, stream);
+            check(hipGetLastError(), "select verified prefix");
+        }
         auto row = b.row;
         row.width = width;
         window_commit(model, sequence, replay(), row, stream);
     }
 
-    void run(std::span<const int32_t> input, bool self_commit) {
+    void stage_history(int h, std::span<const int32_t> history, std::span<const int32_t> input) {
+        if (!h) return;
+        // Row t starts at t and ends with input[t]. The sampler ignores the padding.
+        const auto tail = history.last(std::min<size_t>(history.size(), h - 1));
+        staged_history.reserve(h - 1 + input.size());
+        staged_history.assign(h - 1 - tail.size(), -1);
+        staged_history.insert(staged_history.end(), tail.begin(), tail.end());
+        staged_history.insert(staged_history.end(), input.begin(), input.end());
+        upload(b.sample_history, staged_history.data(), staged_history.size()*sizeof(int32_t));
+    }
+
+    void run(std::span<const int32_t> input, bool self_commit, Round* round = nullptr) {
         if (pending) throw std::logic_error("commit the pending Window first");
         const auto pos = sequence.committed();
         if ((self_commit && input.size() != 1) || input.empty() || input.size() > T || input.size() > static_cast<size_t>(sequence.capacity()-pos) ||
@@ -264,14 +302,23 @@ struct WindowExecutor::Impl {
         std::string err;
         if (!model.ple.gather_batch(ngrams, width, embedding.data(), err)) throw std::runtime_error(err);
         const int32_t keep = 1;
+        SamplerParams sampler;
+        const bool verify_prefix = round && !self_commit;
+        if (verify_prefix) tokens[width] = round->stop_rows;
         try {
-            upload(b.tokens, tokens.data(), width*sizeof(int32_t));
+            upload(b.tokens, tokens.data(), (width + verify_prefix)*sizeof(int32_t));
             upload(b.row.steps, steps, width*kStepCount*sizeof(int32_t));
             upload(b.row.q_positions, q_positions.data(), width*s.n_head*sizeof(int32_t));
             upload(b.row.k_positions, k_positions.data(), width*s.n_head_kv*sizeof(int32_t));
             upload(b.row.index_positions, index_positions.data(), width*s.idx_n_head*sizeof(int32_t));
             upload(b.ple, embedding.data(), width*g.n_embd*sizeof(float));
             if (self_commit) upload(b.row.keep, &keep, sizeof(keep));
+            if (round && round->sampling) {
+                sampler = *round->sampling;
+                sampler.counter = pos;
+                sampler.penalty_last_n = std::clamp<int64_t>(sampler.penalty_last_n, 0, round->history.size() + width);
+                stage_history(sampler.penalty_last_n, round->history, input);
+            }
             const auto needed = steps[(width - 1) * kStepCount + kStepNBid] + 1;
             auto score_rows = sequence.qsa(0).index_rows;
             size_t tier = full_select;
@@ -282,25 +329,49 @@ struct WindowExecutor::Impl {
                     break;
                 }
             }
+            auto& commit_graph = prefix_commit_graphs[mrope_table() != nullptr][width-1];
             if (graph) {
                 const auto variant = select_tiers * (mrope_table() != nullptr) + tier;
                 auto& executable = self_commit ? self_graphs[variant] : verify_graphs[variant][width-1];
+                // Capture both graphs before launching either. Retrying a narrower Window is
+                // safe after capture OOM, but not after an error that may have updated state.
+                if (verify_prefix) commit_graph.capture(stream, [&] { record_commit(true); });
                 executable.replay(stream, [&] { record(self_commit, score_rows); });
             } else {
                 record(self_commit, score_rows);
             }
-            if (greedy)
+            if (round) {
+                if (round->sampling) {
+                    const int h = sampler.penalty_last_n;
+                    sample_tokens(b.logits, width, g.n_vocab, h ? b.sample_history : nullptr, h, sampler, b.picks, stream, 1);
+                }
+                if (self_commit) {
+                    check(hipMemcpyAsync(&host_verified->next, b.picks, sizeof(int32_t), hipMemcpyDeviceToHost, stream),
+                          "read Decode pick");
+                } else {
+                    if (graph) commit_graph.replay(stream, [&] { record_commit(true); });
+                    else record_commit(true);
+                    check(hipMemcpyAsync(host_verified.get(), b.verified, sizeof(VerifiedPrefix), hipMemcpyDeviceToHost, stream),
+                          "read verified prefix");
+                }
+            } else if (greedy) {
                 check(hipMemcpyAsync(picks.data(), b.picks, width*sizeof(int32_t), hipMemcpyDeviceToHost, stream),
                       "read Window picks");
-            else
+            } else {
                 check(hipMemcpyAsync(logits.data(), b.logits, width*g.n_vocab*sizeof(float), hipMemcpyDeviceToHost, stream),
                       "read Window logits");
+            }
             check(hipStreamSynchronize(stream), "finish Window");
         } catch (...) {
             (void) hipStreamSynchronize(stream);
             throw;
         }
-        if (self_commit) sequence.publish(input);
+        if (round) {
+            round->result = {self_commit ? 1 : host_verified->kept, host_verified->next};
+            if (round->result.kept < 1 || round->result.kept > width || round->result.next < 0 || round->result.next >= g.n_vocab)
+                throw std::runtime_error("sampler did not return a valid prefix");
+            sequence.publish(input.first(round->result.kept));
+        } else if (self_commit) sequence.publish(input);
         else pending = true;
     }
 
@@ -334,6 +405,14 @@ std::span<const int32_t> WindowExecutor::pick(std::span<const int32_t> tokens, b
     if (!impl_->greedy) throw std::logic_error("Window was not bound for greedy generation");
     impl_->run(tokens, self_commit);
     return {impl_->picks.data(), tokens.size()};
+}
+
+VerifiedPrefix WindowExecutor::verify_and_commit(std::span<const int32_t> tokens, const SamplerParams* sampling,
+                                                  std::span<const int32_t> history, uint32_t stop_rows) {
+    if (!impl_->greedy) throw std::logic_error("Window was not bound for generation");
+    Impl::Round round{sampling, history, stop_rows};
+    impl_->run(tokens, tokens.size() == 1, &round);
+    return round.result;
 }
 
 std::vector<float> WindowExecutor::read_logits(int row) {

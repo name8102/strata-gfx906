@@ -13,6 +13,16 @@ import statistics
 NUMBER = r"([\d.eE+-]+)"
 
 
+def draft_rows(log):
+    pattern = (r"Decode window: pos=(\d+) width=(\d+) proposed=(\d+) accepted=(\d+) committed=(\d+) "
+               r"draft_ms=" + NUMBER + r" (?:verify_ms=" + NUMBER + r" commit_ms=" + NUMBER +
+               r"|verify_commit_ms=" + NUMBER + r")")
+    names = ("pos", "width", "proposed", "accepted", "committed", "draft_ms", "verify_ms", "commit_ms", "verify_commit_ms")
+    for m in re.finditer(pattern, log):
+        yield {key: (int(value) if i < 5 else float(value))
+               for i, (key, value) in enumerate(zip(names, m.groups(), strict=True)) if value is not None}
+
+
 def cli(log):
     result = {}
     if m := re.search(r"Prefill with workspace loan and final head: (\d+) tokens in " + NUMBER +
@@ -39,14 +49,11 @@ def cli(log):
         if (phase := result.get(key)) and phase["seconds"] > 0:
             phase["tokens_per_second"] = phase[n] / phase["seconds"]
     sums = defaultdict(Counter)
-    for m in re.finditer(r"Decode window: pos=\d+ width=(\d+) proposed=(\d+) accepted=(\d+) committed=(\d+) "
-                         r"draft_ms=" + NUMBER + r" verify_ms=" + NUMBER + r" commit_ms=" + NUMBER, log):
-        group = sums[int(m[1])]
+    for row in draft_rows(log):
+        group = sums[row.pop("width")]
+        del row["pos"]
         group["windows"] += 1
-        for name, item in zip(("proposed", "accepted", "committed"), m.groups()[1:4]):
-            group[name] += int(item)
-        for name, item in zip(("draft_ms", "verify_ms", "commit_ms"), m.groups()[4:]):
-            group[name] += float(item)
+        group.update(row)
     if sums:
         result["decode_host_interval_sums_by_width"] = dict(sorted(sums.items()))
         if result.get("decode", {}).get("windows") != sum(s["windows"] for s in sums.values()):

@@ -131,6 +131,79 @@ int run(const char* name, const std::vector<float>& logits, int n_tokens, const 
     return bad;
 }
 
+int verify_window_parity() {
+    using namespace strata::kernels;
+    constexpr int width = 8, vocab = 4097, history_len = 5, first = 151;
+    constexpr int32_t history[] = {-1, -1, -1, -1, 2, 3, 2, 5, 3, 4, 5, 1};
+    float* logits;
+    int32_t *hist, *picks, *serial, *tokens, *metadata;
+    VerifiedPrefix* result;
+    cudaStream_t stream;
+    check(cudaStreamCreate(&stream), "create verify parity stream");
+    check(cudaMalloc(&logits, width*vocab*sizeof(float)), "allocate verify logits");
+    check(cudaMalloc(&hist, sizeof(history)), "allocate sliding history");
+    check(cudaMalloc(&picks, width*sizeof(int32_t)), "allocate verify picks");
+    check(cudaMalloc(&serial, width*sizeof(int32_t)), "allocate serial picks");
+    check(cudaMalloc(&tokens, (width + 1)*sizeof(int32_t)), "allocate verify tokens");
+    check(cudaMalloc(&metadata, (width + 3)*sizeof(int32_t)), "allocate verify commit metadata");
+    check(cudaMalloc(&result, sizeof(VerifiedPrefix)), "allocate verify result");
+    check(cudaMemcpy(hist, history, sizeof(history), cudaMemcpyHostToDevice), "copy sliding history");
+    check(cudaMemcpy(metadata+width+2, &first, sizeof(first), cudaMemcpyHostToDevice), "copy verify position");
+    std::vector<float> values(width*vocab, -30.0f);
+    for (int t = 0; t < width; ++t)
+        for (int i = 0; i < 16; ++i) values[t*vocab + i] = 1.0f - ((i*13 + t*7) % 17)*0.1f;
+    check(cudaMemcpy(logits, values.data(), values.size()*sizeof(float), cudaMemcpyHostToDevice), "copy verify logits");
+    int errors = 0;
+    for (const bool greedy : {false, true}) {
+        SamplerParams p;
+        p.greedy = greedy;
+        p.top_k = 16;
+        p.penalty_last_n = history_len;
+        p.penalty_repeat = 1.2f;
+        p.penalty_freq = 0.25f;
+        p.penalty_present = 0.1f;
+        p.seed = 5147;
+        p.counter = first;
+        sample_tokens(logits, width, vocab, hist, history_len, p, picks, stream, 1);
+        for (int t = 0; t < width; ++t) {
+            p.counter = first+t;
+            p.penalty_last_n = std::min(history_len, t+1);
+            sample_tokens(logits+t*vocab, 1, vocab, hist+t+history_len-p.penalty_last_n,
+                          p.penalty_last_n, p, serial+t, stream);
+        }
+        check(cudaStreamSynchronize(stream), "sample verify fixture");
+        int32_t expected[width], actual[width];
+        check(cudaMemcpy(expected, serial, sizeof(expected), cudaMemcpyDeviceToHost), "read serial picks");
+        check(cudaMemcpy(actual, picks, sizeof(actual), cudaMemcpyDeviceToHost), "read verify picks");
+        errors += !std::equal(expected, expected+width, actual);
+
+        // At every possible boundary, check both a mismatch and a matched stop.
+        for (int kept = 1; kept <= width; ++kept) for (const bool stop : {false, true}) {
+            int32_t proposed[width+1];
+            proposed[0] = 2;
+            std::copy_n(expected, width-1, proposed+1);
+            if (!stop && kept < width) proposed[kept] = (expected[kept-1]+1) % vocab;
+            proposed[width] = stop ? 1u << (kept-1) : 0;
+            check(cudaMemcpy(tokens, proposed, sizeof(proposed), cudaMemcpyHostToDevice), "copy verify inputs");
+            verify_prefix(tokens, picks, width, vocab, metadata+width+2, result,
+                          metadata, metadata+1, metadata+2, stream);
+            check(cudaStreamSynchronize(stream), "verify prefix");
+            VerifiedPrefix got;
+            int32_t replay[width+2];
+            check(cudaMemcpy(&got, result, sizeof(got), cudaMemcpyDeviceToHost), "read prefix result");
+            check(cudaMemcpy(replay, metadata, sizeof(replay), cudaMemcpyDeviceToHost), "read prefix metadata");
+            errors += got.kept != kept || got.next != expected[kept-1] || replay[0] != kept || replay[1] != kept-1;
+            for (int t = 0; t < width; ++t) errors += replay[t+2] != (t < kept ? first+t : -1);
+        }
+    }
+    for (void* ptr : {static_cast<void*>(logits), static_cast<void*>(hist), static_cast<void*>(picks),
+                      static_cast<void*>(serial), static_cast<void*>(tokens), static_cast<void*>(metadata),
+                      static_cast<void*>(result)}) check(cudaFree(ptr), "free verify fixture");
+    check(cudaStreamDestroy(stream), "destroy verify parity stream");
+    std::printf("  device prefix and sliding history: %d mismatches\n", errors);
+    return errors;
+}
+
 // The Philox draw, host side - a transcription of the kernel's `philox_uniform` so the SAMPLED pick (not
 // just the greedy argmax) can be pinned against a reference.  `__umulhi(a, b)` is the high half of a 32x32
 // multiply, spelled `(uint32_t)(((uint64_t) a * b) >> 32)` here.
@@ -475,7 +548,7 @@ int main(int argc, char** argv) {
         bench_sampled();
         return 0;
     }
-    int bad = 0;
+    int bad = verify_window_parity();
     const int NV = 512, NT = 4;
 
     // Request bias affects every target row, including greedy; omission leaves logits and the default pick intact.

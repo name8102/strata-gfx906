@@ -40,9 +40,21 @@ struct SamplerParams {
 // `history` is (n_tokens, history_len) int32 - ONE ROW PER TOKEN ROW, at a stride of `history_len` - the most
 // recent tokens that row's pick follows, with any unused slots set to -1; only the last `p.penalty_last_n` of
 // each row are counted, and ids outside [0, n_vocab) are ignored.  Pass nullptr and 0 when no penalties apply.
-// A verify window's rows need DIFFERENT histories: row t follows the window's drafts 1..t (`penalty_rows`).
+// A verify window's rows need different histories. Consecutive rows of one sequence can share a
+// sliding history with history_stride=1. A negative stride selects the default history_len.
 void sample_tokens(const float* logits, int n_tokens, int n_vocab, const int* history, int history_len,
-                   const SamplerParams& p, int* out, void* stream);
+                   const SamplerParams& p, int* out, void* stream, int history_stride = -1);
+
+struct VerifiedPrefix {
+    int32_t kept;
+    int32_t next;
+};
+
+// Device pointers. The first input is already accepted. tokens[width] is a bit mask of stop tokens.
+// If a consulted pick is invalid, report it and use a zero keep for the recurrent replay.
+void verify_prefix(const int32_t* tokens, const int32_t* picks, int width, int n_vocab,
+                   const int32_t* first, VerifiedPrefix* result,
+                   int32_t* keep, int32_t* ple_keep, int32_t* positions, void* stream);
 
 // The greedy pick (no penalties) on a thread-block cluster of 8 CTAs per row (sm_90+, CUDA; S19): the same token as
 // sample_tokens' one-block argmax, which takes it unless STRATA_ARGMAX_MULTI=0.  False (nothing launched) where it

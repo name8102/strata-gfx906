@@ -21,7 +21,6 @@
 #include "strata/model/qwen4/chunk_ple.hpp"
 #include "strata/model/qwen4/model_view.hpp"
 #include "strata/state/resident_sequence.hpp"
-#include "strata/spec/window_rule.hpp"
 
 #include <hip/hip_runtime_api.h>
 
@@ -436,8 +435,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
         if (exact) anchor = sample(0, last, sequence_->tokens().subspan(penalty_from), prediction);
         else {
             keep = 1;
-            anchor = target.pick(prompt.last(1), true).front();
-            if (sampling) anchor = sample(0, last, sequence_->tokens().subspan(penalty_from));
+            anchor = target.verify_and_commit(prompt.last(1), sampling, {}, 0).next;
             progress(sequence_->committed());
         }
         if (events.first_logits) {
@@ -457,7 +455,7 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
                 break;
             }
             rows[0] = anchor;
-            const auto cap = std::min(max_width, max_new-static_cast<int>(result.tokens.size()));
+            const auto cap = std::min({max_width, verify_width_cap_, max_new-static_cast<int>(result.tokens.size())});
             int width = 1;
             const auto draft_start = timing ? Clock::now() : Clock::time_point{};
             if (draft && keep) {
@@ -466,48 +464,38 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
             }
             const auto verify_start = timing ? Clock::now() : Clock::time_point{};
             first = sequence_->committed();
-            const auto proposed = std::span(rows).first(width);
-            const auto picks = target.pick(proposed, width == 1);
-            int32_t next = -1;
-            if (!sampling) {
-                keep = spec::matching_prefix(rows.data(), picks.data(), width);
-                const auto end = std::find_if(proposed.begin(), proposed.begin()+keep, stop);
-                if (end != proposed.begin()+keep) keep = end-proposed.begin()+1;
-                next = picks[keep-1];
-            } else {
-                // Each prediction must count only tokens visible to that row.
-                // A proposal that fails the target's draw is not committed.
-                std::vector<int32_t> pending_history;
-                auto history = sequence_->tokens().subspan(penalty_from);
-                if (width > 1 && sampling->penalty_last_n > 0) {
-                    history = history.last(std::min<size_t>(history.size(), sampling->penalty_last_n));
-                    pending_history.assign(history.begin(), history.end());
-                    pending_history.insert(pending_history.end(), proposed.begin(), proposed.end());
-                }
-                for (keep = 1; ; ++keep) {
-                    const auto visible = pending_history.empty() ? history : std::span<const int32_t>(pending_history).first(history.size()+keep);
-                    next = sample(keep-1, first+keep-1, visible);
-                    if (keep == width || stop(rows[keep-1]) || next != rows[keep]) break;
+            kernels::VerifiedPrefix verified;
+            for (;;) {
+                uint32_t stop_rows = 0;
+                for (int t = 0; t < width; ++t) if (stop(rows[t])) stop_rows |= 1u << t;
+                try {
+                    verified = target.verify_and_commit(std::span(rows).first(width), sampling,
+                                                        sequence_->tokens().subspan(penalty_from), stop_rows);
+                    break;
+                } catch (const executor::WindowCaptureOutOfMemory& error) {
+                    if (!draft || width == 1) throw;
+                    verify_width_cap_ = --width;
+                    std::fprintf(stderr, "DFlash2: Verify width capped at %d after graph capture: %s\n",
+                                 width, error.what());
                 }
             }
-            const auto commit_start = timing ? Clock::now() : Clock::time_point{};
-            if (width > 1) target.commit(keep);
+            keep = verified.kept;
             if (timing) {
                 const auto elapsed_ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b-a).count(); };
-                std::fprintf(stderr, "Decode window: pos=%lld width=%d proposed=%d accepted=%d committed=%d draft_ms=%.4f verify_ms=%.4f commit_ms=%.4f\n",
+                std::fprintf(stderr, "Decode window: pos=%lld width=%d proposed=%d accepted=%d committed=%d draft_ms=%.4f verify_commit_ms=%.4f\n",
                              static_cast<long long>(first), width, width-1, keep-1, keep, elapsed_ms(draft_start, verify_start),
-                             elapsed_ms(verify_start, commit_start), elapsed_ms(commit_start, Clock::now()));
+                             elapsed_ms(verify_start, Clock::now()));
             }
             result.proposed += width-1;
             result.accepted += keep-1;
             ++result.windows;
             result.tokens.insert(result.tokens.end(), rows.begin(), rows.begin()+keep);
-            if (events.token) for (const auto id : proposed.first(keep)) events.token(id);
+            if (events.token) for (const auto id : std::span(rows).first(keep)) events.token(id);
             if (stop(rows[keep-1])) {
                 result.finish = Generation::Finish::stop;
                 break;
             }
-            anchor = next;
+            anchor = verified.next;
         }
         if (keep) {
             if (draft) draft->context(draft->window_taps().rows, keep, first);
