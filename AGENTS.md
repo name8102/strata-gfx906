@@ -8,21 +8,13 @@ Use `origin/workstation-refactor` in `name8102/strata-gfx906` for the Workstatio
 
 ## Workstation validation
 
-- Match test scope to the code that changed. Reuse reliable saved results and shared model or Prefill state first.
-- Collect the required timing and memory data during correctness checks. Routine refactoring does not require repeated performance runs.
-- Use about five minutes of GPU time for routine checks. Expand measurements only for a clear anomaly or a specific performance task; do not expand a test matrix automatically.
-- Run full functional acceptance at an integration checkpoint, not at every intermediate step. If it needs substantially more time, report and schedule it separately from the code checkpoint.
-- Test count and test duration are not delivery criteria. A known in-flight GPU dispatch tail does not require another driver investigation.
+Reuse saved results and shared model or Prefill state when valid. Collect timing and memory during correctness checks. Budget about five minutes of GPU time for routine changes. Extend measurements only for an anomaly or a performance task. A known in-flight dispatch tail alone does not justify another driver investigation.
 
-## Workstation documentation and experiment records
+Run full functional acceptance at integration. If it needs substantially more time, report and schedule it separately from the code checkpoint.
 
-These rules apply to all Workstation development tasks and take precedence over the community fork's documentation workflow below.
+## Workstation experiment records
 
-- Document only important information that is not readily obtainable from the code: major design decisions and their rationale, non-obvious mathematical or algorithmic constraints and trade-offs, significant experimental conclusions, and important unresolved problems.
-- Do not use documentation as a development log or record work by date, commit, or task. Do not repeat source-code facts, directory structure, interfaces, configuration definitions, or implementation behavior that can be read directly from the code. Use Git history for ordinary changes.
-- Store experiment records in structured JSON: version and executable identity, input identity, test conditions, raw measurements, numerical errors, performance metrics, hardware samples, and comparisons. Large raw traces or binary fixtures may be stored separately and referenced from JSON.
-- Markdown may explain a non-obvious method or a significant conclusion and link to the underlying JSON. Do not transcribe measurements from JSON into Markdown or create a new summary document for every development round.
-- Update and consolidate existing documents when necessary; remove obsolete conclusions and redundant content. Documentation volume is not a deliverable or an acceptance criterion.
+These rules override the community documentation workflow below. Store reproducible evidence in JSON: revision, executable and input identities, test conditions, raw measurements, numerical errors, performance metrics, hardware samples and comparisons. Link large traces or binary fixtures from JSON. Use Markdown for methods, conclusions and unresolved questions that affect decisions. Link the evidence instead of copying measurements into a report for each run.
 
 ## Community fork background
 
