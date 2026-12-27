@@ -1,0 +1,1889 @@
+{
+  "date": "2026-12-27",
+  "control": "0eea1482b77c14c9ed79e5f935e3268d2b9632b2",
+  "optimized": "2b67fe8e8eff3d7c2a756da0e72464f2347724d6",
+  "hardware": "Workstation MI50 gfx906, 125 W, ROCm 7.14, NUMA 0. Same GGUF, Prefill, draft settings and input IDs as decode-mi50-iq3.json.",
+  "archive": "workstation:/data/models/qwen4-35b-a3b/decode-e46",
+  "arms": {
+    "i3nix": "deployed control",
+    "gu1": "FP32 scale",
+    "gu2": "two FP16 scales",
+    "gu3": "FP32 scale, refit",
+    "gu4": "two FP16 scales, refit",
+    "guonly2": "two FP16 scales on IQ3_S Gate/Up layers only",
+    "guperf": "retain Q8_1; fuse router and pack; schedule IQ3_S matrices separately"
+  },
+  "fixed": {
+    "method": "See decode-mi50-iq3.json. Reuse the previous Nix controls i3nix (8191 input) and i3new32 (32768). 1440 forced IDs, widths 1..8 with 39 measured windows each. Weight by i3release DFlash width counts. guperf is the local HIP candidate. gunix and gunix32 are the release checks. Experimental GUX arms are screens using separate pack and router launches. Compare their precision, not small timing differences due to kernel specialization.",
+    "width_counts": [
+      99,
+      52,
+      30,
+      20,
+      7,
+      6,
+      7,
+      12
+    ],
+    "runs": {
+      "i3nix": {
+        "exe": "b9b0814a7f70e6bfd0898b23033b83f97104a3efe92707938b9a54e82ec7ce37",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "e18c9acf829d2994b4fc17efe3e7100ce8e9dd663b1fdb7b9e0b8d3c2c8cf4f5",
+        "state": "6a406f13b98ced7",
+        "window_ms": [
+          12.5028,
+          14.4439,
+          17.9792,
+          20.9621,
+          23.9383,
+          27.1984,
+          30.3262,
+          32.8029
+        ],
+        "weighted_ms": 16.6702
+      },
+      "gu1": {
+        "exe": "0e633cdc684c191581a91fc0d316b903ee83c89cb577b1f4a8fc29a82f11dde0",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "730064d620900d7261a1fd9fedf0c0248d0a2662dabf39d149ce5007fff7e0f1",
+        "state": "6cdeb4752c350c57",
+        "window_ms": [
+          12.515,
+          14.4319,
+          17.9633,
+          20.7338,
+          23.8349,
+          27.0218,
+          30.1831,
+          32.6444
+        ],
+        "weighted_ms": 16.6309
+      },
+      "gu2": {
+        "exe": "0e633cdc684c191581a91fc0d316b903ee83c89cb577b1f4a8fc29a82f11dde0",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "32fb2772e5d06c8a9dcc7f907e7dafffd19583971b9e3d3074421a04cdd53501",
+        "state": "7e8b44f255b9e38f",
+        "window_ms": [
+          12.4264,
+          14.3075,
+          17.9747,
+          20.6014,
+          23.5685,
+          26.8915,
+          30.1824,
+          32.3265
+        ],
+        "weighted_ms": 16.5279
+      },
+      "gu3": {
+        "exe": "0e633cdc684c191581a91fc0d316b903ee83c89cb577b1f4a8fc29a82f11dde0",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "7c92e66f58c2e68c90f1b4c3b4840c3b819033a3634b8bec8d794626c8d4f4a6",
+        "state": "8be671e4ae22a008",
+        "window_ms": [
+          12.5048,
+          14.4174,
+          17.9065,
+          20.6917,
+          23.7269,
+          27.0637,
+          30.173,
+          32.6616
+        ],
+        "weighted_ms": 16.6109
+      },
+      "gu4": {
+        "exe": "0e633cdc684c191581a91fc0d316b903ee83c89cb577b1f4a8fc29a82f11dde0",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "49e806259ac7bb7f44a3e895e56c4c5f936d8bf4438df1b266d09ac07ae459d7",
+        "state": "cf6e939290151f1c",
+        "window_ms": [
+          12.3446,
+          14.4826,
+          17.9177,
+          21.1612,
+          23.5794,
+          27.1544,
+          30.1602,
+          32.4725
+        ],
+        "weighted_ms": 16.5869
+      },
+      "guonly2": {
+        "exe": "0e633cdc684c191581a91fc0d316b903ee83c89cb577b1f4a8fc29a82f11dde0",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "38b338b14d09f425488df5e9fb8dc80f24d30ee7d5ef35b470d6c5b9616d0787",
+        "state": "8799375db3df2640",
+        "window_ms": [
+          12.3215,
+          14.4105,
+          17.8532,
+          20.6778,
+          23.6658,
+          27.0156,
+          30.0984,
+          32.5057
+        ],
+        "weighted_ms": 16.51
+      },
+      "guperf": {
+        "exe": "16950a98da4f24f844e284a0b2f92ef0fcae9822ead25dde3b48fd1b9b5192b8",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "e18c9acf829d2994b4fc17efe3e7100ce8e9dd663b1fdb7b9e0b8d3c2c8cf4f5",
+        "state": "6a406f13b98ced7",
+        "window_ms": [
+          12.2163,
+          14.3256,
+          17.7916,
+          20.6885,
+          23.5516,
+          26.9096,
+          30.0692,
+          32.4249
+        ],
+        "weighted_ms": 16.4282
+      },
+      "gunix": {
+        "exe": "a0175e6cbad706b70ff0ce1236b8130cbd9b082d669cbbf9a70d282fd23abcbf",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "e18c9acf829d2994b4fc17efe3e7100ce8e9dd663b1fdb7b9e0b8d3c2c8cf4f5",
+        "state": "6a406f13b98ced7",
+        "window_ms": [
+          12.0924,
+          14.26,
+          17.7708,
+          20.6614,
+          23.3977,
+          26.788,
+          29.8816,
+          32.2708
+        ],
+        "weighted_ms": 16.3346
+      },
+      "i3new32": {
+        "exe": "b9b0814a7f70e6bfd0898b23033b83f97104a3efe92707938b9a54e82ec7ce37",
+        "prompt": "681fef79c7cc716a7f6b8b5177ed85bc91b110d58f327231bfc8bb223242cda7",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "eb0cc69620fe2305f76c8e7821e354a7545bd55a5aaefdf82ff8d0c7d46b8467",
+        "state": "172e548f17ac6bea",
+        "window_ms": [
+          13.0975,
+          14.8795,
+          18.5529,
+          21.44,
+          24.399,
+          27.8168,
+          31.0174,
+          33.5449
+        ],
+        "weighted_ms": 17.2237
+      },
+      "gunix32": {
+        "exe": "a0175e6cbad706b70ff0ce1236b8130cbd9b082d669cbbf9a70d282fd23abcbf",
+        "prompt": "681fef79c7cc716a7f6b8b5177ed85bc91b110d58f327231bfc8bb223242cda7",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "eb0cc69620fe2305f76c8e7821e354a7545bd55a5aaefdf82ff8d0c7d46b8467",
+        "state": "172e548f17ac6bea",
+        "window_ms": [
+          12.8166,
+          14.7404,
+          18.2515,
+          21.0639,
+          24.0846,
+          27.4519,
+          30.5344,
+          33.0423
+        ],
+        "weighted_ms": 16.943
+      }
+    },
+    "distribution_note": "The prior IQ Window report used the older qrelease distribution. Here the control is i3release and the weights changed; compare the same distribution within this record."
+  },
+  "precision": {
+    "method": "Independent FP32 reference and same continuation positions as decode-mi50-iq3.json. i3full and i3nix logits matched in that record. Mean and p99 are KL(reference || candidate); counts refer to top-1 matches and changes with a reference margin >1. Calibration has a low-diversity prompt (37 unique tokens), unlike the two held-out prompts. Do not pool scores across the three to select a representation.",
+    "scores": {
+      "i3nix": {
+        "calibration": {
+          "reference": "733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+          "n": 256,
+          "mean": 0.07151988684254891,
+          "p99": 0.29417919747057264,
+          "top1": 186,
+          "changed_margin_gt_1": 1
+        },
+        "heldout-prose": {
+          "reference": "83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+          "n": 128,
+          "mean": 0.018879951259689987,
+          "p99": 0.11359978349683483,
+          "top1": 116,
+          "changed_margin_gt_1": 0
+        },
+        "heldout-code-math": {
+          "reference": "574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+          "n": 128,
+          "mean": 0.00978042003946189,
+          "p99": 0.09547303484765488,
+          "top1": 125,
+          "changed_margin_gt_1": 0
+        }
+      },
+      "gu1": {
+        "calibration": {
+          "reference": "733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+          "n": 256,
+          "mean": 0.06698175162842215,
+          "p99": 0.30715303027621327,
+          "top1": 190,
+          "changed_margin_gt_1": 0
+        },
+        "heldout-prose": {
+          "reference": "83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+          "n": 128,
+          "mean": 0.024534589912143065,
+          "p99": 0.20436526549695605,
+          "top1": 115,
+          "changed_margin_gt_1": 0
+        },
+        "heldout-code-math": {
+          "reference": "574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+          "n": 128,
+          "mean": 0.010514867805497001,
+          "p99": 0.10523608311488054,
+          "top1": 124,
+          "changed_margin_gt_1": 0
+        }
+      },
+      "gu2": {
+        "calibration": {
+          "reference": "733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+          "n": 256,
+          "mean": 0.08319155549388074,
+          "p99": 0.9580854494336086,
+          "top1": 186,
+          "changed_margin_gt_1": 1
+        },
+        "heldout-prose": {
+          "reference": "83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+          "n": 128,
+          "mean": 0.01793543870668961,
+          "p99": 0.09901796750637828,
+          "top1": 116,
+          "changed_margin_gt_1": 0
+        },
+        "heldout-code-math": {
+          "reference": "574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+          "n": 128,
+          "mean": 0.008894500453895844,
+          "p99": 0.06793888497695151,
+          "top1": 124,
+          "changed_margin_gt_1": 0
+        }
+      },
+      "gu3": {
+        "calibration": {
+          "reference": "733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+          "n": 256,
+          "mean": 0.08014176810609318,
+          "p99": 0.6041905733244016,
+          "top1": 182,
+          "changed_margin_gt_1": 2
+        },
+        "heldout-prose": {
+          "reference": "83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+          "n": 128,
+          "mean": 0.02127800398242493,
+          "p99": 0.17000773789029497,
+          "top1": 119,
+          "changed_margin_gt_1": 0
+        },
+        "heldout-code-math": {
+          "reference": "574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+          "n": 128,
+          "mean": 0.009972653696142596,
+          "p99": 0.08450637066277958,
+          "top1": 125,
+          "changed_margin_gt_1": 0
+        }
+      },
+      "gu4": {
+        "calibration": {
+          "reference": "733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+          "n": 256,
+          "mean": 0.07790582750182726,
+          "p99": 0.6744634831249334,
+          "top1": 178,
+          "changed_margin_gt_1": 3
+        },
+        "heldout-prose": {
+          "reference": "83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+          "n": 128,
+          "mean": 0.017764374052564036,
+          "p99": 0.08667760568151946,
+          "top1": 115,
+          "changed_margin_gt_1": 0
+        },
+        "heldout-code-math": {
+          "reference": "574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+          "n": 128,
+          "mean": 0.010085603896980565,
+          "p99": 0.0961411575641121,
+          "top1": 123,
+          "changed_margin_gt_1": 0
+        }
+      },
+      "guonly2": {
+        "calibration": {
+          "reference": "733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+          "n": 256,
+          "mean": 0.07663644170896894,
+          "p99": 0.5216005104044775,
+          "top1": 181,
+          "changed_margin_gt_1": 5
+        },
+        "heldout-prose": {
+          "reference": "83f42dbdcc8e3c7d898a01d6c1ac504cd3fea4c6fbbcda9798d17894230c880e",
+          "n": 128,
+          "mean": 0.02132985313605039,
+          "p99": 0.181415538805229,
+          "top1": 115,
+          "changed_margin_gt_1": 0
+        },
+        "heldout-code-math": {
+          "reference": "574771ef5b976700ba66a8330ece2e863ce4ea659b0c80c4f1c55c5ca55c7767",
+          "n": 128,
+          "mean": 0.008881802192157558,
+          "p99": 0.06144872992001761,
+          "top1": 125,
+          "changed_margin_gt_1": 0
+        }
+      }
+    },
+    "local_method": "gu/local.py, all 128 archived routes on each sampled layer. GGUF dequantization then FP64 projection. Hold the layer input fixed; output includes the same FP32-scale INT8 hidden encoding on all candidate arms. The oracle does not quantize activations. Refit holds codes fixed and minimizes squared reconstruction error per scale. Layers 20 and 39 have IQ3_S Gate/Up.",
+    "local": {
+      "20": {
+        "sha256": "5ecbe57e1e041795a121a541aab1c039e5146d1d560496f7ec0b8053d17d7fa9",
+        "relative_rms": {
+          "activation": {
+            "q8": 0.006098607105204839,
+            "fp32": 0.006094439373353626,
+            "refit": 0.006021955102882199,
+            "x16": 0.0051124735953728745,
+            "x16refit": 0.005006121514150536
+          },
+          "gate": {
+            "q8": 0.004989824097159871,
+            "fp32": 0.004986900750268938,
+            "refit": 0.004923931875455343,
+            "x16": 0.004191993681730492,
+            "x16refit": 0.004105786769505736
+          },
+          "up": {
+            "q8": 0.006273620503528233,
+            "fp32": 0.00626873879194541,
+            "refit": 0.0061968022003765725,
+            "x16": 0.005231915862272961,
+            "x16refit": 0.005124808733808989
+          },
+          "swiglu": {
+            "q8": 0.00785816192255714,
+            "fp32": 0.007858803147583977,
+            "refit": 0.00776130371410085,
+            "x16": 0.006534254152401321,
+            "x16refit": 0.0064408414813538675
+          },
+          "output": {
+            "q8": 0.011881459492985835,
+            "fp32": 0.011886191829103323,
+            "refit": 0.011786685018523894,
+            "x16": 0.011102347599128877,
+            "x16refit": 0.010993243932933097
+          }
+        }
+      },
+      "39": {
+        "sha256": "4431ddde9be614fbc62fe7dcc8501cc324a70d2f80e9341376e98ab62fef7efa",
+        "relative_rms": {
+          "activation": {
+            "q8": 0.007436410569148235,
+            "fp32": 0.007432228202130883,
+            "refit": 0.007361001133267037,
+            "x16": 0.005870714290675761,
+            "x16refit": 0.005776870390780474
+          },
+          "gate": {
+            "q8": 0.00590958497732789,
+            "fp32": 0.00590472261544498,
+            "refit": 0.005860375974885192,
+            "x16": 0.004651664012157075,
+            "x16refit": 0.004581006925636937
+          },
+          "up": {
+            "q8": 0.0071437116263185834,
+            "fp32": 0.007139761775248838,
+            "refit": 0.0070709495005507874,
+            "x16": 0.005601602601946328,
+            "x16refit": 0.005510655766761274
+          },
+          "swiglu": {
+            "q8": 0.006207394951486233,
+            "fp32": 0.00623181729633305,
+            "refit": 0.006220892765272983,
+            "x16": 0.005159087861923086,
+            "x16refit": 0.005087383180199168
+          },
+          "output": {
+            "q8": 0.013059440334333825,
+            "fp32": 0.013058679882926461,
+            "refit": 0.013085624022804698,
+            "x16": 0.012482480038790825,
+            "x16refit": 0.012428604409264412
+          }
+        }
+      },
+      "0": {
+        "sha256": "7975c1a31230a25abfa55b365045f8fa6cc80a0c21b7becc206c6a103fde2a04",
+        "relative_rms": {
+          "activation": {
+            "q8": 0.00674797310811036,
+            "fp32": 0.006744880793234784,
+            "refit": 0.006670084668268958,
+            "x16": 0.005609018326859452,
+            "x16refit": 0.005507322841049387
+          },
+          "gate": {
+            "q8": 0.005510049192538895,
+            "fp32": 0.005507233181801959,
+            "refit": 0.005443955645491449,
+            "x16": 0.004598660099255001,
+            "x16refit": 0.00451103748464938
+          },
+          "up": {
+            "q8": 0.006555247827690271,
+            "fp32": 0.0065531377675889105,
+            "refit": 0.006479323294025146,
+            "x16": 0.005426535204183812,
+            "x16refit": 0.00532599945073307
+          },
+          "swiglu": {
+            "q8": 0.0042595033309462856,
+            "fp32": 0.0042567950033255844,
+            "refit": 0.0042288843175318155,
+            "x16": 0.0036418492260631027,
+            "x16refit": 0.003522413290253578
+          },
+          "output": {
+            "q8": 0.011453126006123299,
+            "fp32": 0.011456346478672516,
+            "refit": 0.011449260997205014,
+            "x16": 0.011268516303193565,
+            "x16refit": 0.011228929950825807
+          }
+        }
+      },
+      "12": {
+        "sha256": "1fc809ba9a606c18c53dacfe773b160636836654d6cc2257bc8078dea16c461f",
+        "relative_rms": {
+          "activation": {
+            "q8": 0.0059330892153454705,
+            "fp32": 0.005930244667320088,
+            "refit": 0.005862877798339541,
+            "x16": 0.0050838762742920224,
+            "x16refit": 0.004979169227515832
+          },
+          "gate": {
+            "q8": 0.003923183179892405,
+            "fp32": 0.003921304330471459,
+            "refit": 0.003883461428841644,
+            "x16": 0.003362904380134259,
+            "x16refit": 0.0032948947557741564
+          },
+          "up": {
+            "q8": 0.005102194044815856,
+            "fp32": 0.0051005256310397,
+            "refit": 0.005043831729062999,
+            "x16": 0.004372306453348703,
+            "x16refit": 0.004274802930959097
+          },
+          "swiglu": {
+            "q8": 0.0036838775548428647,
+            "fp32": 0.0036867599290647357,
+            "refit": 0.0036592409480433017,
+            "x16": 0.0032039472353277607,
+            "x16refit": 0.003148335965290092
+          },
+          "output": {
+            "q8": 0.009277676505160867,
+            "fp32": 0.009288002539192028,
+            "refit": 0.009282657993085404,
+            "x16": 0.009074313312207184,
+            "x16refit": 0.009051919466701799
+          }
+        }
+      },
+      "34": {
+        "sha256": "831eaa6f4f2bba90bca2802419ed423f196613eb54a46b4dfcab675ac586dae8",
+        "relative_rms": {
+          "activation": {
+            "q8": 0.007888921786210049,
+            "fp32": 0.00788652402414186,
+            "refit": 0.007819960707674305,
+            "x16": 0.006149233269215044,
+            "x16refit": 0.006058255346084642
+          },
+          "gate": {
+            "q8": 0.005598067934858113,
+            "fp32": 0.005599388021059033,
+            "refit": 0.005541034528591039,
+            "x16": 0.0043568676260014845,
+            "x16refit": 0.004290861805588637
+          },
+          "up": {
+            "q8": 0.009308374563005487,
+            "fp32": 0.00930480283762873,
+            "refit": 0.009210655724072706,
+            "x16": 0.007250153867581611,
+            "x16refit": 0.007130944859689333
+          },
+          "swiglu": {
+            "q8": 0.00993636544736019,
+            "fp32": 0.009934428875187038,
+            "refit": 0.009852317618551789,
+            "x16": 0.007707521482884092,
+            "x16refit": 0.007613597186684261
+          },
+          "output": {
+            "q8": 0.013370756826059274,
+            "fp32": 0.01337490285663482,
+            "refit": 0.013296190943811875,
+            "x16": 0.011757701409506221,
+            "x16refit": 0.011702775748161368
+          }
+        }
+      }
+    },
+    "scope": "The two-scale implementation weights the two 16-value integer dots independently. For IQ2 and IQ3_XXS this also changes the rounding of sub-block factors vs the legacy integer dot. guonly2 limits both packing and consumption to layers with IQ3_S Gate/Up. Both shared and routed Gate/Up use the trial image in changed layers. The router always reads FP32."
+  },
+  "micro": {
+    "method": "gu/*.cu synthetic HIP graphs. Each row: width, median/min/max us of five samples. No model scheduling. Wave labels: threads, lanes, separate matrix passes, entry tile, input mode (0=Q8_1). Compare 256-32-1-2-0 to gu. Router base includes separate Q8_1 packing; fused0 through fused3 use Q8_1, FP32 scale, Q8x16, Q8x16 refit respectively.",
+    "gate_up": {
+      "gu": [
+        [
+          1,
+          34.125,
+          34.027,
+          34.984
+        ],
+        [
+          2,
+          48.282,
+          42.45,
+          48.721
+        ],
+        [
+          4,
+          84.827,
+          83.036,
+          88.704
+        ],
+        [
+          8,
+          141.269,
+          140.961,
+          146.688
+        ]
+      ],
+      "g256-32-0-2-0": [
+        [
+          1,
+          32.669,
+          31.147,
+          32.682
+        ],
+        [
+          2,
+          48.301,
+          45.251,
+          48.413
+        ],
+        [
+          4,
+          84.368,
+          83.712,
+          88.639
+        ],
+        [
+          8,
+          143.323,
+          139.105,
+          143.867
+        ]
+      ],
+      "g256-32-1-2-0": [
+        [
+          1,
+          25.597,
+          25.558,
+          25.899
+        ],
+        [
+          2,
+          48.682,
+          48.596,
+          48.78
+        ],
+        [
+          4,
+          83.194,
+          80.321,
+          85.864
+        ],
+        [
+          8,
+          135.208,
+          130.465,
+          135.72
+        ]
+      ],
+      "g256-64-0-2-0": [
+        [
+          1,
+          26.142,
+          25.997,
+          26.798
+        ],
+        [
+          2,
+          50.407,
+          49.613,
+          50.663
+        ],
+        [
+          4,
+          86.067,
+          80.95,
+          86.533
+        ],
+        [
+          8,
+          136.717,
+          134.342,
+          138.764
+        ]
+      ],
+      "g256-64-1-2-0": [
+        [
+          1,
+          30.347,
+          28.805,
+          30.399
+        ],
+        [
+          2,
+          57.636,
+          55.871,
+          59.703
+        ],
+        [
+          4,
+          93.08,
+          92.634,
+          97.685
+        ],
+        [
+          8,
+          156.121,
+          152.822,
+          156.587
+        ]
+      ],
+      "g256-16-0-2-0": [
+        [
+          1,
+          41.138,
+          41.059,
+          41.157
+        ],
+        [
+          2,
+          62.491,
+          61.021,
+          63.12
+        ],
+        [
+          4,
+          106.633,
+          106.37,
+          107.269
+        ],
+        [
+          8,
+          185.189,
+          184.06,
+          186.31
+        ]
+      ],
+      "g256-16-1-2-0": [
+        [
+          1,
+          39.189,
+          39.032,
+          40.108
+        ],
+        [
+          2,
+          63.133,
+          61.205,
+          64.714
+        ],
+        [
+          4,
+          113.009,
+          111.71,
+          113.127
+        ],
+        [
+          8,
+          198.223,
+          198.158,
+          199.876
+        ]
+      ],
+      "g128-32-0-2-0": [
+        [
+          1,
+          33.745,
+          31.941,
+          33.909
+        ],
+        [
+          2,
+          49.193,
+          44.503,
+          49.298
+        ],
+        [
+          4,
+          86.31,
+          84.112,
+          91.564
+        ],
+        [
+          8,
+          142.07,
+          139.793,
+          144.294
+        ]
+      ],
+      "g128-32-1-2-0": [
+        [
+          1,
+          36.369,
+          35.791,
+          36.487
+        ],
+        [
+          2,
+          52.559,
+          50.23,
+          53.011
+        ],
+        [
+          4,
+          87.786,
+          87.753,
+          92.614
+        ],
+        [
+          8,
+          137.924,
+          135.083,
+          138.613
+        ]
+      ],
+      "g128-64-0-2-0": [
+        [
+          1,
+          37.523,
+          36.277,
+          38.855
+        ],
+        [
+          2,
+          53.451,
+          51.607,
+          55.34
+        ],
+        [
+          4,
+          90.475,
+          87.72,
+          90.633
+        ],
+        [
+          8,
+          141.138,
+          136.113,
+          141.866
+        ]
+      ],
+      "g128-64-1-2-0": [
+        [
+          1,
+          44.943,
+          44.3,
+          46.773
+        ],
+        [
+          2,
+          61.605,
+          60.326,
+          62.208
+        ],
+        [
+          4,
+          106.311,
+          103.418,
+          109.119
+        ],
+        [
+          8,
+          158.476,
+          155.603,
+          160.038
+        ]
+      ],
+      "g128-16-0-2-0": [
+        [
+          1,
+          48.485,
+          48.432,
+          48.551
+        ],
+        [
+          2,
+          60.332,
+          58.246,
+          61.06
+        ],
+        [
+          4,
+          110.949,
+          110.319,
+          112.556
+        ],
+        [
+          8,
+          171.203,
+          160.831,
+          171.531
+        ]
+      ],
+      "g128-16-1-2-0": [
+        [
+          1,
+          44.87,
+          44.792,
+          45.382
+        ],
+        [
+          2,
+          63.927,
+          63.855,
+          64.668
+        ],
+        [
+          4,
+          113.173,
+          112.471,
+          113.383
+        ],
+        [
+          8,
+          193.769,
+          192.129,
+          193.795
+        ]
+      ]
+    },
+    "router": {
+      "base": [
+        [
+          1,
+          8.239,
+          8.222,
+          11.923
+        ],
+        [
+          2,
+          9.612,
+          9.252,
+          10.958
+        ],
+        [
+          4,
+          12.05,
+          12.007,
+          14.455
+        ],
+        [
+          8,
+          20.842,
+          20.594,
+          22.642
+        ]
+      ],
+      "fused0": [
+        [
+          1,
+          5.662,
+          5.65,
+          5.666
+        ],
+        [
+          2,
+          6.967,
+          6.946,
+          7.008
+        ],
+        [
+          4,
+          9.358,
+          9.317,
+          10.79
+        ],
+        [
+          8,
+          17.894,
+          17.818,
+          17.964
+        ]
+      ],
+      "fused1": [
+        [
+          1,
+          5.671,
+          5.654,
+          5.69
+        ],
+        [
+          2,
+          6.994,
+          6.943,
+          7.243
+        ],
+        [
+          4,
+          9.242,
+          9.233,
+          9.523
+        ],
+        [
+          8,
+          17.82,
+          17.789,
+          19.049
+        ]
+      ],
+      "fused2": [
+        [
+          1,
+          5.669,
+          5.666,
+          6.082
+        ],
+        [
+          2,
+          6.97,
+          6.722,
+          7.399
+        ],
+        [
+          4,
+          9.449,
+          9.444,
+          12.778
+        ],
+        [
+          8,
+          17.947,
+          17.911,
+          17.974
+        ]
+      ],
+      "fused3": [
+        [
+          1,
+          5.65,
+          5.28,
+          7.111
+        ],
+        [
+          2,
+          6.941,
+          6.922,
+          7.001
+        ],
+        [
+          4,
+          9.451,
+          9.432,
+          13.001
+        ],
+        [
+          8,
+          18.053,
+          18.017,
+          19.171
+        ]
+      ]
+    },
+    "caps": {
+      "cap3": {
+        "gu": [
+          [
+            1,
+            34.126,
+            34.08,
+            35.274
+          ],
+          [
+            2,
+            45.265,
+            41.631,
+            45.338
+          ],
+          [
+            4,
+            86.946,
+            81.2,
+            89.36
+          ],
+          [
+            8,
+            145.166,
+            142.785,
+            146.131
+          ]
+        ],
+        "g32-1-0": [
+          [
+            1,
+            31.601,
+            29.895,
+            31.62
+          ],
+          [
+            2,
+            56.726,
+            54.332,
+            56.923
+          ],
+          [
+            4,
+            91.112,
+            91.013,
+            95.553
+          ],
+          [
+            8,
+            144.956,
+            144.438,
+            149.168
+          ]
+        ],
+        "g64-0-0": [
+          [
+            1,
+            26.129,
+            26.11,
+            26.182
+          ],
+          [
+            2,
+            49.91,
+            46.532,
+            51.143
+          ],
+          [
+            4,
+            87.576,
+            82.256,
+            87.996
+          ],
+          [
+            8,
+            141.598,
+            136.671,
+            142.149
+          ]
+        ],
+        "g32-1-2": [
+          [
+            1,
+            26.182,
+            25.742,
+            26.438
+          ],
+          [
+            2,
+            47.988,
+            45.088,
+            51.931
+          ],
+          [
+            4,
+            82.518,
+            81.646,
+            87.419
+          ],
+          [
+            8,
+            135.444,
+            135.011,
+            140.515
+          ]
+        ],
+        "g64-0-2": [
+          [
+            1,
+            27.868,
+            26.267,
+            27.953
+          ],
+          [
+            2,
+            50.317,
+            48.952,
+            50.448
+          ],
+          [
+            4,
+            86.323,
+            81.009,
+            86.553
+          ],
+          [
+            8,
+            141.755,
+            137.268,
+            141.912
+          ]
+        ]
+      },
+      "cap4": {
+        "gu": [
+          [
+            1,
+            34.342,
+            32.879,
+            43.631
+          ],
+          [
+            2,
+            41.787,
+            41.623,
+            54.31
+          ],
+          [
+            4,
+            80.596,
+            73.662,
+            82.899
+          ],
+          [
+            8,
+            142.11,
+            141.906,
+            146.761
+          ]
+        ],
+        "g32-1-0": [
+          [
+            1,
+            37.294,
+            35.713,
+            48.045
+          ],
+          [
+            2,
+            43.27,
+            43.158,
+            59.119
+          ],
+          [
+            4,
+            89.695,
+            84.198,
+            194.78
+          ],
+          [
+            8,
+            147.955,
+            144.721,
+            148.486
+          ]
+        ],
+        "g64-0-0": [
+          [
+            1,
+            28.936,
+            28.884,
+            41.899
+          ],
+          [
+            2,
+            39.773,
+            39.721,
+            55.57
+          ],
+          [
+            4,
+            83.942,
+            70.75,
+            180.61
+          ],
+          [
+            8,
+            132.25,
+            131.968,
+            142.293
+          ]
+        ],
+        "g32-1-2": [
+          [
+            1,
+            34.433,
+            34.361,
+            34.552
+          ],
+          [
+            2,
+            41.177,
+            41.039,
+            59.624
+          ],
+          [
+            4,
+            79.081,
+            75.433,
+            212.931
+          ],
+          [
+            8,
+            144.183,
+            139.715,
+            144.438
+          ]
+        ],
+        "g64-0-2": [
+          [
+            1,
+            27.992,
+            27.893,
+            38.264
+          ],
+          [
+            2,
+            39.229,
+            36.644,
+            42.443
+          ],
+          [
+            4,
+            80.301,
+            75.821,
+            81.266
+          ],
+          [
+            8,
+            137.682,
+            126.595,
+            137.839
+          ]
+        ]
+      },
+      "cap5": {
+        "gu": [
+          [
+            1,
+            34.197,
+            34.099,
+            34.23
+          ],
+          [
+            2,
+            45.33,
+            40.829,
+            48.328
+          ],
+          [
+            4,
+            84.539,
+            82.722,
+            88.862
+          ],
+          [
+            8,
+            142.883,
+            142.398,
+            147.226
+          ]
+        ],
+        "g32-1-0": [
+          [
+            1,
+            44.116,
+            43.919,
+            45.822
+          ],
+          [
+            2,
+            78.392,
+            75.847,
+            78.523
+          ],
+          [
+            4,
+            149.896,
+            149.253,
+            150.381
+          ],
+          [
+            8,
+            262.8,
+            259.815,
+            263.43
+          ]
+        ],
+        "g64-0-0": [
+          [
+            1,
+            31.823,
+            31.77,
+            31.836
+          ],
+          [
+            2,
+            62.208,
+            58.417,
+            62.386
+          ],
+          [
+            4,
+            106.987,
+            104.133,
+            107.84
+          ],
+          [
+            8,
+            176.444,
+            168.021,
+            177.723
+          ]
+        ],
+        "g32-1-2": [
+          [
+            1,
+            35.503,
+            35.096,
+            36.336
+          ],
+          [
+            2,
+            64.255,
+            61.697,
+            64.445
+          ],
+          [
+            4,
+            116.401,
+            113.98,
+            116.63
+          ],
+          [
+            8,
+            192.962,
+            192.326,
+            194.734
+          ]
+        ],
+        "g64-0-2": [
+          [
+            1,
+            34.578,
+            34.289,
+            34.663
+          ],
+          [
+            2,
+            61.73,
+            58.45,
+            61.887
+          ],
+          [
+            4,
+            106.324,
+            104.645,
+            110.333
+          ],
+          [
+            8,
+            169.294,
+            167.956,
+            177.172
+          ]
+        ]
+      }
+    },
+    "notes": "cap3, cap4 and cap5 label the same minimum waves per execution unit. For the synthetic scheduling arms check the Q8_1 output hashes against gu only when input mode=0. Timing for packing into separate weight planes was exploratory only; it would not preserve the shared Prefill weight layout.",
+    "hashes": {
+      "wave": "57e789da4c67a5a05e51b37a3eababd0040cf487571df8a7976aa98be2f4b24f",
+      "router": "ceebbaed178fc1be25ebb6cf2d3ba2ebf4ab499abd6ac46100460fb37cc742d5",
+      "cap3": "06d73b266ba14a8f64395f74b9570f5160a34574b4d536da03fbcc0cf3d9b153",
+      "cap4": "06d73b266ba14a8f64395f74b9570f5160a34574b4d536da03fbcc0cf3d9b153",
+      "cap5": "06d73b266ba14a8f64395f74b9570f5160a34574b4d536da03fbcc0cf3d9b153"
+    }
+  },
+  "scripts": {
+    "gu/record_gu.py": "8bc0938f4b80e11f5d1e693de37127d642ca6ab09b81fa8d6118ced3a3728d5a",
+    "gu/experiment": "a0f200b6d6c4daf2e0cef889e43af5a24cbed3a2d367b9b2c00a21f64bf17697",
+    "gu/trial": "f209a88ffdca75f9ef038f02c71dd7b1809692739f5165ea7abff67f100925a2",
+    "gu/only": "c501a0aa836064475cfc8809bfa0964e40e534b039d437f1a5d4e7cd0405867f",
+    "gu/regs": "f74f11b49361be08a52d4aa7dc93b528ad7109b4b5e30caa56c5f0f867a99cbb",
+    "gu/local.py": "883c3b2c7a6948595f2ba9cbf1af3cb30309ff995bbcaaa2a362506a68e831bc",
+    "gu/wave.cu": "00573d146d561e79db04959eea246672fe28d2006ebd46a8f81c0d4f7212233b",
+    "gu/router.cu": "031d94dc0048b9ad8456e7297687ec56b92b15683bda5158e41090bf6125a090",
+    "gu/ref.hpp": "70adcc8be48cf39f8dd2ef48b9454bab3b9172ce785f2f6ed53bce3e3659e107",
+    "quant/bench.hpp": "d7a5034ccfc6d0edc0a8224bce7e53521ab8ba5bdb885c662831958c46dd5fd6",
+    "iq3/score.py": "4edc20850a638bebb70dc16eb521690887a5eca89deb4d1a90d2aad2ad7b2d71",
+    "iq3/held": "a0a467940510bff165db4fc620d8fdeb21c0b74818f6b37b2ecab7db63971968",
+    "fixed": "af1ed72e65315a3a013588a9cd8737cc50c94228129b42227d63dcc24b287705",
+    "iq3/fixed32": "57e85f5ebfdd2957d3d9a4f28cb8b136ed97fc49cd61a43f63826a706c043c48",
+    "gu/exp.build": "a715651f8e6aac85b1586ce6383841f65c0dccbbe71514e8e58b51eb2dace921",
+    "gu/profiles": "f55c1b6c8557439df2ad118d9109b087ebc20a842bb7489d1a50579907415aa4",
+    "gu/iq.exp": "399abc60f7f490d6776d7ca9c4d420c686b04ac775f44d1a21a93b21a13f535b",
+    "gu/share.exp": "812a9232f35a203f6ff4f33457b1e0e04cc03b1648c6818a6a5e4085c42293ab",
+    "gu/window.exp": "e34595c10817fe16a267c572d4f68bfebbd6a476f7339d235ba185baf2b5178d",
+    "gu/py": "44c20c2b0095ac693ad5041fdf2924f05f6ad435c7dcba44ced09ff351107ea1",
+    "gu/final.log": "ea94220a180ccc47b818e40cef3ccc81751ff1b31ff05cdd525263c80963f759",
+    "gu/nix-regs": "02ff7aacff039f321a42ee72c98befb2ab23fd3a15acaae970a8f6a9e347714c",
+    "gu/regs.txt": "03dcfdad052a4233bd1a5363f91ae9dbedbd141ad74ad68feb73c076e34881c2",
+    "gu/checkscore": "234d8a22b90994765276237ca960521b8895d1657329209784884bb95c247573",
+    "profile": "8219011ed37d5dbae905d8eb4eb38571e060440894adfc0c0406d768ad6faa67"
+  },
+  "trace": {
+    "measures": [
+      "IQ3_S Gate/Up 18 layers",
+      "all fused IQ Gate/Up 39 layers",
+      "router and input pack 40 layers",
+      "all kernels"
+    ],
+    "method": "rocprofv3, 257-token prefix + 144 forced IDs. Four graphs at each width, average total kernel time per Window in us. Old router includes the preceding quantizer. Diagnostic only: this is not a measure of generation throughput.",
+    "old": {
+      "weighted": [
+        906.3,
+        1888.92,
+        479.38,
+        14493.07
+      ],
+      "mean": [
+        [
+          615.88,
+          1284.6,
+          358.32,
+          11164.72
+        ],
+        [
+          715.44,
+          1514.08,
+          427.44,
+          12731.44
+        ],
+        [
+          993.24,
+          2072.44,
+          573.28,
+          15471.12
+        ],
+        [
+          1180.28,
+          2454.88,
+          539.64,
+          17874.16
+        ],
+        [
+          1457.24,
+          3015.32,
+          658.16,
+          19787.48
+        ],
+        [
+          1671.28,
+          3466.28,
+          742.48,
+          22850.36
+        ],
+        [
+          1951.6,
+          3991.48,
+          796.32,
+          25701.48
+        ],
+        [
+          2141.72,
+          4424.52,
+          947.36,
+          27700.14
+        ]
+      ],
+      "raw_csv": "gu/oldtrace/workstation/3348564_kernel_trace.csv"
+    },
+    "new": {
+      "weighted": [
+        773.81,
+        1747.76,
+        332.65,
+        14309.27
+      ],
+      "mean": [
+        [
+          472.12,
+          1119.72,
+          222.56,
+          11061.16
+        ],
+        [
+          599.52,
+          1403.96,
+          277.84,
+          12521.36
+        ],
+        [
+          891.16,
+          1966.24,
+          412.76,
+          15208.32
+        ],
+        [
+          1036.36,
+          2305.2,
+          392.52,
+          17497.08
+        ],
+        [
+          1365.6,
+          2917.8,
+          515.24,
+          19746.96
+        ],
+        [
+          1497.32,
+          3289.68,
+          576.44,
+          22687.72
+        ],
+        [
+          1789.48,
+          3825.16,
+          644.12,
+          25435.91
+        ],
+        [
+          1987.6,
+          4278.32,
+          768.2,
+          27441.31
+        ]
+      ],
+      "raw_csv": "gu/newtrace/workstation/3348828_kernel_trace.csv"
+    }
+  },
+  "registers": {
+    "method": "llvm-readobj --notes, native_gu_fused_kernel<21>. Raw: gu/regs.txt and gu/nix-regs. VGPR per work item. No spills in the selected builds.",
+    "before": 104,
+    "after": 83,
+    "limit_note": "Forcing 4 or 5 waves per execution unit on separate IQ3_S leads to 6 or 21 VGPR spills, respectively. Do not constrain occupancy further."
+  },
+  "decision": "Keep Q8_1 with the original scale and sum. IQ3_S computes the Gate and Up matrices in consecutive passes of one kernel. The BF16 router packs the expert input in parallel blocks without routing on quantized values. Two FP16 scales lower local projection RMS and both held-out mean KL scores, but increase calibration p99. FP32 and refitted scales do not improve all three sets either. No draft or Prefill changes.",
+  "archive_note": "i3nix.f32 and i3new32.f32 represent the equal release outputs after byte comparison. Per-position variant scores and the experimental binaries, sources and measurements stay under this archive. GU1 to GU4 use one scratch executable gubench and GUX=1..4; guonly2 sets IQ3ONLY=1 with GUX=2. The IQ1_M fallback retains Q8_1.",
+  "generation": {
+    "control_tok_s": 113.059,
+    "optimized_tok_s": 115.568,
+    "speedup_pct": 2.22,
+    "same_outputs_and_window_histogram": true,
+    "control": [
+      {
+        "tag": "i3release",
+        "exe_sha256": "b9b0814a7f70e6bfd0898b23033b83f97104a3efe92707938b9a54e82ec7ce37",
+        "cases": [
+          {
+            "prompt": "prefill-8192",
+            "input_sha256": "34895d4875cff9b95d0ae020dff18926d7e0ba277cc6bb8897bd1fc578221bda",
+            "output_sha256": "fa153e234e18c23a5274833cee1d2921095367b2be0ac8258cdfbe07edec3944",
+            "tokens": 128,
+            "prefill_ms": 5714.75,
+            "decode_ms": 1219.88,
+            "tok_s": 104.928,
+            "accepted": 63,
+            "proposed": 82,
+            "width_counts": [
+              29,
+              14,
+              9,
+              7,
+              3,
+              2,
+              0,
+              1
+            ],
+            "draft_ms": 152.987,
+            "verify_commit_ms": 1064.669
+          },
+          {
+            "prompt": "heldout-code-math",
+            "input_sha256": "9670b745feb3d1a2aabdd48afbea55804566890e2d74f4d7749a0c0f621edb25",
+            "output_sha256": "d963a27731f3047daf111cd668030becc1c1f56cfda5f3de0814641260730fd3",
+            "tokens": 128,
+            "prefill_ms": 6013.88,
+            "decode_ms": 1068.5,
+            "tok_s": 119.794,
+            "accepted": 75,
+            "proposed": 96,
+            "width_counts": [
+              11,
+              17,
+              10,
+              7,
+              3,
+              4,
+              1,
+              0
+            ],
+            "draft_ms": 128.357,
+            "verify_commit_ms": 938.077
+          },
+          {
+            "prompt": "heldout-prose",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "ae204ba903d5b119bfe3f7c6bb37525931e4eed5ec40f9fa1c4ae4f3dbf2ce43",
+            "tokens": 128,
+            "prefill_ms": 5978.0,
+            "decode_ms": 1210.77,
+            "tok_s": 105.718,
+            "accepted": 56,
+            "proposed": 61,
+            "width_counts": [
+              43,
+              15,
+              7,
+              3,
+              1,
+              0,
+              2,
+              1
+            ],
+            "draft_ms": 172.886,
+            "verify_commit_ms": 1036.165
+          },
+          {
+            "prompt": "prefill-32768",
+            "input_sha256": "4bb79d4945921e31a14f8c69bca8a60282d354d47692166c685509096e2e0d0c",
+            "output_sha256": "0a0840da4bc69a50e4364c43b879654edeef62ade779c4b4ea29b3a08cc67d49",
+            "tokens": 128,
+            "prefill_ms": 22415.8,
+            "decode_ms": 1029.44,
+            "tok_s": 124.339,
+            "accepted": 85,
+            "proposed": 117,
+            "width_counts": [
+              16,
+              6,
+              4,
+              3,
+              0,
+              0,
+              4,
+              10
+            ],
+            "draft_ms": 103.202,
+            "verify_commit_ms": 924.135
+          }
+        ],
+        "tok_s": 113.059,
+        "sensor_samples": 319,
+        "peak_vram_bytes": 16649777152,
+        "peak_hotspot_mC": 70000,
+        "raw_sha256": {
+          "json": "643b3ca0ae33a9edb36bcea9ff1211c828c5e209bee296248680d903dd4d4a47",
+          "log": "079a510ae4b8b55a9144fb7784e573199150f5d940acc23159e19a65fdbad444",
+          "sensors": "4787b05d6c53b121c639969eddaabeb682cfd5da2bd7ea1dd4f875547459b0ef"
+        }
+      }
+    ],
+    "optimized": [
+      {
+        "tag": "gurelease",
+        "exe_sha256": "a0175e6cbad706b70ff0ce1236b8130cbd9b082d669cbbf9a70d282fd23abcbf",
+        "cases": [
+          {
+            "prompt": "prefill-8192",
+            "input_sha256": "34895d4875cff9b95d0ae020dff18926d7e0ba277cc6bb8897bd1fc578221bda",
+            "output_sha256": "fa153e234e18c23a5274833cee1d2921095367b2be0ac8258cdfbe07edec3944",
+            "tokens": 128,
+            "prefill_ms": 5754.96,
+            "decode_ms": 1198.36,
+            "tok_s": 106.813,
+            "accepted": 63,
+            "proposed": 82,
+            "width_counts": [
+              29,
+              14,
+              9,
+              7,
+              3,
+              2,
+              0,
+              1
+            ],
+            "draft_ms": 154.041,
+            "verify_commit_ms": 1042.148
+          },
+          {
+            "prompt": "heldout-code-math",
+            "input_sha256": "9670b745feb3d1a2aabdd48afbea55804566890e2d74f4d7749a0c0f621edb25",
+            "output_sha256": "d963a27731f3047daf111cd668030becc1c1f56cfda5f3de0814641260730fd3",
+            "tokens": 128,
+            "prefill_ms": 5977.17,
+            "decode_ms": 1031.11,
+            "tok_s": 124.138,
+            "accepted": 75,
+            "proposed": 96,
+            "width_counts": [
+              11,
+              17,
+              10,
+              7,
+              3,
+              4,
+              1,
+              0
+            ],
+            "draft_ms": 128.493,
+            "verify_commit_ms": 900.774
+          },
+          {
+            "prompt": "heldout-prose",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "ae204ba903d5b119bfe3f7c6bb37525931e4eed5ec40f9fa1c4ae4f3dbf2ce43",
+            "tokens": 128,
+            "prefill_ms": 5966.04,
+            "decode_ms": 1197.25,
+            "tok_s": 106.912,
+            "accepted": 56,
+            "proposed": 61,
+            "width_counts": [
+              43,
+              15,
+              7,
+              3,
+              1,
+              0,
+              2,
+              1
+            ],
+            "draft_ms": 174.95,
+            "verify_commit_ms": 1020.797
+          },
+          {
+            "prompt": "prefill-32768",
+            "input_sha256": "4bb79d4945921e31a14f8c69bca8a60282d354d47692166c685509096e2e0d0c",
+            "output_sha256": "0a0840da4bc69a50e4364c43b879654edeef62ade779c4b4ea29b3a08cc67d49",
+            "tokens": 128,
+            "prefill_ms": 22479.3,
+            "decode_ms": 1003.57,
+            "tok_s": 127.545,
+            "accepted": 85,
+            "proposed": 117,
+            "width_counts": [
+              16,
+              6,
+              4,
+              3,
+              0,
+              0,
+              4,
+              10
+            ],
+            "draft_ms": 102.696,
+            "verify_commit_ms": 898.724
+          }
+        ],
+        "tok_s": 115.568,
+        "sensor_samples": 320,
+        "peak_vram_bytes": 16649834496,
+        "peak_hotspot_mC": 72000,
+        "raw_sha256": {
+          "json": "bde0f670511abcbfd99a4f430d72e84de1207ed0a39b3e9d2fb21d00d3d2e5c5",
+          "log": "bd0be265a6bfd4fedf919641c2062bd3adfe3eb25d73ffa400d14bdcdad45cc4",
+          "sensors": "b4d6675957ff911a0196f9aa20dbc3aecffe6c4524fe217c23ee27cb30edf84d"
+        }
+      }
+    ]
+  },
+  "command": [
+    "/nix/store/rrfj91b4szswipm20qk2k0jnjbgk6mkx-strata-gfx906-0.1.75.2-2b67fe8e-workstation/bin/strata",
+    "--serve",
+    "--decode-timing",
+    "--pack",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+    "--native",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+    "--ple-gguf",
+    "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+    "--expert-profile",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+    "--max-context",
+    "262144",
+    "--kv-resident",
+    "32768",
+    "--vram-reserve-mib",
+    "448",
+    "--session-cache-mib",
+    "32768",
+    "--rocblas-tuning",
+    "/nix/store/wys7hd7fgn2211laxzrcw3bamyx303ps-strata-gfx906-0.1.75.2-0eea1482-workstation/share/strata/physical-pitch-v1.txt",
+    "--draft-model",
+    "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+    "--draft-vocab",
+    "/nix/store/wys7hd7fgn2211laxzrcw3bamyx303ps-strata-gfx906-0.1.75.2-0eea1482-workstation/share/strata/terminal/data/draft_vocab.bin",
+    "--draft-tap",
+    "block-input",
+    "--draft-conf",
+    "0.55",
+    "--window-width",
+    "8"
+  ],
+  "tests": {
+    "passed": 29,
+    "total": 29,
+    "log": "gu/final.log",
+    "router_pack": "Compare separate BF16 router scores and Q8_1 bytes over T=1..9. Includes zeros and an FP16 sum overflow block."
+  },
+  "deployment": {
+    "nixos": "4372598",
+    "system": "sng9qqvb4nff1zi5f7sld8930ns6r52s",
+    "closure": "Only strata-gfx906 changed. Tuning table and draft vocabulary byte-identical.",
+    "smoke": "Greedy chat without thinking: 17 x 23 returned 391, stop. Qwen4 unloaded. Qwen4 and OpenSakura services active and idle."
+  }
+}

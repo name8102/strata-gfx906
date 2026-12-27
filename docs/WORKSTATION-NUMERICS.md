@@ -12,6 +12,8 @@ For Qwen4 Decode, compare the same tokens at each verification width before meas
 
 The [IQ Window and shared projection record](workstation-results/decode-mi50-iq3.json) separates the kernel changes from the hidden-scale change. The IQ Gate/Up and Down pair can store an FP32 scale in the space used for the FP16 scale and unused block sum. This is a private intermediate: a fallback at either end still needs Q8_1. Compare changed representations against the independent FP32 logits on matched continuations, not against the previous release as an accuracy target. Use forced windows to isolate compute cost from changes in speculative acceptance.
 
+Keep the common Gate/Up input in Q8_1. The [Gate/Up and Router record](workstation-results/decode-mi50-gate-up.json) tests FP32 scales, two FP16 scales per 32 values and least-squares refits. Smaller groups improved local projection error and both held-out mean KL scores, but increased the calibration tail. Do not use local RMS alone to select an activation format. The router can pack Q8_1 while it computes the scores from FP32; it must not route on the quantized values.
+
 ## Precision priorities
 
 The [model record](workstation-results/precision-i/model.json) has the calibration and two held-out baselines, a Prefill boundary comparison, and the scoped GDN QKV prototype. The [operator record](workstation-results/precision-i/operators.json) has the real GEMM, HC, MoE, QSA, and WY replays.
