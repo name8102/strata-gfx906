@@ -8,6 +8,8 @@ The Prefill Router retains FP32 accumulation and scores because quantizing the s
 
 Use the reference index under `hosts/workstation/llm-reference` in the NixOS configuration repository. The Workstation archive at `/data/llm-reference/gfx906-next.5KhBYpmt/` contains the exact commands, recorded flags, input token files, same-operand Router fixture, and `043f05566` results. The independent FP32 runs are under `/data/llm-reference/runs/`. Do not regenerate or overwrite the reference data. Run development tests at 125 W without using the production service.
 
+For Qwen4 Decode, compare the same tokens at each verification width before measuring generation. The [MI50 Window record](workstation-results/decode-mi50-window.json) checks the full logits and final state against the previous deployment, then checks generated IDs with DFlash2 enabled. Compare speeds within each prompt: the number of tokens accepted per window differs across prompts. This is a regression check, not a new precision reference.
+
 ## Precision priorities
 
 The [model record](workstation-results/precision-i/model.json) has the calibration and two held-out baselines, a Prefill boundary comparison, and the scoped GDN QKV prototype. The [operator record](workstation-results/precision-i/operators.json) has the real GEMM, HC, MoE, QSA, and WY replays.
