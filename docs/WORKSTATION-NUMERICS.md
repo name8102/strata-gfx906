@@ -10,6 +10,8 @@ Use the reference index under `hosts/workstation/llm-reference` in the NixOS con
 
 For Qwen4 Decode, compare the same tokens at each verification width before measuring generation. The [MI50 Window record](workstation-results/decode-mi50-window.json) checks the full logits and final state against the previous deployment, then checks generated IDs with DFlash2 enabled. The [quantized projection and expert record](workstation-results/decode-mi50-quant.json) uses that release as the control and separates paired projections from the combined change. Compare speeds within each prompt: the number of tokens accepted per window differs across prompts. This is a regression check, not a new precision reference.
 
+The [IQ Window and shared projection record](workstation-results/decode-mi50-iq3.json) separates the kernel changes from the hidden-scale change. The IQ Gate/Up and Down pair can store an FP32 scale in the space used for the FP16 scale and unused block sum. This is a private intermediate: a fallback at either end still needs Q8_1. Compare changed representations against the independent FP32 logits on matched continuations, not against the previous release as an accuracy target. Use forced windows to isolate compute cost from changes in speculative acceptance.
+
 ## Precision priorities
 
 The [model record](workstation-results/precision-i/model.json) has the calibration and two held-out baselines, a Prefill boundary comparison, and the scoped GDN QKV prototype. The [operator record](workstation-results/precision-i/operators.json) has the real GEMM, HC, MoE, QSA, and WY replays.
