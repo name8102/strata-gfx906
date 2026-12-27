@@ -83,15 +83,15 @@ void read_hc(const LayerWeights& weights, const core::ModelGeometry& g, int half
     constexpr auto geometry = core::kCompiledGeometry;
     static_assert(kWindowWidth <= kFusedGrMaxT);
     static_assert(geometry.hc * (geometry.hc_lr + geometry.hc) <= geometry.hc_dim());
-    diagnostics::operator_dispatch("hc half=%d rows=%d weights=bf16 accum=f32 read=k-split-fused-finish output=f32+q8_1",
+    diagnostics::operator_dispatch("hc half=%d rows=%d weights=bf16 accum=f32 read=k-split-fused-finish output=f32",
                                    half, x.width);
     window_gr_read_split(args.data(), x.width, x.norm_scratch, x.wide_c, stream);
 #else
-    diagnostics::operator_dispatch("hc half=%d rows=%d residual=f32 pitch=%lld norm=f32 weights=bf16 lo=f32 mixed=f32 pitch=%lld accum=f32 read=checked-fused output=q8_1",
+    diagnostics::operator_dispatch("hc half=%d rows=%d residual=f32 pitch=%lld norm=f32 weights=bf16 lo=f32 mixed=f32 pitch=%lld accum=f32 read=checked-fused output=f32",
                                    half, x.width, (long long)g.hc_dim(), (long long)g.n_embd);
     fused_gr_read_multi(args.data(), x.width, x.norm_scratch, stream);
 #endif
-    quantize(x.mixed, x.activation, g.n_embd, x.width, stream);
+    if (half == 0) quantize(x.mixed, x.activation, g.n_embd, x.width, stream);
 }
 
 void write_hc(const core::ModelGeometry& g, const WindowRows& x, void* stream) {
@@ -291,7 +291,10 @@ void window_qsa(const LayerWeights& w, const core::ModelGeometry& g, int64_t con
 
 void window_router_scores(const LayerWeights& w, const core::ModelGeometry& g, WindowRows& x, void* stream) {
     read_hc(w, g, 1, x, stream);
-    bf16_project(x.mixed, data<uint16_t>(w, Role::Router), x.scores, g.n_embd, g.n_expert, x.width, stream);
+    const auto n = g.n_embd;
+    ops::project_expert_router({x.mixed, x.width, n, n}, {data<uint16_t>(w, Role::Router), g.n_expert, n, n},
+                               {x.scores, x.width, g.n_expert, g.n_expert},
+                               ops::Q8Output::compact(x.activation, x.width, n), stream);
 }
 
 void window_moe(const LayerWeights& w, const core::ModelGeometry& g, const ops::ExpertWeights& layout,

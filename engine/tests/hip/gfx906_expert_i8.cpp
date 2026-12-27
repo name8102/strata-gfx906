@@ -258,14 +258,57 @@ void check_window_projection(int type, int n, int rows, cudaStream_t stream, std
     cudaFree(w); cudaFree(dx); cudaFree(x); cudaFree(out);
 }
 
+template<class T>
+T* upload(const std::vector<T>& src) {
+    auto* p = dalloc<T>(src.size());
+    ck(cudaMemcpy(p, src.data(), src.size() * sizeof(T), cudaMemcpyHostToDevice), "upload");
+    return p;
+}
+
+void check_router_pack(cudaStream_t stream, std::mt19937& rng) {
+    constexpr int n = 2048, rows = 256;
+    std::vector<float> input(9 * n);
+    std::normal_distribution<float> normal;
+    for (auto& v : input) v = normal(rng);
+    std::fill_n(input.begin(), 32, 0.0f);
+    std::fill_n(input.begin() + 32, 32, 5000.0f); // Saturate the FP16 sum, not the scale.
+    std::vector<uint16_t> weights(n * rows);
+    for (auto& v : weights) v = (rng() & 0x807f) | 0x3d00;
+    auto* x = upload(input);
+    auto* w = upload(weights);
+    auto* out = dalloc<float>(9 * rows);
+    auto* q = dalloc<uint8_t>(9 * ops::activation_row_bytes(ops::ActivationFormat::q8_1, n));
+    for (int t = 1; t <= 9; ++t) { // T=9 uses the disjoint fallback.
+        const ops::F32Rows f{x, t, n, n};
+        const ops::BF16Rows b{w, rows, n, n};
+        const ops::F32Output y{out, t, rows, rows};
+        const auto a = ops::Q8Output::compact(q, t, n);
+        auto run = [&](bool fused) {
+            const size_t qb = t * a.row_bytes, bytes = t * rows * sizeof(float);
+            ck(cudaMemsetAsync(out, fused ? 0xff : 0, bytes, stream), "clear scores");
+            ck(cudaMemsetAsync(q, fused ? 0xff : 0, qb, stream), "clear activation");
+            if (fused) ops::project_expert_router(f, b, y, a, stream);
+            else {
+                ops::quantize_for_projection(f, a, stream);
+                ops::project(f, b, y, stream);
+            }
+            ck(cudaStreamSynchronize(stream), "router and pack");
+            std::vector<uint8_t> image(bytes + qb);
+            ck(cudaMemcpy(image.data(), out, bytes, cudaMemcpyDeviceToHost), "scores");
+            ck(cudaMemcpy(image.data() + bytes, q, qb, cudaMemcpyDeviceToHost), "expert input");
+            return image;
+        };
+        if (run(false) != run(true)) {
+            std::fprintf(stderr, "Router scores or expert input mismatch at T=%d\n", t);
+            ++g_fail;
+        }
+    }
+    cudaFree(x); cudaFree(w); cudaFree(out); cudaFree(q);
+}
+
 // Compare all three fused results before SwiGLU can mask a projection error.
 void check_shared_projections(cudaStream_t stream, std::mt19937& rng) {
     constexpr int n = 2048, h = 512;
-    auto upload = []<class T>(const std::vector<T>& src) {
-        auto* p = dalloc<T>(src.size());
-        ck(cudaMemcpy(p, src.data(), src.size() * sizeof(T), cudaMemcpyHostToDevice), "shared input");
-        return p;
-    };
     auto split = [&](int rows, int cols) {
         auto w = random_rows(8, rows, cols, rng);
         std::vector<uint8_t> packed(w.size());
@@ -418,6 +461,7 @@ int main() {
     }
     check_window_expert(18, 21, stream, rng);
     check_shared_projections(stream, rng);
+    check_router_pack(stream, rng);
     ck(cudaStreamDestroy(stream), "destroy stream");
     return g_fail != 0;
 }

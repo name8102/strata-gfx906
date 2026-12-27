@@ -34,6 +34,9 @@ void routed_experts(const ExpertWeights& weights, ExpertBatch batch, Q8Rows inpu
 void routed_experts(const ExpertWeights& weights, ExpertBatch batch, I8Rows input,
                     ExpertScratch scratch, F32Output output, void* stream);
 
+// Compute router logits from FP32 rows and pack the input for both expert paths.
+void project_expert_router(F32Rows x, BF16Rows w, F32Output scores, Q8Output q, void* stream);
+
 struct SharedExpertWeights {
     QuantWeightRows gate, up, down;
     BF16Rows scale; // One gate logit per token, not one per output channel.

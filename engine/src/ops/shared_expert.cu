@@ -4,6 +4,7 @@
 #include "strata/kernels/window_limits.hpp"
 
 #include "strata/kernels/dp4a.hpp"
+#include "strata/kernels/q8_1_finite.hpp"
 #include "strata/diagnostics/operator_trace.hpp"
 #include "../kernels/cuda/mmvf_2048.cuh"
 
@@ -16,6 +17,48 @@
 namespace strata::ops {
 namespace {
 constexpr int THREADS = 128;
+
+template<class Launch>
+void narrow_window(int rows, Launch launch) {
+    switch (rows) {
+        case 1: return launch.template operator()<1>();
+        case 2: return launch.template operator()<2>();
+        case 3: return launch.template operator()<3>();
+        case 4: return launch.template operator()<4>();
+        case 5: return launch.template operator()<5>();
+        case 6: return launch.template operator()<6>();
+        case 7: return launch.template operator()<7>();
+        case 8: return launch.template operator()<8>();
+        default: throw std::invalid_argument("unsupported expert window width");
+    }
+}
+
+// The router needs FP32 X. Expert projections need the same X quantized.
+// Give the pack separate blocks so neither has to wait for the other.
+template<int T>
+__global__ void __launch_bounds__(128) router_and_pack(const float* x, const uint16_t* w, float* scores,
+                                                       Q8_1Block* packed) {
+    if (blockIdx.x < 256) {
+        kernels::mmvf_2048_row<T>(x, w, scores, 256, blockIdx.x);
+        return;
+    }
+    const int i = (blockIdx.x - 256) * 128 + threadIdx.x;
+    const int lane = i % 32;
+    const float v = x[i];
+    float peak = fabsf(v), sum = v;
+#pragma unroll
+    for (int offset = 16; offset; offset >>= 1) {
+        peak = fmaxf(peak, __shfl_xor(peak, offset, 32));
+        sum += __shfl_xor(sum, offset, 32);
+    }
+    const float d = kernels::q8_1_finite(peak / 127.0f);
+    auto& a = packed[i / 32];
+    a.codes[lane] = kernels::q8_1_quant(v, d, peak);
+    if (lane == 0) {
+        a.scale = __half_as_ushort(__float2half(d));
+        a.sum = __half_as_ushort(__float2half(kernels::q8_1_finite(sum)));
+    }
+}
 
 // These projections have no dependencies on each other. Give the BF16
 // logit one block in the Q8 grid instead of a separate single-block launch.
@@ -77,12 +120,10 @@ bool try_shared_projections(F32Rows x, Q8Rows q, const SharedExpertWeights& w,
         ((uintptr_t(w.scale.data) | uintptr_t(q.data)) & 3)) return false;
     diagnostics::operator_dispatch("shared expert implementation=gate-up-scale T=%lld", (long long)x.rows);
     const auto st = static_cast<hipStream_t>(stream);
-#define SHARED(T) case T: shared_projections<T><<<257, 128, 0, st>>>(x.data, q.data, gate, up, w.scale.data,                                                                     y.gate.data, y.up.data, y.scale.data); break
-    switch (x.rows) {
-        SHARED(1); SHARED(2); SHARED(3); SHARED(4);
-        SHARED(5); SHARED(6); SHARED(7); SHARED(8);
-    }
-#undef SHARED
+    narrow_window(x.rows, [&]<int T>() {
+        shared_projections<T><<<257, 128, 0, st>>>(x.data, q.data, gate, up, w.scale.data,
+                                                    y.gate.data, y.up.data, y.scale.data);
+    });
     if (const auto e = hipGetLastError(); e != hipSuccess)
         throw std::runtime_error(std::string("shared projections: ") + hipGetErrorString(e));
     return true;
@@ -123,6 +164,27 @@ void launch_sigmoid_scale_rows(float* out, const float* g, int n_embd, int n_tok
 }
 
 }  // namespace
+
+void project_expert_router(F32Rows x, BF16Rows w, F32Output scores, Q8Output q, void* stream) {
+    assert(x.rows == scores.rows && x.rows == q.rows && x.columns == q.columns);
+    assert(q.row_bytes == activation_row_bytes(ActivationFormat::q8_1, x.columns));
+    if (x.rows < 1 || x.rows > 8 || x.columns != 2048 || x.stride != 2048 ||
+        w.rows != 256 || w.columns != 2048 || w.stride != 2048 ||
+        scores.columns != 256 || scores.stride != 256 || (uintptr_t(x.data) & 7) ||
+        ((uintptr_t(w.data) | uintptr_t(q.data)) & 3)) {
+        quantize_for_projection(x, q, stream);
+        project(x, w, scores, stream);
+        return;
+    }
+    diagnostics::operator_dispatch("expert router=bf16-mmvf+pack T=%lld", (long long)x.rows);
+    const auto st = static_cast<hipStream_t>(stream);
+    narrow_window(x.rows, [&]<int T>() {
+        router_and_pack<T><<<256 + 16 * T, 128, 0, st>>>(x.data, w.data, scores.data,
+                                                          reinterpret_cast<Q8_1Block*>(q.data));
+    });
+    if (const auto e = hipGetLastError(); e != hipSuccess)
+        throw std::runtime_error(std::string("expert router: ") + hipGetErrorString(e));
+}
 
 void project_shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWeights& w,
                            const SharedExpertScratch& s, F32Output output, void* stream) {

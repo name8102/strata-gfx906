@@ -4075,15 +4075,20 @@ __global__ void __launch_bounds__(256) native_gu_fused_kernel(
             for (int i = tid; i < 64 * 9; i += 256) tile[j][i] = src[i];
         }
         __syncthreads();
+        // IQ3_S: decode one matrix at a time so more waves fit in the
+        // register file. Other IQ formats benefit from reusing X in registers.
+        constexpr bool separate = TG == 21;
 #pragma unroll 1
-        for (int row = warp; row < 32; row += 8) {
-            const auto* gate = base + (blockIdx.x * 32 + row) * L.gu_row;
+        for (int row = warp; row < (separate ? 64 : 32); row += 8) {
+            const auto* weight = base + (row >= 32 ? L.up_off : 0) + (blockIdx.x * 32 + row % 32) * L.gu_row;
             auto pass = [&]<int N>() {
                 float g[N]{}, u[N]{};
 #pragma unroll
                 for (int k = lane; k < 64; k += 32) {
-                    const auto a = Split<TG>::template load<true>(gate, k / 8, 2 * (k % 8), grid);
-                    const auto b = Split<TG>::template load<true>(gate + L.up_off, k / 8, 2 * (k % 8), grid);
+                    const auto a = Split<TG>::template load<true>(weight, k / 8, 2 * (k % 8), grid);
+                    typename Split<TG>::W b{};
+                    if constexpr (!separate)
+                        b = Split<TG>::template load<true>(weight + L.up_off, k / 8, 2 * (k % 8), grid);
 #pragma unroll
                     for (int j = 0; j < N; ++j) {
                         const auto& act = reinterpret_cast<const block_q8_1*>(tile[j])[k];
@@ -4092,14 +4097,17 @@ __global__ void __launch_bounds__(256) native_gu_fused_kernel(
                         for (int i = 0; i < 8; ++i) codes[i] = get_int_b4(act.qs, i);
                         const float d = __low2float(act.ds);
                         g[j] += Split<TG>::apply_u(a, codes, d);
-                        u[j] += Split<TG>::apply_u(b, codes, d);
+                        if constexpr (!separate) u[j] += Split<TG>::apply_u(b, codes, d);
                     }
                 }
 #pragma unroll
                 for (int j = 0; j < N; ++j) {
                     const float a = iq_sum16_lane0(g[j] + __shfl_xor(g[j], 16, 32));
-                    const float b = iq_sum16_lane0(u[j] + __shfl_xor(u[j], 16, 32));
-                    if (lane == 0) { res[j][row] = a; res[j][32 + row] = b; }
+                    if (lane == 0) res[j][row] = a;
+                    if constexpr (!separate) {
+                        const float b = iq_sum16_lane0(u[j] + __shfl_xor(u[j], 16, 32));
+                        if (lane == 0) res[j][32 + row] = b;
+                    }
                 }
             };
             if (count == 1) pass.template operator()<1>();
