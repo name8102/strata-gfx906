@@ -154,15 +154,9 @@ void window_gdn(const LayerWeights& w, const core::ModelGeometry& g, WindowRows&
         auto* mixed = x.mixed + first*g.n_embd;
         auto* gate = x.gate + first*g.ssm_v_heads;
         auto* b = x.beta + first*g.ssm_v_heads;
-        if (lane.width == 1) {
-            gdn_conv_l2_multi(lane.convolution, qkv, conv, h, g.ssm_conv_channels, 2 * g.ssm_k_heads,
-                              g.rms_eps, 1, stream, 0, lane.keep != nullptr);
-            gdn_ab_multi(mixed, alpha, beta, dt, a, gate, b, g.n_embd, g.ssm_v_heads, 1, stream);
-        } else {
-            gdn_conv_ab_multi(lane.convolution, qkv, conv, h, g.ssm_conv_channels, 2 * g.ssm_k_heads,
-                              g.rms_eps, lane.width, 0, false, mixed, alpha, beta, dt, a, gate, b,
-                              g.n_embd, g.ssm_v_heads, stream);
-        }
+        gdn_conv_ab_multi(lane.convolution, qkv, conv, h, g.ssm_conv_channels, 2 * g.ssm_k_heads,
+                          g.rms_eps, lane.width, 0, lane.keep != nullptr, mixed, alpha, beta, dt, a, gate, b,
+                          g.n_embd, g.ssm_v_heads, stream);
         gdn_step_norm_multi(lane.recurrence, h, g.ssm_conv_channels, gate, b, x.value_a + first*g.ssm_value_dim,
                             norm, g.rms_eps, x.value_b + first*g.ssm_value_dim, g.ssm_k_heads, g.ssm_v_heads,
                             lane.width, lane.keep, stream);

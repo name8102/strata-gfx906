@@ -1698,7 +1698,7 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m, const fl
     static_assert(Passes == 1 || Passes == 2);
     uint4 w[Passes][4 + TM + (TM == 0)];
     float rv[Passes] = {}, wn[Passes] = {}, rsc[Passes] = {}, bo[Passes] = {}, ip[Passes] = {};
-    const bool apply = j < T && m.a[j < T ? j : 0].apply;
+    const bool apply = !FinishSplit && j < T && m.a[j < T ? j : 0].apply;
 #pragma unroll
     for (int p = 0; p < Passes; ++p) {
         const int r = grp + 32 * p, c = r / Cols, dd = r - c * Cols, i = c * N + d0 + dd;
@@ -1707,7 +1707,10 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m, const fl
         for (int q = 0; q < 4; ++q) w[p][q] = __ldg(w4 + j + 8 * q);
 #pragma unroll
         for (int mm = 0; mm < TM; ++mm) w[p][4 + mm] = __ldg(w4 + 32 + j + 8 * mm);
-        if (j < T) {
+        if constexpr (FinishSplit) {
+            // Window Norm already stored (R * w_norm) * rs for Down.
+            if (j < T) rv[p] = m.xn[j * D + i];
+        } else if (j < T) {
             const FusedGrArgs& a = m.a[j];
             rv[p] = a.R[i];
             wn[p] = a.w_norm[i];
@@ -1762,7 +1765,7 @@ __global__ void __launch_bounds__(THREADS) gr_up_fast_kernel(GrMulti m, const fl
                 x0 = fmaf(bo[p], 2.0f * sigmoidf_(ip[p] / (float) HC), x0);
                 m.a[j].R_out[i] = x0;
             }
-            const float x = x0 * wn[p] * rsc[p];
+            const float x = FinishSplit ? x0 : x0 * wn[p] * rsc[p];
             g[j][c][dd] = x * sigmoidf_(mine);
         }
     }
@@ -1822,18 +1825,17 @@ __global__ void __launch_bounds__(GS_WAVES * 64) gr_down_split_kernel(GrMulti m,
         for (int k = 0; k < T; ++k)
             if (!Grouped || k < live) acc[k] += dot8(wv[q], tile + k * GS_SL + j * 8);
     }
+    // The first XOR pairs the two halves of the wave. Transpose the
+    // remaining five levels across tokens without changing the sum tree.
+    constexpr int P = s26ts::pow2_ceil(T);
+    float values[P]{};
 #pragma unroll
-    for (int k = 0; k < T; ++k) {
-        if (Grouped && k >= live) break;
-        float v = acc[k];
-#pragma unroll
-        for (int off = 32; off > 0; off >>= 1) v += __shfl_xor(v, off, 64);
-        if (lane == 0) {
-            const int r = inject_block ? LR + row : row;
-            // Slices own disjoint scalar stores. Only the next kernel reads
-            // the packed row, after all four producer blocks have finished.
-            part[((first + k) * GS_ROWS + r) * GS_S + sl] = v;
-        }
+    for (int k = 0; k < T; ++k) values[k] = acc[k] + __shfl_xor(acc[k], 32, 64);
+    const float sum = s26ts::tsum<P>(values, lane & 31);
+    const int k = s26ts::tsum_token<P>(lane & 31);
+    if (lane == s26ts::tsum_lane<P>(k) && k < live) {
+        const int r = inject_block ? LR + row : row;
+        part[((first + k) * GS_ROWS + r) * GS_S + sl] = sum;
     }
 }
 #endif
@@ -3205,7 +3207,7 @@ void window_gr_read_split(const FusedGrArgs* a, int n_tok, float* xn, float* par
     m.xn = xn;
     m.T = n_tok;
     const auto st = static_cast<cudaStream_t>(stream);
-    gr_norm_fast_kernel<<<n_tok, THREADS, 0, st>>>(m);
+    gr_norm_split_fast_kernel<<<dim3(n_tok, HC), THREADS, 0, st>>>(m);
     const dim3 grid(LR / GS_WAVES + 1, GS_S, (n_tok + GS_TOKEN_TILE - 1) / GS_TOKEN_TILE);
     constexpr int threads = GS_WAVES * 64;
     const int tile = n_tok < GS_TOKEN_TILE ? n_tok : GS_TOKEN_TILE;

@@ -4,6 +4,7 @@
 #include "strata/kernels/pdl.hpp"
 
 #include <cuda_runtime.h>
+#include "s26_tsum.cuh"
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -134,6 +135,42 @@ __global__ void bf16_f32_mmvf_multi_kernel(const float* x_, int64_t ldx, const u
             if (EXACT_T || k < n_tok) y[(size_t) k * ldy + blockIdx.x] = acc[k];
 }
 
+// Qwen4 Router, indexer and PLE. Keep the MMVF 256-thread pair order,
+// but reduce only the eight live partials per column. A single barrier
+// suffices because every LDS element has exactly one writer.
+template<int T>
+__global__ void __launch_bounds__(128) mmvf_2048(const float* __restrict__ x, const uint16_t* __restrict__ w,
+                                                 float* __restrict__ y, int ldy) {
+    const auto* row = reinterpret_cast<const uint32_t*>(w) + blockIdx.x * 1024;
+    __shared__ float part[T][8];
+    // Two logical waves per physical wave, each with the original K stride.
+#pragma unroll
+    for (int t = threadIdx.x; t < 256; t += 128) {
+        constexpr int P = s26ts::pow2_ceil(T);
+        float sum[P]{};
+#pragma unroll
+        for (int i = t; i < 1024; i += 256) {
+            const uint32_t both = row[i];
+            const float a = f32_from_bf16(uint16_t(both)), b = f32_from_bf16(uint16_t(both >> 16));
+#pragma unroll
+            for (int k = 0; k < T; ++k) {
+                const float2 v = reinterpret_cast<const float2*>(x + k * 2048)[i];
+                sum[k] = __fmaf_rn(b, v.y, __fmaf_rn(a, v.x, sum[k]));
+            }
+        }
+        const int lane = t & 31;
+        const float total = s26ts::tsum<P>(sum, lane);
+        const int column = s26ts::tsum_token<P>(lane);
+        if (column < T && lane == s26ts::tsum_lane<P>(column)) part[column][t / 32] = total;
+    }
+    const int t = threadIdx.x;
+    __syncthreads();
+    if (t < 8 * T) {
+        const float v = s26ts::tplain<4>(part[t / 8][t % 8] + 0.0f);
+        if ((t & 7) == 0) y[(t / 8) * ldy + blockIdx.x] = v;
+    }
+}
+
 int mmvf_block_size(int64_t n_in) {
     int best = 32;
     int64_t best_iterations = (n_in + 63) / 64;
@@ -151,6 +188,20 @@ int mmvf_block_size(int64_t n_in) {
 
 void bf16_gemv_fp32_mmvf_multi(const float* x, int64_t ldx, const uint16_t* w, float* y, int64_t ldy,
                                int64_t n_in, int64_t n_out, int n_tok, void* stream) {
+    if (n_in == 2048 && ldx == 2048 && ldy == n_out && n_out > 0 && n_out <= 8192 &&
+        x && y && w && !(reinterpret_cast<uintptr_t>(x) & 7u) && !(reinterpret_cast<uintptr_t>(w) & 3u) &&
+        n_tok >= 1 && n_tok <= 8) {
+        const auto st = static_cast<cudaStream_t>(stream);
+#define PROJECT(T) case T: mmvf_2048<T><<<n_out, 128, 0, st>>>(x, w, y, ldy); break
+        switch (n_tok) {
+            PROJECT(1); PROJECT(2); PROJECT(3); PROJECT(4);
+            PROJECT(5); PROJECT(6); PROJECT(7); PROJECT(8);
+        }
+#undef PROJECT
+        if (const auto e = cudaGetLastError(); e != cudaSuccess)
+            throw std::runtime_error(std::string("mmvf_2048: ") + cudaGetErrorString(e));
+        return;
+    }
     if (n_tok == 1 && ldy >= n_out) { bf16_gemv_fp32_mmvf(x, w, y, n_in, n_out, stream); return; }
     if (n_tok < 1 || n_tok > STRATA_VERIFY_MAX_T || n_in <= 0 || (n_in & 1) != 0 || n_out <= 0 || (ldx & 1) != 0 ||
         x == nullptr || w == nullptr || y == nullptr || (reinterpret_cast<uintptr_t>(x) & 7u) != 0)

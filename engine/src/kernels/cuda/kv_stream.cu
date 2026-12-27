@@ -111,14 +111,18 @@ __device__ __forceinline__ void resolve_body(KvStreamMap m, const int32_t* __res
             }
         }
     }
-    if (lookups > 0) atomicAdd(&s_lookups, lookups);   // (#783, stuchapin909) most threads see none: skip the shared atomic
+    // Accumulate one counter per wave rather than serializing hundreds of
+    // hits at one LDS address. The cache lookup and victim order do not change.
+    for (int d = 32; d; d >>= 1) lookups += __shfl_xor(lookups, d, 64);
+    if ((threadIdx.x & 63) == 0 && lookups) atomicAdd(&s_lookups, lookups);
     __syncthreads();
     // 2. one victim per miss: a clock sweep from the hand. A slot this call uses (stamp == epoch) is never taken;
     //    a referenced one loses its bit as the hand passes it and is taken on the next pass.
     const int need = s_nmiss, n = (int) m.n_slots;
     int hand = m.ctl[1], got = 0;
     for (int scanned = 0; got < need && scanned < 3 * n; scanned += RT) {
-        const int j = (int) (((long long) hand + threadIdx.x) % n);
+        const int pos = hand + threadIdx.x;
+        const int j = pos < n ? pos : pos - n;
         const bool mine = m.slot_stamp[j] == epoch;
         const bool cand = !mine && (m.slot_block[j] < 0 || m.slot_ref[j] == 0);
         int total = 0;
@@ -136,7 +140,8 @@ __device__ __forceinline__ void resolve_body(KvStreamMap m, const int32_t* __res
             m.slot_ref[j] = 0;
         }
         got += total < want ? total : want;
-        hand = (int) (((long long) hand + cut) % n);
+        hand += cut;
+        if (hand >= n) hand -= n;
         __syncthreads();
     }
     // 3. re-point the table; the copy kernel fills the slots
@@ -167,7 +172,8 @@ __device__ __forceinline__ void resolve_body(KvStreamMap m, const int32_t* __res
 __global__ void __launch_bounds__(RT) resolve_kernel(KvStreamMap m, const int32_t* __restrict__ ids,
                                                      const int32_t* __restrict__ steps, int n_q, int cap,
                                                      int page_size) {
-    resolve_body(m, ids, steps, n_q, cap, page_size);
+    if (page_size == 4) resolve_body(m, ids, steps, n_q, cap, 4);
+    else resolve_body(m, ids, steps, n_q, cap, page_size);
 }
 
 // Lean per-kernel parameter structs to stay well within CUDA's 4 KB pass-by-value kernel argument limit.

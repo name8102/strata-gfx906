@@ -211,21 +211,22 @@ __global__ void __launch_bounds__(64) gdn_ab_multi_kernel(const float* __restric
     gdn_ab_body<MAX_T, EXACT_T>(blockIdx.x, x, wa, wb, dt, ssm_a, gate, beta, n, h_v, T, fast);
 }
 
-// 143-amdk (STRATA_FUSE_CONVAB): the conv + L2 norm and the a/b projections in ONE launch.  They read different inputs (the qkv
-// projection and the layer input) and write different outputs, so they only share a node: blocks [0, conv) run the conv body,
-// the following blocks (token row 0 only) the a/b body, each exactly as its own kernel.
-template <int MAX_T, bool EXACT_T>
-__global__ void __launch_bounds__(S) gdn_conv_ab_kernel(int conv_blocks, float* hist, const float* __restrict__ qkv,
+// Convolution and the two projections share a launch but read independent
+// inputs. Distribute both across the token dimension. A projection wave
+// always uses the same eight lots of eight FMAs for the 2048-wide model.
+__global__ void __launch_bounds__(S) gdn_conv_ab_kernel(float* hist, const float* __restrict__ qkv,
                                                         const float* __restrict__ w, float* __restrict__ h, int C, int qk_heads,
                                                         float eps, int t_begin, bool commit, const float* __restrict__ x,
                                                         const uint16_t* __restrict__ wa, const uint16_t* __restrict__ wb,
                                                         const float* __restrict__ dt, const float* __restrict__ ssm_a,
-                                                        float* __restrict__ gate, float* __restrict__ beta, int n, int h_v, int T) {
-    const int ab_blocks = (2 * h_v + 1) / 2;   // the a/b blocks first: their dot chain is the longer one, so it starts with the first wave
+                                                        float* __restrict__ gate, float* __restrict__ beta, int n, int h_v) {
+    const int ab_blocks = (2 * h_v + 1) / 2;
+    const int row = blockIdx.y;
     if ((int) blockIdx.x >= ab_blocks) {
-        gdn_conv_l2_body((int) blockIdx.x - ab_blocks, (int) blockIdx.y, hist, qkv, w, h, C, qk_heads, eps, t_begin, commit);
-    } else if (blockIdx.y == 0 && threadIdx.x < 64) {
-        gdn_ab_body<MAX_T, EXACT_T>((int) blockIdx.x, x, wa, wb, dt, ssm_a, gate, beta, n, h_v, T);
+        gdn_conv_l2_body((int) blockIdx.x - ab_blocks, row, hist, qkv, w, h, C, qk_heads, eps, t_begin, commit);
+    } else if (threadIdx.x < 64) {
+        gdn_ab_body<1, true>(blockIdx.x, x + row * n, wa, wb, dt, ssm_a, gate + row * h_v, beta + row * h_v,
+                             n, h_v, 1, 1);
     }
 }
 
@@ -1177,16 +1178,8 @@ void gdn_conv_ab_multi(const float* history, const float* qkv, const float* conv
     const dim3 grid((unsigned) (conv_blocks + ab_blocks), (unsigned) n_tok);
     cudaStream_t st = (cudaStream_t) stream;
     float* hist = const_cast<float*>(history);
-    switch (n_tok) {
-        case 1: gdn_conv_ab_kernel<1, true><<<grid, S, 0, st>>>(conv_blocks, hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit, x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok); break;
-        case 2: gdn_conv_ab_kernel<2, true><<<grid, S, 0, st>>>(conv_blocks, hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit, x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok); break;
-        case 3: gdn_conv_ab_kernel<3, true><<<grid, S, 0, st>>>(conv_blocks, hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit, x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok); break;
-        case 4: gdn_conv_ab_kernel<4, true><<<grid, S, 0, st>>>(conv_blocks, hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit, x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok); break;
-        case 5: gdn_conv_ab_kernel<5, true><<<grid, S, 0, st>>>(conv_blocks, hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit, x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok); break;
-        case 6: gdn_conv_ab_kernel<6, true><<<grid, S, 0, st>>>(conv_blocks, hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit, x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok); break;
-        case 7: case 8: gdn_conv_ab_kernel<kVerifyNarrowT, false><<<grid, S, 0, st>>>(conv_blocks, hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit, x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok); break;
-        default: gdn_conv_ab_kernel<kVerifyMaxT, false><<<grid, S, 0, st>>>(conv_blocks, hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit, x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok); break;
-    }
+    gdn_conv_ab_kernel<<<grid, S, 0, st>>>(hist, qkv, conv_w, h, channels, qk_heads, eps, t_begin, commit,
+                                          x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v);
     check("gdn_conv_ab_multi");
 }
 
@@ -1508,7 +1501,7 @@ __device__ __forceinline__ int32_t topk_256x8_warp(const float* __restrict__ log
     float values[8];
 #pragma unroll
     for (int i = 0; i < 8; ++i) {
-        float v = logits[lane + i * 32];
+        float v = logits[lane * 8 + i];
         values[i] = __isnanf(v) ? -3.402823466e+38f : v;
     }
     float sel_logit = -3.402823466e+38f;
@@ -1516,25 +1509,25 @@ __device__ __forceinline__ int32_t topk_256x8_warp(const float* __restrict__ log
     int32_t sel_eid = -1;
 #pragma unroll
     for (int rank = 0; rank < 8; ++rank) {
-        float best = values[0];
-        int expert = lane;
+        // Each lane owns consecutive IDs. Reduce only the score, then
+        // break ties by the first winning lane and its first winning ID.
+        const float lo = fmaxf(fmaxf(values[0], values[1]), fmaxf(values[2], values[3]));
+        const float hi = fmaxf(fmaxf(values[4], values[5]), fmaxf(values[6], values[7]));
+        const float local = fmaxf(lo, hi);
+        float best = local;
 #pragma unroll
-        for (int i = 1; i < 8; ++i) {
-            if (values[i] > best) { best = values[i]; expert = lane + i * 32; }
-        }
+        for (int mask = 16; mask; mask >>= 1)
+            best = fmaxf(best, __shfl_xor_sync(0xffffffffu, best, mask, 32));
+        const unsigned winners = __ballot_sync(0xffffffffu, local == best);
+        const int owner = __ffs(winners) - 1;
+        int index = 0;
 #pragma unroll
-        for (int mask = 16; mask; mask >>= 1) {
-            const float other = __shfl_xor_sync(0xffffffffu, best, mask, 32);
-            const int other_id = __shfl_xor_sync(0xffffffffu, expert, mask, 32);
-            if (other > best || (other == best && other_id < expert)) { best = other; expert = other_id; }
-        }
+        for (int i = 7; i >= 0; --i) if (values[i] == best) index = i;
+        const int expert = owner * 8 + __shfl(index, owner, 32);
         if (rank == 0) top0_logit = best;
-        if ((expert & 31) == lane) {
 #pragma unroll
-            for (int i = 0; i < 8; ++i) {
-                if (lane + i * 32 == expert) values[i] = -INFINITY;
-            }
-        }
+        for (int i = 0; i < 8; ++i)
+            if (expert == lane * 8 + i) values[i] = -INFINITY;
         if (rank == lane) { sel_logit = best; sel_eid = expert; }
     }
     const float w_raw = (lane < 8) ? expf(sel_logit - top0_logit) : 0.0f;
