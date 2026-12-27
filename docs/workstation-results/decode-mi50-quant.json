@@ -1,0 +1,564 @@
+{
+  "date": "2026-12-27",
+  "control": "b63588d5244ef93b5cbd217859606d52996a209d",
+  "optimized": "f72d76c59d45e89889e79bf85387915a60f27d3a",
+  "hardware": "MI50 gfx906, 125 W, NUMA node 0. Pageable BF16 PLE, ROCm 7.14. Both arms run the Nix builds for generation.",
+  "archive": "workstation:/data/models/qwen4-35b-a3b/decode-e46",
+  "recipe": "decode-mi50-window.json: same raw file formats, inputs, command line and fixed replay. Previous release and longrelease reused; quant0 repeats the control on the same day. Tuning and draft vocab files byte-identical. qrelease and qlong use the optimized Nix executable.",
+  "command": [
+    "/nix/store/qa18f9q547ljvklm36cfksfvr3hsy3iv-strata-gfx906-0.1.75.2-f72d76c5-workstation/bin/strata",
+    "--serve",
+    "--decode-timing",
+    "--pack",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/pack",
+    "--native",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/trunk.gguf",
+    "--ple-gguf",
+    "/data/models/qwen4-35b-a3b/source/GSQ-RCO-PLE-BF16/Qwen4-35B-A3B-ngram-BF16.gguf",
+    "--expert-profile",
+    "/data/models/qwen4-35b-a3b/strata/Abliterated-GSQ-RCO-IQ3_XXS/expert-profile.bin",
+    "--max-context",
+    "262144",
+    "--kv-resident",
+    "32768",
+    "--vram-reserve-mib",
+    "448",
+    "--session-cache-mib",
+    "32768",
+    "--rocblas-tuning",
+    "/nix/store/b32gq5l3s1xgp36s8md5xj9ahcfajrqn-strata-gfx906-0.1.75.2-b63588d5-workstation/share/strata/physical-pitch-v1.txt",
+    "--draft-model",
+    "/data/models/qwen4-35b-a3b/strata/DFlash2/dflash2.pack",
+    "--draft-vocab",
+    "/nix/store/b32gq5l3s1xgp36s8md5xj9ahcfajrqn-strata-gfx906-0.1.75.2-b63588d5-workstation/share/strata/terminal/data/draft_vocab.bin",
+    "--draft-tap",
+    "block-input",
+    "--draft-conf",
+    "0.55",
+    "--window-width",
+    "8"
+  ],
+  "fixed": {
+    "method": "39 measured windows per width 1..8. qbase: Nix control. q1: projection changes only. q3: final local HIP build. 1441 x 248320 FP32 logits and final state match.",
+    "control": {
+      "exe": "467160ea53f31517ec623ed889e08981dd5ed161a3e1d3b4986e6bd172911d4b",
+      "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+      "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+      "logits": "fe97cabc94544b95d29640d6ae50d4382c275dc8243266bb014b7ea70ae6e428",
+      "state": "48fdbb1441231a40",
+      "window_ms": [
+        13.914,
+        16.097,
+        19.7778,
+        23.5051,
+        27.1503,
+        30.9855,
+        34.471,
+        38.2052
+      ]
+    },
+    "projection_only": {
+      "exe": "ccd9d9763886b265a356e4ef664f4a2de53c6b741fadb3f1dc63de8b952fa402",
+      "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+      "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+      "logits": "fe97cabc94544b95d29640d6ae50d4382c275dc8243266bb014b7ea70ae6e428",
+      "state": "48fdbb1441231a40",
+      "window_ms": [
+        13.2634,
+        15.7446,
+        19.5971,
+        22.6009,
+        25.8957,
+        29.5033,
+        32.9168,
+        35.4412
+      ]
+    },
+    "optimized": {
+      "exe": "d7b63e8e14409cb7247667fcfe4882f47266f48c398de8ecae3275dd59918d1e",
+      "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+      "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+      "logits": "fe97cabc94544b95d29640d6ae50d4382c275dc8243266bb014b7ea70ae6e428",
+      "state": "48fdbb1441231a40",
+      "window_ms": [
+        12.82,
+        15.2514,
+        18.9109,
+        21.872,
+        24.9515,
+        28.2892,
+        31.5222,
+        33.9051
+      ]
+    }
+  },
+  "mix": {
+    "control_tok_s": 87.032,
+    "optimized_tok_s": 93.43,
+    "speedup_pct": 7.35,
+    "same_outputs_and_window_histogram": true,
+    "control": [
+      {
+        "tag": "release",
+        "exe_sha256": "467160ea53f31517ec623ed889e08981dd5ed161a3e1d3b4986e6bd172911d4b",
+        "cases": [
+          {
+            "prefill_ms": 5758.01,
+            "decode_ms": 1420.13,
+            "tok_s": 90.133,
+            "draft_ms": 169.449,
+            "verify_commit_ms": 1248.289
+          },
+          {
+            "prefill_ms": 6022.49,
+            "decode_ms": 1113.67,
+            "tok_s": 114.935,
+            "draft_ms": 116.954,
+            "verify_commit_ms": 994.941
+          },
+          {
+            "prefill_ms": 5972.14,
+            "decode_ms": 1374.1,
+            "tok_s": 93.152,
+            "draft_ms": 180.728,
+            "verify_commit_ms": 1191.846
+          },
+          {
+            "prefill_ms": 24653.7,
+            "decode_ms": 1982.54,
+            "tok_s": 64.564,
+            "draft_ms": 269.426,
+            "verify_commit_ms": 1710.589
+          }
+        ],
+        "tok_s": 86.921,
+        "sensor_samples": 332,
+        "peak_vram_bytes": 17108004864,
+        "peak_hotspot_mC": 77000,
+        "raw_sha256": {
+          "json": "c9e5cd7fa826ea00ac46167edeaf5d3627cffcbb4d8cf00e20cff52caeb5087d",
+          "log": "38a34a3802a0245aa956bc812edba1533365b77dc140741c48d9db0ccde6c736",
+          "sensors": "68d2413a8bbfcc6188e88394f1a56fc9d0f315662c79fd499a6e89393a509b3e"
+        }
+      },
+      {
+        "tag": "quant0",
+        "exe_sha256": "467160ea53f31517ec623ed889e08981dd5ed161a3e1d3b4986e6bd172911d4b",
+        "cases": [
+          {
+            "prefill_ms": 5712.48,
+            "decode_ms": 1409.28,
+            "tok_s": 90.827,
+            "draft_ms": 168.42,
+            "verify_commit_ms": 1238.646
+          },
+          {
+            "prefill_ms": 5961.26,
+            "decode_ms": 1098.94,
+            "tok_s": 116.476,
+            "draft_ms": 117.332,
+            "verify_commit_ms": 979.861
+          },
+          {
+            "prefill_ms": 5983.23,
+            "decode_ms": 1363.35,
+            "tok_s": 93.886,
+            "draft_ms": 178.144,
+            "verify_commit_ms": 1183.362
+          },
+          {
+            "prefill_ms": 22417.0,
+            "decode_ms": 2003.72,
+            "tok_s": 63.881,
+            "draft_ms": 265.938,
+            "verify_commit_ms": 1734.833
+          }
+        ],
+        "tok_s": 87.145,
+        "sensor_samples": 323,
+        "peak_vram_bytes": 16649867264,
+        "peak_hotspot_mC": 69000,
+        "raw_sha256": {
+          "json": "f09c047c7985a6f4c40aa1dfde334f4f88cccaeab55b8ec4c84a33993d235d0b",
+          "log": "c81442bd75c115d68eea202f40bd129c8441d0a2247ca7fdfdf33993a5c21ace",
+          "sensors": "c24d39c0dfe7be77f16513662b59dca8837774ef81997af222321be914d1264b"
+        }
+      }
+    ],
+    "optimized": [
+      {
+        "tag": "qrelease",
+        "exe_sha256": "7180e34eca97010febf105f77077f5f0b11598592685f3a39b1d53342dd24d4c",
+        "cases": [
+          {
+            "prefill_ms": 5760.84,
+            "decode_ms": 1329.54,
+            "tok_s": 96.274,
+            "draft_ms": 166.548,
+            "verify_commit_ms": 1160.789
+          },
+          {
+            "prefill_ms": 6013.49,
+            "decode_ms": 1032.69,
+            "tok_s": 123.948,
+            "draft_ms": 117.204,
+            "verify_commit_ms": 913.734
+          },
+          {
+            "prefill_ms": 5969.83,
+            "decode_ms": 1270.45,
+            "tok_s": 100.752,
+            "draft_ms": 177.362,
+            "verify_commit_ms": 1091.493
+          },
+          {
+            "prefill_ms": 22421.1,
+            "decode_ms": 1847.37,
+            "tok_s": 69.288,
+            "draft_ms": 264.356,
+            "verify_commit_ms": 1580.485
+          }
+        ],
+        "tok_s": 93.43,
+        "sensor_samples": 324,
+        "peak_vram_bytes": 16649764864,
+        "peak_hotspot_mC": 71000,
+        "raw_sha256": {
+          "json": "181029e324add2921bbdb949d5f36ae1e75445e1c61c889747e3abde9f3bb46e",
+          "log": "21713546e737db70e45dbaf54aa8388fb5d70699809194a263ff2cf86e694878",
+          "sensors": "abb28decede946f6ed8a835b098c508711cd5560d6a48e6d48a60fda2d617408"
+        }
+      }
+    ],
+    "cases": [
+      {
+        "prompt": "prefill-8192",
+        "input_sha256": "34895d4875cff9b95d0ae020dff18926d7e0ba277cc6bb8897bd1fc578221bda",
+        "output_sha256": "a173615a5be070f454e82737d9eeab0f62ea283d675ef398fb54b6a762a57710",
+        "tokens": 128,
+        "accepted": 59,
+        "proposed": 89,
+        "width_counts": [
+          20,
+          26,
+          12,
+          7,
+          3,
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "prompt": "heldout-code-math",
+        "input_sha256": "9670b745feb3d1a2aabdd48afbea55804566890e2d74f4d7749a0c0f621edb25",
+        "output_sha256": "92274902fca1161396c0d055177c979ef079b972c1df953ed51f925f112a4cc3",
+        "tokens": 128,
+        "accepted": 80,
+        "proposed": 104,
+        "width_counts": [
+          8,
+          13,
+          7,
+          11,
+          5,
+          1,
+          2,
+          1
+        ]
+      },
+      {
+        "prompt": "heldout-prose",
+        "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+        "output_sha256": "cea824d8e89bfb5767838a51dedb156ca0fb189dc4d6b25e88bb22a60d2f58ae",
+        "tokens": 128,
+        "accepted": 54,
+        "proposed": 60,
+        "width_counts": [
+          43,
+          19,
+          6,
+          2,
+          0,
+          2,
+          1,
+          1
+        ]
+      },
+      {
+        "prompt": "prefill-32768",
+        "input_sha256": "4bb79d4945921e31a14f8c69bca8a60282d354d47692166c685509096e2e0d0c",
+        "output_sha256": "2d315f54b34fb6ea4d84a545c4b5e474f69f893ca1866b42d16890c74f751d52",
+        "tokens": 128,
+        "accepted": 17,
+        "proposed": 44,
+        "width_counts": [
+          76,
+          27,
+          7,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "long": {
+    "control_tok_s": 103.247,
+    "optimized_tok_s": 110.265,
+    "speedup_pct": 6.8,
+    "same_outputs_and_window_histogram": true,
+    "control": [
+      {
+        "tag": "longrelease",
+        "exe_sha256": "467160ea53f31517ec623ed889e08981dd5ed161a3e1d3b4986e6bd172911d4b",
+        "cases": [
+          {
+            "prefill_ms": 46379.1,
+            "decode_ms": 2479.48,
+            "tok_s": 103.247,
+            "draft_ms": 238.787,
+            "verify_commit_ms": 2237.862
+          }
+        ],
+        "tok_s": 103.247,
+        "sensor_samples": 336,
+        "peak_vram_bytes": 17041096704,
+        "peak_hotspot_mC": 75000,
+        "raw_sha256": {
+          "json": "efd47803422fc72b8de18e54d1837440e8c5fc252a60e820ece9214fb5a0caa1",
+          "log": "b5c12ad0817f652ecb269d969870652cf11c02ba877836d9d17cd231217719b4",
+          "sensors": "93bedf4a2e88eea3c0c3276aa7e88b0839679ee44b9b3b0b2578d8dc7d410d96"
+        }
+      }
+    ],
+    "optimized": [
+      {
+        "tag": "qlong",
+        "exe_sha256": "7180e34eca97010febf105f77077f5f0b11598592685f3a39b1d53342dd24d4c",
+        "cases": [
+          {
+            "prefill_ms": 44790.7,
+            "decode_ms": 2321.69,
+            "tok_s": 110.265,
+            "draft_ms": 237.667,
+            "verify_commit_ms": 2081.356
+          }
+        ],
+        "tok_s": 110.265,
+        "sensor_samples": 333,
+        "peak_vram_bytes": 16582791168,
+        "peak_hotspot_mC": 76000,
+        "raw_sha256": {
+          "json": "4b416c8f95e224ff6a389bd6c58081ccdfd8688c6f1619204c3139e124b2fcb9",
+          "log": "b2bae8d40b08323452533f2605d640f772831a21287f3acf0ce7c8d22431b047",
+          "sensors": "e77cb9ee9bf093092777eba99854789a6e52c8d85e219820254353212b3d4f3b"
+        }
+      }
+    ],
+    "cases": [
+      {
+        "prompt": "prefix65536",
+        "input_sha256": "310c5790dc3cbbfee5a8877c1900802292280f0fb3aa8f5bae6288e66051037e",
+        "output_sha256": "7df2c15b4e4408b6d0e93549751d9108ac3b8bbbae10c2eae9e00075e44d4d2a",
+        "tokens": 256,
+        "accepted": 159,
+        "proposed": 233,
+        "width_counts": [
+          23,
+          14,
+          26,
+          10,
+          3,
+          7,
+          8,
+          6
+        ]
+      }
+    ]
+  },
+  "profile": {
+    "method": "rocprofv3, 257 input IDs then 144 cycle IDs, 4 graphs per width without draft. Weight kernel time by verification width counts from 8K/32K runs. Diagnostic only: not an end-to-end speedup estimate.",
+    "width_counts": [
+      147,
+      85,
+      32,
+      21,
+      8,
+      3,
+      4,
+      2
+    ],
+    "mean_us": {
+      "other": 4502.87,
+      "hc": 2609.8,
+      "trunk": 2255.89,
+      "gate_up": 1442.31,
+      "down": 1093.41,
+      "q8": 915.99,
+      "combine": 233.1,
+      "head": 834.91
+    },
+    "per_width_us": [
+      {
+        "other": 4160.12,
+        "hc": 2094.32,
+        "trunk": 1873.04,
+        "gate_up": 1097.68,
+        "down": 824.64,
+        "q8": 785.48,
+        "combine": 230.72,
+        "head": 666.32
+      },
+      {
+        "other": 4395.76,
+        "hc": 2636.68,
+        "trunk": 2097.24,
+        "gate_up": 1448.72,
+        "down": 1112.16,
+        "q8": 924.0,
+        "combine": 234.72,
+        "head": 726.6
+      },
+      {
+        "other": 5101.2,
+        "hc": 3076.84,
+        "trunk": 2697.12,
+        "gate_up": 1817.04,
+        "down": 1373.92,
+        "q8": 1094.96,
+        "combine": 230.8,
+        "head": 1006.64
+      },
+      {
+        "other": 5153.24,
+        "hc": 3771.64,
+        "trunk": 3160.92,
+        "gate_up": 2112.0,
+        "down": 1587.92,
+        "q8": 1179.12,
+        "combine": 236.36,
+        "head": 1382.76
+      },
+      {
+        "other": 5690.92,
+        "hc": 4187.96,
+        "trunk": 3636.44,
+        "gate_up": 2526.52,
+        "down": 1909.12,
+        "q8": 1245.92,
+        "combine": 243.92,
+        "head": 1276.72
+      },
+      {
+        "other": 6067.32,
+        "hc": 4458.08,
+        "trunk": 4521.8,
+        "gate_up": 2861.8,
+        "down": 2204.24,
+        "q8": 1366.96,
+        "combine": 245.92,
+        "head": 2127.64
+      },
+      {
+        "other": 6432.96,
+        "hc": 5109.04,
+        "trunk": 5315.08,
+        "gate_up": 3201.36,
+        "down": 2480.28,
+        "q8": 1405.16,
+        "combine": 247.6,
+        "head": 2351.36
+      },
+      {
+        "other": 6886.48,
+        "hc": 5599.28,
+        "trunk": 5535.72,
+        "gate_up": 3488.8,
+        "down": 2668.36,
+        "q8": 1567.4,
+        "combine": 250.68,
+        "head": 2589.44
+      }
+    ],
+    "one_position_payload": {
+      "method": "Sum nominal weight bytes once for each dense projection and eight active experts per layer. Divide by measured kernel time. Includes activation and launch costs within the kernel, does not measure physical HBM traffic or give a hard bound. Excludes Q8 and combine. See perf-baseline.json#/hardware_throughput for independent MI50 triad (699 GB/s).",
+      "bytes_per_256_weights": {
+        "12": 144,
+        "13": 176,
+        "14": 210,
+        "16": 66,
+        "17": 74,
+        "18": 98,
+        "21": 110,
+        "22": 82,
+        "23": 136,
+        "29": 56
+      },
+      "dense_counts_in_units_of_2048_by_4096": {
+        "12": 27,
+        "13": 68,
+        "23": 46,
+        "14": 9
+      },
+      "gu_layers": {
+        "21": 18,
+        "22": 9,
+        "16": 5,
+        "17": 4,
+        "18": 3,
+        "29": 1
+      },
+      "down_layers": {
+        "21": 30,
+        "22": 4,
+        "18": 4,
+        "16": 1,
+        "17": 1
+      },
+      "bytes": {
+        "head": 417177600,
+        "trunk": 786497536,
+        "gate_up": 242089984,
+        "down": 136314880
+      },
+      "effective_GB_s": {
+        "head": 626.1,
+        "trunk": 419.9,
+        "gate_up": 220.5,
+        "down": 165.3
+      }
+    },
+    "sensitivity": {
+      "method": "Approximate: use the short profile kernel mix for verification; assume only dense Q4/5/6, IQ4, Q8 and expert Gate/Up + Down durations drop by 10%. No draft, width or other timing change. Not a measured speedup.",
+      "fraction_of_kernel_time": 0.4711,
+      "verify_commit_fraction_of_decode": 0.8661,
+      "hypothetical_decode_rate_change_pct": 4.25
+    }
+  },
+  "validation": {
+    "ctest": "557b0937f8a5d1314e404c46fd9fbd4f433b54e3e2542851d773a4a315dd805a",
+    "gu_checks": "71f137135c99feb033c52dab832dd46c25e3e0f0f85fb724576d82043acca27b",
+    "scripts": {
+      "fixed": "af1ed72e65315a3a013588a9cd8737cc50c94228129b42227d63dcc24b287705",
+      "bench.py": "08637a1a98505482b4ebf024a3c7ab3cc30e2ecd6ce955706fa1c915e5680705",
+      "long": "599f2fb5586693088a508a526b31ed9e0007957bf3f41c01a5017ba4b61fa789",
+      "quant/groups.py": "247d2a1e58af7f50a71c2e91426a78c308e17846fd9fd354aeaebcebedcd10d5",
+      "profile": "8219011ed37d5dbae905d8eb4eb38571e060440894adfc0c0406d768ad6faa67",
+      "quant/gu.cu": "56a1bc989c1bf632ff4d9d7f3bfd5a79e392b592a1efd485c7b1a43275f3e9fa",
+      "quant/gu.py": "d0007e8c37c0ef3f07cb8456db473951e47a8671e7fb4e6f5f72700596151db8",
+      "quant/expert.cu": "3ddc6d857525a9bef09e9b5baf3ec039ebf25d5f436392dcf65936939ed236fc",
+      "quant/b.cu": "3c0d3c4a3e60cc48d764679e91beadb603d4dd8e65df2cd848ab712573664502",
+      "quant/build": "910183624696d61cbe57a58807b94c5f10ce53f09b192ab6d05904b11df606e1",
+      "record.py": "f8c93dac8c059e7b3b945b3616d08426bd6af604f1301ec552999803766e3117",
+      "quant_result.py": "4928a7491e1076bdf1365b883c16ec039cc2acbc2823ac772e246434356a1915",
+      "quant/estimate.py": "c211c4fea92317011724f3582da9818fc23e7db544845e32d4239d6fb9ee6d35"
+    },
+    "iq2_signs": "Enumerated codebook words and sign combinations against independent signed bytes on CPU: 32768 IQ2_XXS, 65536 IQ2_XS and 262144 IQ2_S match.",
+    "result": "29/29 CTest passed; gfx906_expert_i8 includes Q8 expert parity with groups of sizes 0-5 and 8, and dense paired rows against unpaired for widths 1-8.",
+    "nixos_pin": "f20e611c73402e8b0b14d191e3b740f0881efcb1",
+    "deployment": "Workstation generation hbyswjr36xr5gy9jrx3vcf32zxlgcxw2. Authenticated arithmetic completion returned 391 with finish=stop. Explicit unload confirmed idle."
+  }
+}
