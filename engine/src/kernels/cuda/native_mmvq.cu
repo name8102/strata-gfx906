@@ -1267,7 +1267,7 @@ void launch_check() {
 // butterfly instead of the LDS partials and __syncthreads of the one-block-per-row layout: on gfx906 a block per
 // 2 KB row spent most of its time being launched and joined.  The SAME kernel serves every column count 1..8, so a
 // column's sums do not depend on how many columns (verify tokens) ride along.  STRATA_MMVQ_WAVE=0: the CUDA layout.
-template<typename F, int NCOLS, int R, bool StageX = false>
+template<typename F, int NCOLS, int R>
 __launch_bounds__(256)
 __global__ void native_mmvq_wave_kernel(const typename F::Block* __restrict__ w, const Q81Block* __restrict__ x,
                                         float* __restrict__ y, int n_in, int n_out) {
@@ -1276,14 +1276,6 @@ __global__ void native_mmvq_wave_kernel(const typename F::Block* __restrict__ w,
     const int lane = int(threadIdx.x) & 63;
     const int row0 = (int(blockIdx.x) * 4 + (int(threadIdx.x) >> 6)) * R;
     const int x_stride = n_in / Q8K;
-    if constexpr (StageX) {
-        extern __shared__ uint32_t sx[];
-        constexpr int words = sizeof(Q81Block) / sizeof(uint32_t);
-        const uint32_t* src = reinterpret_cast<const uint32_t*>(x);
-        for (int i = threadIdx.x; i < NCOLS * x_stride * words; i += 256) sx[i] = src[i];
-        __syncthreads();
-        x = reinterpret_cast<const Q81Block*>(sx);
-    }
     if (row0 >= n_out) return;
     const int blocks_per_row = n_in / F::DIV;
     const int kqs = F::kqs(lane);
@@ -1309,60 +1301,51 @@ __global__ void native_mmvq_wave_kernel(const typename F::Block* __restrict__ w,
             for (int j = 0; j < NCOLS; ++j) tmp[j][0] += F::apply(wv, x + std::size_t(j) * x_stride + kby, kqs);
         }
     }
+    if constexpr (R == 2) {
+        // The first butterfly step pairs the two wave halves. Transpose the
+        // remaining five across rows and columns, keeping the same sum tree.
+        constexpr int P = s26ts::pow2_ceil(2 * NCOLS);
+        float values[P]{};
 #pragma unroll
-    for (int j = 0; j < NCOLS; ++j)
+        for (int j = 0; j < 2 * NCOLS; ++j) {
+            const float v = tmp[j / 2][j % 2];
+            values[j] = v + __shfl_xor(v, 32, 64);
+        }
+        const float total = s26ts::tsum<P>(values, lane & 31);
+        const int c = s26ts::tsum_token<P>(lane & 31);
+        if (c < 2 * NCOLS && lane == s26ts::tsum_lane<P>(c))
+            y[(c / 2) * n_out + row0 + c % 2] = total;
+    } else {
 #pragma unroll
-        for (int i = 0; i < R; ++i) {
-            float v = tmp[j][i];
+        for (int j = 0; j < NCOLS; ++j) {
+            float v = tmp[j][0];
 #pragma unroll
             for (int off = 32; off > 0; off >>= 1) v += __shfl_xor(v, off, 64);
-            if (lane == 0 && row0 + i < n_out) y[std::size_t(j) * n_out + row0 + i] = v;
+            if (lane == 0) y[std::size_t(j) * n_out + row0] = v;
         }
-}
-template<typename F, int NCOLS>
-bool nonhead_pair_shape(int n_in, int n_out) {
-    if constexpr (NCOLS < 2 || NCOLS > 7) return false;
-    else if constexpr (std::is_same_v<F, Q5KTraits>)
-        return (n_in == 2048 && (n_out == 4096 || n_out == 8192)) || (n_in == 4096 && n_out == 2048);
-    else if constexpr (std::is_same_v<F, Q4KTraits> || std::is_same_v<F, IQ4XSTraits>)
-        return n_in == 2048 && (n_out == 4096 || n_out == 8192);
-    else if constexpr (std::is_same_v<F, Q6KTraits>)
-        return NCOLS >= 3 && n_in == 4096 && n_out == 2048;   // keep the measured T=2 StageX path
-    else return false;
+    }
 }
 
 template<typename F, int NCOLS>
 void wave_launch_n(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, cudaStream_t s) {
     const auto* w = static_cast<const typename F::Block*>(weights);
     const auto* x = static_cast<const Q81Block*>(x_q8_1);
-    if constexpr (std::is_same_v<F, Q6KTraits> && NCOLS >= 2 && NCOLS <= 8) {
-        if (n_in == 2048 && n_out == 248320) {
-            diagnostics::operator_dispatch("mmvq implementation=wave64-q6-head-pair");
+    if constexpr (NCOLS <= 8 && (std::is_same_v<F, Q5KTraits> || std::is_same_v<F, Q4KTraits> ||
+                                 std::is_same_v<F, IQ4XSTraits> || std::is_same_v<F, Q6KTraits>)) {
+        const bool head = std::is_same_v<F, Q6KTraits> && n_in == 2048 && n_out == 248320 && NCOLS >= 2;
+        const bool trunk = std::is_same_v<F, Q6KTraits>
+            ? n_in == 4096 && n_out == 2048 && NCOLS < 8
+            : (n_in == 2048 && (n_out == 4096 || n_out == 8192)) || (n_in == 4096 && n_out == 2048);
+        if (head || trunk) {
+            diagnostics::operator_dispatch(head ? "mmvq implementation=wave64-q6-head-pair" :
+                                                  "mmvq implementation=wave64-nonhead-pair");
             native_mmvq_wave_kernel<F, NCOLS, 2><<<n_out / 8, 256, 0, s>>>(w, x, y, n_in, n_out);
             return;
         }
     }
-    if constexpr (NCOLS >= 2 && NCOLS <= 7 && (std::is_same_v<F, Q5KTraits> || std::is_same_v<F, Q4KTraits> ||
-                                               std::is_same_v<F, IQ4XSTraits> || std::is_same_v<F, Q6KTraits>)) {
-        if (nonhead_pair_shape<F, NCOLS>(n_in, n_out)) {
-            diagnostics::operator_dispatch("mmvq implementation=wave64-nonhead-pair");
-            native_mmvq_wave_kernel<F, NCOLS, 2><<<n_out / 8, 256, 0, s>>>(w, x, y, n_in, n_out);
-            return;
-        }
-    }
-    constexpr int R = 1;
-    const unsigned blocks = unsigned((std::size_t(n_out) + 4 * R - 1) / (4 * R));
-    // This Qwen4 Q6_K projection benefits from loading both activation columns once per CTA.
-    // Do not stage other widths: the higher LDS use can cut occupancy more than it saves loads.
-    if constexpr (std::is_same_v<F, Q6KTraits> && NCOLS == 2) {
-        if (n_in == 4096 && n_out == 2048) {
-            diagnostics::operator_dispatch("mmvq implementation=wave64-lds-activation");
-            native_mmvq_wave_kernel<F, NCOLS, R, true><<<blocks, 256, NCOLS * (n_in / Q8K) * sizeof(Q81Block), s>>>(w, x, y, n_in, n_out);
-            return;
-        }
-    }
+    const unsigned blocks = unsigned((std::size_t(n_out) + 3) / 4);
     diagnostics::operator_dispatch("mmvq implementation=wave64");
-    native_mmvq_wave_kernel<F, NCOLS, R><<<blocks, 256, 0, s>>>(w, x, y, n_in, n_out);
+    native_mmvq_wave_kernel<F, NCOLS, 1><<<blocks, 256, 0, s>>>(w, x, y, n_in, n_out);
 }
 template<typename F>
 void wave_launch(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {

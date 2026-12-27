@@ -2,6 +2,7 @@
 // use different rounded inputs; their outputs need only agree within tolerance.
 // H15 is checked against a double-accumulation reference on the actual INT8 X.
 #include "strata/ops/moe.hpp"
+#include "strata/kernels/native_mmvq.hpp"
 
 #include <cuda_runtime.h>
 
@@ -178,6 +179,54 @@ bool same_bits(const std::vector<float>& a, const std::vector<float>& b) {
     return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
 }
 
+// Keep the activation format fixed. A group can cross the four-entry LDS
+// tile boundary, and inactive scatter destinations must remain untouched.
+void check_window_expert(int type, cudaStream_t stream, std::mt19937& rng) {
+    Setup S(type, type, 2048, 512, 8, 8, 3, rng, stream);
+    const int groups = S.plan_sizes({1, 0, 2, 3, 4, 5, 8}, 3, rng);
+    const auto ref = S.result(false, groups, 0, stream);
+    S.L.decode_window = true;
+    if (!same_bits(ref, S.result(false, groups, 0x7f, stream))) {
+        std::fprintf(stderr, "%s: fused Window expert differs from grouped Q8\n", name_of(type));
+        ++g_fail;
+    }
+}
+
+// One extra output row selects the unpaired kernel without changing any
+// weights in the shared prefix. Check all widths, including padded butterflies.
+void check_window_projection(int type, int n, int rows, cudaStream_t stream, std::mt19937& rng) {
+    const auto weights = random_rows(type, rows + 1, n, rng);
+    auto* w = dalloc<uint8_t>(weights.size());
+    ck(cudaMemcpy(w, weights.data(), weights.size(), cudaMemcpyHostToDevice), "weights");
+    std::vector<float> input(8 * n);
+    std::normal_distribution<float> normal;
+    for (auto& v : input) v = normal(rng);
+    auto* dx = dalloc<float>(input.size());
+    ck(cudaMemcpy(dx, input.data(), input.size() * sizeof(float), cudaMemcpyHostToDevice), "input");
+    auto* x = dalloc<uint8_t>(k::native_q8_1_bytes(n, 8));
+    k::native_quantize_q8_1(dx, x, n, 8, stream);
+    auto* out = dalloc<float>(8 * (rows + 1));
+    auto run = [&](int width, int count) {
+        k::native_mmvq(type, w, x, out, n, count, width, stream);
+        ck(cudaStreamSynchronize(stream), "projection");
+        std::vector<float> result(width * count);
+        ck(cudaMemcpy(result.data(), out, result.size() * sizeof(float), cudaMemcpyDeviceToHost), "projection output");
+        return result;
+    };
+    for (int t = 1; t <= 8; ++t) {
+        const auto ref = run(t, rows + 1);
+        const auto got = run(t, rows);
+        for (int j = 0; j < t; ++j) {
+            if (std::memcmp(ref.data() + j * (rows + 1), got.data() + j * rows, rows * sizeof(float))) {
+                std::fprintf(stderr, "%s: Window projection mismatch K=%d T=%d column=%d\n", name_of(type), n, t, j);
+                ++g_fail;
+                break;
+            }
+        }
+    }
+    cudaFree(w); cudaFree(dx); cudaFree(x); cudaFree(out);
+}
+
 // The new H15 path is not a parity implementation of Q8 H. Check its decoded arithmetic
 // against double accumulation on the exact Q8 X it consumes, without copying the H15 encoder.
 void check_high_h_reference(Setup& S, int64_t H, int64_t FF, cudaStream_t stream, std::mt19937& rng) {
@@ -296,6 +345,11 @@ int main() {
     }
     check(18, 20, 2048, 512, stream, rng);
     check(18, 42, 2048, 512, stream, rng);
+    for (int type : {16, 17, 18, 21, 22}) check_window_expert(type, stream, rng);
+    for (int type : {12, 13, 14, 23}) {
+        check_window_projection(type, 4096, 2048, stream, rng);
+        if (type != 14) check_window_projection(type, 2048, 4096, stream, rng);
+    }
     ck(cudaStreamDestroy(stream), "destroy stream");
     return g_fail != 0;
 }

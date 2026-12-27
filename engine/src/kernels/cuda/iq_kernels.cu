@@ -994,6 +994,43 @@ __device__ __forceinline__ void iq_sync_lds() {
 #endif
 }
 
+__device__ __forceinline__ int nib_mask(uint32_t n) {
+    const uint32_t b = __umul24(n & 0xFu, 0x204081u) & 0x01010101u;
+    return (int) ((b << 8) - b);
+}
+
+// IQ2 codebooks contain only positive, nonzero bytes. XOR then add one
+// per negative byte: no byte can carry into its neighbour. Store the masks
+// after the grid, so all rows in the block share the sign expansion.
+template<int TY> inline constexpr bool kIq2 = TY == 16 || TY == 17 || TY == 22;
+template<int TY> struct Iq2Table {
+    static constexpr int entries = TY == 16 ? 256 : TY == 17 ? 512 : 1024;
+    static constexpr int masks = TY == 22 ? 256 : 128;
+    static constexpr int words = 2 * (entries + masks);
+
+    __device__ static const uint2* grid() {
+        return reinterpret_cast<const uint2*>(TY == 16 ? iq2xxs_grid : TY == 17 ? iq2xs_grid : iq2s_grid);
+    }
+
+    __device__ static uint2 mask(int i) {
+        const uint32_t signs = TY == 22 ? i : unpack_ksigns(i);
+        return make_uint2(nib_mask(signs), nib_mask(signs >> 4));
+    }
+
+    __device__ static void stage(uint32_t* buf, int tid, int threads) {
+        auto* dst = reinterpret_cast<uint2*>(buf);
+        for (int i = tid; i < entries; i += threads) dst[i] = grid()[i];
+        for (int i = tid; i < masks; i += threads) dst[entries + i] = mask(i);
+    }
+
+    template<bool Staged>
+    __device__ static int2 decode(const uint32_t* buf, int index, int signs) {
+        const auto* table = Staged ? reinterpret_cast<const uint2*>(buf) : grid();
+        const uint2 g = table[index], m = Staged ? table[entries + signs] : mask(signs);
+        return make_int2((g.x ^ m.x) + (m.x & 0x01010101u), (g.y ^ m.y) + (m.y & 0x01010101u));
+    }
+};
+
 template<> inline constexpr bool kSplit<16> = true;
 template<> struct Split<16> {   // IQ2_XXS
     struct W { int g[8]; int ls; float dw; };
@@ -1003,18 +1040,12 @@ template<> struct Split<16> {   // IQ2_XXS
         const int q2 = get_int_b2(bq2->qs, iqs);
         const uint8_t* aux8 = (const uint8_t*) &q2;
         const uint32_t aux32 = get_int_b2(bq2->qs, iqs + 1);
-        const uint2* grid_lut;
-        if constexpr (STAGE_GRID) grid_lut = (const uint2*) s_grid;
-        else grid_lut = (const uint2*) iq2xxs_grid;
         W r;
 #pragma unroll
         for (int k0 = 0; k0 < 8; k0 += 2) {
-            const uint2 grid_pos = grid_lut[aux8[k0 / 2]];
-            const uint32_t signs = unpack_ksigns(aux32 >> (7 * k0 / 2));
-            const int signs0 = __vcmpne4(signs & 0x08040201, 0);
-            r.g[k0 + 0] = __vsub4(grid_pos.x ^ signs0, signs0);
-            const int signs1 = __vcmpne4(signs & 0x80402010, 0);
-            r.g[k0 + 1] = __vsub4(grid_pos.y ^ signs1, signs1);
+            const int2 v = Iq2Table<16>::decode<STAGE_GRID>(s_grid, aux8[k0 / 2], (aux32 >> (7 * k0 / 2)) & 127);
+            r.g[k0] = v.x;
+            r.g[k0 + 1] = v.y;
         }
         r.ls = aux32 >> 27 | 1;
         r.dw = __half2float(bq2->d);
@@ -1070,20 +1101,14 @@ template<> struct Split<17> : SplitLs2 {   // IQ2_XS
         const block_iq2_xs* bq2 = (const block_iq2_xs*) vbq + kbx;
         const int2 q2_packed = make_int2(get_int_b2(bq2->qs, iqs + 0), get_int_b2(bq2->qs, iqs + 1));
         const uint16_t* q2 = (const uint16_t*) &q2_packed;
-        const uint2* grid_lut;
-        if constexpr (STAGE_GRID) grid_lut = (const uint2*) s_grid;
-        else grid_lut = (const uint2*) iq2xs_grid;
         W r;
         r.ls0 = bq2->scales[iqs / 2] & 0x0F;
         r.ls1 = bq2->scales[iqs / 2] >> 4;
 #pragma unroll
         for (int l0 = 0; l0 < 8; l0 += 2) {
-            const uint2 grid_pos = grid_lut[q2[l0 / 2] & 0x1FF];
-            const uint32_t signs = unpack_ksigns(q2[l0 / 2] >> 9);
-            const int signs0 = __vcmpne4(signs & 0x08040201, 0);
-            r.g[l0 + 0] = __vsub4(grid_pos.x ^ signs0, signs0);
-            const int signs1 = __vcmpne4(signs & 0x80402010, 0);
-            r.g[l0 + 1] = __vsub4(grid_pos.y ^ signs1, signs1);
+            const int2 v = Iq2Table<17>::decode<STAGE_GRID>(s_grid, q2[l0 / 2] & 0x1ff, q2[l0 / 2] >> 9);
+            r.g[l0] = v.x;
+            r.g[l0 + 1] = v.y;
         }
         r.dw = __half2float(bq2->d);
         return r;
@@ -1099,19 +1124,14 @@ template<> struct Split<22> : SplitLs2 {   // IQ2_S
         const int qh = bq2->qh[iqs / 2];
         const int signs_packed_32 = get_int_b2(bq2->qs, QK_K / 32 + iqs / 2);
         const uint8_t* signs_packed_8 = (const uint8_t*) &signs_packed_32;
-        const uint64_t* grid_lut;
-        if constexpr (STAGE_GRID) grid_lut = (const uint64_t*) s_grid;
-        else grid_lut = iq2s_grid;
         W r;
         r.ls0 = bq2->scales[iqs / 2] & 0x0F;
         r.ls1 = bq2->scales[iqs / 2] >> 4;
 #pragma unroll
         for (int l0 = 0; l0 < 8; l0 += 2) {
-            const int* grid_pos = (const int*) (grid_lut + (qs[l0 / 2] | ((qh << (8 - l0)) & 0x300)));
-            const int signs0 = __vcmpne4(((signs_packed_8[l0 / 2] & 0x03) << 7) | ((signs_packed_8[l0 / 2] & 0x0C) << 21), 0x00000000);
-            const int signs1 = __vcmpne4(((signs_packed_8[l0 / 2] & 0x30) << 3) | ((signs_packed_8[l0 / 2] & 0xC0) << 17), 0x00000000);
-            r.g[l0 + 0] = __vsub4(grid_pos[0] ^ signs0, signs0);
-            r.g[l0 + 1] = __vsub4(grid_pos[1] ^ signs1, signs1);
+            const int2 v = Iq2Table<22>::decode<STAGE_GRID>(s_grid, qs[l0 / 2] | ((qh << (8 - l0)) & 0x300), signs_packed_8[l0 / 2]);
+            r.g[l0] = v.x;
+            r.g[l0 + 1] = v.y;
         }
         r.dw = __half2float(bq2->d);
         return r;
@@ -1988,22 +2008,8 @@ template<int TY, bool STAGE_GRID = kStageIqGrid<TY>>
 __device__ __forceinline__ const uint32_t* stage_iq_grid(uint32_t* s_buf, int tid, int nthreads) {
     if constexpr (!STAGE_GRID) {
         return nullptr;
-    } else if constexpr (TY == 16) {
-        uint2* dst = (uint2*) s_buf;
-        const uint2* src = (const uint2*) iq2xxs_grid;
-        for (int i = tid; i < 256; i += nthreads) dst[i] = src[i];
-        iq_sync_lds();
-        return s_buf;
-    } else if constexpr (TY == 17) {
-        uint2* dst = (uint2*) s_buf;
-        const uint2* src = (const uint2*) iq2xs_grid;
-        for (int i = tid; i < 512; i += nthreads) dst[i] = src[i];
-        iq_sync_lds();
-        return s_buf;
-    } else if constexpr (TY == 22) {
-        uint2* dst = (uint2*) s_buf;
-        const uint2* src = (const uint2*) iq2s_grid;
-        for (int i = tid; i < 1024; i += nthreads) dst[i] = src[i];
+    } else if constexpr (kIq2<TY>) {
+        Iq2Table<TY>::stage(s_buf, tid, nthreads);
         iq_sync_lds();
         return s_buf;
     } else if constexpr (TY == 29) {
@@ -2044,7 +2050,8 @@ __device__ __forceinline__ const uint32_t* stage_iq_grid(uint32_t* s_buf, int ti
 
 template<int TY, bool STAGE_GRID = kStageIqGrid<TY>>
 struct IqGridWords {
-    static constexpr int value = !STAGE_GRID ? 4 : (TY == 22 || TY == 29) ? 2048 : (TY == 17 || TY == 21 || kTqType<TY>) ? 1024 : (TY == 16 || TY == 18) ? 512 : 4;
+    static constexpr int value = !STAGE_GRID ? 4 : kIq2<TY> ? Iq2Table<TY>::words : TY == 29 ? 2048 :
+                                 (TY == 21 || kTqType<TY>) ? 1024 : TY == 18 ? 512 : 4;
 };
 
 // mmvq_kernel with the columns taken NC at a time.  After warp_sum every lane holds the same sum, so lane c stores
@@ -3481,10 +3488,6 @@ template<> struct GridOf<40> { using T = uint32_t; static constexpr int N = 1; _
 // SG = 1 (mode 6): the signs without byte-SIMD ops, which gfx906 lacks (strata_vcmpne4 / strata_vsub4 unpack to
 // ~12 word ops each).  m = the sign nibble as 0x00/0xff bytes; (g ^ m) is g or -g-1 per byte, so
 // dp4a(g ^ m, u) - dp4a(m, u) = sum(s g u) exactly - the same integers, the same floats.
-__device__ __forceinline__ int nib_mask(uint32_t n) {
-    const uint32_t b = __umul24(n & 0xFu, 0x204081u) & 0x01010101u;
-    return (int) ((b << 8) - b);
-}
 template<int TY, int SG> struct DotG;
 template<int SG> struct DotG<22, SG> { __device__ static __forceinline__ float f(const void* vbq, const block_q8_1* bq8_1, int kbx, int iqs,
                                                       const uint64_t* grid) {
@@ -3767,16 +3770,17 @@ __global__ void __launch_bounds__(NT) native_down_lds_kernel(const unsigned long
     using F = Fmt<TD>;
     static_assert(NT == 256 || (NT == 512 && (TD == 8 || TD == 12 || TD == 13 || TD == 14)), "native_down_lds_kernel: NT = 512 is for the K-quant and Q8_0 formats");
     constexpr int kWarps = NT / 32;
-    constexpr bool kStageSplit = (TD == 18 || TD == 21);
-    constexpr int kGridN = (TD == 21) ? 1024 : (TD == 18) ? 512 : 1;
-    __shared__ uint32_t sgrid[kGridN];
+    constexpr bool kStageSplit = kIq2<TD> || TD == 18 || TD == 21;
+    STRATA_SHARED_ALIGN16_U32(sgrid, IqGridWords<TD, kStageSplit>::value);
     extern __shared__ int sh_raw[];   // LDS_NT entries x hb blocks of q8_1
     const int g = blockIdx.y;
     if (g >= *n_groups) return;
     const int e0 = grp_start[g], e1 = grp_start[g + 1];
     if (e0 >= e1) return;
     const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
-    if constexpr (TD == 18) {
+    if constexpr (kIq2<TD>) {
+        Iq2Table<TD>::stage(sgrid, tid, NT);
+    } else if constexpr (TD == 18) {
         sgrid[tid] = iq3xxs_grid[tid];
         stage_iq3xxs_masks(sgrid, tid, 256);
     } else if constexpr (TD == 21) {
@@ -4039,13 +4043,10 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
                                                               const block_q8_1* __restrict__ xq, ops::ExpertWeights L,
                                                               block_q8_1* __restrict__ hq) {
     using F = Fmt<TG>;
-    constexpr bool kHasGrid = (TG == 16 || TG == 17 || TG == 18 || TG == 21 || TG == 22);
+    constexpr bool kHasGrid = kIq2<TG> || TG == 18 || TG == 21;
     static_assert(NT == 256 || (NT == 512 && !kHasGrid && TG != 40), "native_gu_fused_kernel: NT = 512 is for the K-quant and Q8_0 formats");
     constexpr int kWarps = NT / 32, kPasses = 32 / kWarps;
-    // TG == 18 (IQ3_XXS): 256 grid + 256 sign masks = 512 u32s; TG == 21 (IQ3_S): 512 grid + 512 sign masks = 1024 u32s!
-    constexpr int kGridN = kHasGrid ? (TG == 22 ? 1024 : TG == 21 ? 1024 : (TG == 17 || TG == 18) ? 512 : 256) : 1;
-    using GT = typename std::conditional<(TG == 16 || TG == 17 || TG == 22), uint64_t, uint32_t>::type;
-    __shared__ GT sgrid[kGridN];
+    STRATA_SHARED_ALIGN16_U32(sgrid, IqGridWords<TG, kHasGrid>::value);
     __shared__ float res[LDS_NT][64];
     extern __shared__ int sx_raw[];
     const int g = blockIdx.y;
@@ -4053,18 +4054,12 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
     const int e0 = grp_start[g], e1 = grp_start[g + 1];
     if (e0 >= e1) return;
     const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
-    if constexpr (kHasGrid) {
-        const GT* gsrc = GridOf<TG>::src();
-        for (int i = tid; i < GridOf<TG>::N; i += NT) sgrid[i] = gsrc[i];
-        if constexpr (TG == 18) {
-            stage_iq3xxs_masks((uint32_t*) sgrid, tid, 256);
-        } else if constexpr (TG == 21) {
-            // Fill sign mask tables at [512..767] (low nibble) and [768..1023] (high nibble) for Split<21>::load<true>.
-            const uint32_t m_lo = (uint32_t) nib_mask((uint32_t) tid);
-            const uint32_t m_hi = (uint32_t) nib_mask((uint32_t) tid >> 4);
-            sgrid[512 + tid] = m_lo;
-            sgrid[768 + tid] = m_hi;
-        }
+    if constexpr (kIq2<TG>) {
+        Iq2Table<TG>::stage(sgrid, tid, NT);
+    } else if constexpr (TG == 18 || TG == 21) {
+        for (int i = tid; i < GridOf<TG>::N; i += NT) sgrid[i] = GridOf<TG>::src()[i];
+        if constexpr (TG == 18) stage_iq3xxs_masks(sgrid, tid, NT);
+        else stage_iq3s_masks(sgrid, tid, NT);
     }
     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     const float s_gate = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 0) : 1.0f;
@@ -4075,7 +4070,7 @@ __global__ void __launch_bounds__(NT) native_gu_fused_kernel(const unsigned long
     auto wrow = [&](int i) -> const uint8_t* {   // i < 32: gate row r0 + i, else up row r0 + i - 32
         return blob + (i < 32 ? (size_t) 0 : L.up_off) + (size_t) (r0 + (i & 31)) * L.gu_row;
     };
-    constexpr bool kStageSplit = (TG == 16 || TG == 17 || TG == 18 || TG == 21 || TG == 22);
+    constexpr bool kStageSplit = kHasGrid;
     for (int c0 = e0; c0 < e1; c0 += LDS_NT) {
         const int cn = min(LDS_NT, e1 - c0);
         __syncthreads();
@@ -4328,15 +4323,24 @@ void native_expert_grouped(const ops::ExpertWeights& L, const unsigned long long
     auto* hq = (block_q8_1*) ((uint8_t*) scratch + 3 * fa);
     const auto* X = (const block_q8_1*) x_q8_1;
     const auto gy = grid_groups > 0 && grid_groups <= cap_groups ? grid_groups : cap_groups;
-    const bool pair_gu = L.decode_window && L.n_embd == 2048 && L.n_ff == 512 && (L.gu_type == 16 || L.gu_type == 21);
+    const bool pair_gu = L.decode_window && L.n_embd == 2048 && L.n_ff == 512 &&
+                         (L.gu_type == 16 || L.gu_type == 17 || L.gu_type == 18 || L.gu_type == 21 || L.gu_type == 22);
     const bool lds_gu = L.gu_type == 18 || L.gu_type == 21 || L.gu_type == 22 || L.gu_type == 23;
     const size_t sh = (size_t) LDS_NT * (size_t) (L.n_embd / 32) * sizeof(block_q8_1);
     diagnostics::operator_dispatch("expert implementation=gfx906-q8_1 gu=%s down_input=q8_1",
                                   pair_gu ? "window-pair-fused" : lds_gu ? "lds-dot" : "grouped-dot");
     if (pair_gu) {
         const dim3 grid((unsigned) (L.n_ff / 32), (unsigned) cap_groups);
-        if (L.gu_type == 16) native_gu_fused_kernel<16, 256, true><<<grid, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
-        else native_gu_fused_kernel<21, 256, true><<<grid, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
+        auto launch = [&]<int T>() {
+            native_gu_fused_kernel<T, 256, true><<<grid, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
+        };
+        switch (L.gu_type) {
+            case 16: launch.template operator()<16>(); break;
+            case 17: launch.template operator()<17>(); break;
+            case 18: launch.template operator()<18>(); break;
+            case 21: launch.template operator()<21>(); break;
+            case 22: launch.template operator()<22>(); break;
+        }
     } else {
         if (lds_gu) {
             const dim3 grid((unsigned) ((2 * L.n_ff + LDS_RB - 1) / LDS_RB), (unsigned) cap_groups);
