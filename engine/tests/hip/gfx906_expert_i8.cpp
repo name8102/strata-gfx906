@@ -2,6 +2,7 @@
 // use different rounded inputs; their outputs need only agree within tolerance.
 // H15 is checked against a double-accumulation reference on the actual INT8 X.
 #include "strata/ops/moe.hpp"
+#include "strata/ops/projection.hpp"
 #include "strata/kernels/native_mmvq.hpp"
 
 #include <cuda_runtime.h>
@@ -13,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <numeric>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -179,15 +181,44 @@ bool same_bits(const std::vector<float>& a, const std::vector<float>& b) {
     return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
 }
 
-// Keep the activation format fixed. A group can cross the four-entry LDS
-// tile boundary, and inactive scatter destinations must remain untouched.
-void check_window_expert(int type, cudaStream_t stream, std::mt19937& rng) {
-    Setup S(type, type, 2048, 512, 8, 8, 3, rng, stream);
+// Only routed destinations may change. Do not let a NaN in either
+// active image pass a tolerance check or count inactive rows in the RMS.
+double scatter_error(const Setup& S, const std::vector<float>& ref, const std::vector<float>& got) {
+    std::vector<bool> active(S.cap);
+    for (int e = S.active_lo; e < S.active_hi; ++e) active[S.dst_h[e]] = true;
+    constexpr double bad = std::numeric_limits<double>::infinity();
+    double e2 = 0, r2 = 0;
+    for (int r = 0; r < S.cap; ++r) {
+        for (int64_t col = 0; col < S.L.n_embd; ++col) {
+            const auto i = r * S.L.n_embd + col;
+            if (!active[r]) {
+                uint32_t bits;
+                std::memcpy(&bits, &got[i], sizeof(bits));
+                if (bits != 0xffffffffu) return bad;
+                continue;
+            }
+            if (!std::isfinite(got[i]) || !std::isfinite(ref[i])) return bad;
+            const double delta = double(got[i]) - ref[i];
+            e2 += delta * delta;
+            r2 += double(ref[i]) * ref[i];
+        }
+    }
+    if (S.active_hi == S.active_lo) return 0;
+    return r2 > 0 ? std::sqrt(e2 / r2) : bad;
+}
+
+// The input and INT8 codes stay fixed. The Window hidden scale no longer
+// rounds to FP16. Exercise mixed formats and groups crossing the LDS tile.
+void check_window_expert(int gu, int down, cudaStream_t stream, std::mt19937& rng) {
+    Setup S(gu, down, 2048, 512, 8, 8, 3, rng, stream);
     const int groups = S.plan_sizes({1, 0, 2, 3, 4, 5, 8}, 3, rng);
     const auto ref = S.result(false, groups, 0, stream);
     S.L.decode_window = true;
-    if (!same_bits(ref, S.result(false, groups, 0x7f, stream))) {
-        std::fprintf(stderr, "%s: fused Window expert differs from grouped Q8\n", name_of(type));
+    const auto got = S.result(false, groups, 0, stream);
+    const double rel = scatter_error(S, ref, got);
+    if (!same_bits(got, S.result(false, groups, 0x7f, stream)) || !(rel > 0 && rel < 5e-4)) {
+        std::fprintf(stderr, "%s/%s: Window expert relative RMS vs FP16-scale Q8 %.3e\n",
+                     name_of(gu), name_of(down), rel);
         ++g_fail;
     }
 }
@@ -225,6 +256,59 @@ void check_window_projection(int type, int n, int rows, cudaStream_t stream, std
         }
     }
     cudaFree(w); cudaFree(dx); cudaFree(x); cudaFree(out);
+}
+
+// Compare all three fused results before SwiGLU can mask a projection error.
+void check_shared_projections(cudaStream_t stream, std::mt19937& rng) {
+    constexpr int n = 2048, h = 512;
+    auto upload = []<class T>(const std::vector<T>& src) {
+        auto* p = dalloc<T>(src.size());
+        ck(cudaMemcpy(p, src.data(), src.size() * sizeof(T), cudaMemcpyHostToDevice), "shared input");
+        return p;
+    };
+    auto split = [&](int rows, int cols) {
+        auto w = random_rows(8, rows, cols, rng);
+        std::vector<uint8_t> packed(w.size());
+        k::native_q8_0_pack_host(w.data(), packed.data(), cols, rows);
+        return ops::QuantWeightRows{upload(packed), 8, rows, cols, w.size() / rows, ops::WeightLayout::q8_split};
+    };
+    std::vector<float> input(8 * n);
+    std::normal_distribution<float> normal;
+    for (auto& v : input) v = normal(rng);
+    std::vector<uint16_t> logits(n);
+    for (auto& v : logits) v = (rng() & 0x807f) | 0x3d00;
+    const ops::SharedExpertWeights w{split(h, n), split(h, n), split(n, h), {upload(logits), 1, n, n}};
+    auto* x = upload(input);
+    auto* q = dalloc<uint8_t>(k::native_q8_1_bytes(n, 8));
+    auto* hidden = dalloc<uint8_t>(k::native_q8_1_bytes(h, 8));
+    auto* output = dalloc<float>(8 * n);
+    auto* tmp = dalloc<float>(8 * (2 * h + 1));
+    k::native_quantize_q8_1(x, q, n, 8, stream);
+    for (int t = 1; t <= 8; ++t) {
+        const ops::F32Rows f{x, t, n, n};
+        const auto a = ops::Q8Rows::compact(q, t, n);
+        const ops::SharedExpertScratch y{{tmp, t, h, h}, {tmp + t * h, t, h, h},
+                                         {tmp + t * 2 * h, t, 1, 1}, ops::Q8Output::compact(hidden, t, h)};
+        auto read = [&] {
+            std::vector<float> v(t * (2 * h + 1));
+            ck(cudaStreamSynchronize(stream), "shared projections");
+            ck(cudaMemcpy(v.data(), tmp, v.size() * sizeof(float), cudaMemcpyDeviceToHost), "shared results");
+            return v;
+        };
+        ops::project(a, w.gate, y.gate, stream);
+        ops::project(a, w.up, y.up, stream);
+        ops::project(f, w.scale, y.scale, stream);
+        const auto ref = read();
+        ck(cudaMemsetAsync(tmp, 0xff, ref.size() * sizeof(float), stream), "poison shared scratch");
+        ops::project_shared_expert(f, a, w, y, {output, t, n, n}, stream);
+        if (!same_bits(ref, read())) {
+            std::fprintf(stderr, "Shared projections differ at T=%d\n", t);
+            ++g_fail;
+        }
+    }
+    for (auto a : {w.gate, w.up, w.down}) cudaFree(const_cast<void*>(a.data));
+    cudaFree(const_cast<uint16_t*>(w.scale.data));
+    cudaFree(x); cudaFree(q); cudaFree(hidden); cudaFree(output); cudaFree(tmp);
 }
 
 // The new H15 path is not a parity implementation of Q8 H. Check its decoded arithmetic
@@ -299,27 +383,9 @@ void check(int gu, int dt, int64_t H, int64_t FF, cudaStream_t s, std::mt19937& 
         const auto ref = S.result(false, groups, 0x00, s);
         const auto a = S.result(true, groups, 0x00, s);
         const auto b = S.result(true, groups, 0x7f, s);
-        bool fail = !same_bits(a, b);
-        std::vector<bool> active(S.cap);
-        for (int e = S.active_lo; e < S.active_hi; ++e) active[S.dst_h[e]] = true;
-        double e2 = 0, r2 = 0;
-        for (int r = 0; r < S.cap && !fail; ++r) {
-            for (int64_t col = 0; col < H; ++col) {
-                const auto i = r * H + col;
-                if (!active[r]) {
-                    uint32_t bits;
-                    std::memcpy(&bits, &a[i], sizeof(bits));
-                    if (bits != 0xffffffffu) fail = true;
-                    continue;
-                }
-                if (!std::isfinite(a[i]) || !std::isfinite(ref[i])) { fail = true; break; }
-                e2 += std::pow(double(a[i]) - ref[i], 2);
-                r2 += double(ref[i]) * ref[i];
-            }
-        }
-        const double rel = r2 > 0 ? std::sqrt(e2 / r2) : 0;
+        const double rel = scatter_error(S, ref, a);
+        bool fail = !same_bits(a, b) || !std::isfinite(rel);
         worst = std::max(worst, rel);
-        if (S.active_hi > S.active_lo && r2 == 0) fail = true;
         if (!k::native_expert_i8_high_h(S.L) && rel > 5e-3) fail = true;
         if (fail) {
             std::fprintf(stderr, "%s/%s: %d groups, %d active entries failed (relative RMS %.3e)\n",
@@ -345,11 +411,13 @@ int main() {
     }
     check(18, 20, 2048, 512, stream, rng);
     check(18, 42, 2048, 512, stream, rng);
-    for (int type : {16, 17, 18, 21, 22}) check_window_expert(type, stream, rng);
+    for (int type : {16, 17, 18, 21, 22}) check_window_expert(type, type, stream, rng);
     for (int type : {12, 13, 14, 23}) {
         check_window_projection(type, 4096, 2048, stream, rng);
         if (type != 14) check_window_projection(type, 2048, 4096, stream, rng);
     }
+    check_window_expert(18, 21, stream, rng);
+    check_shared_projections(stream, rng);
     ck(cudaStreamDestroy(stream), "destroy stream");
     return g_fail != 0;
 }

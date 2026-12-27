@@ -3,7 +3,12 @@
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/kernels/window_limits.hpp"
 
+#include "strata/kernels/dp4a.hpp"
+#include "strata/diagnostics/operator_trace.hpp"
+#include "../kernels/cuda/mmvf_2048.cuh"
+
 #include <hip/hip_runtime.h>
+#include <hip/hip_fp16.h>
 #include <algorithm>
 #include <cassert>
 #include <stdexcept>
@@ -11,6 +16,77 @@
 namespace strata::ops {
 namespace {
 constexpr int THREADS = 128;
+
+// These projections have no dependencies on each other. Give the BF16
+// logit one block in the Q8 grid instead of a separate single-block launch.
+template<int T>
+__global__ void __launch_bounds__(128) shared_projections(
+        const float* x, const uint8_t* xq, const int8_t* gate, const int8_t* up,
+        const uint16_t* weight, float* g, float* u, float* scale) {
+    if (blockIdx.x == 0) {
+        kernels::mmvf_2048_row<T>(x, weight, scale, 1, 0);
+        return;
+    }
+    namespace ts = kernels::s26ts;
+    const int block = blockIdx.x - 1;
+    const int tid = threadIdx.x, lane = tid % 32;
+    const int row = (block % 128) * 4 + tid / 32;
+    const auto* base = block < 128 ? gate : up;
+    const auto* scales = reinterpret_cast<const half*>(base + 512 * 2048);
+    constexpr int words = T * 64 * sizeof(Q8_1Block) / sizeof(int);
+    __shared__ int tile[words];
+    for (int i = tid; i < words; i += 128) tile[i] = reinterpret_cast<const int*>(xq)[i];
+    __syncthreads();
+
+    constexpr int P = ts::pow2_ceil(T);
+    float acc[P]{};
+#pragma unroll
+    for (int c = lane; c < 128; c += 32) {
+        const int4 v = reinterpret_cast<const int4*>(base)[128 * row + c];
+        const float dw = __half2float(scales[row * 64 + c / 2]);
+#pragma unroll
+        for (int k = 0; k < T; ++k) {
+            const auto& a = reinterpret_cast<const Q8_1Block*>(tile)[k * 64 + c / 2];
+            const auto* p = reinterpret_cast<const int*>(a.codes) + (c % 2) * 4;
+            int dot = STRATA_DP4A(v.x, p[0], 0);
+            dot = STRATA_DP4A(v.y, p[1], dot);
+            dot = STRATA_DP4A(v.z, p[2], dot);
+            dot = STRATA_DP4A(v.w, p[3], dot);
+            acc[k] += dw * __half2float(__ushort_as_half(a.scale)) * float(dot);
+        }
+    }
+    const float v = ts::tsum<P>(acc, lane);
+    const int j = ts::tsum_token<P>(lane);
+    if (j < T && lane == ts::tsum_lane<P>(j)) (block < 128 ? g : u)[j * 512 + row] = v;
+}
+
+bool try_shared_projections(F32Rows x, Q8Rows q, const SharedExpertWeights& w,
+                            const SharedExpertScratch& y, void* stream) {
+    const auto split = [](QuantWeightRows a) -> const int8_t* {
+        if (a.ggml_type != 8 || a.rows != 512 || a.columns != 2048 || a.layout == WeightLayout::gguf_rows)
+            return nullptr;
+        return static_cast<const int8_t*>(a.layout == WeightLayout::q8_split ? a.data : a.split_copy);
+    };
+    const auto* gate = split(w.gate);
+    const auto* up = split(w.up);
+    if (!gate || !up || x.rows < 1 || x.rows > 8 || x.columns != 2048 || x.stride != 2048 ||
+        q.rows != x.rows || q.columns != 2048 || q.row_bytes != 64 * sizeof(Q8_1Block) ||
+        w.scale.rows != 1 || w.scale.columns != 2048 || w.scale.stride != 2048 ||
+        y.gate.stride != 512 || y.up.stride != 512 || y.scale.stride != 1 ||
+        ((uintptr_t(gate) | uintptr_t(up)) & 15) || (uintptr_t(x.data) & 7) ||
+        ((uintptr_t(w.scale.data) | uintptr_t(q.data)) & 3)) return false;
+    diagnostics::operator_dispatch("shared expert implementation=gate-up-scale T=%lld", (long long)x.rows);
+    const auto st = static_cast<hipStream_t>(stream);
+#define SHARED(T) case T: shared_projections<T><<<257, 128, 0, st>>>(x.data, q.data, gate, up, w.scale.data,                                                                     y.gate.data, y.up.data, y.scale.data); break
+    switch (x.rows) {
+        SHARED(1); SHARED(2); SHARED(3); SHARED(4);
+        SHARED(5); SHARED(6); SHARED(7); SHARED(8);
+    }
+#undef SHARED
+    if (const auto e = hipGetLastError(); e != hipSuccess)
+        throw std::runtime_error(std::string("shared projections: ") + hipGetErrorString(e));
+    return true;
+}
 
 __global__ void sigmoid_scale_rows_kernel(float* __restrict__ out, const float* __restrict__ g, int n) {
     const int t = blockIdx.y;
@@ -52,15 +128,18 @@ void project_shared_expert(F32Rows input, Q8Rows quantized, const SharedExpertWe
                            const SharedExpertScratch& s, F32Output output, void* stream) {
     assert(s.hidden.rows == input.rows && s.hidden.columns == w.down.columns);
     assert(s.hidden.row_bytes == activation_row_bytes(ActivationFormat::q8_1, s.hidden.columns));
-    project(quantized, w.gate, s.gate, stream);
-    project(quantized, w.up, s.up, stream);
+    const bool fused = try_shared_projections(input, quantized, w, s, stream);
+    if (!fused) {
+        project(quantized, w.gate, s.gate, stream);
+        project(quantized, w.up, s.up, stream);
+    }
     constexpr int64_t tile = kernels::kWindowMaxT;
     for (int64_t first = 0; first < s.hidden.rows; first += tile)
         kernels::native_swiglu_quantize_q8_1(s.gate.data+first*s.gate.stride, s.up.data+first*s.up.stride,
                                            s.hidden.data+first*s.hidden.row_bytes, s.hidden.columns,
                                            std::min(tile, s.hidden.rows-first), stream);
     project(Q8Rows{s.hidden.data, s.hidden.rows, s.hidden.columns, s.hidden.row_bytes}, w.down, output, stream);
-    project(input, w.scale, s.scale, stream);
+    if (!fused) project(input, w.scale, s.scale, stream);
 }
 
 void apply_shared_expert_gate(F32Output output, const float* gate_logits, void* stream) {
