@@ -52,9 +52,10 @@ public:
     bool load(const std::string& pack_path, int device, std::string& err, Prepared* retained = nullptr);
     // A single cold sequence never rewinds the draft ring.
     void disable_recovery_log() { allow_ring_log_ = false; }
-    // The runtime owns the embedding and the head rows.
+    // The runtime owns the embedding and the head rows. tiled_q4 selects
+    // df2_head_pack_row storage instead of contiguous GGUF rows.
     using EmbedFn = std::function<void(const int32_t* tokens_dev, int n, float* out, cudaStream_t)>;
-    bool bind_raw(EmbedFn embed, const void* head_w, int head_type, int64_t head_rows, const std::vector<int32_t>& vocab, std::string& err);
+    bool bind_raw(EmbedFn embed, const void* head_w, int head_type, int64_t head_rows, const std::vector<int32_t>& vocab, std::string& err, bool tiled_q4 = false);
 
     /// A fixed device buffer [kRows][taps][n_embd] on this drafter's card: where a layer split's stages land their taps (Verifier::gather_taps) and the
     /// graphs are captured on it.  Allocated at load.
@@ -214,6 +215,7 @@ private:
     EmbedFn embed_;
     const void* head_w_ = nullptr;
     int head_type_ = -1;
+    bool tiled_head_ = false;
     int64_t n_dvocab_ = 0;
     int32_t* dvocab_ = nullptr;
     bool bound_ = false;

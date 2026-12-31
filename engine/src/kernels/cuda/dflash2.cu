@@ -675,6 +675,43 @@ __global__ void tile_kernel(const uint8_t* blocks, uint8_t* codes, uint8_t* scal
     if (block < count) df2_tile_block<Q4>(blocks, codes, scales, n_in, block);
 }
 
+// Share a draft activation block across 64 output rows, not across K
+// fragments. Uniform indices let gfx906 load it into scalar registers.
+template<int T>
+__global__ void subset_head_kernel(const uint4* __restrict__ codes, const half* __restrict__ scales,
+                                   const int4* __restrict__ x, const float* __restrict__ xd,
+                                   float* __restrict__ logits, int n) {
+    const int row = blockIdx.x * 64 + threadIdx.x;
+    float sum[T]{};
+#pragma unroll 4
+    for (int b = 0; b < 64; ++b) {
+        const int index = (blockIdx.x * 64 + b) * 64 + threadIdx.x;
+        const uint4 q = codes[index];
+        const unsigned u[4] = {q.x, q.y, q.z, q.w};
+        const float scale = __half2float(scales[index]);
+        int w[8];
+#pragma unroll
+        for (int j = 0; j < 8; ++j) {
+            const unsigned nibble = (u[j % 4] >> (j / 4 * 4)) & 0x0f0f0f0fu;
+            w[j] = int((nibble + 0x78787878u) ^ 0x80808080u);
+        }
+#pragma unroll
+        for (int t = 0; t < T; ++t) {
+            const int k = t * 64 + b;
+            const int4 a = x[k * 2], c = x[k * 2 + 1];
+            const int v[8] = {a.x, a.y, a.z, a.w, c.x, c.y, c.z, c.w};
+            int dot = 0;
+#pragma unroll
+            for (int j = 0; j < 8; ++j) dot = STRATA_DP4A(w[j], v[j], dot);
+            sum[t] = fmaf(scale * xd[k], float(dot), sum[t]);
+        }
+    }
+    if (row < n) {
+#pragma unroll
+        for (int t = 0; t < T; ++t) logits[t * n + row] = sum[t];
+    }
+}
+
 // ---- top-16
 constexpr int TK_CHUNK_MAX = 4096;
 __device__ __forceinline__ bool better(float va, int ia, float vb, int ib) { return va > vb || (va == vb && ia < ib); }
@@ -995,6 +1032,26 @@ void df2_q8_tile(const void* blocks, void* qs, void* dpl, int n_in, int64_t coun
     tile_kernel<false><<<static_cast<unsigned>((count + 255) / 256), 256, 0, (cudaStream_t) stream>>>(
         static_cast<const uint8_t*>(blocks), static_cast<uint8_t*>(qs), static_cast<uint8_t*>(dpl), n_in, count);
     check("q8_tile");
+}
+
+void df2_subset_head(const void* weights, const void* xq, const float* xd, float* logits, int n, int rows, void* stream) {
+    const auto* codes = static_cast<const uint4*>(weights);
+    const auto* scales = reinterpret_cast<const half*>(codes + df2_head_rows(n) * 64);
+    const auto* x = static_cast<const int4*>(xq);
+    const auto launch = [&](auto kernel) {
+        kernel<<<df2_head_rows(n) / 64, 64, 0, (cudaStream_t) stream>>>(codes, scales, x, xd, logits, n);
+    };
+    switch (rows) {
+        case 1: launch(subset_head_kernel<1>); break;
+        case 2: launch(subset_head_kernel<2>); break;
+        case 3: launch(subset_head_kernel<3>); break;
+        case 4: launch(subset_head_kernel<4>); break;
+        case 5: launch(subset_head_kernel<5>); break;
+        case 6: launch(subset_head_kernel<6>); break;
+        case 7: launch(subset_head_kernel<7>); break;
+        default: throw std::invalid_argument("df2_subset_head: invalid width");
+    }
+    check("subset_head");
 }
 
 void df2_topk(const float* logits, int n, const int32_t* idx_map, int rows, uint32_t* scratch, float* val, int32_t* tok, void* stream) {

@@ -366,7 +366,7 @@ void InferenceEngine::GenerationWork::Prefill::await_suspend(std::coroutine_hand
     handle.promise().prefill = this;
 }
 
-Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
+Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_new, int max_width, std::optional<double> draft_confidence,
                                      bool reuse_prefix, const GenerationEvents& events,
                                      const kernels::SamplerParams* sampling, int64_t turn_prefix,
                                      std::span<const model::qwen4::ImageInput> images, int64_t shared_prefix) {
@@ -387,11 +387,12 @@ Generation InferenceEngine::generate(std::span<const int32_t> prompt, int max_ne
 }
 
 InferenceEngine::GenerationWork InferenceEngine::generate_steps(std::span<const int32_t> prompt, int max_new, int max_width,
-                                     double draft_confidence, bool reuse_prefix, const GenerationEvents& events,
+                                     std::optional<double> draft_confidence, bool reuse_prefix, const GenerationEvents& events,
                                      const kernels::SamplerParams* sampling, int64_t turn_prefix,
                                      std::span<const model::qwen4::ImageInput> images, int64_t shared_prefix) {
-    if (max_new < 1 || max_width < 1 || max_width > max_window || !std::isfinite(draft_confidence) ||
-        draft_confidence < 0 || draft_confidence > 1 || prompt.size() + max_new > static_cast<size_t>(info_.context_cells))
+    if (max_new < 1 || max_width < 1 || max_width > max_window ||
+        (draft_confidence && !(*draft_confidence >= 0 && *draft_confidence <= 1)) ||
+        prompt.size() + max_new > static_cast<size_t>(info_.context_cells))
         throw std::invalid_argument("invalid generation limits or sequence exceeds resident capacity");
     using Clock = std::chrono::steady_clock;
     const auto seconds = [](auto start) { return std::chrono::duration<double>(Clock::now()-start).count(); };
@@ -541,6 +542,11 @@ InferenceEngine::GenerationWork InferenceEngine::generate_steps(std::span<const 
         result.prefill_seconds = seconds(prompt_start);
         const auto decode_start = Clock::now();
         const bool timing = diagnostics_.decode_timing;
+        // A shared drafter can switch lanes during co_await. Keep observations
+        // with the request, including the probabilities for the pending window.
+        spec::DraftWindow policy;
+        // The cost table does not include sampling or repetition penalties.
+        if (sampling && !draft_confidence) draft_confidence = 0.55;
         int64_t first = last;
         std::array<int32_t, max_window> rows;
         const auto& stop_ids = host_->stop_ids;
@@ -555,7 +561,7 @@ InferenceEngine::GenerationWork InferenceEngine::generate_steps(std::span<const 
             int width = 1;
             const auto draft_start = timing ? Clock::now() : Clock::time_point{};
             if (draft && keep) {
-                if (cap > 1 && !stop(anchor)) width = draft->propose(rows.data(), cap, keep, first, draft_confidence, generation_taps());
+                if (cap > 1 && !stop(anchor)) width = draft->propose(rows.data(), cap, keep, first, policy, draft_confidence, generation_taps());
                 else draft->context(generation_taps(), keep, first);
             }
             const auto verify_start = timing ? Clock::now() : Clock::time_point{};
@@ -576,6 +582,7 @@ InferenceEngine::GenerationWork InferenceEngine::generate_steps(std::span<const 
                 }
             }
             keep = verified.kept;
+            if (!draft_confidence && width > 1) policy.observe(width, keep);
             if (timing) {
                 const auto elapsed_ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b-a).count(); };
                 std::fprintf(stderr, "Decode window: pos=%lld width=%d proposed=%d accepted=%d committed=%d draft_ms=%.4f verify_commit_ms=%.4f\n",

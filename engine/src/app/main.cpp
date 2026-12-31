@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -21,10 +22,10 @@ constexpr auto usage =
     "Usage: strata --pack DIR --native GGUF --ple-gguf GGUF --expert-profile FILE\n"
     "                      [--max-context CELLS] [--kv-resident CELLS] [--tokens-file FILE --logits-file FILE [--follow-file FILE]]\n"
     "                      [--window-width 1..8 | --window-cycle] [--commit-prefix 1..8] [--reject-first] [--state-fingerprint] [--eager]\n"
-    "                      [--tokens-file FILE --max-new N [--draft-model PACK --draft-conf P --draft-tap STYLE]]\n"
+    "                      [--tokens-file FILE --max-new N [--draft-model PACK --draft-conf P|auto --draft-tap STYLE]]\n"
     "                      [--save-session FILE] [--restore-session FILE] [--check-resume FILE]\n"
     "                      [--interleave-file FILE --session-cache-mib MIB] [--extend-file FILE] [--vision-embeddings FILE]\n"
-    "                      [--serve [--window-width 1..8] [--draft-model PACK --draft-vocab FILE --draft-conf P --draft-tap STYLE]]\n"
+    "                      [--serve [--window-width 1..8] [--draft-model PACK --draft-vocab FILE --draft-conf P|auto --draft-tap STYLE]]\n"
     "                      [--rocblas-tuning PATH] [--trace-gemm] [--trace-operators] [--gemm-fixture PREFIX --gemm-fixture-shape T,N,K,LDC[,L]]\n"
     "                      [--qsa-fixture DIR --qsa-fixture-layer L [--qsa-fixture-last]] [--moe-fixture DIR --moe-fixture-layer L]\n"
     "                      [--kv-stats] [--decode-timing] [--dump-first-logits PREFIX]\n"
@@ -40,7 +41,7 @@ struct Command {
     std::string save, restore, interleave, extend, check_resume;
     int width = 0;
     int max_new = 0;
-    double draft_confidence = 0.55;
+    std::optional<double> draft_confidence = 0.55;
     int keep = strata::runtime::InferenceEngine::max_window;
     bool reject_first = false;
     bool fingerprint = false;
@@ -151,10 +152,16 @@ Command parse(int argc, char** argv) {
             else throw std::invalid_argument("invalid --draft-tap value");
         } else if (option == "--draft-conf") {
             const auto text = value();
-            const auto [end, err] = std::from_chars(text.data(), text.data()+text.size(), command.draft_confidence);
-            if (err != std::errc{} || end != text.data()+text.size() || !std::isfinite(command.draft_confidence) ||
-                command.draft_confidence < 0 || command.draft_confidence > 1)
+            if (text == "auto") {
+                command.draft_confidence.reset();
+                continue;
+            }
+            double threshold;
+            const auto [end, err] = std::from_chars(text.data(), text.data()+text.size(), threshold);
+            if (err != std::errc{} || end != text.data()+text.size() || !std::isfinite(threshold) ||
+                threshold < 0 || threshold > 1)
                 throw std::invalid_argument("invalid --draft-conf value");
+            command.draft_confidence = threshold;
         } else if (option == "--max-new") {
             const auto text = value();
             const auto [end, err] = std::from_chars(text.data(), text.data()+text.size(), command.max_new);

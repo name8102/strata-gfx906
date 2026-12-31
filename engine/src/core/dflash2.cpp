@@ -8,6 +8,7 @@
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/kernels/native_qsa.hpp"
 #include "strata/kernels/verify_kernels.hpp"
+#include "strata/quant/types.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -363,11 +364,16 @@ bool Dflash2Drafter::alloc(std::string& err) {
     return cudaDeviceSynchronize() == cudaSuccess;
 }
 
-bool Dflash2Drafter::bind_raw(EmbedFn embed, const void* head_w, int head_type, int64_t head_rows, const std::vector<int32_t>& vocab, std::string& err) {
+bool Dflash2Drafter::bind_raw(EmbedFn embed, const void* head_w, int head_type, int64_t head_rows, const std::vector<int32_t>& vocab, std::string& err, bool tiled_q4) {
     const OnDevice on_device(device_);
+    if (tiled_q4 && (N_ != kernels::df2_head_dim || head_type != int(quant::Type::Q4_0) || vocab.empty())) {
+        err = "dflash2: incompatible tiled Q4_0 subset head";
+        return false;
+    }
     embed_ = std::move(embed);
     head_w_ = head_w;
     head_type_ = head_type;
+    tiled_head_ = tiled_q4;
     n_dvocab_ = head_rows;
     if (!vocab.empty()) {
         n_dvocab_ = (int64_t) vocab.size();
@@ -494,21 +500,24 @@ bool Dflash2Drafter::record_block(cudaStream_t cs, std::string& err, bool rope) 
             df2_conv_rms_quant(mlp_, dyn_ + dhalf, dstride, base_m + 2 * N_, h_, f32(next_gamma), l + 1 < L_ ? xn_ : fn_, B, N_, group_, eps_, xqp_, xdp_, cs);
             stamp("df2_conv_rms_quant");
         }
-        native_quantize_q8_1(fn_ + N_, xq_, N_, ndraft_, cs);   // rows 1..7, the head's format
-        df2_quant_rows(fn_ + N_, N_, ndraft_, xqp_, xdp_, cs);   // and the selector projection's
+        if (!tiled_head_) native_quantize_q8_1(fn_ + N_, xq_, N_, ndraft_, cs);   // rows 1..7, the head's format
+        // The last RMS kernel already packed all eight rows. Skip the anchor.
+        const auto* draft_q = xqp_ + N_;
+        const auto* draft_d = xdp_ + N_ / 32;
         const bool hs_fork = fork_ && cs2_ != nullptr && ev_hs_[0] != nullptr;   // the selector's projection beside the head, the top-k and their launches
         if (hs_fork) {
             cudaEventRecord(ev_hs_[0], cs);
             cudaStreamWaitEvent(cs2_, ev_hs_[0], 0);
-            gemm({"candidate_selector.hidden_projection.weight"}, {hsel_}, ndraft_, cs2_, xqp_, xdp_);
+            gemm({"candidate_selector.hidden_projection.weight"}, {hsel_}, ndraft_, cs2_, draft_q, draft_d);
             cudaEventRecord(ev_hs_[1], cs2_);
         }
-            native_mmvq(head_type_, head_w_, xq_, logits_, N_, (int) n_dvocab_, ndraft_, cs);
-        stamp("native_mmvq");
+        if (tiled_head_) df2_subset_head(head_w_, draft_q, draft_d, logits_, n_dvocab_, ndraft_, cs);
+        else native_mmvq(head_type_, head_w_, xq_, logits_, N_, (int) n_dvocab_, ndraft_, cs);
+        stamp(tiled_head_ ? "df2_subset_head" : "native_mmvq");
         df2_topk(logits_, (int) n_dvocab_, dvocab_, ndraft_, topscratch_, topval_, toptok_, cs);
         stamp("df2_topk");
         if (hs_fork) cudaStreamWaitEvent(cs, ev_hs_[1], 0);
-        else gemm({"candidate_selector.hidden_projection.weight"}, {hsel_}, ndraft_, cs, xqp_, xdp_);
+        else gemm({"candidate_selector.hidden_projection.weight"}, {hsel_}, ndraft_, cs, draft_q, draft_d);
         stamp("gemm:candidate_selector.hidden_projection");
         df2_select(hsel_, topval_, toptok_, reinterpret_cast<const uint16_t*>(blob_ + find("candidate_selector.predecessor_codebook").off),
                    reinterpret_cast<const uint16_t*>(blob_ + find("candidate_selector.successor_codebook").off), rank_, ndraft_, d_meta_ + 16, out_tok_,

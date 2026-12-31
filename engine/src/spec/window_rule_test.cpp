@@ -8,8 +8,10 @@
 //      DFlash2 with --draft-conf > 0 or with the cost rule off) a copy of the old code returns the same window;
 //   3. the q rule.
 #include "strata/spec/window_rule.hpp"
+#include "strata/spec/draft_window.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <cstdio>
 #include <cstdlib>
 
@@ -50,6 +52,27 @@ int old_rule(const WindowRuleIn& in) {
 
 int main() {
     std::printf("window_rule_test\n");
+    {
+        DraftWindow policy;
+        check(policy.choose(8) == 1, "no confidence: verify just the anchor");
+        policy.probabilities.fill(1);
+        for (int cap = 1; cap <= 8; ++cap)
+            check(policy.choose(cap) == cap, "certain proposals respect the live budget");
+        policy.probabilities[2] = std::numeric_limits<float>::quiet_NaN();
+        check(policy.choose(8) == 3, "invalid confidence stops the prefix");
+        policy.probabilities = {0.2f, 0.17f};
+        check(policy.choose(2) == 2, "a cheap second row can be worth testing");
+        for (int n = 0; n < 16; ++n) policy.observe(3, 1);
+        check(policy.choose(2) == 1, "repeated rejections shorten the window");
+        policy.probabilities[0] = 0.17f;
+        check(policy.choose(2) == 2, "unobserved suffix does not train the policy");
+        DraftWindow other;
+        other.probabilities[0] = 0.2f;
+        check(other.choose(2) == 2, "a different request starts with the prior");
+        policy.probabilities[0] = 0.2f;
+        for (int n = 0; n < 16; ++n) policy.observe(2, 2);
+        check(policy.choose(2) == 2, "full acceptance updates only the verified rows");
+    }
     const float p[8] = {0.9f, 0.8f, 0.3f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f};
     {   // 1. the table
         WindowRuleIn in;

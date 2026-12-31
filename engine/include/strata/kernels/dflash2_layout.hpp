@@ -1,8 +1,23 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 
 namespace strata::kernels {
+
+// Qwen4 subset head: each 64-row tile has 64 Q4_0 blocks per row.
+// A wave reads one block from every row. Pad only the final tile.
+constexpr int df2_head_dim = 2048;
+constexpr int df2_head_rows(int n) { return (n + 63) / 64 * 64; }
+
+inline void df2_head_pack_row(uint8_t* dst, int n, int row, const uint8_t* q4) {
+    auto* scales = dst + df2_head_rows(n) * 1024;
+    for (int b = 0; b < 64; ++b) {
+        const int i = (row / 64 * 64 + b) * 64 + row % 64;
+        std::memcpy(dst + 16 * i, q4 + 18 * b + 2, 16);
+        std::memcpy(scales + 2 * i, q4 + 18 * b, 2);
+    }
+}
 
 // A group of eight rows, then 512-value tiles, then row and block.
 template<bool Q4>

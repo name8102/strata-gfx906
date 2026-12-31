@@ -3,9 +3,11 @@
 #include "strata/core/device.hpp"
 #include "strata/core/dflash2.hpp"
 #include "strata/core/native_head.hpp"
+#include "strata/model/qwen4/taps.hpp"
+#include "strata/spec/draft_window.hpp"
 
 #include <memory>
-#include "strata/model/qwen4/taps.hpp"
+#include <optional>
 
 namespace strata::model::qwen4 { struct ModelView; }
 
@@ -35,7 +37,8 @@ public:
     model::qwen4::TargetTaps taps(float* buffer) const { return {layers_, buffer, block_input_}; }
     model::qwen4::TargetTaps window_taps() const { return taps(draft_.landing()); }
     void context(const float* taps, int64_t rows, int64_t first);
-    int propose(int32_t* rows, int cap, int count, int64_t first, double confidence, const float* taps);
+    int propose(int32_t* rows, int cap, int count, int64_t first, spec::DraftWindow& policy,
+                std::optional<double> confidence, const float* taps);
     // Leave room for the most recent prompt token, which is run as a Window.
     static constexpr int prefill_rows = core::Dflash2Drafter::kRing2048 - 1;
 

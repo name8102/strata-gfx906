@@ -110,7 +110,9 @@ public:
     std::span<const float> decode(int32_t token);
     std::span<const float> verify(std::span<const int32_t> tokens);
     void commit(int accepted);
-    Generation generate(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
+    // nullopt selects the MI50 cost policy for greedy verification.
+    // Numeric thresholds use the cumulative probability (0: full width).
+    Generation generate(std::span<const int32_t> prompt, int max_new, int max_width, std::optional<double> draft_confidence,
                         bool reuse_prefix = false, const GenerationEvents& events = {},
                         const kernels::SamplerParams* sampling = nullptr, int64_t turn_prefix = 0,
                         std::span<const model::qwen4::ImageInput> images = {}, int64_t shared_prefix = 0);
@@ -125,7 +127,7 @@ private:
     friend class ModelResidency;
     friend class GenerationQueue;
     struct GenerationWork;
-    GenerationWork generate_steps(std::span<const int32_t> prompt, int max_new, int max_width, double draft_confidence,
+    GenerationWork generate_steps(std::span<const int32_t> prompt, int max_new, int max_width, std::optional<double> draft_confidence,
                                    bool reuse_prefix, const GenerationEvents& events,
                                    const kernels::SamplerParams* sampling, int64_t turn_prefix,
                                    std::span<const model::qwen4::ImageInput> images, int64_t shared_prefix);
@@ -171,7 +173,7 @@ struct GenerationRequest {
     std::optional<kernels::SamplerParams> sampling;
     int max_new = 0;
     int max_width = InferenceEngine::max_window;
-    double draft_confidence = 0;
+    std::optional<double> draft_confidence = 0;
     int64_t turn_prefix = 0, shared_prefix = 0;
     GenerationEvents events;
     std::function<void(Generation)> done;

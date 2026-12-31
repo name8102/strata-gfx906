@@ -4,6 +4,7 @@
 #include "strata/diagnostics/operator_trace.hpp"
 #include "strata/core/tap_plan.hpp"
 #include "strata/kernels/verify_kernels.hpp"
+#include "strata/kernels/dflash2_layout.hpp"
 #include "strata/model/qwen4/model_view.hpp"
 #include "strata/quant/act.hpp"
 #include "strata/quant/dequant.hpp"
@@ -41,19 +42,21 @@ std::vector<uint8_t> subset_q4_head(const core::NativeHead::Prepared& head, cons
     const auto src_stride = head.rows.size() / head.n_out;
     const auto dst_stride = quant::row_bytes(q4, head.n_in);
     if (!dst_stride || !src_stride) throw std::runtime_error("invalid DFlash2 head layout");
-    std::vector<uint8_t> result(vocab.size() * dst_stride);
+    const bool tiled = head.n_in == kernels::df2_head_dim;
+    std::vector<uint8_t> result((tiled ? kernels::df2_head_rows(vocab.size()) : vocab.size()) * dst_stride);
+    std::vector<uint8_t> packed(dst_stride);
     std::vector<float> row(head.n_in);
     const auto type = static_cast<quant::Type>(head.type);
     for (size_t i = 0; i < vocab.size(); ++i) {
         const auto* src = head.rows.data() + vocab[i] * src_stride;
-        auto* dst = result.data() + i * dst_stride;
-        if (head.type == q4) {
-            std::memcpy(dst, src, dst_stride);
-        } else {
+        if (head.type != q4) {
             if (!quant::dequant_row(type, src, row.data(), head.n_in))
                 throw std::runtime_error("unsupported target head format for the DFlash2 Q4_0 head");
-            quant::quantize_q4_0_ref(row.data(), dst, head.n_in);
+            quant::quantize_q4_0_ref(row.data(), packed.data(), head.n_in);
+            src = packed.data();
         }
+        if (tiled) kernels::df2_head_pack_row(result.data(), vocab.size(), i, src);
+        else std::memcpy(result.data() + i * dst_stride, src, dst_stride);
     }
     return result;
 }
@@ -84,15 +87,16 @@ Dflash2Decoder::Dflash2Decoder(const std::string& pack, const std::string& vocab
               "upload DFlash2 Q4_0 head");
         std::fprintf(stderr, "DFlash2: %zu-token Q4_0 draft head\n", vocab.size());
     }
+    const bool tiled = subset_head_ && g.n_embd == kernels::df2_head_dim;
     diagnostics::TraceOperators trace(model.trace_operators, "draft-bind");
     diagnostics::operator_dispatch("dflash2 taps=%zu style=%s input=f32 draft-weights=planar-q4/q8 activations=int8/f32-scale accum=i32/f32 attention=gfx906-fdot2/f32 head-type=%d vocabulary=%s context=epoch-tagged-ring window<=8 graph=joined-two-stream confidence=unchanged",
                                    layers_.size(), block_input ? "block-input" : "output",
                                    subset_head_ ? static_cast<int>(quant::Type::Q4_0) : model.head.type(),
-                                   subset_head_ ? "subset-q4_0" : "full");
+                                   tiled ? "wave64-q4_0" : subset_head_ ? "subset-q4_0" : "full");
     if (!draft_.bind_raw([embed](const int32_t* ids, int n, float* out, cudaStream_t stream) {
             embed->gather_dev(ids, n, out, stream);
         }, subset_head_ ? subset_head_->base() : model.head.weights(),
-        subset_head_ ? static_cast<int>(quant::Type::Q4_0) : model.head.type(), g.n_vocab, vocab, err))
+        subset_head_ ? static_cast<int>(quant::Type::Q4_0) : model.head.type(), g.n_vocab, vocab, err, tiled))
         throw std::runtime_error(err);
 }
 
@@ -154,22 +158,25 @@ void Dflash2Decoder::context(const float* taps, int64_t rows, int64_t first) {
     note_context(first, rows);
 }
 
-int Dflash2Decoder::propose(int32_t* rows, int cap, int count, int64_t first, double confidence, const float* taps) {
+int Dflash2Decoder::propose(int32_t* rows, int cap, int count, int64_t first, spec::DraftWindow& policy,
+                             std::optional<double> confidence, const float* taps) {
     std::string err;
     if (cap <= 1) return 1;
     if (taps != draft_.landing())
         check(cudaMemcpy(draft_.landing(), taps, count*layers_.size()*draft_.n_embd()*sizeof(float), cudaMemcpyDeviceToDevice),
               "stage draft input for active request");
-    std::array<float, core::Dflash2Drafter::kDrafts> probabilities;
+    auto& probabilities = policy.probabilities;
+    static_assert(core::Dflash2Drafter::kDrafts == spec::DraftWindow::max_drafts);
     std::array<int32_t, core::Dflash2Drafter::kDrafts> drafts;
     if (!draft_.draft(draft_.landing(), count, first, rows[0], drafts.data(), probabilities.data(), err))
         throw std::runtime_error(err);
     note_context(first, count);
     std::copy_n(drafts.begin(), cap-1, rows+1);
+    if (!confidence) return policy.choose(cap);
     spec::WindowRuleIn rule;
     rule.draft_on = rule.df2_active = true;
     rule.start = rule.cap = cap;
-    rule.draft_conf = confidence;
+    rule.draft_conf = *confidence;
     rule.dprob = probabilities.data();
     return spec::choose_window(rule);
 }

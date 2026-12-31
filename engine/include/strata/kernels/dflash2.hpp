@@ -61,6 +61,8 @@ void df2_rope_table_cpu(const int32_t* pos, int rows, float theta, float* table)
 /// q4: the weights are the Q4_0 nibble plane (n_out * n_in / 2 bytes, see gemm4_gfx906_smem_kernel in dflash2.cu) then the fp16 scale plane (df2_q4_tile); all matrices of a launch share the format.
 struct Df2Mat { const void* w; float* y; int n_out; bool q4 = false; };
 void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_in, int ncols, void* stream);
+/// Q4_0 head tiled by df2_head_pack_row, with the selector's planar activations.
+void df2_subset_head(const void* weights, const void* xq, const float* xd, float* logits, int n, int rows, void* stream);
 /// Planar quantization of rows x[ncols][K].
 void df2_quant_rows(const float* x, int K, int ncols, void* xq, float* xd, void* stream);
 /// RMS norm (weights gamma) of `rows` rows of N, written to xn (optional) and quantized.

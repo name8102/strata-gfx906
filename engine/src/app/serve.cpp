@@ -215,7 +215,7 @@ double ms(Clock::time_point start) {
 }
 }  // namespace
 
-int serve(const runtime::EngineConfig& config, int width, double draft_confidence, const std::string& dump_logits) {
+int serve(const runtime::EngineConfig& config, int width, std::optional<double> draft_confidence, const std::string& dump_logits) {
     if (config.context_cells < 2 || config.context_cells > 524288 || config.resident_kv_cells > config.context_cells)
         throw std::invalid_argument("invalid context capacity");
     runtime::ModelResidency residency(config);
