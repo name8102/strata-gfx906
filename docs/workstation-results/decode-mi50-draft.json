@@ -1,0 +1,905 @@
+{
+  "date": "2026-12-31",
+  "control": "095a86f08e266b3fa3190dec972d6d78d6a361cc",
+  "control_deployed": "2b67fe8e8eff3d7c2a756da0e72464f2347724d6",
+  "optimized": "cdda4a6378f297601a157d1b0d8297e7f4cd82cc",
+  "archive": "workstation:/data/models/qwen4-35b-a3b/basalt.i3NCpS0X",
+  "files": {
+    "all": "f8347350b11588fd30f757fea3995697520f913b2b780267533ac98eaf141d1f",
+    "report.py": "e9cacfde1dce470f9abea2245ba7e22403a5a0a08d7a06cb9506166e2468971c",
+    "finalize.py": "d39a41a791ea6813cd75b365ea180cde6c38e5a3f7d43d67b8502cd48dc7afb7",
+    "bench.py": "7e871110f57e5c38ae4ca4bc618f7ccea857f4e16e818a5ed7892528d20db5dd",
+    "bench_more.py": "6f6bf3073f8aa43d2a63fd0c01c93b54be64d4c2060c1dcaf01de26ef151ae29",
+    "repeat": "4a97e1ec8eab64b0750c028ba19800b2fbff8e3a5f4d48008821052a1e02a7cf",
+    "gpu": "5e9f24d100795f393eebd0f0b583fbf45804018b239377803fed83fa9c7b6691",
+    "make": "bf6ee147bf930c2d0bd2bfa8f5f22b6c5bd508c1101fa98e5b6989551d5e00c1",
+    "fixed": "af1ed72e65315a3a013588a9cd8737cc50c94228129b42227d63dcc24b287705",
+    "micro3.cu": "705a50e522a8deba210d19112514ecc197a313e8e65da73f9c5d6d769fa76fb4",
+    "micro3.out": "3b03f9c60822340d62c3b9ebf03f5dee817e38168141de73506dac28358a51bb",
+    "wave.patch": "0b5ff8af413d9acec95dfa1d73afcb2cde79796a5b82ea039c12415b4b9deaf6",
+    "short.patch": "0b5643f70b9df50b077e7b64e2522adc4b0fb6eca94e5936b4ff1b8078885e7f",
+    "tile.patch": "7e81d3a143a9a762f47b686e480c061db69ecd836d9464440c9c67e7e47101bd",
+    "iq3/cal.py": "1ba1e6847e01508d6b76c665a73709112849c3cfb84571e39d8e381e8dfb18fe",
+    "iq3/wave-calibration.rows": "3ee20d5d235bb186523277126bd4654867fdfe9dd2fe1ab63e1dc3111f6bb071",
+    "pilot.cpp": "9f381b6fd2046f59896e596add38c0bce382f13ba87ab86a6a84b6c4b727ed13",
+    "out/Testing/Temporary/LastTest.log": "71705a8d174e8b5164788be035964e957ac5c565a9a95f5716d743b8071e17d6"
+  },
+  "hardware": "Workstation, one MI50 gfx906, 125 W, NUMA 0, ROCm 7.14. Qwen4 Abliterated-GSQ-RCO-IQ3_XXS, BF16 PLE, FP32 Prefill router, 10240 resident experts. Same model and inputs as decode-mi50-gate-up.json. PLE unlocked in standalone runs.",
+  "model": {
+    "expert_profile": "2d2b771dcf90d3a9d56b0ebb4180717eade94adbf4392308dfe90782040a292c",
+    "draft_pack": "d6676db4a3979dc9ab930a7caec7c83928e9063f259180e05d90ca2d3b48e629",
+    "draft_vocab": "b1e1d3a7a9e4bf862dcd5923ce661fb59bbd07907e594df5cf86a62ac235cb91",
+    "tuning": "17eb8b46cd92c151db32d9b166f96b90c35f77be05cf1fc817339c52667a7bbb"
+  },
+  "tests": {
+    "ctest": "29/29; acceptance.log",
+    "head": "Random CPU Q4_0 blocks, planar INT8 codes and FP32 scales, independent signed integer dots with double accumulation. Includes padded final wave.",
+    "results": [
+      "n_in  2048 mats 1 rows    65 cols 1: max |kernel - cpu| 6.87e-07 of 4.48 (1.5e-07)  ok",
+      "n_in  2048 mats 1 rows    65 cols 2: max |kernel - cpu| 8.64e-07 of 4.48 (1.9e-07)  ok",
+      "n_in  2048 mats 1 rows    65 cols 3: max |kernel - cpu| 8.64e-07 of 5.38 (1.6e-07)  ok",
+      "n_in  2048 mats 1 rows    65 cols 4: max |kernel - cpu| 1.57e-06 of 5.38 (2.9e-07)  ok",
+      "n_in  2048 mats 1 rows    65 cols 5: max |kernel - cpu| 1.57e-06 of 5.38 (2.9e-07)  ok",
+      "n_in  2048 mats 1 rows    65 cols 6: max |kernel - cpu| 1.57e-06 of 5.38 (2.9e-07)  ok",
+      "n_in  2048 mats 1 rows    65 cols 7: max |kernel - cpu| 1.57e-06 of 5.38 (2.9e-07)  ok"
+    ]
+  },
+  "fixed": {
+    "method": "bash gpu bash fixed TAG EXE. 8191 prompt tokens, 1440 forced IDs without drafting. Same cycle as decode-mi50-gate-up.json, 39 measured windows per width 1..8. weighted_ms uses [99,52,30,20,7,6,7,12]. Check TAG.log and TAG.sha.",
+    "runs": {
+      "baseline": {
+        "exe": "84c3fc668c6dc46544c6b54bfce07aaff84467634db7ec30b20e6eec89acf355",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "e18c9acf829d2994b4fc17efe3e7100ce8e9dd663b1fdb7b9e0b8d3c2c8cf4f5",
+        "state": "6a406f13b98ced7",
+        "window_ms": [
+          12.2994,
+          14.3216,
+          17.7803,
+          20.665,
+          23.707,
+          26.9973,
+          30.0248,
+          32.5108
+        ],
+        "weighted_ms": 16.46914
+      },
+      "pack": {
+        "exe": "1e667162d9d72563527a8b0764eb6a739ef45eff7c0ae93a18539327727c6840",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "e18c9acf829d2994b4fc17efe3e7100ce8e9dd663b1fdb7b9e0b8d3c2c8cf4f5",
+        "state": "6a406f13b98ced7",
+        "window_ms": [
+          12.4388,
+          14.5815,
+          18.3041,
+          21.23,
+          24.3418,
+          27.7875,
+          30.8737,
+          33.382
+        ],
+        "weighted_ms": 16.8121
+      },
+      "wave": {
+        "exe": "39ee2994cf3109c09a8f26e68ff59da1ea79c57d41c5456384790bc3c22162be",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "099ffd259a29c553fbf113492edaa185b28c32d75e835a1fe13f31f1439e6d37",
+        "state": "4f7ce8cb6a387a24",
+        "window_ms": [
+          12.2674,
+          14.2544,
+          17.6161,
+          20.5252,
+          23.4279,
+          26.7023,
+          29.9289,
+          32.2513
+        ],
+        "weighted_ms": 16.37517
+      },
+      "validated": {
+        "exe": "f74ac105f8dc96e75df2e4f06de684ba074a30671afd69dce6a3f26144c5f134",
+        "prompt": "002f51312181082bfe537c56f360eb7d1479e1b5a03de54c82f0be5ad0566977",
+        "cycle": "f1e5d0d5381a2b368fe00e0f5c1fb52e455f30ea2db9c42b397ac93245d34853",
+        "logits": "e18c9acf829d2994b4fc17efe3e7100ce8e9dd663b1fdb7b9e0b8d3c2c8cf4f5",
+        "state": "6a406f13b98ced7",
+        "window_ms": [
+          12.479,
+          14.3282,
+          17.8001,
+          20.6523,
+          23.6767,
+          27.2442,
+          30.1564,
+          32.6236
+        ],
+        "weighted_ms": 16.56359
+      }
+    }
+  },
+  "gdn": {
+    "method": "pack: only the window.cpp hunk of wave.patch (fuse Q8_1 pack). wave: both hunks (Wave64 register update plus pack). KL(reference || candidate) vs independent FP32, calibration only. Reuse i3full reference scores because baseline and validated logits match gunix and i3nix in decode-mi50-gate-up.json.",
+    "baseline": {
+      "reference": "733633ec8d9ecdb7f030b51762dcea25a5789e34532df9f6aab787def67fe8f6",
+      "n": 256,
+      "mean": 0.07151988684254891,
+      "p99": 0.29417919747057264,
+      "top1": 186,
+      "changed_margin_gt_1": 1
+    },
+    "wave": {
+      "n": 256,
+      "mean": 0.07109402375916654,
+      "p99": 0.33010691049009866,
+      "top1": 182,
+      "changed_margin_gt_1": 2
+    }
+  },
+  "micro": {
+    "method": "micro3.cu. HIP event microseconds, 5 warmups then 90 repeats twice. Synthetic 0x01 inputs, 106496 rows x 2048, 7 drafts. Timing only; not a quality or generation test.",
+    "us": {
+      "q4": [
+        449.641,
+        491.246
+      ],
+      "df2": [
+        485.776,
+        493.488
+      ],
+      "row4-7-64": [
+        298.61,
+        298.114
+      ],
+      "topk": [
+        144.663,
+        144.649
+      ],
+      "short": [
+        50.658,
+        51.092
+      ]
+    }
+  },
+  "generation": {
+    "method": "One --serve --decode-timing process per tag. Raw TAG.json has executable, argv, ordered input digests, generated IDs, timestamps and DONE. TAG.log contains all windows. TAG.sensors sampled every 200 ms: monotonic ns, VRAM bytes, hotspot mC, power uW, GPU busy %. Source IDs in /data/llm-reference/strata-vertical-runtime.FbaDo1VZ/NAME.tokens. Digests of Python str(list_of_int). GEN N ckpt=0 except :s adds temperature=0.65 top_p=0.95 seed=314159. No prompt reuse. Greedy rates are total tokens / total decode time; draft median excludes context-only calls (<1 ms). No slow windows removed.",
+    "arms": {
+      "releasebase": "control, reverse prompt order",
+      "fixedhead": "final HIP candidate in reverse order, before releasebase. Only comments and formatting changed before commit.",
+      "stock128": "old Nix package",
+      "nix128": "new Nix package",
+      "nixauto": "new Nix package, auto on greedy; :s uses 0.55"
+    },
+    "screens": "raw: control with draft probability logging. adaptivebase: pilot.cpp with old head, initial calibration. short: short.patch, approximate winners from 1024 stripes. tiles: tile.patch before final RMS output reuse. original: uninstrumented control. mix: tile plus auto before RMS output reuse. See maximum verify times: isolated 227/270/529 ms windows affect short/tiles/original. Do not infer speedups from that first pass.",
+    "exploratory": {
+      "raw": {
+        "exe": "20a1c2446cfa618ac8537f38ba3f80b0db640567bba8e5ee76b6607fb221a338",
+        "greedy": {
+          "tokens": 896,
+          "decode_ms": 6823.21,
+          "tok_s": 131.316,
+          "prompt_plus_decode_ms": 24465.11,
+          "draft_median_ms": 2.4388
+        },
+        "windows": 318,
+        "max_verify_ms": 40.1582
+      },
+      "adaptivebase": {
+        "exe": "3cc5f7d98aa89b8fc5493ba438abd1774eb897fbfb223daf1ae64ef67882cb4d",
+        "greedy": {
+          "tokens": 896,
+          "decode_ms": 6590.79,
+          "tok_s": 135.947,
+          "prompt_plus_decode_ms": 24256.02,
+          "draft_median_ms": 2.4317
+        },
+        "windows": 287,
+        "max_verify_ms": 37.3687
+      },
+      "short": {
+        "exe": "ee47ca61747587f8862c132a58920549a8fad04b4f0e1abe372c0f571b38f384",
+        "greedy": {
+          "tokens": 896,
+          "decode_ms": 6804.38,
+          "tok_s": 131.68,
+          "prompt_plus_decode_ms": 24497.48,
+          "draft_median_ms": 2.2914
+        },
+        "windows": 314,
+        "max_verify_ms": 227.0011
+      },
+      "tiles": {
+        "exe": "9dd44c92dc99effac93c201a7fea8b35b0482841fef93fb8a27edd7ccd734c02",
+        "greedy": {
+          "tokens": 896,
+          "decode_ms": 6800.57,
+          "tok_s": 131.754,
+          "prompt_plus_decode_ms": 24534.6,
+          "draft_median_ms": 2.2278
+        },
+        "windows": 318,
+        "max_verify_ms": 269.8924
+      },
+      "original": {
+        "exe": "84c3fc668c6dc46544c6b54bfce07aaff84467634db7ec30b20e6eec89acf355",
+        "greedy": {
+          "tokens": 1024,
+          "decode_ms": 8159.74,
+          "tok_s": 125.494,
+          "prompt_plus_decode_ms": 48537.08,
+          "draft_median_ms": 2.42035
+        },
+        "windows": 361,
+        "max_verify_ms": 529.317
+      },
+      "mix": {
+        "exe": "0296e19709c2b2a245fc88f26ac1ceb756f0bcb2839bbccf08b2a2fed57556af",
+        "greedy": {
+          "tokens": 1024,
+          "decode_ms": 7603.19,
+          "tok_s": 134.68,
+          "prompt_plus_decode_ms": 48174.47,
+          "draft_median_ms": 2.2403
+        },
+        "windows": 330,
+        "max_verify_ms": 40.7629
+      }
+    },
+    "runs": {
+      "releasebase": {
+        "exe": "84c3fc668c6dc46544c6b54bfce07aaff84467634db7ec30b20e6eec89acf355",
+        "threshold": "0.55",
+        "greedy": {
+          "tokens": 1024,
+          "decode_ms": 7631.57,
+          "tok_s": 134.179,
+          "prompt_plus_decode_ms": 48466.7,
+          "draft_median_ms": 2.41325
+        },
+        "cases": [
+          {
+            "name": "heldout-prose:256",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "c1310cdbdb24c879383cd27163f0e80fcd7f0ec31aac1497417bf3983c620614",
+            "prompt_ms": 6379.84,
+            "decode_ms": 1866.3,
+            "tok_s": 137.17,
+            "accepted": 165,
+            "proposed": 176,
+            "widths": [
+              44,
+              15,
+              8,
+              3,
+              1,
+              3,
+              2,
+              15
+            ],
+            "draft_ms": 220.021,
+            "max_verify_ms": 38.4299
+          },
+          {
+            "name": "heldout-code-math:256",
+            "input_sha256": "9670b745feb3d1a2aabdd48afbea55804566890e2d74f4d7749a0c0f621edb25",
+            "output_sha256": "b495d4554200478eaceb99d13a1cc6fefecc3183b21768be229c1d4e646de3cf",
+            "prompt_ms": 6009.23,
+            "decode_ms": 2025.73,
+            "tok_s": 126.374,
+            "accepted": 153,
+            "proposed": 200,
+            "widths": [
+              25,
+              26,
+              18,
+              15,
+              6,
+              10,
+              2,
+              1
+            ],
+            "draft_ms": 250.07,
+            "max_verify_ms": 32.022
+          },
+          {
+            "name": "prefill-8192:384",
+            "input_sha256": "34895d4875cff9b95d0ae020dff18926d7e0ba277cc6bb8897bd1fc578221bda",
+            "output_sha256": "aad294c253e6151fc2689daa4e4b901261fd5f5220763d18d848661da6ef4c23",
+            "prompt_ms": 5869.26,
+            "decode_ms": 2730.73,
+            "tok_s": 140.622,
+            "accepted": 260,
+            "proposed": 333,
+            "widths": [
+              34,
+              18,
+              17,
+              17,
+              7,
+              6,
+              3,
+              22
+            ],
+            "draft_ms": 302.043,
+            "max_verify_ms": 32.6407
+          },
+          {
+            "name": "prefill-32768:128",
+            "input_sha256": "4bb79d4945921e31a14f8c69bca8a60282d354d47692166c685509096e2e0d0c",
+            "output_sha256": "0a0840da4bc69a50e4364c43b879654edeef62ade779c4b4ea29b3a08cc67d49",
+            "prompt_ms": 22576.8,
+            "decode_ms": 1008.81,
+            "tok_s": 126.882,
+            "accepted": 85,
+            "proposed": 117,
+            "widths": [
+              16,
+              6,
+              4,
+              3,
+              0,
+              0,
+              4,
+              10
+            ],
+            "draft_ms": 105.236,
+            "max_verify_ms": 38.9752
+          },
+          {
+            "name": "heldout-prose:160:s",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "cce6311080815c69621cb7a18394a1f69fdb3b24ba4477948873c9527b4024ab",
+            "prompt_ms": 6046.17,
+            "decode_ms": 1584.36,
+            "tok_s": 100.987,
+            "accepted": 65,
+            "proposed": 77,
+            "widths": [
+              51,
+              24,
+              10,
+              9,
+              0,
+              0,
+              1,
+              0
+            ],
+            "draft_ms": 226.786,
+            "max_verify_ms": 30.4873
+          }
+        ],
+        "hardware": {
+          "samples": 375,
+          "peak_vram_bytes": 16649908224,
+          "peak_hotspot_mC": 79000,
+          "peak_power_uW": 238000000
+        }
+      },
+      "fixedhead": {
+        "exe": "f74ac105f8dc96e75df2e4f06de684ba074a30671afd69dce6a3f26144c5f134",
+        "threshold": "0.55",
+        "greedy": {
+          "tokens": 1024,
+          "decode_ms": 7539.98,
+          "tok_s": 135.809,
+          "prompt_plus_decode_ms": 47846.38,
+          "draft_median_ms": 2.21975
+        },
+        "cases": [
+          {
+            "name": "heldout-prose:256",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "c1310cdbdb24c879383cd27163f0e80fcd7f0ec31aac1497417bf3983c620614",
+            "prompt_ms": 5861.74,
+            "decode_ms": 1847.99,
+            "tok_s": 138.529,
+            "accepted": 165,
+            "proposed": 176,
+            "widths": [
+              44,
+              15,
+              8,
+              3,
+              1,
+              3,
+              2,
+              15
+            ],
+            "draft_ms": 203.067,
+            "max_verify_ms": 38.1835
+          },
+          {
+            "name": "heldout-code-math:256",
+            "input_sha256": "9670b745feb3d1a2aabdd48afbea55804566890e2d74f4d7749a0c0f621edb25",
+            "output_sha256": "b495d4554200478eaceb99d13a1cc6fefecc3183b21768be229c1d4e646de3cf",
+            "prompt_ms": 5972.03,
+            "decode_ms": 1995.12,
+            "tok_s": 128.313,
+            "accepted": 153,
+            "proposed": 200,
+            "widths": [
+              25,
+              26,
+              18,
+              15,
+              6,
+              10,
+              2,
+              1
+            ],
+            "draft_ms": 226.924,
+            "max_verify_ms": 31.834
+          },
+          {
+            "name": "prefill-8192:384",
+            "input_sha256": "34895d4875cff9b95d0ae020dff18926d7e0ba277cc6bb8897bd1fc578221bda",
+            "output_sha256": "aad294c253e6151fc2689daa4e4b901261fd5f5220763d18d848661da6ef4c23",
+            "prompt_ms": 5838.03,
+            "decode_ms": 2691.54,
+            "tok_s": 142.669,
+            "accepted": 260,
+            "proposed": 333,
+            "widths": [
+              34,
+              18,
+              17,
+              17,
+              7,
+              6,
+              3,
+              22
+            ],
+            "draft_ms": 274.976,
+            "max_verify_ms": 32.5684
+          },
+          {
+            "name": "prefill-32768:128",
+            "input_sha256": "4bb79d4945921e31a14f8c69bca8a60282d354d47692166c685509096e2e0d0c",
+            "output_sha256": "0a0840da4bc69a50e4364c43b879654edeef62ade779c4b4ea29b3a08cc67d49",
+            "prompt_ms": 22634.6,
+            "decode_ms": 1005.33,
+            "tok_s": 127.321,
+            "accepted": 85,
+            "proposed": 117,
+            "widths": [
+              16,
+              6,
+              4,
+              3,
+              0,
+              0,
+              4,
+              10
+            ],
+            "draft_ms": 94.655,
+            "max_verify_ms": 40.6248
+          },
+          {
+            "name": "heldout-prose:160:s",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "cce6311080815c69621cb7a18394a1f69fdb3b24ba4477948873c9527b4024ab",
+            "prompt_ms": 6176.28,
+            "decode_ms": 1647.87,
+            "tok_s": 97.095,
+            "accepted": 65,
+            "proposed": 77,
+            "widths": [
+              51,
+              24,
+              10,
+              9,
+              0,
+              0,
+              1,
+              0
+            ],
+            "draft_ms": 208.287,
+            "max_verify_ms": 34.6276
+          }
+        ],
+        "hardware": {
+          "samples": 376,
+          "peak_vram_bytes": 16667725824,
+          "peak_hotspot_mC": 76000,
+          "peak_power_uW": 229000000
+        }
+      },
+      "stock128": {
+        "exe": "a0175e6cbad706b70ff0ce1236b8130cbd9b082d669cbbf9a70d282fd23abcbf",
+        "threshold": "0.55",
+        "greedy": {
+          "tokens": 512,
+          "decode_ms": 4438.11,
+          "tok_s": 115.364,
+          "prompt_plus_decode_ms": 45624.41,
+          "draft_median_ms": 2.4133
+        },
+        "cases": [
+          {
+            "name": "prefill-8192:128",
+            "input_sha256": "34895d4875cff9b95d0ae020dff18926d7e0ba277cc6bb8897bd1fc578221bda",
+            "output_sha256": "fa153e234e18c23a5274833cee1d2921095367b2be0ac8258cdfbe07edec3944",
+            "prompt_ms": 6593.85,
+            "decode_ms": 1195.53,
+            "tok_s": 107.065,
+            "accepted": 63,
+            "proposed": 82,
+            "widths": [
+              29,
+              14,
+              9,
+              7,
+              3,
+              2,
+              0,
+              1
+            ],
+            "draft_ms": 152.736,
+            "max_verify_ms": 38.9575
+          },
+          {
+            "name": "heldout-code-math:128",
+            "input_sha256": "9670b745feb3d1a2aabdd48afbea55804566890e2d74f4d7749a0c0f621edb25",
+            "output_sha256": "d963a27731f3047daf111cd668030becc1c1f56cfda5f3de0814641260730fd3",
+            "prompt_ms": 6012.2,
+            "decode_ms": 1037.35,
+            "tok_s": 123.391,
+            "accepted": 75,
+            "proposed": 96,
+            "widths": [
+              11,
+              17,
+              10,
+              7,
+              3,
+              4,
+              1,
+              0
+            ],
+            "draft_ms": 132.545,
+            "max_verify_ms": 39.4251
+          },
+          {
+            "name": "heldout-prose:128",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "ae204ba903d5b119bfe3f7c6bb37525931e4eed5ec40f9fa1c4ae4f3dbf2ce43",
+            "prompt_ms": 5973.15,
+            "decode_ms": 1196.12,
+            "tok_s": 107.013,
+            "accepted": 56,
+            "proposed": 61,
+            "widths": [
+              43,
+              15,
+              7,
+              3,
+              1,
+              0,
+              2,
+              1
+            ],
+            "draft_ms": 173.202,
+            "max_verify_ms": 32.3479
+          },
+          {
+            "name": "prefill-32768:128",
+            "input_sha256": "4bb79d4945921e31a14f8c69bca8a60282d354d47692166c685509096e2e0d0c",
+            "output_sha256": "0a0840da4bc69a50e4364c43b879654edeef62ade779c4b4ea29b3a08cc67d49",
+            "prompt_ms": 22607.1,
+            "decode_ms": 1009.11,
+            "tok_s": 126.844,
+            "accepted": 85,
+            "proposed": 117,
+            "widths": [
+              16,
+              6,
+              4,
+              3,
+              0,
+              0,
+              4,
+              10
+            ],
+            "draft_ms": 103.504,
+            "max_verify_ms": 38.7183
+          }
+        ],
+        "hardware": {
+          "samples": 323,
+          "peak_vram_bytes": 16649822208,
+          "peak_hotspot_mC": 79000,
+          "peak_power_uW": 189000000
+        }
+      },
+      "nix128": {
+        "exe": "68549a6e025eadbc85ec6d4e7b86740f6e616df7bc87add548eeac7be64defe9",
+        "threshold": "0.55",
+        "greedy": {
+          "tokens": 512,
+          "decode_ms": 4402.332,
+          "tok_s": 116.302,
+          "prompt_plus_decode_ms": 45417.242,
+          "draft_median_ms": 2.22525
+        },
+        "cases": [
+          {
+            "name": "prefill-8192:128",
+            "input_sha256": "34895d4875cff9b95d0ae020dff18926d7e0ba277cc6bb8897bd1fc578221bda",
+            "output_sha256": "fa153e234e18c23a5274833cee1d2921095367b2be0ac8258cdfbe07edec3944",
+            "prompt_ms": 6394.3,
+            "decode_ms": 1194.85,
+            "tok_s": 107.126,
+            "accepted": 63,
+            "proposed": 82,
+            "widths": [
+              29,
+              14,
+              9,
+              7,
+              3,
+              2,
+              0,
+              1
+            ],
+            "draft_ms": 143.197,
+            "max_verify_ms": 39.0121
+          },
+          {
+            "name": "heldout-code-math:128",
+            "input_sha256": "9670b745feb3d1a2aabdd48afbea55804566890e2d74f4d7749a0c0f621edb25",
+            "output_sha256": "d963a27731f3047daf111cd668030becc1c1f56cfda5f3de0814641260730fd3",
+            "prompt_ms": 6011.21,
+            "decode_ms": 1021.6,
+            "tok_s": 125.294,
+            "accepted": 75,
+            "proposed": 96,
+            "widths": [
+              11,
+              17,
+              10,
+              7,
+              3,
+              4,
+              1,
+              0
+            ],
+            "draft_ms": 118.486,
+            "max_verify_ms": 39.449
+          },
+          {
+            "name": "heldout-prose:128",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "ae204ba903d5b119bfe3f7c6bb37525931e4eed5ec40f9fa1c4ae4f3dbf2ce43",
+            "prompt_ms": 5984.4,
+            "decode_ms": 1186.77,
+            "tok_s": 107.856,
+            "accepted": 56,
+            "proposed": 61,
+            "widths": [
+              43,
+              15,
+              7,
+              3,
+              1,
+              0,
+              2,
+              1
+            ],
+            "draft_ms": 161.177,
+            "max_verify_ms": 32.3858
+          },
+          {
+            "name": "prefill-32768:128",
+            "input_sha256": "4bb79d4945921e31a14f8c69bca8a60282d354d47692166c685509096e2e0d0c",
+            "output_sha256": "0a0840da4bc69a50e4364c43b879654edeef62ade779c4b4ea29b3a08cc67d49",
+            "prompt_ms": 22625.0,
+            "decode_ms": 999.112,
+            "tok_s": 128.114,
+            "accepted": 85,
+            "proposed": 117,
+            "widths": [
+              16,
+              6,
+              4,
+              3,
+              0,
+              0,
+              4,
+              10
+            ],
+            "draft_ms": 94.623,
+            "max_verify_ms": 38.9004
+          }
+        ],
+        "hardware": {
+          "samples": 322,
+          "peak_vram_bytes": 16667582464,
+          "peak_hotspot_mC": 79000,
+          "peak_power_uW": 191000000
+        }
+      },
+      "nixauto": {
+        "exe": "68549a6e025eadbc85ec6d4e7b86740f6e616df7bc87add548eeac7be64defe9",
+        "threshold": "auto",
+        "greedy": {
+          "tokens": 1024,
+          "decode_ms": 7587.54,
+          "tok_s": 134.958,
+          "prompt_plus_decode_ms": 48119.02,
+          "draft_median_ms": 2.2447
+        },
+        "cases": [
+          {
+            "name": "heldout-prose:256",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "c1310cdbdb24c879383cd27163f0e80fcd7f0ec31aac1497417bf3983c620614",
+            "prompt_ms": 5861.41,
+            "decode_ms": 1735.33,
+            "tok_s": 147.522,
+            "accepted": 180,
+            "proposed": 215,
+            "widths": [
+              0,
+              37,
+              12,
+              5,
+              2,
+              4,
+              1,
+              15
+            ],
+            "draft_ms": 170.788,
+            "max_verify_ms": 38.1598
+          },
+          {
+            "name": "heldout-code-math:256",
+            "input_sha256": "9670b745feb3d1a2aabdd48afbea55804566890e2d74f4d7749a0c0f621edb25",
+            "output_sha256": "b495d4554200478eaceb99d13a1cc6fefecc3183b21768be229c1d4e646de3cf",
+            "prompt_ms": 5998.25,
+            "decode_ms": 2146.43,
+            "tok_s": 119.268,
+            "accepted": 155,
+            "proposed": 263,
+            "widths": [
+              2,
+              28,
+              24,
+              18,
+              20,
+              4,
+              2,
+              3
+            ],
+            "draft_ms": 227.381,
+            "max_verify_ms": 31.9417
+          },
+          {
+            "name": "prefill-8192:384",
+            "input_sha256": "34895d4875cff9b95d0ae020dff18926d7e0ba277cc6bb8897bd1fc578221bda",
+            "output_sha256": "aad294c253e6151fc2689daa4e4b901261fd5f5220763d18d848661da6ef4c23",
+            "prompt_ms": 5874.72,
+            "decode_ms": 2650.61,
+            "tok_s": 144.872,
+            "accepted": 274,
+            "proposed": 392,
+            "widths": [
+              0,
+              35,
+              6,
+              14,
+              24,
+              4,
+              2,
+              25
+            ],
+            "draft_ms": 247.703,
+            "max_verify_ms": 32.3411
+          },
+          {
+            "name": "prefill-32768:128",
+            "input_sha256": "4bb79d4945921e31a14f8c69bca8a60282d354d47692166c685509096e2e0d0c",
+            "output_sha256": "0a0840da4bc69a50e4364c43b879654edeef62ade779c4b4ea29b3a08cc67d49",
+            "prompt_ms": 22797.1,
+            "decode_ms": 1055.17,
+            "tok_s": 121.307,
+            "accepted": 85,
+            "proposed": 134,
+            "widths": [
+              0,
+              19,
+              7,
+              3,
+              0,
+              1,
+              4,
+              9
+            ],
+            "draft_ms": 95.765,
+            "max_verify_ms": 38.9271
+          },
+          {
+            "name": "heldout-prose:160:s",
+            "input_sha256": "438e77d1419ca75eea9ef73eccd2b696738784be365d304efd4ebca0235bdf02",
+            "output_sha256": "cce6311080815c69621cb7a18394a1f69fdb3b24ba4477948873c9527b4024ab",
+            "prompt_ms": 6044.36,
+            "decode_ms": 1565.15,
+            "tok_s": 102.227,
+            "accepted": 65,
+            "proposed": 77,
+            "widths": [
+              51,
+              24,
+              10,
+              9,
+              0,
+              0,
+              1,
+              0
+            ],
+            "draft_ms": 206.822,
+            "max_verify_ms": 30.525
+          }
+        ],
+        "hardware": {
+          "samples": 379,
+          "peak_vram_bytes": 16667648000,
+          "peak_hotspot_mC": 80000,
+          "peak_power_uW": 185000000
+        }
+      }
+    },
+    "pairs": [
+      {
+        "control": "releasebase",
+        "candidate": "fixedhead",
+        "greedy_rate_gain_pct": 1.215,
+        "same_output_ids": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "control": "stock128",
+        "candidate": "nix128",
+        "greedy_rate_gain_pct": 0.813,
+        "same_output_ids": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "control": "fixedhead",
+        "candidate": "nixauto",
+        "greedy_rate_gain_pct": -0.627,
+        "same_output_ids": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    ]
+  },
+  "deployment": {
+    "nixos_pin": "4b3cac1b66d6f56b2e92537b8476e0f9dd277689",
+    "source": "/nix/store/vphx0qmm4gfvjmcf28xscvb7p12zq4yf-source with only packages/strata-gfx906/default.nix replaced by the pin",
+    "system": "/nix/store/7glb4ym4ad9kgfixy9iirlz8mmj6bzfj-nixos-system-workstation-27.05.20261201.c555305",
+    "closure": "Only strata-gfx906 changed; tuning table and vocabulary byte-identical. Keep --draft-conf 0.55.",
+    "smoke": "Switched Workstation. /run/strata/config.json pointed to the new Nix binary. Authenticated greedy /v1/chat/completions, no thinking: 17 times 23 returned 391, finish_reason stop. POST /unload succeeded. Strata active and idle."
+  },
+  "interpretation": [
+    "Primary comparison: releasebase vs fixedhead and stock128 vs nix128. All greedy cases improved slightly in these pairs. The first pair saved 77.75 ms of measured draft time for 91.59 ms less decode. No Prefill optimization claimed.",
+    "These are individual runs. Do not treat small differences as confidence intervals. The seeded sample was slower in fixedhead and faster in nixauto, which also runs it at 0.55. The auto comparison crosses HIP and Nix builds. No general sampling gain established.",
+    "The service keeps the numeric threshold. Automatic greedy widths were faster on prose and slower on code/math and the 32K case. All output matches are observations, not a guarantee for other prompts.",
+    "125 W is the checked cap, not a limit on individual instantaneous sensor readings."
+  ]
+}

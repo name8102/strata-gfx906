@@ -14,6 +14,14 @@ The [IQ Window and shared projection record](workstation-results/decode-mi50-iq3
 
 Keep the common Gate/Up input in Q8_1. The [Gate/Up and Router record](workstation-results/decode-mi50-gate-up.json) tests FP32 scales, two FP16 scales per 32 values and least-squares refits. Smaller groups improved local projection error and both held-out mean KL scores, but increased the calibration tail. Do not use local RMS alone to select an activation format. The router can pack Q8_1 while it computes the scores from FP32; it must not route on the quantized values.
 
+## DFlash2 on MI50
+
+Use the [draft head and window record](workstation-results/decode-mi50-draft.json) to compare the same model and prompts. The 2048-wide Q4_0 subset head stores one vocabulary row per lane, in groups of 64. It shares the final RMS kernel's INT8 codes and FP32 scales with the selector. This removes the extra Q8_1 conversion and a second planar pack. The candidate scores can change. The full target head, top-16 selection, and target verification do not change. Padding is not part of the vocabulary.
+
+Keep `--draft-conf 0.55` for mixed traffic. A numeric value still limits the cumulative confidence; zero permits the full window. For greedy generation, `--draft-conf auto` chooses the width with the most expected committed tokens per millisecond. It uses MI50 costs from the 8K replay and learns acceptance by confidence range within each request. Only accepted rows and the first rejection count. Sampling and repetition penalties use 0.55 in auto mode. Auto helped prose but spent more verification time on rejected code and math proposals. Fewer rounds alone do not justify a change of default.
+
+The design draws on [Basalt's acceptance bins](https://github.com/jesdga95/basalt/blob/6ab0e3061998572bfe786ad57686a4bc427536e8/include/basalt/core/draft_cum.hpp), its [round cost model](https://github.com/jesdga95/basalt/blob/6ab0e3061998572bfe786ad57686a4bc427536e8/src/spec/draft_policy.cpp), and [Vega 20 layout work](https://github.com/0c33/caldera/blob/gfx906/docs/vega20.md). The costs and measurements here are for Strata. Do not use the synthetic projection speedup as a generation speedup. The approximate shortlist did not show a clear request gain. The GDN register update increased the calibration KL tail for little change in fixed-window cost. Keep both out of the runtime.
+
 ## Precision priorities
 
 The [model record](workstation-results/precision-i/model.json) has the calibration and two held-out baselines, a Prefill boundary comparison, and the scoped GDN QKV prototype. The [operator record](workstation-results/precision-i/operators.json) has the real GEMM, HC, MoE, QSA, and WY replays.
